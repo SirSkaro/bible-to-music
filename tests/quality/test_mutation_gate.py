@@ -114,6 +114,6 @@ def test_gate_requires_results_for_the_selected_module(
 def test_a_module_without_mutable_operators_can_have_an_empty_report(
     score_report: ScoreReport,
 ) -> None:
-    wrapper = Path("src/bible_music/adapters/in_memory_scripture.py")
+    wrapper = Path("src/bible_music/passage_planning/adapters/in_memory.py")
     assert score_report("", {wrapper}, {wrapper})
     assert not score_report(session_report([(wrapper, None)]), {wrapper}, {wrapper})

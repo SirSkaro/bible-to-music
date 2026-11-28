@@ -9,9 +9,6 @@ from typing import Union, get_args, get_origin, get_type_hints, is_protocol
 
 import pytest
 
-from bible_music import app
-from bible_music.app import mapping, ports, queries, views
-from bible_music.app.ports import inbound, outbound
 from bible_music.domain.passage_plan import PermittedEnding, SongBoundaryPolicy
 from bible_music.domain.take import AudioRevisionRef, Take
 from bible_music.domain.take_review import (
@@ -21,13 +18,12 @@ from bible_music.domain.take_review import (
     TimeSpan,
     TimingPrecision,
 )
+from bible_music.passage_planning import app as passage_planning_app
+from bible_music.take_review import app as take_review_app
 
+APPLICATIONS = (passage_planning_app, take_review_app)
 VALUE_TYPES = (bool, int, str, NoneType, Ellipsis)
 VALUE_CONTAINERS = (tuple, frozenset, Union, UnionType)
-REQUEST_SUFFIXES = {
-    f"{app.__name__}.commands": "Command",
-    queries.__name__: "Query",
-}
 REQUEST_DOMAIN_VALUES = frozenset(
     {
         AudioRevisionRef,
@@ -42,10 +38,11 @@ REQUEST_DOMAIN_VALUES = frozenset(
 )
 
 
-def use_case_modules() -> Iterator[ModuleType]:
-    yield app
-    support_packages = (mapping.__name__, ports.__name__)
-    for info in walk_packages(app.__path__, f"{app.__name__}."):
+def use_case_modules(application: ModuleType) -> Iterator[ModuleType]:
+    yield application
+    package = application.__name__
+    support_packages = (f"{package}.mapping", f"{package}.ports")
+    for info in walk_packages(application.__path__, f"{package}."):
         if any(
             info.name == package or info.name.startswith(f"{package}.")
             for package in support_packages
@@ -54,8 +51,8 @@ def use_case_modules() -> Iterator[ModuleType]:
         yield import_module(info.name)
 
 
-def public_use_cases() -> Iterator[FunctionType]:
-    for module in use_case_modules():
+def public_use_cases(application: ModuleType) -> Iterator[FunctionType]:
+    for module in use_case_modules(application):
         for name, candidate in vars(module).items():
             if name.startswith("_"):
                 continue
@@ -119,77 +116,92 @@ def assert_value_fields(
         )
 
 
-def request_value(annotation: type) -> bool:
-    return (
-        annotation.__module__ in REQUEST_SUFFIXES or annotation in REQUEST_DOMAIN_VALUES
-    )
-
-
-def view_value(annotation: type) -> bool:
-    return annotation.__module__ == views.__name__
-
-
-def assert_request_type(annotation: object, path: str) -> None:
+def assert_request_type(annotation: object, path: str, application: ModuleType) -> None:
+    request_suffixes = {
+        f"{application.__name__}.commands": "Command",
+        f"{application.__name__}.queries": "Query",
+    }
     assert isinstance(annotation, type) and is_dataclass(annotation), (
         f"{path} must be a command or query dataclass"
     )
-    suffix = REQUEST_SUFFIXES.get(annotation.__module__)
+    suffix = request_suffixes.get(annotation.__module__)
     assert suffix and annotation.__name__.endswith(suffix), (
-        f"{path} must use a Command from app.commands or a Query from app.queries"
+        f"{path} must use a command or query owned by {application.__name__}"
     )
+
+    def request_value(value: type) -> bool:
+        return value.__module__ in request_suffixes or value in REQUEST_DOMAIN_VALUES
+
     assert_value_fields(annotation, path, request_value)
 
 
-USE_CASES = tuple(public_use_cases())
-
-
-def test_the_application_exposes_use_cases() -> None:
-    assert USE_CASES
-
-
-@pytest.mark.parametrize(
-    "use_case", USE_CASES, ids=lambda use_case: use_case.__qualname__
+USE_CASES = tuple(
+    pytest.param(application, use_case, id=use_case.__qualname__)
+    for application in APPLICATIONS
+    for use_case in public_use_cases(application)
 )
-def test_public_use_case_accepts_one_typed_request(use_case: FunctionType) -> None:
+
+
+@pytest.mark.parametrize("application", APPLICATIONS, ids=lambda app: app.__name__)
+def test_the_application_exposes_use_cases(application: ModuleType) -> None:
+    assert tuple(public_use_cases(application))
+
+
+@pytest.mark.parametrize(("application", "use_case"), USE_CASES)
+def test_public_use_case_accepts_one_typed_request(
+    application: ModuleType, use_case: FunctionType
+) -> None:
     parameters = public_signature(use_case).parameters
     assert len(parameters) == 1
     (parameter,) = parameters.values()
     assert parameter.kind is Parameter.POSITIONAL_OR_KEYWORD
     assert parameter.default is Parameter.empty
     assert_request_type(
-        parameter.annotation, f"{use_case.__qualname__}.{parameter.name}"
+        parameter.annotation, f"{use_case.__qualname__}.{parameter.name}", application
     )
 
 
-@pytest.mark.parametrize(
-    "use_case", USE_CASES, ids=lambda use_case: use_case.__qualname__
-)
+@pytest.mark.parametrize(("application", "use_case"), USE_CASES)
 def test_public_use_case_returns_an_app_owned_immutable_view(
-    use_case: FunctionType,
+    application: ModuleType, use_case: FunctionType
 ) -> None:
     result_type = get_type_hints(use_case).get("return")
     assert is_dataclass(result_type), (
         f"{use_case.__qualname__} must return a typed view"
     )
+
+    def view_value(value: type) -> bool:
+        return value.__module__ == f"{application.__name__}.views"
+
     assert_value_fields(result_type, use_case.__qualname__, view_value)
 
 
-def test_public_use_cases_match_their_inbound_port_signatures() -> None:
+@pytest.mark.parametrize("application", APPLICATIONS, ids=lambda app: app.__name__)
+def test_public_use_cases_match_their_inbound_port_signatures(
+    application: ModuleType,
+) -> None:
+    inbound = import_module(f"{application.__name__}.ports.inbound")
     port_signatures = set()
     for port in declared_ports(inbound):
         method = vars(port).get("__call__")
         assert isfunction(method), f"{port.__name__} must declare a callable contract"
         port_signatures.add(public_signature(method))
 
-    use_case_signatures = {public_signature(use_case) for use_case in USE_CASES}
+    use_case_signatures = {
+        public_signature(use_case) for use_case in public_use_cases(application)
+    }
     assert use_case_signatures == port_signatures
 
 
-def test_outbound_ports_are_protocols() -> None:
+@pytest.mark.parametrize("application", APPLICATIONS, ids=lambda app: app.__name__)
+def test_outbound_ports_are_protocols(application: ModuleType) -> None:
+    outbound = import_module(f"{application.__name__}.ports.outbound")
     assert tuple(declared_ports(outbound))
 
 
-@pytest.mark.parametrize(("module", "suffix"), tuple(REQUEST_SUFFIXES.items()))
+@pytest.mark.parametrize(
+    ("module", "suffix"), (("commands", "Command"), ("queries", "Query"))
+)
 def test_request_contract_rejects_a_frozen_aggregate_inside_a_collection(
     module: str, suffix: str
 ) -> None:
@@ -197,9 +209,9 @@ def test_request_contract_rejects_a_frozen_aggregate_inside_a_collection(
         f"InvalidTake{suffix}",
         [("takes", tuple[Take, ...])],
         frozen=True,
-        module=module,
+        module=f"{take_review_app.__name__}.{module}",
     )
     with pytest.raises(
         AssertionError, match=r"request\.takes exposes an unapproved type .*Take"
     ):
-        assert_request_type(request_type, "request")
+        assert_request_type(request_type, "request", take_review_app)

@@ -18,7 +18,7 @@ An aggregate root owns the invariants that must hold in a single change. The **p
 
 ## Architecture and design standards
 
-Use a Python modular monolith. The domain makes decisions. Application use cases orchestrate them and own the ports they call. PySide6 is a driving adapter. Mureka, the listener, local SoundCraft editing, SQLite, file storage and credentials are driven adapters. The composition root wires implementations. Source dependencies point inward even when runtime control flows out to an injected provider.
+Use a Python modular monolith. The domain makes decisions. Group application use cases and their adapters under production capabilities such as `take_review` and `passage_planning`. Application use cases orchestrate the domain and own the ports they call. PySide6 is a driving adapter. Mureka, the listener, local SoundCraft editing, SQLite, file storage and credentials are driven adapters. The composition root wires implementations. Source dependencies point inward even when runtime control flows out to an injected provider.
 
 Declare inbound and outbound ports as application-owned protocols. Public use cases accept one immutable command or query and return an immutable application view. Requests can name aggregates by reference and reuse approved domain value objects. Use typed mapping functions to project domain results. Validate required view fields for presence and leave business invariants in the domain. Exercise the contracts through use-case, mapping, and architecture tests. [ADR 0001](docs/decisions/0001-python-modular-monolith.md) · [ADR 0007](docs/decisions/0007-command-query-separation.md) · [ADR 0008](docs/decisions/0008-application-view-mapping.md)
 
@@ -56,11 +56,11 @@ bash scripts/check-domain.sh
 Use these commands for focused verification.
 
 ```sh
-python -m pytest tests/app/test_review_take.py
-python scripts/check_lint.py src/bible_music/app/review_take.py
+python -m pytest tests/take_review/test_saved_take_review.py
+python scripts/check_lint.py src/bible_music/take_review/app/review_take.py
 python -m pytest tests/architecture
 lint-imports --no-cache
-python scripts/check_mutations.py src/bible_music/app/review_take.py
+python scripts/check_mutations.py src/bible_music/take_review/adapters/sqlite.py
 ```
 
 The defaults are a 95% confirmed mutation kill floor per covered module and a McCabe complexity cap of 10 per function. Configure any per-module overrides in `pyproject.toml` by repository-relative Python file path and record the reason for the override. Focused and full runs use the same thresholds. [Mutation policy](docs/decisions/0003-replay-and-live-evaluation.md) · [Lint policy](docs/decisions/0009-python-lint-rules.md)
@@ -78,6 +78,7 @@ The defaults are a 95% confirmed mutation kill floor per covered module and a Mc
 | A use case's effects or request type | [ADR 0007](docs/decisions/0007-command-query-separation.md) for command and query conventions. |
 | Mapping a domain result to an application view | [ADR 0008](docs/decisions/0008-application-view-mapping.md) for projection ownership and tests. |
 | Ruff rules, lint exceptions, formatting or complexity | [ADR 0009](docs/decisions/0009-python-lint-rules.md) for rule selection and verification scope. |
+| SQLite, a persistence adapter or a schema change | [ADR 0010](docs/decisions/0010-local-sqlite-persistence.md) for schema ownership, migration ordering and transactions. |
 | Cut positions, creative authority, authorized lyrics or finalist eligibility | [ADR 0004](docs/decisions/0004-song-passages-and-creative-authority.md) for conflicts, fixed choices and selection. |
 | Implementing or repairing an observable behavior | [Local TDD skill](.agents/skills/tdd/SKILL.md). Use a public use case, aggregate or adapter contract. Take one failing example through green and refactor. |
 | Implementing a durable LangGraph adapter | [Local LangChain skill](.agents/skills/langchain-build-agent/SKILL.md). Verify APIs against the installed, locked package. The application owns business transitions. |

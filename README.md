@@ -27,7 +27,7 @@ The diagram and the glossary use the same words as a producer auditioning a reco
 
 ## Architecture
 
-The intended implementation is a Python modular monolith using Clean Architecture and ports and adapters. Source dependencies point inward. A driving adapter calls a use case through its inbound protocol. The use case calls its injected dependencies through outbound protocols.
+The workbench is a Python modular monolith using Clean Architecture and ports and adapters. The `take_review` and `passage_planning` packages each own their use cases, application contracts and adapters. They share the domain model. A driving adapter calls a use case through its inbound protocol. The use case calls its injected dependencies through outbound protocols. Source dependencies point inward. [Architecture decision](docs/decisions/0001-python-modular-monolith.md)
 
 | Component | Responsibility |
 | --- | --- |
@@ -40,7 +40,9 @@ The intended implementation is a Python modular monolith using Clean Architectur
 
 `ReviewTake(lookup)` implements `AssessTakePort`. It accepts an `AssessTakeQuery` with a review ID, an exact audio revision reference, and a recorded listener observation. The lookup supplies the imported take and its arrangement. The immutable `TakeReviewView` carries the revision identifiers, evidence, and findings. A finding includes an inferred audition window when both neighboring words have usable timing.
 
-`PreviewPassage(scripture)` implements `PreviewPassagePort`. It accepts a `PreviewPassageQuery` with the edition, source reference, plan ID, song boundary policy, pins, and proposed cuts. Its immutable `PassagePlanPreviewView` provides the song passages or conflicts with word context and legal alternatives. The offline adapters resolve registered references from data held in memory. [Command and query conventions](docs/decisions/0007-command-query-separation.md)
+`PreviewPassage(scripture)` implements `PreviewPassagePort`. It accepts a `PreviewPassageQuery` with the edition, source reference, plan ID, song boundary policy, pins, and proposed cuts. Its immutable `PassagePlanPreviewView` provides the song passages or conflicts with word context and legal alternatives. The in-memory Scripture adapter resolves registered references offline. [Command and query conventions](docs/decisions/0007-command-query-separation.md)
+
+`bible_music.composition.open_take_reviews(database, lookup)` wires the assessment, save, and saved-review ports for a local SQLite file. Send `SaveTakeReviewCommand` with a review ID, audio revision, and recorded observation to save the assessment. `open_saved_take_reviews(database)` can reopen it with `GetSavedTakeReviewQuery(review_id)` after a restart. The stored result preserves the exact revisions, evidence, and audition window. Startup applies the packaged schema migrations. [Persistence decision](docs/decisions/0010-local-sqlite-persistence.md)
 
 ## Offline verification
 
@@ -59,14 +61,14 @@ python -m pip check
 
 Run the full offline suite with `bash scripts/check-domain.sh`. It runs pytest, Ruff lint and format checks including annotation coverage, Import Linter, and Cosmic Ray. Architecture checks cover application requests, views and port signatures, inward dependency direction, and the domain's standard-library boundary. [Lint policy](docs/decisions/0009-python-lint-rules.md)
 
-The default McCabe complexity cap is 10 per function and the default confirmed mutation kill floor is 95% per covered module. Cosmic Ray runs the behavior and architecture tests against mutations in a temporary source copy. Survivors and untested mutants earn zero, and incomplete runs fail. The gate reports zero generated mutants separately for the in-memory lookups and protocol declarations.
+The default McCabe complexity cap is 10 per function and the default confirmed mutation kill floor is 95% per covered module. Cosmic Ray runs the behavior, storage, and architecture tests against mutations in a temporary source copy. Survivors and untested mutants earn zero, and incomplete runs fail. The gate reports zero generated mutants separately for the in-memory lookups and declaration-only modules.
 
 For focused verification, run the relevant test file and pass the source path to the lint or mutation command. Omit the path to check the whole project. The architecture suite combines the pytest contracts with Import Linter.
 
 ```sh
-python -m pytest tests/app/test_preview_passage.py
-python scripts/check_lint.py src/bible_music/app/preview_passage.py
-python scripts/check_mutations.py src/bible_music/app/preview_passage.py
+python -m pytest tests/take_review/test_saved_take_review.py
+python scripts/check_lint.py src/bible_music/passage_planning/app/preview_passage.py
+python scripts/check_mutations.py src/bible_music/take_review/adapters/sqlite.py
 python -m pytest tests/architecture
 lint-imports --no-cache
 ```
@@ -78,5 +80,5 @@ Set optional thresholds by repository-relative Python file path in `pyproject.to
 "src/bible_music/domain/passage_plan.py" = 96
 
 [tool.bible-music.verification.complexity-overrides]
-"src/bible_music/app/review_take.py" = 8
+"src/bible_music/take_review/app/review_take.py" = 8
 ```

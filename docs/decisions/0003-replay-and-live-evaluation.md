@@ -15,6 +15,7 @@
 | A take assessment query names an exact audio revision and its observation omits a lead word between two observed words with timings | Report the omission and the inferred phrase window for that revision. Keep the inference explicit. |
 | A take assessment query carries observation evidence for a different audio revision | Reject the mismatched evidence. |
 | The arrangement calls for a repeated Scripture chorus and the take sings it twice | Accept both placements. A duplicate finding would be a false alarm. |
+| A producer saves a take review with a recorded omission and opens it after restarting | Show the original audio and arrangement revisions, evidence, finding, and inferred audition window. |
 | A producer fixes the prompt but delegates genre and receives a conflicting proposal | Preserve the prompt verbatim and surface the conflict before dispatch. |
 | Three distinct takes in genre A outrank every take in genre B for this song | All three places go to A. Another song passage has its own list. |
 | $6 is settled and $1 reserved under a $10 cap, then two workers each reserve $3 | Only one succeeds. Available budget becomes $0. |

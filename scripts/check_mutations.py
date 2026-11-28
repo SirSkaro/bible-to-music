@@ -28,17 +28,26 @@ class MutationResult(TypedDict):
 
 
 ROOT = Path(__file__).resolve().parents[1]
-# Cosmic Ray 8.9.0 generates no mutants for these lookups or protocol declarations.
+# Cosmic Ray 8.9.0 generates no mutants for these lookups and declarations.
 MAY_HAVE_NO_MUTANTS = frozenset(
     {
-        SOURCE_PACKAGE / "adapters/in_memory_scripture.py",
-        SOURCE_PACKAGE / "adapters/in_memory_take_review.py",
-        SOURCE_PACKAGE / "app/ports/inbound.py",
-        SOURCE_PACKAGE / "app/ports/outbound.py",
+        SOURCE_PACKAGE / "passage_planning/adapters/in_memory.py",
+        SOURCE_PACKAGE / "passage_planning/app/ports/inbound.py",
+        SOURCE_PACKAGE / "passage_planning/app/ports/outbound.py",
+        SOURCE_PACKAGE / "take_review/adapters/in_memory.py",
+        SOURCE_PACKAGE / "take_review/app/errors.py",
+        SOURCE_PACKAGE / "take_review/app/ports/inbound.py",
+        SOURCE_PACKAGE / "take_review/app/ports/outbound.py",
     }
 )
 PYTEST_STATUS = "PYTEST_EXIT="
-MUTATION_TESTS = ("tests/domain", "tests/app", "tests/architecture")
+MUTATION_TESTS = (
+    "tests/domain",
+    "tests/passage_planning",
+    "tests/storage",
+    "tests/take_review",
+    "tests/architecture",
+)
 PYTEST_ARGS = ["-qx", "-p", "no:cacheprovider", *MUTATION_TESTS]
 
 

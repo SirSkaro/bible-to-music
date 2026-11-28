@@ -20,6 +20,9 @@ dev = [
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+"bible_music.take_review.adapters" = ["migrations/*.sql"]
+
 [tool.pytest.ini_options]
 addopts = ["--import-mode=importlib"]
 testpaths = ["tests"]
@@ -31,7 +34,7 @@ minimum-kill-percent = 95
 # "src/bible_music/domain/passage_plan.py" = 96
 
 [tool.bible-music.verification.complexity-overrides]
-# "src/bible_music/app/review_take.py" = 8
+# "src/bible_music/take_review/app/review_take.py" = 8
 
 [tool.ruff]
 target-version = "py313"
@@ -56,24 +59,32 @@ extend-select = [
 max-complexity = 10
 
 [tool.ruff.lint.per-file-ignores]
-# Cosmic Ray 8.9.0 mutates module-level return-type unions as binary operations.
+# Cosmic Ray 8.9.0 mutates eager return-type unions as binary operations.
 "src/bible_music/domain/take_review.py" = ["UP045"]
+"src/bible_music/take_review/app/ports/outbound.py" = ["UP045"]
 # Pytest rewrites test assertions to explain failures.
 "tests/**" = ["S101"]
 
 [tool.importlinter]
 root_package = "bible_music"
+include_external_packages = true
 
 [[tool.importlinter.contracts]]
-name = "Application and adapters depend inward"
+name = "Feature adapters depend on the application layer"
 type = "layers"
-containers = ["bible_music"]
-layers = ["adapters", "app", "domain"]
+containers = ["bible_music.passage_planning", "bible_music.take_review"]
+layers = ["adapters", "app"]
+
+[[tool.importlinter.contracts]]
+name = "Application and domain code are independent of adapters and SQLite"
+type = "forbidden"
+source_modules = ["bible_music.*.app", "bible_music.domain", "bible_music.view_validation"]
+forbidden_modules = ["bible_music.*.adapters", "bible_music.storage", "bible_music.composition", "sqlite3"]
 
 [[tool.importlinter.contracts]]
 name = "Application views are independent of the domain"
 type = "forbidden"
-source_modules = ["bible_music.app.views"]
+source_modules = ["bible_music.*.app.views", "bible_music.view_validation"]
 forbidden_modules = ["bible_music.domain"]
 
 [[tool.importlinter.contracts]]

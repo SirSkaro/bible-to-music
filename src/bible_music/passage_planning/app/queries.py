@@ -1,0 +1,15 @@
+"""Requests for read-only passage planning use cases."""
+
+from dataclasses import dataclass
+
+from bible_music.domain.passage_plan import SongBoundaryPolicy
+
+
+@dataclass(frozen=True)
+class PreviewPassageQuery:
+    edition_id: str
+    reference: str
+    plan_id: str
+    policy: SongBoundaryPolicy
+    pins: frozenset[int] = frozenset()
+    cuts: frozenset[int] = frozenset()
