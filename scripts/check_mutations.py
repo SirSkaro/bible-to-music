@@ -28,27 +28,18 @@ class MutationResult(TypedDict):
 
 
 ROOT = Path(__file__).resolve().parents[1]
-# Cosmic Ray 8.9.0 generates no mutants for these lookups and declarations.
+# Cosmic Ray 8.9.0 generates no mutants for these declarations.
 MAY_HAVE_NO_MUTANTS = frozenset(
     {
-        SOURCE_PACKAGE / "passage_planning/adapters/in_memory.py",
-        SOURCE_PACKAGE / "passage_planning/app/ports/inbound.py",
-        SOURCE_PACKAGE / "passage_planning/app/ports/outbound.py",
-        SOURCE_PACKAGE / "take_review/adapters/in_memory.py",
-        SOURCE_PACKAGE / "take_review/app/errors.py",
-        SOURCE_PACKAGE / "take_review/app/ports/inbound.py",
-        SOURCE_PACKAGE / "take_review/app/ports/outbound.py",
+        SOURCE_PACKAGE / "app/passage_planning/ports/inbound.py",
+        SOURCE_PACKAGE / "app/passage_planning/ports/outbound.py",
+        SOURCE_PACKAGE / "app/take_review/errors.py",
+        SOURCE_PACKAGE / "app/take_review/ports/inbound.py",
+        SOURCE_PACKAGE / "app/take_review/ports/outbound.py",
     }
 )
 PYTEST_STATUS = "PYTEST_EXIT="
-MUTATION_TESTS = (
-    "tests/domain",
-    "tests/passage_planning",
-    "tests/storage",
-    "tests/take_review",
-    "tests/architecture",
-)
-PYTEST_ARGS = ["-qx", "-p", "no:cacheprovider", *MUTATION_TESTS]
+PYTEST_ARGS = ["-qx", "-p", "no:cacheprovider", "tests", "--ignore=tests/quality"]
 
 
 def pytest_status(result: MutationResult | None) -> str:
@@ -121,12 +112,11 @@ def run_mutations(
     shutil.copytree(
         ROOT / "src", workspace / "src", ignore=shutil.ignore_patterns("__pycache__")
     )
-    for tests in MUTATION_TESTS:
-        shutil.copytree(
-            ROOT / tests,
-            workspace / tests,
-            ignore=shutil.ignore_patterns("__pycache__"),
-        )
+    shutil.copytree(
+        ROOT / "tests",
+        workspace / "tests",
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
     shutil.copy2(ROOT / "pyproject.toml", workspace)
     env = {
         **os.environ,

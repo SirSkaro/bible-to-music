@@ -4,9 +4,13 @@ from importlib.util import resolve_name
 from pathlib import Path
 from sys import stdlib_module_names
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[2]
 PACKAGE = ROOT / "src" / "bible_music"
 DOMAIN = "bible_music.domain"
+
+pytestmark = [pytest.mark.nfr, pytest.mark.q4]
 
 
 def imports_in(path: Path) -> Iterator[tuple[int, str]]:

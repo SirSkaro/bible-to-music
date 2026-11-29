@@ -1,0 +1,61 @@
+"""Connection, transaction, and migration handling shared by SQLite adapters."""
+
+import sqlite3
+from collections.abc import Iterator
+from contextlib import closing, contextmanager
+from importlib.resources import files
+from pathlib import Path
+
+_MIGRATIONS = ("0001_create_take_reviews.sql",)
+
+
+class UnsupportedSchemaVersion(RuntimeError):
+    """The production database has a schema this application cannot open."""
+
+
+@contextmanager
+def connect(database: Path | str) -> Iterator[sqlite3.Connection]:
+    with closing(sqlite3.connect(database, autocommit=True)) as connection:
+        connection.execute("PRAGMA foreign_keys = ON")
+        connection.row_factory = sqlite3.Row
+        yield connection
+
+
+@contextmanager
+def write_transaction(connection: sqlite3.Connection) -> Iterator[None]:
+    connection.execute("BEGIN IMMEDIATE")
+    try:
+        yield
+        connection.execute("COMMIT")
+    finally:
+        if connection.in_transaction:
+            connection.execute("ROLLBACK")
+
+
+def initialize_schema(connection: sqlite3.Connection) -> None:
+    """Apply the packaged production schema on an open connection."""
+    directory = files("bible_music.storage_adapter").joinpath("migrations")
+    migrate(
+        connection,
+        tuple(
+            directory.joinpath(name).read_text(encoding="utf-8") for name in _MIGRATIONS
+        ),
+    )
+
+
+def migrate(connection: sqlite3.Connection, migrations: tuple[str, ...]) -> None:
+    """Apply checked-in SQL in sequence, committing each script with its new version."""
+    latest = len(migrations)
+    while True:
+        with write_transaction(connection):
+            (current,) = connection.execute("PRAGMA user_version").fetchone()
+            if not 0 <= current <= latest:
+                raise UnsupportedSchemaVersion(
+                    f"Database schema version {current} is incompatible. "
+                    f"Expected 0 through {latest}."
+                )
+            if current == latest:
+                return
+
+            connection.executescript(migrations[current])
+            connection.execute(f"PRAGMA user_version = {current + 1}")

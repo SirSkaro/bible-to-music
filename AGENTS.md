@@ -18,9 +18,9 @@ An aggregate root owns the invariants that must hold in a single change. The **p
 
 ## Architecture and design standards
 
-Use a Python modular monolith. The domain makes decisions. Group application use cases and their adapters under production capabilities such as `take_review` and `passage_planning`. Application use cases orchestrate the domain and own the ports they call. PySide6 is a driving adapter. Mureka, the listener, local SoundCraft editing, SQLite, file storage and credentials are driven adapters. The composition root wires implementations. Source dependencies point inward even when runtime control flows out to an injected provider.
+Use a Python modular monolith. The domain makes decisions. Group use cases in `app` subpackages such as `take_review` and `passage_planning`. Name top-level adapter packages for their responsibility, as in `storage_adapter`. Application use cases orchestrate the domain and own the ports they call. PySide6 is a driving adapter. Mureka, the listener, local SoundCraft editing, SQLite, file storage and credentials are driven adapters. Source dependencies point inward even when runtime control flows out to an injected provider.
 
-Declare inbound and outbound ports as application-owned protocols. Public use cases accept one immutable command or query and return an immutable application view. Requests can name aggregates by reference and reuse approved domain value objects. Use typed mapping functions to project domain results. Validate required view fields for presence and leave business invariants in the domain. Exercise the contracts through use-case, mapping, and architecture tests. [ADR 0001](docs/decisions/0001-python-modular-monolith.md) · [ADR 0007](docs/decisions/0007-command-query-separation.md) · [ADR 0008](docs/decisions/0008-application-view-mapping.md)
+Declare inbound and outbound ports as application-owned protocols shaped for the inner layer. Inbound use cases accept one immutable command or query and return an immutable application view. Requests can name aggregates by reference and reuse approved domain value objects. Outbound methods use primitives and domain types. Use typed mapping functions to project domain results. Validate required view fields for presence and leave business invariants in the domain. Exercise the contracts through use-case, mapping, and architecture tests. [ADR 0001](docs/decisions/0001-python-modular-monolith.md) · [ADR 0007](docs/decisions/0007-command-query-separation.md) · [ADR 0008](docs/decisions/0008-application-view-mapping.md) · [ADR 0011](docs/decisions/0011-port-contracts.md)
 
 Annotate parameters, return types, and contract fields across source, tests, and scripts. The containing class supplies the types of `self` and `cls`. [ADR 0006](docs/decisions/0006-python-type-hints.md)
 
@@ -53,14 +53,19 @@ Set up the locked Python 3.13 development environment using the [README](README.
 bash scripts/check-domain.sh
 ```
 
+Prefer the lowest test scope that can prove the behavior. Mark pytest cases by execution group and Marick quadrant. App component tests exercise real domain policy with outbound doubles. Storage component tests that need SQL use a fresh in-memory SQLite database. [ADR 0012](docs/decisions/0012-test-scope-and-quadrants.md)
+
 Use these commands for focused verification.
 
 ```sh
-python -m pytest tests/take_review/test_saved_take_review.py
-python scripts/check_lint.py src/bible_music/take_review/app/review_take.py
+bash scripts/check-domain.sh unit component
+bash scripts/check-domain.sh nfr
+python -m pytest -m 'component and q2'
+python -m pytest tests/component/app/take_review/test_saved_take_review.py
+python scripts/check_lint.py src/bible_music/app/take_review/review_take.py
 python -m pytest tests/architecture
 lint-imports --no-cache
-python scripts/check_mutations.py src/bible_music/take_review/adapters/sqlite.py
+python scripts/check_mutations.py src/bible_music/storage_adapter/take_reviews.py
 ```
 
 The defaults are a 95% confirmed mutation kill floor per covered module and a McCabe complexity cap of 10 per function. Configure any per-module overrides in `pyproject.toml` by repository-relative Python file path and record the reason for the override. Focused and full runs use the same thresholds. [Mutation policy](docs/decisions/0003-replay-and-live-evaluation.md) · [Lint policy](docs/decisions/0009-python-lint-rules.md)
@@ -79,6 +84,8 @@ The defaults are a 95% confirmed mutation kill floor per covered module and a Mc
 | Mapping a domain result to an application view | [ADR 0008](docs/decisions/0008-application-view-mapping.md) for projection ownership and tests. |
 | Ruff rules, lint exceptions, formatting or complexity | [ADR 0009](docs/decisions/0009-python-lint-rules.md) for rule selection and verification scope. |
 | SQLite, a persistence adapter or a schema change | [ADR 0010](docs/decisions/0010-local-sqlite-persistence.md) for schema ownership, migration ordering and transactions. |
+| Inbound or outbound method signatures | [ADR 0011](docs/decisions/0011-port-contracts.md) for interface ownership and contract types. |
+| Choosing a test boundary, double, or marker | [ADR 0012](docs/decisions/0012-test-scope-and-quadrants.md) for the pyramid, scope, and purpose. |
 | Cut positions, creative authority, authorized lyrics or finalist eligibility | [ADR 0004](docs/decisions/0004-song-passages-and-creative-authority.md) for conflicts, fixed choices and selection. |
 | Implementing or repairing an observable behavior | [Local TDD skill](.agents/skills/tdd/SKILL.md). Use a public use case, aggregate or adapter contract. Take one failing example through green and refactor. |
 | Implementing a durable LangGraph adapter | [Local LangChain skill](.agents/skills/langchain-build-agent/SKILL.md). Verify APIs against the installed, locked package. The application owns business transitions. |

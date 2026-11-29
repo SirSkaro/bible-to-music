@@ -5,10 +5,22 @@ from importlib import import_module
 from inspect import Parameter, Signature, isfunction, signature
 from pkgutil import walk_packages
 from types import FunctionType, ModuleType, NoneType, UnionType
-from typing import Union, get_args, get_origin, get_type_hints, is_protocol
+from typing import (
+    Union,
+    get_args,
+    get_origin,
+    get_protocol_members,
+    get_type_hints,
+    is_protocol,
+)
 
 import pytest
 
+from bible_music.app import passage_planning as passage_planning_app
+from bible_music.app import take_review as take_review_app
+from bible_music.app.take_review.queries import AssessTakeQuery
+from bible_music.app.take_review.review_take import ReviewTake
+from bible_music.app.take_review.views import TakeReviewView
 from bible_music.domain.passage_plan import PermittedEnding, SongBoundaryPolicy
 from bible_music.domain.take import AudioRevisionRef, Take
 from bible_music.domain.take_review import (
@@ -18,12 +30,11 @@ from bible_music.domain.take_review import (
     TimeSpan,
     TimingPrecision,
 )
-from bible_music.passage_planning import app as passage_planning_app
-from bible_music.take_review import app as take_review_app
 
 APPLICATIONS = (passage_planning_app, take_review_app)
 VALUE_TYPES = (bool, int, str, NoneType, Ellipsis)
 VALUE_CONTAINERS = (tuple, frozenset, Union, UnionType)
+OUTBOUND_SCALARS = (*VALUE_TYPES, bytes, float, complex)
 REQUEST_DOMAIN_VALUES = frozenset(
     {
         AudioRevisionRef,
@@ -36,6 +47,8 @@ REQUEST_DOMAIN_VALUES = frozenset(
         TimingPrecision,
     }
 )
+
+pytestmark = [pytest.mark.nfr, pytest.mark.q4]
 
 
 def use_case_modules(application: ModuleType) -> Iterator[ModuleType]:
@@ -135,6 +148,18 @@ def assert_request_type(annotation: object, path: str, application: ModuleType) 
     assert_value_fields(annotation, path, request_value)
 
 
+def assert_outbound_type(annotation: object, path: str) -> None:
+    if annotation in OUTBOUND_SCALARS:
+        return
+    if get_origin(annotation) in VALUE_CONTAINERS:
+        for argument in get_args(annotation):
+            assert_outbound_type(argument, path)
+        return
+    assert isinstance(annotation, type) and annotation.__module__.startswith(
+        "bible_music.domain."
+    ), f"{path} exposes a type outside the domain: {annotation!r}"
+
+
 USE_CASES = tuple(
     pytest.param(application, use_case, id=use_case.__qualname__)
     for application in APPLICATIONS
@@ -194,9 +219,24 @@ def test_public_use_cases_match_their_inbound_port_signatures(
 
 
 @pytest.mark.parametrize("application", APPLICATIONS, ids=lambda app: app.__name__)
-def test_outbound_ports_are_protocols(application: ModuleType) -> None:
+def test_outbound_ports_speak_the_domain_language(application: ModuleType) -> None:
     outbound = import_module(f"{application.__name__}.ports.outbound")
-    assert tuple(declared_ports(outbound))
+    protocols = tuple(declared_ports(outbound))
+    assert protocols
+    for protocol in protocols:
+        members = get_protocol_members(protocol)
+        assert members, f"{protocol.__name__} needs an operation"
+        for name in sorted(members):
+            method = getattr(protocol, name, None)
+            path = f"{protocol.__name__}.{name}"
+            assert isfunction(method), f"{path} must be a port operation"
+            contract = public_signature(method)
+            for parameter in contract.parameters.values():
+                if parameter.name != "self":
+                    assert_outbound_type(
+                        parameter.annotation, f"{path}.{parameter.name}"
+                    )
+            assert_outbound_type(contract.return_annotation, f"{path}.return")
 
 
 @pytest.mark.parametrize(
@@ -215,3 +255,11 @@ def test_request_contract_rejects_a_frozen_aggregate_inside_a_collection(
         AssertionError, match=r"request\.takes exposes an unapproved type .*Take"
     ):
         assert_request_type(request_type, "request", take_review_app)
+
+
+@pytest.mark.parametrize(
+    "annotation", [tuple[AssessTakeQuery, ...], TakeReviewView, ReviewTake]
+)
+def test_outbound_contract_rejects_application_types(annotation: object) -> None:
+    with pytest.raises(AssertionError, match="exposes a type outside the domain"):
+        assert_outbound_type(annotation, "port.method")

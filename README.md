@@ -27,22 +27,22 @@ The diagram and the glossary use the same words as a producer auditioning a reco
 
 ## Architecture
 
-The workbench is a Python modular monolith using Clean Architecture and ports and adapters. The `take_review` and `passage_planning` packages each own their use cases, application contracts and adapters. They share the domain model. A driving adapter calls a use case through its inbound protocol. The use case calls its injected dependencies through outbound protocols. Source dependencies point inward. [Architecture decision](docs/decisions/0001-python-modular-monolith.md)
+The workbench is a Python modular monolith using Clean Architecture and ports and adapters. The `app.take_review` and `app.passage_planning` packages own their use cases and application contracts. They share the domain model. A driving adapter calls an inbound protocol with a command or query and receives an application view. Use cases call injected outbound protocols that speak the domain language. The separate `storage_adapter` package owns SQLite. Source dependencies point inward. [Architecture decision](docs/decisions/0001-python-modular-monolith.md) · [Port contracts](docs/decisions/0011-port-contracts.md)
 
 | Component | Responsibility |
 | --- | --- |
 | Domain | Validates a passage plan, preserves an arrangement’s permitted lyrics, accounts for reservations and selects eligible finalists. Plain Python expresses these rules. |
 | Application | Coordinates review, repair, generation and audition. Defines narrow ports for reading Scripture, generating audio, listening, rendering and persistence. Chooses when to use each one. |
 | Adapters | PySide6 handles producer interaction. Mureka, SoundCraft, listening models, SQLite, local audio files and the credential store each translate between an outside system and an application contract. |
-| Composition root | Selects replay or live implementations and wires them into the same use cases. Durable execution can use LangGraph when paid-job recovery or a paused audition gives it a concrete job. |
+| Future composition root | Will select replay or live implementations and wire them into the same use cases. Durable execution can use LangGraph when paid-job recovery or a paused audition gives it a concrete job. |
 
 ## Offline use cases
 
 `ReviewTake(lookup)` implements `AssessTakePort`. It accepts an `AssessTakeQuery` with a review ID, an exact audio revision reference, and a recorded listener observation. The lookup supplies the imported take and its arrangement. The immutable `TakeReviewView` carries the revision identifiers, evidence, and findings. A finding includes an inferred audition window when both neighboring words have usable timing.
 
-`PreviewPassage(scripture)` implements `PreviewPassagePort`. It accepts a `PreviewPassageQuery` with the edition, source reference, plan ID, song boundary policy, pins, and proposed cuts. Its immutable `PassagePlanPreviewView` provides the song passages or conflicts with word context and legal alternatives. The in-memory Scripture adapter resolves registered references offline. [Command and query conventions](docs/decisions/0007-command-query-separation.md)
+`PreviewPassage(scripture)` implements `PreviewPassagePort`. It accepts a `PreviewPassageQuery` with the edition, source reference, plan ID, song boundary policy, pins, and proposed cuts. Its immutable `PassagePlanPreviewView` provides the song passages or conflicts with word context and legal alternatives. Component tests supply an in-memory Scripture lookup. [Command and query conventions](docs/decisions/0007-command-query-separation.md)
 
-`bible_music.composition.open_take_reviews(database, lookup)` wires the assessment, save, and saved-review ports for a local SQLite file. Send `SaveTakeReviewCommand` with a review ID, audio revision, and recorded observation to save the assessment. `open_saved_take_reviews(database)` can reopen it with `GetSavedTakeReviewQuery(review_id)` after a restart. The stored result preserves the exact revisions, evidence, and audition window. Startup applies the packaged schema migrations. [Persistence decision](docs/decisions/0010-local-sqlite-persistence.md)
+`SaveTakeReview(lookup, store)` accepts a `SaveTakeReviewCommand` with a review ID, audio revision, and recorded observation. `GetSavedTakeReview(store)` retrieves the stored evidence by ID. The SQLite review store implements the outbound storage port and preserves the exact revisions and audition window. Use `storage_adapter.sqlite.initialize_schema(connection)` to apply the packaged migrations. [Persistence decision](docs/decisions/0010-local-sqlite-persistence.md)
 
 ## Offline verification
 
@@ -59,16 +59,19 @@ python -m pip install --no-index --no-build-isolation --check-build-dependencies
 python -m pip check
 ```
 
-Run the full offline suite with `bash scripts/check-domain.sh`. It runs pytest, Ruff lint and format checks including annotation coverage, Import Linter, and Cosmic Ray. Architecture checks cover application requests, views and port signatures, inward dependency direction, and the domain's standard-library boundary. [Lint policy](docs/decisions/0009-python-lint-rules.md)
+Run the full offline suite with `bash scripts/check-domain.sh`. It runs pytest and the NFR checks with Ruff, Import Linter, and Cosmic Ray. Unit and component tests are selectable, and the `functional` selector is reserved for tests through the future composition root. Architecture checks cover application requests, views and port signatures, inward dependency direction, and the domain's standard-library boundary. [Lint policy](docs/decisions/0009-python-lint-rules.md) · [Test scopes and quadrants](docs/decisions/0012-test-scope-and-quadrants.md)
 
-The default McCabe complexity cap is 10 per function and the default confirmed mutation kill floor is 95% per covered module. Cosmic Ray runs the behavior, storage, and architecture tests against mutations in a temporary source copy. Survivors and untested mutants earn zero, and incomplete runs fail. The gate reports zero generated mutants separately for the in-memory lookups and declaration-only modules.
+The default McCabe complexity cap is 10 per function and the default confirmed mutation kill floor is 95% per covered module. Cosmic Ray runs the behavior, storage, and architecture tests against mutations in a temporary source copy. Survivors and untested mutants earn zero, and incomplete runs fail. The gate reports declaration-only modules with zero generated mutants separately.
 
 For focused verification, run the relevant test file and pass the source path to the lint or mutation command. Omit the path to check the whole project. The architecture suite combines the pytest contracts with Import Linter.
 
 ```sh
-python -m pytest tests/take_review/test_saved_take_review.py
-python scripts/check_lint.py src/bible_music/passage_planning/app/preview_passage.py
-python scripts/check_mutations.py src/bible_music/take_review/adapters/sqlite.py
+bash scripts/check-domain.sh unit component
+bash scripts/check-domain.sh nfr
+python -m pytest -m 'component and q2'
+python -m pytest tests/component/app/take_review/test_saved_take_review.py
+python scripts/check_lint.py src/bible_music/app/passage_planning/preview_passage.py
+python scripts/check_mutations.py src/bible_music/storage_adapter/take_reviews.py
 python -m pytest tests/architecture
 lint-imports --no-cache
 ```
@@ -80,5 +83,5 @@ Set optional thresholds by repository-relative Python file path in `pyproject.to
 "src/bible_music/domain/passage_plan.py" = 96
 
 [tool.bible-music.verification.complexity-overrides]
-"src/bible_music/take_review/app/review_take.py" = 8
+"src/bible_music/app/take_review/review_take.py" = 8
 ```

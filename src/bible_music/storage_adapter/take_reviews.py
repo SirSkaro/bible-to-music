@@ -1,0 +1,174 @@
+"""Persist a take review and its evidence as one immutable SQLite record."""
+
+from collections.abc import Callable
+from contextlib import AbstractContextManager
+from sqlite3 import Connection, Error, Row
+
+from bible_music.app.take_review.errors import TakeReviewStorageError
+from bible_music.domain.arrangement import ArrangementRevision, ExpectedWord
+from bible_music.domain.take import AudioRevisionRef
+from bible_music.domain.take_review import (
+    AuditionWindow,
+    EvidenceSource,
+    Finding,
+    ListenerObservation,
+    ObservedWord,
+    ReviewOutcome,
+    TakeReview,
+    TimeSpan,
+    TimingPrecision,
+)
+
+from .sqlite import write_transaction
+
+
+class SqliteTakeReviewStore:
+    def __init__(
+        self, connect: Callable[[], AbstractContextManager[Connection]]
+    ) -> None:
+        self._connect = connect
+
+    def find(self, review_id: str) -> TakeReview | None:
+        try:
+            with self._connect() as connection:
+                return _find_review(connection, review_id)
+        except Error as error:
+            raise TakeReviewStorageError(
+                f"Could not read take review {review_id!r}."
+            ) from error
+
+    def save_if_absent(self, review: TakeReview) -> TakeReview:
+        try:
+            with self._connect() as connection, write_transaction(connection):
+                saved = _find_review(connection, review.review_id)
+                if saved is not None:
+                    return saved
+                _insert_review(connection, review)
+        except Error as error:
+            raise TakeReviewStorageError(
+                f"Could not save take review {review.review_id!r}."
+            ) from error
+        return review
+
+
+def _find_review(connection: Connection, review_id: str) -> TakeReview | None:
+    parameters = (review_id,)
+    review = connection.execute(
+        "SELECT * FROM take_reviews WHERE review_id = ?", parameters
+    ).fetchone()
+    if review is None:
+        return None
+
+    words = connection.execute(
+        "SELECT * FROM take_review_words WHERE review_id = ? ORDER BY position",
+        parameters,
+    )
+    findings = connection.execute(
+        "SELECT * FROM take_review_findings WHERE review_id = ? ORDER BY position",
+        parameters,
+    )
+    return TakeReview(
+        review_id=review["review_id"],
+        arrangement_revision=ArrangementRevision(
+            review["arrangement_id"], review["arrangement_revision"]
+        ),
+        observation=ListenerObservation(
+            AudioRevisionRef(review["take_id"], review["audio_revision"]),
+            review["listener"],
+            EvidenceSource[review["evidence_source"]],
+            tuple(_observed_word(word) for word in words),
+        ),
+        outcome=ReviewOutcome[review["outcome"]],
+        findings=tuple(_finding(finding) for finding in findings),
+    )
+
+
+def _observed_word(row: Row) -> ObservedWord:
+    return ObservedWord(row["text"], _timing(row), TimingPrecision[row["precision"]])
+
+
+def _finding(row: Row) -> Finding:
+    omitted = ExpectedWord(
+        row["omitted_word"], row["source_word_index"], row["placement_index"]
+    )
+    timing = _timing(row)
+    window = (
+        AuditionWindow(timing, TimingPrecision[row["precision"]])
+        if timing is not None
+        else None
+    )
+    return Finding(omitted, window)
+
+
+def _timing(row: Row) -> TimeSpan | None:
+    start = row["start_ms"]
+    return None if start is None else TimeSpan(start, row["end_ms"])
+
+
+def _insert_review(connection: Connection, review: TakeReview) -> None:
+    connection.execute(
+        """
+        INSERT INTO take_reviews (
+            review_id, take_id, audio_revision, arrangement_id, arrangement_revision,
+            listener, evidence_source, outcome
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            review.review_id,
+            review.audio_revision.take_id,
+            review.audio_revision.revision,
+            review.arrangement_revision.arrangement_id,
+            review.arrangement_revision.revision,
+            review.observation.listener,
+            review.observation.source.name,
+            review.outcome.name,
+        ),
+    )
+    connection.executemany(
+        """
+        INSERT INTO take_review_words (review_id, position, text, start_ms, end_ms, precision)
+        VALUES (?, ?, ?, ?, ?, ?)
+        """,
+        (
+            (
+                review.review_id,
+                position,
+                word.text,
+                *_bounds(word.timing),
+                word.precision.name,
+            )
+            for position, word in enumerate(review.observation.words)
+        ),
+    )
+    connection.executemany(
+        """
+        INSERT INTO take_review_findings (
+            review_id, position, omitted_word, source_word_index, placement_index,
+            start_ms, end_ms, precision
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            (review.review_id, position, *_finding_values(finding))
+            for position, finding in enumerate(review.findings)
+        ),
+    )
+
+
+def _bounds(timing: TimeSpan | None) -> tuple[int | None, int | None]:
+    return (None, None) if timing is None else (timing.start_ms, timing.end_ms)
+
+
+def _finding_values(
+    finding: Finding,
+) -> tuple[str, int, int, int | None, int | None, str | None]:
+    word = finding.omitted_word
+    window = finding.audition_window
+    timing = window.timing if window is not None else None
+    precision = window.precision.name if window is not None else None
+    return (
+        word.text,
+        word.source_word_index,
+        word.placement_index,
+        *_bounds(timing),
+        precision,
+    )

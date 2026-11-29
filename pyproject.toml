@@ -21,11 +21,21 @@ dev = [
 where = ["src"]
 
 [tool.setuptools.package-data]
-"bible_music.take_review.adapters" = ["migrations/*.sql"]
+"bible_music.storage_adapter" = ["migrations/*.sql"]
 
 [tool.pytest.ini_options]
-addopts = ["--import-mode=importlib"]
+addopts = ["--import-mode=importlib", "--strict-markers"]
 testpaths = ["tests"]
+markers = [
+    "unit: one module with its behavioral collaborators replaced",
+    "component: one component with doubles at its boundaries",
+    "functional: complete use case through production composition",
+    "nfr: cross-cutting nonfunctional verification",
+    "q1: technology-facing tests that support development",
+    "q2: business-facing tests that support development",
+    "q3: business-facing tests that critique the product",
+    "q4: technology-facing tests that critique the product",
+]
 
 [tool.bible-music.verification]
 minimum-kill-percent = 95
@@ -34,7 +44,7 @@ minimum-kill-percent = 95
 # "src/bible_music/domain/passage_plan.py" = 96
 
 [tool.bible-music.verification.complexity-overrides]
-# "src/bible_music/take_review/app/review_take.py" = 8
+# "src/bible_music/app/take_review/review_take.py" = 8
 
 [tool.ruff]
 target-version = "py313"
@@ -61,7 +71,7 @@ max-complexity = 10
 [tool.ruff.lint.per-file-ignores]
 # Cosmic Ray 8.9.0 mutates eager return-type unions as binary operations.
 "src/bible_music/domain/take_review.py" = ["UP045"]
-"src/bible_music/take_review/app/ports/outbound.py" = ["UP045"]
+"src/bible_music/app/take_review/ports/outbound.py" = ["UP045"]
 # Pytest rewrites test assertions to explain failures.
 "tests/**" = ["S101"]
 
@@ -70,21 +80,21 @@ root_package = "bible_music"
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
-name = "Feature adapters depend on the application layer"
+name = "Storage, application, and domain depend inward"
 type = "layers"
-containers = ["bible_music.passage_planning", "bible_music.take_review"]
-layers = ["adapters", "app"]
+containers = ["bible_music"]
+layers = ["storage_adapter", "app", "domain"]
 
 [[tool.importlinter.contracts]]
-name = "Application and domain code are independent of adapters and SQLite"
+name = "Application and domain code are independent of SQLite"
 type = "forbidden"
-source_modules = ["bible_music.*.app", "bible_music.domain", "bible_music.view_validation"]
-forbidden_modules = ["bible_music.*.adapters", "bible_music.storage", "bible_music.composition", "sqlite3"]
+source_modules = ["bible_music.app", "bible_music.domain"]
+forbidden_modules = ["sqlite3"]
 
 [[tool.importlinter.contracts]]
 name = "Application views are independent of the domain"
 type = "forbidden"
-source_modules = ["bible_music.*.app.views", "bible_music.view_validation"]
+source_modules = ["bible_music.app.*.views", "bible_music.app.view_validation"]
 forbidden_modules = ["bible_music.domain"]
 
 [[tool.importlinter.contracts]]

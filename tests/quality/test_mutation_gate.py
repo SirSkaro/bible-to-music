@@ -9,6 +9,8 @@ import pytest
 
 type MutationResult = dict[str, str]
 
+pytestmark = [pytest.mark.nfr, pytest.mark.q4]
+
 
 class ScoreReport(Protocol):
     def __call__(
@@ -114,6 +116,6 @@ def test_gate_requires_results_for_the_selected_module(
 def test_a_module_without_mutable_operators_can_have_an_empty_report(
     score_report: ScoreReport,
 ) -> None:
-    wrapper = Path("src/bible_music/passage_planning/adapters/in_memory.py")
+    wrapper = Path("src/bible_music/app/passage_planning/ports/inbound.py")
     assert score_report("", {wrapper}, {wrapper})
     assert not score_report(session_report([(wrapper, None)]), {wrapper}, {wrapper})

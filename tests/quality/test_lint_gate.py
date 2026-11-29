@@ -5,6 +5,8 @@ from pathlib import Path
 
 import pytest
 
+pytestmark = [pytest.mark.nfr, pytest.mark.q4]
+
 
 @pytest.fixture
 def lint_gate(tmp_path: Path) -> Path:
