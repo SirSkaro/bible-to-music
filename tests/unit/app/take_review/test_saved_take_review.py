@@ -4,13 +4,8 @@ from unittest.mock import create_autospec
 import pytest
 
 from bible_music.app.take_review.commands import SaveTakeReviewCommand
-from bible_music.app.take_review.get_saved_take_review import (
-    GetSavedTakeReview,
-    SavedTakeReviewNotFound,
-)
 from bible_music.app.take_review.ports.outbound import TakeReviewLookup, TakeReviewStore
-from bible_music.app.take_review.queries import AssessTakeQuery, GetSavedTakeReviewQuery
-from bible_music.app.take_review.review_take import ReviewTake
+from bible_music.app.take_review.queries import AssessTakeQuery
 from bible_music.app.take_review.save_take_review import (
     SaveTakeReview,
     TakeReviewConflict,
@@ -22,7 +17,7 @@ from bible_music.app.take_review.views import (
 )
 from bible_music.domain.take_review import TakeReview
 
-pytestmark = [pytest.mark.component, pytest.mark.q2]
+pytestmark = [pytest.mark.unit, pytest.mark.q2]
 
 
 class InMemoryReviewStore:
@@ -42,24 +37,26 @@ def command_for(query: AssessTakeQuery) -> SaveTakeReviewCommand:
     )
 
 
-def test_a_producer_can_save_and_read_back_the_assessment(
+def test_a_producer_can_save_an_assessment_with_an_inferred_audition_window(
     replayed_take: tuple[TakeReviewLookup, AssessTakeQuery],
 ) -> None:
     lookup, assessment = replayed_take
     store = InMemoryReviewStore()
 
     saved = SaveTakeReview(lookup, store)(command_for(assessment))
-    read_back = GetSavedTakeReview(store)(GetSavedTakeReviewQuery(saved.review_id))
+    recorded = store.find(assessment.review_id)
 
-    assert read_back == saved == ReviewTake(lookup)(assessment)
-    assert read_back.findings == (
+    assert recorded is not None
+    assert recorded.observation == assessment.observation
+    assert saved.review_id == recorded.review_id == assessment.review_id
+    assert saved.findings == (
         FindingView(
             "with", 12, 0, AuditionWindowView(220, 1100, TimingPrecisionView.INFERRED)
         ),
     )
 
 
-def test_retry_uses_the_stored_review_and_different_evidence_conflicts(
+def test_retry_with_matching_evidence_returns_the_stored_review(
     replayed_take: tuple[TakeReviewLookup, AssessTakeQuery],
 ) -> None:
     lookup, assessment = replayed_take
@@ -72,13 +69,23 @@ def test_retry_uses_the_stored_review_and_different_evidence_conflicts(
 
     assert retry(replace(command, observation=replace(command.observation))) == saved
 
-    different = replace(command.observation, listener="another listener")
-    with pytest.raises(TakeReviewConflict, match="already records different evidence"):
-        retry(replace(command, observation=different))
 
-    assert (
-        GetSavedTakeReview(store)(GetSavedTakeReviewQuery(command.review_id)) == saved
-    )
+def test_different_evidence_cannot_replace_a_saved_assessment(
+    replayed_take: tuple[TakeReviewLookup, AssessTakeQuery],
+) -> None:
+    lookup, assessment = replayed_take
+    command = command_for(assessment)
+    store = InMemoryReviewStore()
+    save = SaveTakeReview(lookup, store)
+    save(command)
+    recorded = store.find(command.review_id)
+    different = replace(command.observation, listener="another listener")
+
+    with pytest.raises(TakeReviewConflict, match="already records different evidence"):
+        save(replace(command, observation=different))
+
+    assert recorded is not None
+    assert store.find(command.review_id) == recorded
 
 
 def test_a_competing_write_reports_a_conflict_through_the_application(
@@ -98,7 +105,7 @@ def test_a_competing_write_reports_a_conflict_through_the_application(
         save(command)
 
 
-def test_assessment_and_mismatched_evidence_leave_review_history_empty(
+def test_mismatched_evidence_leaves_review_history_empty(
     replayed_take: tuple[TakeReviewLookup, AssessTakeQuery],
 ) -> None:
     lookup, assessment = replayed_take
@@ -106,10 +113,7 @@ def test_assessment_and_mismatched_evidence_leave_review_history_empty(
     command = command_for(assessment)
     save = SaveTakeReview(lookup, store)
     wrong_revision = replace(assessment.audio_revision, revision="another revision")
-    ReviewTake(lookup)(assessment)
-
     with pytest.raises(ValueError, match="different audio revision"):
         save(replace(command, audio_revision=wrong_revision))
 
-    with pytest.raises(SavedTakeReviewNotFound, match=assessment.review_id):
-        GetSavedTakeReview(store)(GetSavedTakeReviewQuery(assessment.review_id))
+    assert store.find(assessment.review_id) is None

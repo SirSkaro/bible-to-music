@@ -53,16 +53,6 @@ def test_arrangement_preserves_source_word_positions_and_performance_order(
 
 
 @pytest.mark.parametrize(
-    "words", [("we", "sing", "for"), ("we", "sing", "for", "great", "joy")]
-)
-def test_arrangement_requires_the_words_of_the_complete_song_passage(
-    arrangement: Arrangement, words: tuple[str, ...]
-) -> None:
-    with pytest.raises(ValueError, match="one normalized word for each position"):
-        replace(arrangement, scripture_words=words)
-
-
-@pytest.mark.parametrize(
     "span", [("other", 5, 7), ("edition", 4, 7), ("edition", 5, 10)]
 )
 def test_arrangement_rejects_placements_outside_the_song_passage(

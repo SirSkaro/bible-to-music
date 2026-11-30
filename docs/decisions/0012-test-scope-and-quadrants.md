@@ -4,9 +4,11 @@
 
 | Scope | Boundary |
 | --- | --- |
-| Unit | One Python module. Replace behavioral dependencies from other modules. Use values as test data. |
-| Component | One top-level component, including its subpackages. Replace behavior across other package boundaries. App component tests deliberately exercise real domain policy with application orchestration and use doubles for external ports. Driving adapter component tests replace the app. Storage component tests use SQLite when the behavior depends on SQL or transaction semantics. |
+| Unit | One module. Use values as test data and replace behavioral dependencies outside the unit. App unit tests can use real domain policy and pure result projections to exercise one use case through its contract. |
+| Component | One top-level component, including its subpackages. Test collaboration within that component and replace behavior across its boundaries. The domain supplies real policy to app tests at this scope too. Driving adapter component tests replace the app. Storage component tests use SQLite when the behavior depends on SQL or transaction semantics. |
 | Functional | Exercise a complete use case through a real application entry point and its production composition. Acceptance examples can live here. The `functional` selector is reserved until a module owns that composition. |
+
+The domain is the foundation of the app. Any module can use dependencies from domain and still be considered a unit test.
 
 Use a fake for stateful behavior such as remembering a review by ID. Use the standard-library `unittest.mock` for a targeted response or interaction. A storage unit test can check error translation with a failing connection double. A storage component test can establish rollback on a real in-memory database. A functional test can establish behavior that requires production wiring and persistence across process lifetimes. [Python `unittest.mock`](https://docs.python.org/3.13/library/unittest.mock.html) · [ADR 0010](0010-local-sqlite-persistence.md)
 

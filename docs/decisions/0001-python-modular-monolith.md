@@ -14,7 +14,7 @@
 
 **Reason.** A paid generator, a listener and a desktop framework have independent reasons to change. Replaying an observation exercises the same omission policy as a production listen. The audition client consumes the application result contract as the domain's review and revision models evolve. Keep Qt time objects, provider response shapes and SQLite rows at the edge.
 
-**Verification.** Import Linter enforces inward dependencies across components, keeps SQLite out of application and domain code, and keeps views independent of the domain. Architecture tests check inbound and outbound signatures and inspect the command or query fields and view results recursively. Application component tests exercise real app and domain policy with outbound doubles. [ADR 0012](0012-test-scope-and-quadrants.md)
+**Verification.** Import Linter enforces inward dependencies across components, keeps SQLite out of application and domain code, and keeps views independent of the domain. Architecture tests check inbound and outbound signatures and inspect the command or query fields and view results recursively. Application use-case tests exercise real domain policy with outbound doubles. [ADR 0012](0012-test-scope-and-quadrants.md)
 
 **Cost and alternatives.** Translating at each real integration adds code. Physically splitting deployables or releasing each Python module separately would add distribution work for a single workstation. Introduce a protocol when a use case needs that capability. A listener/replay pair supplies the first such seam.
 

@@ -53,15 +53,15 @@ Set up the locked Python 3.13 development environment using the [README](README.
 bash scripts/check-domain.sh
 ```
 
-Prefer the lowest test scope that can prove the behavior. Mark pytest cases by execution group and Marick quadrant. App component tests exercise real domain policy with outbound doubles. Storage component tests that need SQL use a fresh in-memory SQLite database. [ADR 0012](docs/decisions/0012-test-scope-and-quadrants.md)
+Prefer the lowest test scope that can prove the behavior. Mark pytest cases by execution group and Marick quadrant. App unit tests can exercise one use case with real domain policy and outbound doubles. Set up prerequisites through fixtures or port doubles. Storage component tests that need SQL use a fresh in-memory SQLite database. [ADR 0012](docs/decisions/0012-test-scope-and-quadrants.md)
 
 Use these commands for focused verification.
 
 ```sh
 bash scripts/check-domain.sh unit component
 bash scripts/check-domain.sh nfr
-python -m pytest -m 'component and q2'
-python -m pytest tests/component/app/take_review/test_saved_take_review.py
+python -m pytest -m 'unit and q2'
+python -m pytest tests/unit/app/take_review/test_saved_take_review.py
 python scripts/check_lint.py src/bible_music/app/take_review/review_take.py
 python -m pytest tests/architecture
 lint-imports --no-cache

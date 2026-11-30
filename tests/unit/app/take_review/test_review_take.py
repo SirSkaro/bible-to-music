@@ -18,7 +18,7 @@ from bible_music.app.take_review.views import (
 from bible_music.domain.take import AudioRevisionRef
 from bible_music.domain.take_review import EvidenceSource, ObservedWord, TimingPrecision
 
-pytestmark = [pytest.mark.component, pytest.mark.q2]
+pytestmark = [pytest.mark.unit, pytest.mark.q2]
 
 
 @pytest.fixture

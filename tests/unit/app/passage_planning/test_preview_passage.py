@@ -26,7 +26,7 @@ from bible_music.domain.passage_plan import (
 )
 from bible_music.domain.scripture import ScriptureRange
 
-pytestmark = [pytest.mark.component, pytest.mark.q2]
+pytestmark = [pytest.mark.unit, pytest.mark.q2]
 
 
 class InMemoryScripture:

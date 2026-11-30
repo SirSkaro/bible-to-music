@@ -68,8 +68,8 @@ For focused verification, run the relevant test file and pass the source path to
 ```sh
 bash scripts/check-domain.sh unit component
 bash scripts/check-domain.sh nfr
-python -m pytest -m 'component and q2'
-python -m pytest tests/component/app/take_review/test_saved_take_review.py
+python -m pytest -m 'unit and q2'
+python -m pytest tests/unit/app/take_review/test_saved_take_review.py
 python scripts/check_lint.py src/bible_music/app/passage_planning/preview_passage.py
 python scripts/check_mutations.py src/bible_music/storage_adapter/take_reviews.py
 python -m pytest tests/architecture
