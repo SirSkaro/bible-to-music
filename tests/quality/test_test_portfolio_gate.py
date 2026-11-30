@@ -17,10 +17,10 @@ maximum-functional-percent = 5
 @pytest.fixture
 def portfolio(tmp_path: Path) -> Path:
     project = Path(__file__).resolve().parents[2]
-    scripts = tmp_path / "scripts"
-    scripts.mkdir()
-    for filename in ("check_test_portfolio.py", "verification_config.py"):
-        shutil.copy2(project / "scripts" / filename, scripts)
+    scripts = tmp_path / "scripts/_verification"
+    scripts.mkdir(parents=True)
+    for filename in ("__init__.py", "__main__.py", "portfolio.py", "config.py"):
+        shutil.copy2(project / "scripts/_verification" / filename, scripts)
     tests = tmp_path / "tests"
     tests.mkdir()
     shutil.copy2(project / "tests/conftest.py", tests)
@@ -59,7 +59,7 @@ def test_example(case: int) -> None:
 
 def run_portfolio(root: Path) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        [sys.executable, str(root / "scripts/check_test_portfolio.py")],
+        [sys.executable, "-m", "scripts._verification", "--nfr", "portfolio"],
         cwd=root,
         capture_output=True,
         text=True,

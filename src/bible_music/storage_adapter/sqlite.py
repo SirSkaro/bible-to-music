@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from contextlib import closing, contextmanager
 from importlib.resources import files
 from pathlib import Path
+from typing import Union
 
 _MIGRATIONS = ("0001_create_take_reviews.sql",)
 
@@ -14,7 +15,7 @@ class UnsupportedSchemaVersion(RuntimeError):
 
 
 @contextmanager
-def connect(database: Path | str) -> Iterator[sqlite3.Connection]:
+def connect(database: Union[Path, str]) -> Iterator[sqlite3.Connection]:
     with closing(sqlite3.connect(database, autocommit=True)) as connection:
         connection.execute("PRAGMA foreign_keys = ON")
         connection.row_factory = sqlite3.Row

@@ -59,29 +59,30 @@ python -m pip install --no-index --no-build-isolation --check-build-dependencies
 python -m pip check
 ```
 
-Run the full offline suite with `bash scripts/check-domain.sh`. It runs pytest and the standalone NFR checks for portfolio balance, lint, import rules, and mutation. Any failure makes the gate exit nonzero. Select `nfr` to run the NFR pytest cases and standalone checks. Select `unit` or `component` for that group of pytest cases alone. The `functional` selector is reserved for tests through the future composition root. Architecture checks cover application requests, views and port signatures, inward dependency direction, and the domain's standard-library boundary. [Lint policy](docs/decisions/0009-python-lint-rules.md) · [Test scopes and quadrants](docs/decisions/0012-test-scope-and-quadrants.md)
+Run `bash scripts/verify.sh` with no arguments for the full offline gate. It runs all pytest cases and checks the test portfolio, lint, architecture, and mutation scores. Any failed step exits nonzero. Use `--help` for the available selectors. [Lint policy](docs/decisions/0009-python-lint-rules.md) · [Test scopes and quadrants](docs/decisions/0012-test-scope-and-quadrants.md)
 
 The portfolio check collects the full suite even when the gate selects only some groups to execute. Every case needs one execution-group marker and one quadrant marker. The balance uses the total unit, component, and functional cases, with a 70% unit floor, a 25% component ceiling, and a 5% functional ceiling. Configure these limits under `tool.bible-music.verification.test-portfolio` in `pyproject.toml`.
 
-The default McCabe complexity cap is 10 per function and the default confirmed mutation kill floor is 95% per covered module. Cosmic Ray runs the behavior, storage, and architecture tests against mutations in a temporary source copy. Survivors and untested mutants earn zero, and incomplete runs fail. The gate reports declaration-only modules with zero generated mutants separately.
-
-For focused verification, run the relevant test file and pass the source path to the lint or mutation command. Omit the path to check the whole project. The architecture suite combines the pytest contracts with Import Linter.
+Use `--package` to select tests owned by a top-level Python package. `--scope` accepts `unit`, `component`, `functional`, and `nfr`. `--quadrant` accepts `q1` through `q4`. Values within a comma-separated list mean **or**. Package, scope, and quadrant filters combine with **and**. The functional scope is reserved for tests through the future composition root.
 
 ```sh
-bash scripts/check-domain.sh unit component
-bash scripts/check-domain.sh nfr
-python -m pytest -m 'unit and q2'
-python -m pytest tests/unit/app/take_review/test_saved_take_review.py
-python scripts/check_test_portfolio.py
-python scripts/check_lint.py src/bible_music/app/passage_planning/preview_passage.py
-python scripts/check_mutations.py src/bible_music/storage_adapter/take_reviews.py
-python -m pytest tests/architecture
-lint-imports --no-cache
+bash scripts/verify.sh --package storage_adapter
+bash scripts/verify.sh --package app --scope unit,component --quadrant q1,q2
+bash scripts/verify.sh --scope nfr --quadrant q4
+bash scripts/verify.sh --package storage_adapter --nfr lint,mutation
+bash scripts/verify.sh --nfr portfolio,architecture
 ```
 
-Set optional thresholds by repository-relative Python file path in `pyproject.toml`. For example, these entries tighten the thresholds for two modules.
+`--nfr` explicitly selects standalone checks. Add `--scope` or `--quadrant` to run selected pytest cases too. Package lint checks the package source and its owned test directories. Architecture combines the repository-wide pytest contracts with Import Linter. The portfolio also uses the full repository.
+
+Cosmic Ray mutates one package at a time in a temporary source copy and runs that package's unit and component tests. The full gate uses the same package-local evidence as a focused mutation run. Survivors and untested mutants earn zero, incomplete runs fail, and declaration-only files with zero generated mutants are reported separately. The default mutation floor is 95% per covered file. A file override takes precedence over a package override, which takes precedence over the default. The default McCabe complexity cap is 10 per function.
+
+Set and explain optional overrides in `pyproject.toml`. The following are examples.
 
 ```toml
+[tool.bible-music.verification.mutation-package-overrides]
+app = 98
+
 [tool.bible-music.verification.mutation-overrides]
 "src/bible_music/domain/passage_plan.py" = 96
 

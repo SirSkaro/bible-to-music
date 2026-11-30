@@ -50,7 +50,7 @@ Use these principles to explain a consequential design choice in terms of the be
 Set up the locked Python 3.13 development environment using the [README](README.md#offline-verification). Run the full offline gate before handing off a change.
 
 ```sh
-bash scripts/check-domain.sh
+bash scripts/verify.sh
 ```
 
 Prefer the lowest test scope that can prove the behavior. Mark pytest cases by execution group and Marick quadrant. App unit tests can exercise one use case with real domain policy and outbound doubles. Set up prerequisites through fixtures or port doubles. Storage component tests that need SQL use a fresh in-memory SQLite database. [ADR 0012](docs/decisions/0012-test-scope-and-quadrants.md)
@@ -58,20 +58,18 @@ Prefer the lowest test scope that can prove the behavior. Mark pytest cases by e
 Use these commands for focused verification.
 
 ```sh
-bash scripts/check-domain.sh unit component
-bash scripts/check-domain.sh nfr
-python -m pytest -m 'unit and q2'
-python -m pytest tests/unit/app/take_review/test_saved_take_review.py
-python scripts/check_test_portfolio.py
-python scripts/check_lint.py src/bible_music/app/take_review/review_take.py
-python -m pytest tests/architecture
-lint-imports --no-cache
-python scripts/check_mutations.py src/bible_music/storage_adapter/take_reviews.py
+bash scripts/verify.sh --package storage_adapter
+bash scripts/verify.sh --package app --scope unit,component --quadrant q1,q2
+bash scripts/verify.sh --scope nfr
+bash scripts/verify.sh --nfr portfolio,architecture
+bash scripts/verify.sh --package storage_adapter --nfr lint,mutation
 ```
 
-The defaults are a 95% confirmed mutation kill floor per covered module and a McCabe complexity cap of 10 per function. Configure any per-module overrides in `pyproject.toml` by repository-relative Python file path and record the reason for the override. Focused and full runs use the same thresholds. [Mutation policy](docs/decisions/0003-replay-and-live-evaluation.md) · [Lint policy](docs/decisions/0009-python-lint-rules.md)
+Scope and quadrant select pytest cases. Use `--nfr` to select standalone checks explicitly. The runners in `scripts/_verification/` are internal to `verify.sh`.
 
-The full gate and explicit `nfr` runs check the full behavioral portfolio. The default bounds are at least 70% unit, at most 25% component, and at most 5% functional. The denominator includes only these three groups. Configure each bound in `pyproject.toml` under `tool.bible-music.verification.test-portfolio`. Missing or conflicting scope and quadrant markers fail collection. [Portfolio policy](docs/decisions/0012-test-scope-and-quadrants.md)
+The defaults are a 95% confirmed mutation kill floor per covered file and a McCabe complexity cap of 10 per function. Mutation scores use the owning package's unit and component tests. A file threshold takes precedence over a package threshold, then the default. Configure overrides and record their reasons in `pyproject.toml`. [Mutation policy](docs/decisions/0003-replay-and-live-evaluation.md) · [Lint policy](docs/decisions/0009-python-lint-rules.md)
+
+The full gate and `--nfr portfolio` check the full behavioral portfolio. The default bounds are at least 70% unit, at most 25% component, and at most 5% functional. The denominator includes only these three groups. Configure each bound in `pyproject.toml` under `tool.bible-music.verification.test-portfolio`. Missing or conflicting scope and quadrant markers fail collection. [Portfolio policy](docs/decisions/0012-test-scope-and-quadrants.md)
 
 ## When to open another file
 

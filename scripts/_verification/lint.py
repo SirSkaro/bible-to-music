@@ -6,9 +6,8 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-from verification_config import load_verification_settings
+from .config import ROOT, load_verification_settings
 
-ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_TARGETS = ("src", "tests", "scripts")
 
 

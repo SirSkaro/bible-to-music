@@ -10,10 +10,10 @@ pytestmark = [pytest.mark.nfr, pytest.mark.q4]
 
 @pytest.fixture
 def lint_gate(tmp_path: Path) -> Path:
-    scripts = tmp_path / "scripts"
-    scripts.mkdir()
-    project_scripts = Path(__file__).resolve().parents[2] / "scripts"
-    for filename in ("check_lint.py", "verification_config.py"):
+    scripts = tmp_path / "scripts/_verification"
+    scripts.mkdir(parents=True)
+    project_scripts = Path(__file__).resolve().parents[2] / "scripts/_verification"
+    for filename in ("__init__.py", "lint.py", "config.py"):
         shutil.copy2(project_scripts / filename, scripts)
     (tmp_path / "pyproject.toml").write_text(
         """\
@@ -43,7 +43,7 @@ minimum-kill-percent = 95
 
 def run_lint(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        [sys.executable, str(root / "scripts/check_lint.py"), *args],
+        [sys.executable, "-m", "scripts._verification.lint", *args],
         cwd=root,
         capture_output=True,
         text=True,

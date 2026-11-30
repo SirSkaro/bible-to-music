@@ -1,11 +1,13 @@
 import json
-import runpy
 from collections.abc import Callable, Iterable, Set
 from functools import partial
 from pathlib import Path
 from typing import Protocol
 
 import pytest
+
+from scripts._verification.config import load_verification_settings
+from scripts._verification.mutation import score_report as score_mutations
 
 type MutationResult = dict[str, str]
 
@@ -39,12 +41,8 @@ UNTESTED = {**CONFIRMED, "output": "PYTEST_EXIT=5\n"}
 
 
 @pytest.fixture
-def score_report(monkeypatch: pytest.MonkeyPatch) -> ScoreReport:
-    script = Path(__file__).resolve().parents[2] / "scripts" / "check_mutations.py"
-    monkeypatch.syspath_prepend(str(script.parent))
-    return partial(
-        runpy.run_path(str(script))["score_report"], minimum_for=lambda _: 95
-    )
+def score_report() -> ScoreReport:
+    return partial(score_mutations, minimum_for=lambda _: 95)
 
 
 def session_report(results: Iterable[tuple[Path, MutationResult | None]]) -> str:
@@ -105,6 +103,36 @@ def test_each_module_is_scored_against_its_own_floor(score_report: ScoreReport) 
     assert not score_report(
         report, {REVIEW, PLAN}, minimum_for={REVIEW: 90, PLAN: 96}.__getitem__
     )
+
+
+def test_a_file_threshold_takes_precedence_over_its_package_and_the_default(
+    tmp_path: Path,
+) -> None:
+    storage_file = Path("src/bible_music/storage_adapter/sqlite.py")
+    for module in (REVIEW, PLAN, storage_file):
+        path = tmp_path / module
+        path.parent.mkdir(parents=True, exist_ok=True)
+        (path.parent / "__init__.py").touch()
+        path.touch()
+    (tmp_path / "pyproject.toml").write_text(
+        """\
+[tool.bible-music.verification]
+minimum-kill-percent = 95
+
+[tool.bible-music.verification.mutation-package-overrides]
+domain = 98
+
+[tool.bible-music.verification.mutation-overrides]
+"src/bible_music/domain/passage_plan.py" = 97
+""",
+        encoding="utf-8",
+    )
+
+    settings = load_verification_settings(tmp_path)
+
+    assert settings.mutation_floor_for(PLAN) == 97
+    assert settings.mutation_floor_for(REVIEW) == 98
+    assert settings.mutation_floor_for(storage_file) == 95
 
 
 def test_gate_requires_results_for_the_selected_module(

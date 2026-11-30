@@ -13,11 +13,14 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import TypedDict
 
-from verification_config import (
+from .config import (
+    ROOT,
     SOURCE_PACKAGE,
     VerificationSettings,
     load_verification_settings,
     mutation_modules,
+    package_test_paths,
+    source_packages,
 )
 
 
@@ -27,7 +30,6 @@ class MutationResult(TypedDict):
     output: str | None
 
 
-ROOT = Path(__file__).resolve().parents[1]
 # Cosmic Ray 8.9.0 generates no mutants for these declarations.
 MAY_HAVE_NO_MUTANTS = frozenset(
     {
@@ -39,7 +41,6 @@ MAY_HAVE_NO_MUTANTS = frozenset(
     }
 )
 PYTEST_STATUS = "PYTEST_EXIT="
-PYTEST_ARGS = ["-qx", "-p", "no:cacheprovider", "tests", "--ignore=tests/quality"]
 
 
 def pytest_status(result: MutationResult | None) -> str:
@@ -108,6 +109,7 @@ def run_mutations(
     expected_modules: Set[Path],
     workspace: Path,
     settings: VerificationSettings,
+    test_paths: tuple[str, ...],
 ) -> bool:
     shutil.copytree(
         ROOT / "src", workspace / "src", ignore=shutil.ignore_patterns("__pycache__")
@@ -123,8 +125,17 @@ def run_mutations(
         "PYTHONPATH": str(workspace / "src"),
         "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
     }
+    env.pop("PYTEST_ADDOPTS", None)
+    pytest_args = [
+        "-qx",
+        "-p",
+        "no:cacheprovider",
+        "-m",
+        "unit or component",
+        *test_paths,
+    ]
     subprocess.run(
-        [sys.executable, "-m", "pytest", *PYTEST_ARGS],
+        [sys.executable, "-m", "pytest", *pytest_args],
         cwd=workspace,
         env=env,
         check=True,
@@ -132,7 +143,7 @@ def run_mutations(
 
     # Cosmic Ray calls any nonzero status or timeout a kill. Record pytest's actual verdict.
     test_code = (
-        f"import pytest; status = pytest.main({PYTEST_ARGS!r}); "
+        f"import pytest; status = pytest.main({pytest_args!r}); "
         f"print({PYTEST_STATUS!r} + str(int(status))); raise SystemExit(status)"
     )
     test_command = shlex.join((sys.executable, "-c", test_code))
@@ -172,29 +183,43 @@ def run_mutations(
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "module", nargs="?", help="repository-relative path or unique module stem"
-    )
+    packages = source_packages(ROOT)
+    parser.add_argument("package", nargs="?", choices=packages)
     args = parser.parse_args()
     modules = mutation_modules(ROOT)
-    scope = SOURCE_PACKAGE
-    if args.module:
-        modules = {
-            module
-            for module in modules
-            if args.module in (module.as_posix(), module.stem)
-        }
-        if len(modules) != 1:
-            parser.error(
-                f"expected one module for {args.module!r}; use its repository-relative path"
-            )
-        (scope,) = modules
     try:
         settings = load_verification_settings(ROOT)
     except (KeyError, ValueError) as error:
         parser.error(str(error))
+
+    if unowned := sorted(
+        module
+        for module in modules
+        if module.relative_to(SOURCE_PACKAGE).parts[0] not in packages
+    ):
+        parser.error(
+            f"source files outside verification packages: {', '.join(map(str, unowned))}"
+        )
+
+    passed = True
+    for package in (args.package,) if args.package else packages:
+        scope = SOURCE_PACKAGE / package
+        expected = {module for module in modules if module.is_relative_to(scope)}
+        if expected:
+            passed &= run_package(package, scope, expected, settings)
+    return 0 if passed else 1
+
+
+def run_package(
+    package: str, scope: Path, expected: Set[Path], settings: VerificationSettings
+) -> bool:
+    paths = package_test_paths(ROOT, package, ("unit", "component"))
+    if not paths:
+        print(f"{package}: no package-local unit or component test directories.")
+        return False
+    print(f"Mutating {package} with {', '.join(paths)}", flush=True)
     with TemporaryDirectory(prefix="bible-music-mutations-") as directory:
-        return 0 if run_mutations(scope, modules, Path(directory), settings) else 1
+        return run_mutations(scope, expected, Path(directory), settings, paths)
 
 
 if __name__ == "__main__":

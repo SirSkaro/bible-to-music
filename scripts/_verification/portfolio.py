@@ -3,12 +3,11 @@
 import argparse
 import os
 from collections import Counter
-from pathlib import Path
 
 import pytest
-from verification_config import PortfolioThresholds, load_portfolio_thresholds
 
-ROOT = Path(__file__).resolve().parents[1]
+from .config import ROOT, PortfolioThresholds, load_portfolio_thresholds
+
 BEHAVIORAL_SCOPES = ("unit", "component", "functional")
 
 

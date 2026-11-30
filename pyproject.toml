@@ -40,6 +40,9 @@ markers = [
 [tool.bible-music.verification]
 minimum-kill-percent = 95
 
+[tool.bible-music.verification.mutation-package-overrides]
+# app = 100
+
 [tool.bible-music.verification.mutation-overrides]
 # "src/bible_music/domain/passage_plan.py" = 96
 
@@ -74,9 +77,10 @@ extend-select = [
 max-complexity = 10
 
 [tool.ruff.lint.per-file-ignores]
-# Cosmic Ray 8.9.0 mutates eager return-type unions as binary operations.
+# Cosmic Ray 8.9.0 mutates eager type unions as binary operations.
 "src/bible_music/domain/take_review.py" = ["UP045"]
 "src/bible_music/app/take_review/ports/outbound.py" = ["UP045"]
+"src/bible_music/storage_adapter/sqlite.py" = ["UP007"]
 # Pytest rewrites test assertions to explain failures.
 "tests/**" = ["S101"]
 
