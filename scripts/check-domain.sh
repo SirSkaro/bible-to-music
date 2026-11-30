@@ -31,6 +31,7 @@ else
 fi
 
 if "$run_nfr"; then
+    python scripts/check_test_portfolio.py
     python scripts/check_lint.py
     lint-imports --no-cache
     python scripts/check_mutations.py

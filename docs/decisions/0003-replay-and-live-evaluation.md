@@ -1,6 +1,6 @@
 # ADR 0003 · Verify software and evaluate listeners
 
-**Decision.** Deterministic tests drive public use cases using synthetic text, recorded observations and replay adapters. Each live adapter runs the same behavioral contract where applicable. The default software gate runs all offline tests, lint and formatting, import rules and per-module mutation checks. Production listening quality is assessed separately on producer-labeled audio. [Lint policy](0009-python-lint-rules.md) · [Test scope and purpose](0012-test-scope-and-quadrants.md)
+**Decision.** Deterministic tests drive public use cases using synthetic text, recorded observations and replay adapters. Each live adapter runs the same behavioral contract where applicable. The default software gate runs all offline tests and checks test portfolio balance, lint and formatting, import rules, and per-module mutation scores. A failed check fails the gate. Production listening quality is assessed separately on producer-labeled audio. [Lint policy](0009-python-lint-rules.md) · [Test scope and portfolio policy](0012-test-scope-and-quadrants.md)
 
 **Reason.** A replay can prove that a timestamp selects the intended phrase, that a declared repeat is accepted, or that a paid retry is idempotent. Establishing whether a listener can hear a missing consonant requires audio and an independent human judgment. The listener, evaluator and answer key must remain identifiable.
 

@@ -18,6 +18,13 @@ class VerificationSettings:
         return self.mutation_overrides.get(module, self.minimum_kill_percent)
 
 
+@dataclass(frozen=True)
+class PortfolioThresholds:
+    minimum_unit_percent: int
+    maximum_component_percent: int
+    maximum_functional_percent: int
+
+
 def mutation_modules(root: Path) -> set[Path]:
     return {
         path.relative_to(root)
@@ -26,14 +33,24 @@ def mutation_modules(root: Path) -> set[Path]:
     }
 
 
-def load_verification_settings(root: Path) -> VerificationSettings:
+def _verification_config(root: Path) -> Mapping[str, object]:
     text = (root / "pyproject.toml").read_text(encoding="utf-8")
     config = tomllib.loads(text)["tool"]["bible-music"]["verification"]
-    known_keys = {"minimum-kill-percent", "mutation-overrides", "complexity-overrides"}
+    known_keys = {
+        "minimum-kill-percent",
+        "mutation-overrides",
+        "complexity-overrides",
+        "test-portfolio",
+    }
     if unknown_keys := config.keys() - known_keys:
         raise ValueError(
             f"Unknown verification settings: {', '.join(sorted(unknown_keys))}"
         )
+    return config
+
+
+def load_verification_settings(root: Path) -> VerificationSettings:
+    config = _verification_config(root)
     floor = _threshold(
         config.get("minimum-kill-percent"), "minimum-kill-percent", 0, 100
     )
@@ -43,6 +60,25 @@ def load_verification_settings(root: Path) -> VerificationSettings:
         paths = ", ".join(str(module) for module in sorted(unknown_modules))
         raise ValueError(f"Mutation overrides require a covered source module: {paths}")
     return VerificationSettings(floor, mutation, complexity)
+
+
+def load_portfolio_thresholds(root: Path) -> PortfolioThresholds:
+    table = _verification_config(root).get("test-portfolio")
+    if not isinstance(table, dict):
+        raise ValueError("test-portfolio must be a table of scope thresholds")
+
+    keys = (
+        "minimum-unit-percent",
+        "maximum-component-percent",
+        "maximum-functional-percent",
+    )
+    if unknown_keys := table.keys() - set(keys):
+        raise ValueError(
+            f"Unknown test-portfolio settings: {', '.join(sorted(unknown_keys))}"
+        )
+    return PortfolioThresholds(
+        *(_threshold(table.get(key), f"test-portfolio.{key}", 0, 100) for key in keys)
+    )
 
 
 def _overrides(

@@ -46,6 +46,11 @@ minimum-kill-percent = 95
 [tool.bible-music.verification.complexity-overrides]
 # "src/bible_music/app/take_review/review_take.py" = 8
 
+[tool.bible-music.verification.test-portfolio]
+minimum-unit-percent = 70
+maximum-component-percent = 25
+maximum-functional-percent = 5
+
 [tool.ruff]
 target-version = "py313"
 
