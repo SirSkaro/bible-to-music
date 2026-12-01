@@ -60,6 +60,7 @@ Use these commands for focused verification.
 ```sh
 bash scripts/verify.sh --package storage_adapter
 bash scripts/verify.sh --package app --scope unit,component --quadrant q1,q2
+bash scripts/verify.sh --package main --scope functional
 bash scripts/verify.sh --scope nfr
 bash scripts/verify.sh --nfr portfolio,architecture
 bash scripts/verify.sh --package storage_adapter --nfr lint,mutation
@@ -85,6 +86,7 @@ The full gate and `--nfr portfolio` check the full behavioral portfolio. The def
 | Mapping a domain result to an application view | [ADR 0008](docs/decisions/0008-application-view-mapping.md) for projection ownership and tests. |
 | Ruff rules, lint exceptions, formatting or complexity | [ADR 0009](docs/decisions/0009-python-lint-rules.md) for rule selection and verification scope. |
 | SQLite, a persistence adapter or a schema change | [ADR 0010](docs/decisions/0010-local-sqlite-persistence.md) for schema ownership, migration ordering and transactions. |
+| The desktop take-review screen, local replay files or playback | [ADR 0013](docs/decisions/0013-offline-desktop-take-review.md) for the offline entry point, revision binding and verification. |
 | Inbound or outbound method signatures | [ADR 0011](docs/decisions/0011-port-contracts.md) for interface ownership and contract types. |
 | Choosing a test boundary, double, or marker | [ADR 0012](docs/decisions/0012-test-scope-and-quadrants.md) for the pyramid, scope, and purpose. |
 | Cut positions, creative authority, authorized lyrics or finalist eligibility | [ADR 0004](docs/decisions/0004-song-passages-and-creative-authority.md) for conflicts, fixed choices and selection. |

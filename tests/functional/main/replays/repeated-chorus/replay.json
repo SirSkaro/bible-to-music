@@ -1,0 +1,112 @@
+{
+  "format": "bible-music-replay-v1",
+  "review_id": "review-repeat",
+  "audio": {
+    "take_id": "repeated-chorus",
+    "revision": "7e050a083c9b5ba155d2826f084f0886ca7f80cb500fcb84aa2cf5b5fc483fc8",
+    "file": "take.wav"
+  },
+  "arrangement": {
+    "id": "repeated-chorus",
+    "revision": "1",
+    "plan_id": "synthetic-plan",
+    "plan_revision": "1",
+    "edition": "synthetic-edition-1",
+    "start": 10,
+    "words": [
+      "we",
+      "sing",
+      "with",
+      "joy",
+      "give",
+      "thanks"
+    ],
+    "placements": [
+      {
+        "section": "Verse",
+        "voice": "lead",
+        "start": 10,
+        "stop": 14,
+        "repeat": false
+      },
+      {
+        "section": "Chorus",
+        "voice": "lead",
+        "start": 14,
+        "stop": 16,
+        "repeat": false
+      },
+      {
+        "section": "Chorus",
+        "voice": "lead",
+        "start": 14,
+        "stop": 16,
+        "repeat": true
+      }
+    ]
+  },
+  "observation": {
+    "take_id": "repeated-chorus",
+    "audio_revision": "7e050a083c9b5ba155d2826f084f0886ca7f80cb500fcb84aa2cf5b5fc483fc8",
+    "listener": "Synthetic replay",
+    "source": "FULL_MIX",
+    "words": [
+      {
+        "text": "we",
+        "timing_ms": [
+          0,
+          200
+        ],
+        "precision": "PRECISE"
+      },
+      {
+        "text": "sing",
+        "timing_ms": [
+          220,
+          560
+        ],
+        "precision": "PRECISE"
+      },
+      {
+        "text": "joy",
+        "timing_ms": [
+          790,
+          1100
+        ],
+        "precision": "PRECISE"
+      },
+      {
+        "text": "give",
+        "timing_ms": [
+          1140,
+          1440
+        ],
+        "precision": "PRECISE"
+      },
+      {
+        "text": "thanks",
+        "timing_ms": [
+          1480,
+          1900
+        ],
+        "precision": "PRECISE"
+      },
+      {
+        "text": "give",
+        "timing_ms": [
+          1990,
+          2290
+        ],
+        "precision": "PRECISE"
+      },
+      {
+        "text": "thanks",
+        "timing_ms": [
+          2330,
+          2750
+        ],
+        "precision": "PRECISE"
+      }
+    ]
+  }
+}

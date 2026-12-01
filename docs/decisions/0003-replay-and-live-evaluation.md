@@ -17,6 +17,7 @@ Set justified thresholds under `tool.bible-music.verification` in `pyproject.tom
 | A take assessment query names an exact audio revision and its observation omits a lead word between two observed words with timings | Report the omission and the inferred phrase window for that revision. Keep the inference explicit. |
 | A take assessment query carries observation evidence for a different audio revision | Reject the mismatched evidence. |
 | The arrangement calls for a repeated Scripture chorus and the take sings it twice | Accept both placements. A duplicate finding would be a false alarm. |
+| The arrangement places a single chorus at the end after a verse and pre-chorus | Accept the terminal chorus when the take performs the placements in order. |
 | A producer saves a take review with a recorded omission and opens it after restarting | Show the original audio and arrangement revisions, evidence, finding, and inferred audition window. |
 | A producer fixes the prompt but delegates genre and receives a conflicting proposal | Preserve the prompt verbatim and surface the conflict before dispatch. |
 | Three distinct takes in genre A outrank every take in genre B for this song | All three places go to A. Another song passage has its own list. |

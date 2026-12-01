@@ -1,6 +1,7 @@
 # Generated from the verified dependency versions and their PyPI artifact hashes.
 # CPython 3.13 on macOS and glibc Linux. See ADR 0005 for the update procedure.
 --only-binary :all:
+-r requirements-desktop.lock
 --no-binary yattag
 
 aiohappyeyeballs==2.7.1 \

@@ -17,6 +17,6 @@
 | Complexity | `C901` | Cap McCabe complexity at 10 per function by default. |
 | Formatting | `ruff format --check` | Check layout with Ruff's defaults, including an 88-character target width. |
 
-**Scope and exceptions.** Tests under `tests/**` may use `assert` for pytest's assertion reporting. Keep the `UP045` exceptions in `domain/take_review.py` and `app/take_review/ports/outbound.py` while the pinned Cosmic Ray version mutates eager return-type unions as binary operations. Record the reason beside each exception in `pyproject.toml`.
+**Scope and exceptions.** Tests under `tests/**` may use `assert` for pytest's assertion reporting. Use `Optional` with a per-file `UP045` exception where the pinned Cosmic Ray version treats type union syntax as a binary operation. Record the reason beside the exceptions in `pyproject.toml`.
 
 **Verification.** Run `bash scripts/verify.sh --nfr lint` for the full lint scope or add `--package NAME` to check a package and its owned tests. Both apply the same rules and per-file complexity limits, followed by a format check. Configure justified limits under `tool.bible-music.verification.complexity-overrides` by repository-relative Python file path and record the reason with the override. Keep the README and AGENTS.md in sync when changing the default.

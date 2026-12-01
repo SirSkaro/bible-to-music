@@ -6,7 +6,7 @@
 | --- | --- |
 | Unit | One module. Use values as test data and replace behavioral dependencies outside the unit. App unit tests can use real domain policy and pure result projections to exercise one use case through its contract. |
 | Component | One top-level component, including its subpackages. Test collaboration within that component and replace behavior across its boundaries. The domain supplies real policy to app tests at this scope too. Driving adapter component tests replace the app. Storage component tests use SQLite when the behavior depends on SQL or transaction semantics. |
-| Functional | Exercise a complete use case through a real application entry point and its production composition. Acceptance examples can live here. The `functional` selector is reserved until a module owns that composition. |
+| Functional | Exercise a complete use case through a real application entry point and its production composition. The desktop review cases use the composition root, offscreen Qt and a temporary file-backed SQLite database. |
 
 The domain is the foundation of the app. Any module can use dependencies from domain and still be considered a unit test.
 

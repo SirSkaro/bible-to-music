@@ -33,8 +33,21 @@ The workbench is a Python modular monolith using Clean Architecture and ports an
 | --- | --- |
 | Domain | Validates a passage plan, preserves an arrangement’s permitted lyrics, accounts for reservations and selects eligible finalists. Plain Python expresses these rules. |
 | Application | Coordinates review, repair, generation and audition. Defines narrow ports for reading Scripture, generating audio, listening, rendering and persistence. Chooses when to use each one. |
-| Adapters | PySide6 handles producer interaction. Mureka, SoundCraft, listening models, SQLite, local audio files and the credential store each translate between an outside system and an application contract. |
-| Future composition root | Will select replay or live implementations and wire them into the same use cases. Durable execution can use LangGraph when paid-job recovery or a paused audition gives it a concrete job. |
+| Adapters | `desktop_adapter` provides the PySide6 review screen, `replay_adapter` reads prepared observations and resolves local WAVs, and `storage_adapter` persists reviews in SQLite. |
+| Composition root | `bible_music.main.desktop` wires local replay, review use cases, SQLite and the desktop. Durable execution can use LangGraph when paid-job recovery or a paused audition gives it a concrete job. |
+
+## Try the offline take-review screen
+
+In the [locked development environment](#offline-verification), launch the screen with the supplied synthetic take.
+
+```sh
+bible-music --database /tmp/bible-music-demo.sqlite \
+  --replay tests/functional/main/replays/repeated-chorus/replay.json
+```
+
+Click **Assess replay** to see the omitted word **with**. Both authorized chorus placements are present. **Play audition window** starts at the inferred 220 ms mark and pauses once playback reaches the 1100 ms end. **Play take** starts the whole recording. Click **Save review**, relaunch with the same command, and open `review-repeat` under **Open saved review**. You can launch with only `--database` to reopen the saved evidence when the WAV or replay manifest is unavailable.
+
+Use `tests/functional/main/replays/terminal-chorus/replay.json` in the same command to audition a verse, pre-chorus, and single terminal chorus that matches its arrangement. The WAVs contain synthetic spoken words at known positions so the replays are repeatable and the omission is audible. Each launch accepts one prepared replay. [Replay format and playback behavior](docs/decisions/0013-offline-desktop-take-review.md)
 
 ## Offline use cases
 
@@ -48,14 +61,14 @@ The workbench is a Python modular monolith using Clean Architecture and ports an
 
 The first domain operations, `TakeReview.assess` and `PassagePlan.preview`, run on normalized observations and edition-marked words. The review compares ordered lyric placements for an exact match or a uniquely located single-word omission. More complex or ambiguous observations yield an inconclusive review.
 
-Create a fresh CPython 3.13 environment and install the locked build and development dependencies. The locks include ARM64 and x86-64 artifacts for macOS and glibc Linux. [Dependency lock policy](docs/decisions/0005-reproducible-development-builds.md)
+Create a fresh CPython 3.13 environment and install the locked build, development, and desktop dependencies. The Qt wheels support macOS 13 or later on ARM64 and x86-64. On Linux they require glibc 2.34 or later on x86-64 and glibc 2.39 or later on ARM64. [Dependency lock policy](docs/decisions/0005-reproducible-development-builds.md)
 
 ```sh
 python3.13 -m venv .venv
 source .venv/bin/activate
 python -m pip install --require-hashes -r requirements-build.lock
 python -m pip install --no-build-isolation --require-hashes -r requirements-dev.lock
-python -m pip install --no-index --no-build-isolation --check-build-dependencies -e '.[dev]'
+python -m pip install --no-index --no-build-isolation --check-build-dependencies -e '.[dev,desktop]'
 python -m pip check
 ```
 
@@ -63,11 +76,12 @@ Run `bash scripts/verify.sh` with no arguments for the full offline gate. It run
 
 The portfolio check collects the full suite even when the gate selects only some groups to execute. Every case needs one execution-group marker and one quadrant marker. The balance uses the total unit, component, and functional cases, with a 70% unit floor, a 25% component ceiling, and a 5% functional ceiling. Configure these limits under `tool.bible-music.verification.test-portfolio` in `pyproject.toml`.
 
-Use `--package` to select tests owned by a top-level Python package. `--scope` accepts `unit`, `component`, `functional`, and `nfr`. `--quadrant` accepts `q1` through `q4`. Values within a comma-separated list mean **or**. Package, scope, and quadrant filters combine with **and**. The functional scope is reserved for tests through the future composition root.
+Use `--package` to select tests owned by a top-level Python package. `--scope` accepts `unit`, `component`, `functional`, and `nfr`. `--quadrant` accepts `q1` through `q4`. Values within a comma-separated list mean **or**. Package, scope, and quadrant filters combine with **and**. The desktop functional cases use Qt offscreen and a temporary file-backed review database.
 
 ```sh
 bash scripts/verify.sh --package storage_adapter
 bash scripts/verify.sh --package app --scope unit,component --quadrant q1,q2
+bash scripts/verify.sh --package main --scope functional
 bash scripts/verify.sh --scope nfr --quadrant q4
 bash scripts/verify.sh --package storage_adapter --nfr lint,mutation
 bash scripts/verify.sh --nfr portfolio,architecture

@@ -1,6 +1,6 @@
 # ADR 0005 · Lock the development and build environment
 
-**Decision.** Pin the direct development tools and the setuptools build backend in `pyproject.toml`. Commit the resolved dependencies and their SHA-256 artifact hashes in `requirements-build.lock` and `requirements-dev.lock`. The lock targets CPython 3.13 on macOS and glibc Linux for ARM64 and x86-64. The Python compatibility declaration describes the application separately.
+**Decision.** Pin the direct development tools, optional desktop dependency and setuptools build backend in `pyproject.toml`. Commit the resolved dependencies and their SHA-256 artifact hashes in `requirements-build.lock`, `requirements-dev.lock` and `requirements-desktop.lock`. The development lock includes the desktop lock because the full gate exercises Qt. The locks target CPython 3.13 on macOS and glibc Linux for ARM64 and x86-64. The Qt wheels set the desktop platform minimums. The Python compatibility declaration describes the application separately.
 
 **Reason.** Ruff, Import Linter, pytest, and Cosmic Ray all affect what the offline gate reports. Exact transitive versions and artifact hashes let another workspace run the same checks with the same toolchain. The lock starts from the previously verified dependency versions.
 
@@ -8,7 +8,7 @@
 
 **Update procedure.**
 
-1. Update the direct pins in `pyproject.toml` as needed. In a fresh CPython 3.13 environment, install the proposed build backend and resolve the `dev` extra. Use `pip download` with `--no-build-isolation --only-binary=:all: --no-binary=yattag` to gather the resolved project dependencies. Include the exact build backend package in the download.
+1. Update the direct pins in `pyproject.toml` as needed. In a fresh CPython 3.13 environment, install the proposed build backend and resolve the `dev` and `desktop` extras. Use `pip download` with `--no-build-isolation --only-binary=:all: --no-binary=yattag` to gather the resolved project dependencies. Include the exact build backend package in the download.
 2. Record each exact version in the appropriate lock. Gather its compatible wheels for the supported targets and compute SHA-256 hashes with `python -m pip hash`. Hash the Yattag source archive. Refresh the source exception if the new versions have different distribution formats.
 3. Install from both locks into a fresh environment, install the project using the documented command, run `python -m pip check`, and run the full offline gate. Review the lock and pin changes together.
 
