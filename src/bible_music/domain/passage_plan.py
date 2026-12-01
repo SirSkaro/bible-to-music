@@ -18,6 +18,15 @@ class PermittedEnding(Enum):
     SENTENCE = auto()
 
 
+_ALLOWED_ENDINGS = {
+    PermittedEnding.ANY_WORD: frozenset(WordEnding),
+    PermittedEnding.SENTENCE_OR_SEMICOLON: frozenset(
+        {WordEnding.SENTENCE, WordEnding.SEMICOLON}
+    ),
+    PermittedEnding.SENTENCE: frozenset({WordEnding.SENTENCE}),
+}
+
+
 @dataclass(frozen=True)
 class ScriptureWord:
     """One display word with ending facts supplied by the edition."""
@@ -54,14 +63,7 @@ class SongBoundaryPolicy:
     def allows(self, word: ScriptureWord) -> bool:
         if self.require_verse_end and not word.verse_end:
             return False
-        return (
-            self.ending is PermittedEnding.ANY_WORD
-            or word.ending is WordEnding.SENTENCE
-            or (
-                self.ending is PermittedEnding.SENTENCE_OR_SEMICOLON
-                and word.ending is WordEnding.SEMICOLON
-            )
-        )
+        return word.ending in _ALLOWED_ENDINGS[self.ending]
 
 
 class BoundaryConflictKind(Enum):

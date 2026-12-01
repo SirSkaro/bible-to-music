@@ -77,14 +77,11 @@ bash scripts/verify.sh --nfr portfolio,architecture
 
 Cosmic Ray mutates one package at a time in a temporary source copy and runs that package's unit and component tests. The full gate uses the same package-local evidence as a focused mutation run. Survivors and untested mutants earn zero, incomplete runs fail, and declaration-only files with zero generated mutants are reported separately. The default mutation floor is 95% per covered file. A file override takes precedence over a package override, which takes precedence over the default. The default McCabe complexity cap is 10 per function.
 
-Set and explain optional overrides in `pyproject.toml`. The following are examples.
+The current package mutation floors are 98% for `domain`, 97% for `app`, and 95% for `storage_adapter`. Set and explain overrides in `pyproject.toml`. These examples show how to tighten the checks for individual files.
 
 ```toml
-[tool.bible-music.verification.mutation-package-overrides]
-app = 98
-
 [tool.bible-music.verification.mutation-overrides]
-"src/bible_music/domain/passage_plan.py" = 96
+"src/bible_music/domain/arrangement.py" = 100
 
 [tool.bible-music.verification.complexity-overrides]
 "src/bible_music/app/take_review/review_take.py" = 8

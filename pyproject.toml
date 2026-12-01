@@ -41,10 +41,14 @@ markers = [
 minimum-kill-percent = 95
 
 [tool.bible-music.verification.mutation-package-overrides]
-# app = 100
+# Domain policy is shared by the application and adapters.
+domain = 98
+# Application contracts and orchestration warrant a stricter floor as they evolve.
+app = 97
+# Storage is an outer adapter with a replaceable implementation.
+storage_adapter = 95
 
 [tool.bible-music.verification.mutation-overrides]
-# "src/bible_music/domain/passage_plan.py" = 96
 
 [tool.bible-music.verification.complexity-overrides]
 # "src/bible_music/app/take_review/review_take.py" = 8
