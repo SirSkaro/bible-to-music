@@ -23,6 +23,7 @@ from bible_music.app.take_review.views import (
     TakeReviewView,
     TimingPrecisionView,
 )
+from bible_music.domain.arrangement import ArrangementRevision
 from bible_music.domain.passage_plan import PermittedEnding, SongBoundaryPolicy
 from bible_music.domain.take import AudioRevisionRef
 from bible_music.domain.take_review import EvidenceSource, ListenerObservation
@@ -56,7 +57,12 @@ TIMING = TimingPrecisionView.INFERRED
         ),
         (AssessTakeQuery("review", AUDIO, OBSERVATION), "audio_revision"),
         (GetSavedTakeReviewQuery("review"), "review_id"),
-        (SaveTakeReviewCommand("review", AUDIO, OBSERVATION), "observation"),
+        (
+            SaveTakeReviewCommand(
+                "review", AUDIO, OBSERVATION, ArrangementRevision("arrangement", "v1")
+            ),
+            "arrangement_revision",
+        ),
         (AuditionWindowView(0, 10, TIMING), "start_ms"),
         (FindingView("sing", 0, 0, None), "omitted_word"),
         (ObservedWordView("sing", None, None, TIMING), "text"),

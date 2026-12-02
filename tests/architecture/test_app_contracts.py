@@ -21,6 +21,7 @@ from bible_music.app import take_review as take_review_app
 from bible_music.app.take_review.queries import AssessTakeQuery
 from bible_music.app.take_review.review_take import ReviewTake
 from bible_music.app.take_review.views import TakeReviewView
+from bible_music.domain.arrangement import ArrangementRevision
 from bible_music.domain.passage_plan import PermittedEnding, SongBoundaryPolicy
 from bible_music.domain.take import AudioRevisionRef, Take
 from bible_music.domain.take_review import (
@@ -37,6 +38,7 @@ VALUE_CONTAINERS = (tuple, frozenset, Union, UnionType)
 OUTBOUND_SCALARS = (*VALUE_TYPES, bytes, float, complex)
 REQUEST_DOMAIN_VALUES = frozenset(
     {
+        ArrangementRevision,
         AudioRevisionRef,
         EvidenceSource,
         ListenerObservation,

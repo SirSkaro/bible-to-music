@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+from bible_music.domain.arrangement import ArrangementRevision
 from bible_music.domain.take import AudioRevisionRef
 from bible_music.domain.take_review import ListenerObservation
 
@@ -11,3 +12,4 @@ class SaveTakeReviewCommand:
     review_id: str
     audio_revision: AudioRevisionRef
     observation: ListenerObservation
+    arrangement_revision: ArrangementRevision

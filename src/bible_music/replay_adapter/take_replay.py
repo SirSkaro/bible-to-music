@@ -2,8 +2,6 @@
 
 import json
 import re
-from hashlib import file_digest
-from hmac import compare_digest
 from pathlib import Path
 from typing import NamedTuple, Optional
 
@@ -39,33 +37,24 @@ class _Replay(NamedTuple):
 
 
 class TakeReplay:
-    """Supply one prepared replay to the application and resolve its local WAV."""
+    """Supply the exact take and arrangement from a prepared replay."""
 
-    def __init__(self, manifest: Optional[Path]) -> None:
-        self._replay = None if manifest is None else _read_replay(manifest)
+    def __init__(self, manifest: Path) -> None:
+        self._replay = _read_replay(manifest)
 
     @property
-    def query(self) -> Optional[AssessTakeQuery]:
-        return None if self._replay is None else self._replay.query
+    def query(self) -> AssessTakeQuery:
+        return self._replay.query
+
+    @property
+    def wav(self) -> Path:
+        return self._replay.wav
 
     def load(self, audio_revision: AudioRevisionRef) -> tuple[Take, Arrangement]:
-        replay = self._for_revision(audio_revision)
-        return Take(replay.arrangement.revision, audio_revision), replay.arrangement
-
-    def audio_file(self, take_id: str, revision: str) -> Optional[Path]:
-        try:
-            replay = self._for_revision(AudioRevisionRef(take_id, revision))
-            with replay.wav.open("rb") as wav:
-                digest = file_digest(wav, "sha256").hexdigest()
-        except (KeyError, OSError):
-            return None
-        return replay.wav if compare_digest(digest, revision) else None
-
-    def _for_revision(self, revision: AudioRevisionRef) -> _Replay:
         replay = self._replay
-        if replay is None or replay.query.audio_revision != revision:
-            raise KeyError(revision)
-        return replay
+        if replay.query.audio_revision != audio_revision:
+            raise KeyError(audio_revision)
+        return Take(replay.arrangement.revision, audio_revision), replay.arrangement
 
 
 def _read_replay(path: Path) -> _Replay:

@@ -1,29 +1,53 @@
 import json
 from pathlib import Path
-from shutil import copytree
+from shutil import copyfile, copytree
 
 import pytest
 
-from bible_music.replay_adapter.take_replay import TakeReplay
+from bible_music.domain.take import AudioRevisionRef
+from bible_music.replay_adapter.audio_files import LocalAudioFiles
 
 pytestmark = [pytest.mark.component, pytest.mark.q1]
 SAMPLE = Path(__file__).parents[2] / "functional/main/replays/repeated-chorus"
 
 
-def test_replay_resolves_only_the_wav_for_the_exact_audio_revision(
+def test_local_audio_resolves_only_the_wav_for_the_exact_audio_revision(
     tmp_path: Path,
 ) -> None:
     bundle = copytree(SAMPLE, tmp_path / "bundle")
     manifest = bundle / "replay.json"
-    replay = TakeReplay(manifest)
     audio = json.loads(manifest.read_text(encoding="utf-8"))["audio"]
     known_wav = bundle / "take.wav"
+    revision = AudioRevisionRef(audio["take_id"], audio["revision"])
+    files = LocalAudioFiles()
+    files.remember(revision, known_wav)
 
-    assert replay.audio_file(audio["take_id"], audio["revision"]) == known_wav.resolve()
-    assert replay.audio_file("another-take", audio["revision"]) is None
-    assert replay.audio_file(audio["take_id"], "another-revision") is None
+    assert files.find(revision) == known_wav
+    assert files.find(AudioRevisionRef("another-take", revision.revision)) is None
+    assert files.find(AudioRevisionRef(revision.take_id, "another-revision")) is None
 
     known_wav.write_bytes(b"replacement audio")
-    assert replay.audio_file(audio["take_id"], audio["revision"]) is None
+    assert files.find(revision) is None
     known_wav.unlink()
-    assert replay.audio_file(audio["take_id"], audio["revision"]) is None
+    assert files.find(revision) is None
+
+
+def test_attach_uses_the_verified_location_and_falls_back_if_it_disappears(
+    tmp_path: Path,
+) -> None:
+    audio = json.loads((SAMPLE / "replay.json").read_text(encoding="utf-8"))["audio"]
+    revision = AudioRevisionRef(audio["take_id"], audio["revision"])
+    moved = tmp_path / "moved.wav"
+    copyfile(SAMPLE / "take.wav", moved)
+    files = LocalAudioFiles()
+    files.remember(revision, SAMPLE / "take.wav")
+    files.attach(revision, moved)
+
+    assert files.find(revision) == moved.resolve()
+
+    with pytest.raises(ValueError, match="does not match"):
+        files.attach(revision, SAMPLE.parent / "terminal-chorus" / "take.wav")
+
+    assert files.find(revision) == moved.resolve()
+    moved.unlink()
+    assert files.find(revision) == SAMPLE / "take.wav"

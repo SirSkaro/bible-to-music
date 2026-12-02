@@ -6,7 +6,7 @@ from .views import TakeReviewView
 
 
 class TakeReviewConflict(ValueError):
-    """A different observation already occupies this review identity."""
+    """A save conflicts with the displayed arrangement or recorded evidence."""
 
 
 class SaveTakeReview:
@@ -24,7 +24,16 @@ class SaveTakeReview:
                 command.audio_revision,
                 command.observation,
             )
+            if assessment.arrangement_revision != command.arrangement_revision:
+                raise TakeReviewConflict(
+                    "The take's arrangement revision changed. Assess the replay again."
+                )
             saved = self._store.save_if_absent(assessment)
+        if saved.arrangement_revision != command.arrangement_revision:
+            raise TakeReviewConflict(
+                f"Review {command.review_id!r} already records a different "
+                "arrangement revision. Use a new review ID."
+            )
         if saved.observation != command.observation:
             raise TakeReviewConflict(
                 f"Review {command.review_id!r} already records different evidence."

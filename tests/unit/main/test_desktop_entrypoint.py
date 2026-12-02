@@ -20,15 +20,26 @@ def test_desktop_entrypoint_requires_an_explicit_database(
 
 
 @pytest.mark.parametrize(
-    ("collaborator", "error"),
+    ("collaborator", "error", "arguments"),
     [
-        ("TakeReplay", ReplayFormatError("Could not open replay.")),
-        ("connect", OperationalError("Could not open review database.")),
-        ("initialize_schema", UnsupportedSchemaVersion("Incompatible review schema.")),
+        (
+            "TakeReplay",
+            ReplayFormatError("Could not open replay."),
+            ["--replay", "replay.json"],
+        ),
+        ("connect", OperationalError("Could not open review database."), []),
+        (
+            "initialize_schema",
+            UnsupportedSchemaVersion("Incompatible review schema."),
+            [],
+        ),
     ],
 )
 def test_desktop_entrypoint_reports_local_startup_failure(
-    capsys: pytest.CaptureFixture[str], collaborator: str, error: Exception
+    capsys: pytest.CaptureFixture[str],
+    collaborator: str,
+    error: Exception,
+    arguments: list[str],
 ) -> None:
     with (
         patch.object(desktop, "QApplication"),
@@ -36,6 +47,6 @@ def test_desktop_entrypoint_reports_local_startup_failure(
         patch.object(desktop, collaborator, side_effect=error),
         pytest.raises(SystemExit, match=r"^2$"),
     ):
-        desktop.main(["--database", "reviews.sqlite"])
+        desktop.main(["--database", "reviews.sqlite", *arguments])
 
     assert str(error) in capsys.readouterr().err

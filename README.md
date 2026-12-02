@@ -47,9 +47,11 @@ To do the same from the project root, use the launcher installed by the [locked 
   --replay tests/functional/main/replays/repeated-chorus/replay.json
 ```
 
-Click **Assess replay** to see the omitted word **with**. Both authorized chorus placements are present. **Play audition window** starts at the inferred 220 ms mark and pauses once playback reaches the 1100 ms end. **Play take** starts the whole recording. Click **Save review**, relaunch with the same command, and open `review-repeat` under **Open saved review**. You can launch with only `--database` to reopen the saved evidence when the WAV or replay manifest is unavailable.
+Click **Assess replay** to see the omitted word **with**. Both authorized chorus placements are present. **Play audition window** starts at the inferred 220 ms mark and pauses once playback reaches the 1100 ms end. **Play take** starts the whole recording. Click **Save review**, relaunch, and open `review-repeat` under **Open saved review**.
 
-For the matching verse, pre-chorus, and single terminal chorus, edit the `--replay` argument in PyCharm’s **Run → Edit Configurations** or on the command line to use `tests/functional/main/replays/terminal-chorus/replay.json`. The WAVs contain synthetic spoken words at known positions so the replays are repeatable and the omission is audible. Each launch accepts one prepared replay. [Replay format and playback behavior](docs/decisions/0013-offline-desktop-take-review.md)
+Use **Open replay…** and choose `tests/functional/main/replays/terminal-chorus/replay.json` to switch to the matching verse, pre-chorus, and single terminal chorus. The WAVs contain synthetic spoken words at known positions so the replays are repeatable and the omission is audible.
+
+Launch with only `--database` to start with the saved review store. If a recording has moved, open its saved review, click **Locate WAV…**, and choose the original WAV at its new location. The screen checks that its bytes match the review and remembers the location for the session. [Replay format and playback behavior](docs/decisions/0013-offline-desktop-take-review.md)
 
 ## Offline use cases
 
@@ -57,7 +59,7 @@ For the matching verse, pre-chorus, and single terminal chorus, edit the `--repl
 
 `PreviewPassage(scripture)` implements `PreviewPassagePort`. It accepts a `PreviewPassageQuery` with the edition, source reference, plan ID, song boundary policy, pins, and proposed cuts. Its immutable `PassagePlanPreviewView` provides the song passages or conflicts with word context and legal alternatives. Component tests supply an in-memory Scripture lookup. [Command and query conventions](docs/decisions/0007-command-query-separation.md)
 
-`SaveTakeReview(lookup, store)` accepts a `SaveTakeReviewCommand` with a review ID, audio revision, and recorded observation. `GetSavedTakeReview(store)` retrieves the stored evidence by ID. The SQLite review store implements the outbound storage port and preserves the exact revisions and audition window. Use `storage_adapter.sqlite.initialize_schema(connection)` to apply the packaged migrations. [Persistence decision](docs/decisions/0010-local-sqlite-persistence.md)
+`SaveTakeReview(lookup, store)` accepts a `SaveTakeReviewCommand` with a review ID, audio revision, displayed arrangement revision, and recorded observation. `GetSavedTakeReview(store)` retrieves the stored evidence by ID. The SQLite review store implements the outbound storage port and preserves the exact revisions and audition window. Use `storage_adapter.sqlite.initialize_schema(connection)` to apply the packaged migrations. [Persistence decision](docs/decisions/0010-local-sqlite-persistence.md)
 
 ## Offline verification
 

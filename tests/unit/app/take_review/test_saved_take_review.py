@@ -15,6 +15,7 @@ from bible_music.app.take_review.views import (
     FindingView,
     TimingPrecisionView,
 )
+from bible_music.domain.arrangement import ArrangementRevision
 from bible_music.domain.take_review import TakeReview
 
 pytestmark = [pytest.mark.unit, pytest.mark.q2]
@@ -33,7 +34,10 @@ class InMemoryReviewStore:
 
 def command_for(query: AssessTakeQuery) -> SaveTakeReviewCommand:
     return SaveTakeReviewCommand(
-        query.review_id, query.audio_revision, query.observation
+        query.review_id,
+        query.audio_revision,
+        query.observation,
+        arrangement_revision=ArrangementRevision("arrangement", "1"),
     )
 
 
@@ -88,6 +92,28 @@ def test_different_evidence_cannot_replace_a_saved_assessment(
     assert store.find(command.review_id) == recorded
 
 
+def test_reusing_a_review_id_for_a_new_arrangement_revision_reports_a_conflict(
+    replayed_take: tuple[TakeReviewLookup, AssessTakeQuery],
+) -> None:
+    lookup, assessment = replayed_take
+    command = command_for(assessment)
+    store = InMemoryReviewStore()
+    save = SaveTakeReview(lookup, store)
+    save(command)
+
+    revised = replace(
+        command, arrangement_revision=ArrangementRevision("arrangement", "2")
+    )
+    with pytest.raises(
+        TakeReviewConflict, match="already records a different arrangement revision"
+    ):
+        save(revised)
+
+    recorded = store.find(command.review_id)
+    assert recorded is not None
+    assert recorded.arrangement_revision == ArrangementRevision("arrangement", "1")
+
+
 def test_a_competing_write_reports_a_conflict_through_the_application(
     replayed_take: tuple[TakeReviewLookup, AssessTakeQuery],
 ) -> None:
@@ -105,6 +131,28 @@ def test_a_competing_write_reports_a_conflict_through_the_application(
         save(command)
 
 
+def test_a_competing_write_with_a_different_arrangement_reports_a_conflict(
+    replayed_take: tuple[TakeReviewLookup, AssessTakeQuery],
+) -> None:
+    lookup, assessment = replayed_take
+    command = command_for(assessment)
+    store = InMemoryReviewStore()
+    SaveTakeReview(lookup, store)(command)
+    record = store.find(command.review_id)
+    assert record is not None
+    winner = replace(
+        record, arrangement_revision=ArrangementRevision("arrangement", "2")
+    )
+    contention = create_autospec(TakeReviewStore, instance=True, spec_set=True)
+    contention.find.return_value = None
+    contention.save_if_absent.return_value = winner
+
+    with pytest.raises(
+        TakeReviewConflict, match="already records a different arrangement revision"
+    ):
+        SaveTakeReview(lookup, contention)(command)
+
+
 def test_mismatched_evidence_leaves_review_history_empty(
     replayed_take: tuple[TakeReviewLookup, AssessTakeQuery],
 ) -> None:
@@ -117,3 +165,20 @@ def test_mismatched_evidence_leaves_review_history_empty(
         save(replace(command, audio_revision=wrong_revision))
 
     assert store.find(assessment.review_id) is None
+
+
+def test_first_save_checks_the_arrangement_revision_before_writing(
+    replayed_take: tuple[TakeReviewLookup, AssessTakeQuery],
+) -> None:
+    lookup, assessment = replayed_take
+    store = InMemoryReviewStore()
+    save = SaveTakeReview(lookup, store)
+    command = replace(
+        command_for(assessment),
+        arrangement_revision=ArrangementRevision("arrangement", "older"),
+    )
+
+    with pytest.raises(TakeReviewConflict, match="arrangement revision changed"):
+        save(command)
+
+    assert store.find(command.review_id) is None

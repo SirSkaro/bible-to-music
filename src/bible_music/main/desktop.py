@@ -14,7 +14,8 @@ from bible_music.app.take_review.get_saved_take_review import GetSavedTakeReview
 from bible_music.app.take_review.review_take import ReviewTake
 from bible_music.app.take_review.save_take_review import SaveTakeReview
 from bible_music.desktop_adapter.playback import QtAudioPlayback
-from bible_music.desktop_adapter.take_review import TakeReviewWindow
+from bible_music.desktop_adapter.take_review import PreparedReplay, TakeReviewWindow
+from bible_music.replay_adapter.audio_files import LocalAudioFiles
 from bible_music.replay_adapter.take_replay import ReplayFormatError, TakeReplay
 from bible_music.storage_adapter.sqlite import (
     UnsupportedSchemaVersion,
@@ -27,18 +28,29 @@ from bible_music.storage_adapter.take_reviews import SqliteTakeReviewStore
 def create_review_window(
     database: Path, replay_path: Optional[Path] = None
 ) -> TakeReviewWindow:
-    replay = TakeReplay(replay_path)
     connection = partial(connect, database)
+    store = SqliteTakeReviewStore(connection)
+    audio_files = LocalAudioFiles()
+    load_replay = partial(_prepare_replay, store, audio_files)
+    replay = load_replay(replay_path) if replay_path else None
     with connection() as opened:
         initialize_schema(opened)
-    store = SqliteTakeReviewStore(connection)
     return TakeReviewWindow(
-        ReviewTake(replay),
-        SaveTakeReview(replay, store),
+        load_replay,
         GetSavedTakeReview(store),
-        replay.query,
-        replay.audio_file,
+        audio_files,
         QtAudioPlayback(QMediaPlayer(), QAudioOutput()),
+        replay,
+    )
+
+
+def _prepare_replay(
+    store: SqliteTakeReviewStore, audio_files: LocalAudioFiles, path: Path
+) -> PreparedReplay:
+    replay = TakeReplay(path)
+    audio_files.remember(replay.query.audio_revision, replay.wav)
+    return PreparedReplay(
+        replay.query, ReviewTake(replay), SaveTakeReview(replay, store)
     )
 
 

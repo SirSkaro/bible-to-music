@@ -92,6 +92,7 @@ max-complexity = 10
 "src/bible_music/desktop_adapter/take_review.py" = ["UP045"]
 "src/bible_music/main/desktop.py" = ["UP045"]
 "src/bible_music/replay_adapter/take_replay.py" = ["UP045"]
+"src/bible_music/replay_adapter/audio_files.py" = ["UP045"]
 "src/bible_music/storage_adapter/sqlite.py" = ["UP007"]
 # Pytest rewrites test assertions to explain failures.
 "tests/**" = ["S101"]

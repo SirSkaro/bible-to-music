@@ -1,8 +1,8 @@
 # ADR 0013 · Audition and persist one local take review
 
-**Decision.** The `bible-music` entry point requires the path to a local review database and accepts one prepared replay at launch. The composition root initializes the packaged SQLite schema and injects the review, save, and reopen use cases into the desktop adapter. The screen consumes application views and sends the matching audio revision to the replay adapter for playback. Qt Multimedia owns local decoding, seek, play and pause. [Launch examples](../../README.md#try-the-offline-take-review-screen) · [ADR 0001](0001-python-modular-monolith.md)
+**Decision.** The `bible-music` entry point requires the path to a local review database and accepts an optional startup replay. The composition root initializes the packaged SQLite schema and injects the saved-review query and a replay loader into the desktop adapter. **Open replay…** reads and assesses the selected manifest. Each prepared replay supplies its own take and arrangement to the assess and save use cases. The screen consumes application views. Qt Multimedia owns local decoding, seek, play and pause. [Launch examples](../../README.md#try-the-offline-take-review-screen) · [ADR 0001](0001-python-modular-monolith.md)
 
-**Reason.** A producer can hear the evidence, save the assessment and return to it on another launch. Keeping the replay in ordinary files makes the source arrangement and the recorded observation inspectable. Opening a saved review needs the database alone. Auditioning it requires the prepared replay and its exact WAV.
+**Reason.** A producer can hear the evidence, save the assessment and return to it on another launch. Keeping the replay in ordinary files makes the source arrangement and the recorded observation inspectable. Opening a saved review needs the database alone. Auditioning it needs a verified location for its exact WAV.
 
 ## Prepared replay
 
@@ -16,8 +16,21 @@ A UTF-8 JSON manifest and its WAV live in the same directory. Use the checked-in
 | `arrangement` | The arrangement `id` and `revision`, `plan_id`, `plan_revision`, and `edition`. The zero-based `start` and normalized `words` define the song passage. Ordered `placements` identify the `section`, `voice`, half-open absolute `start` and `stop` word positions, and explicit `repeat` flag. |
 | `observation` | The recorded `take_id` and `audio_revision`, `listener`, `source` code (`FULL_MIX` or `ISOLATED_VOCAL`), and ordered `words`. Each word carries `text`, a `timing_ms` pair or null, and a `precision` code (`PRECISE`, `APPROXIMATE` or `INFERRED`). |
 
-**Revision identity.** Assessment checks both parts of the observation's audio revision reference. Playback requires the view's take ID and audio revision to match the configured replay and rechecks the WAV digest immediately before playing it. A missing or replaced WAV disables audition while the evidence remains readable. Saving stores the assessment and evidence in SQLite. The WAV stays in the replay directory. [ADR 0010](0010-local-sqlite-persistence.md)
+**Revision identity.** Assessment checks both parts of the observation's audio revision reference. A save also checks the arrangement revision shown in the assessment. A separate audio lookup remembers candidate paths by take and audio revision for the current session. It checks the WAV digest before audition. **Locate WAV…** verifies and registers a moved recording for the displayed review. A missing or replaced WAV disables audition while the evidence remains readable. SQLite stores the assessment and recorded evidence. [ADR 0010](0010-local-sqlite-persistence.md)
+
+**Desktop I/O.** The window runs one background operation at a time for opening replays, reading or saving reviews, and verifying WAV files. The storage adapter opens a fresh SQLite connection within each operation. Qt delivers completion to the window thread, where widgets and playback are updated. The screen gives progress feedback and disables conflicting actions while a task is running. A close request waits for the active operation. A failure keeps the review visible and shows the error. [Qt QThread](https://doc.qt.io/qtforpython-6/PySide6/QtCore/QThread.html)
 
 **Playback.** For an audition window, wait for loaded, seekable media with a known duration. Seek to the start and pause on the first position notification at or after the end. The notification cadence can move the audible endpoint slightly past the requested time. The screen displays the recorded timing precision and offers whole-take playback when the review lacks a window. [Qt QMediaPlayer](https://doc.qt.io/qtforpython-6/PySide6/QtMultimedia/QMediaPlayer.html)
 
-**Verification.** Functional tests run offscreen with both synthetic spoken WAVs and exercise the production composition. The repeated-chorus case saves an omission and opens it through a new composition. The terminal-chorus case verifies a match. Desktop tests use inbound port doubles and check the requested playback bounds. Player unit tests drive the Qt readiness and position signals with a media double. Physical audio output is checked in an interactive desktop audition. [ADR 0012](0012-test-scope-and-quadrants.md)
+**Verification.** Functional tests run offscreen with both synthetic spoken WAVs and the production composition. They switch to the matching terminal-chorus replay, and reopen a saved omission and locate its moved WAV. Desktop tests use inbound port doubles to check playback bounds and keep a save waiting while a Qt event is delivered. Player unit tests drive the Qt readiness and position signals with a media double. Physical audio output is checked in an interactive desktop audition. [ADR 0012](0012-test-scope-and-quadrants.md)
+
+### Responsiveness measurement
+
+Three offscreen trials per action used a generated five-minute stereo WAV at 96 kHz and 24 bits, which occupied 164.8 MiB. The file cache was warm. A separate SQLite connection held the write lock for about 500 ms after the save click. The table shows the median of the largest gaps between ticks of a 10 ms Qt timer during each action.
+
+| Action | Synchronous I/O | Background I/O |
+| --- | ---: | ---: |
+| Assess replay and verify its WAV | 109 ms | 12 ms |
+| Save review while another connection holds the write lock | 693 ms | 13 ms |
+
+The contended save completed in about 690 ms with background I/O. The window processed events during the wait.

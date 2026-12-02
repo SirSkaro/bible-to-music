@@ -95,7 +95,6 @@ def test_replay_reads_exact_revisions_lyrics_and_recorded_evidence(
     )
     assert arrangement.song_passage.scripture.start == 10
     assert arrangement.song_passage.scripture.stop == 16
-    assert replay.query is not None
     assert replay.query.review_id == "review-a"
     assert (
         replay.query.audio_revision
@@ -108,6 +107,7 @@ def test_replay_reads_exact_revisions_lyrics_and_recorded_evidence(
         ObservedWord("we", TimeSpan(0, 200)),
         ObservedWord("sing"),
     )
+    assert replay.wav == MANIFEST.resolve().with_name("TAKE.WAV")
 
 
 @pytest.mark.parametrize(
@@ -121,13 +121,6 @@ def test_replay_lookup_requires_both_parts_of_the_audio_reference(
 
     with pytest.raises(KeyError, match=reference.revision):
         replay.load(reference)
-
-
-def test_saved_review_mode_requires_no_replay_files() -> None:
-    replay = TakeReplay(None)
-
-    assert replay.query is None
-    assert replay.audio_file("take-a", REVISION) is None
 
 
 @pytest.mark.parametrize(
