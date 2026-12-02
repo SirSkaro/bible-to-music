@@ -38,16 +38,18 @@ The workbench is a Python modular monolith using Clean Architecture and ports an
 
 ## Try the offline take-review screen
 
-In the [locked development environment](#offline-verification), launch the screen with the supplied synthetic take.
+In PyCharm, use the project’s `.venv/bin/python` interpreter, select **Offline Take Review** in the Run/Debug dropdown, and click **Run** or **Debug**. The shared configuration runs the supplied synthetic take and saves reviews to `.bible-music-demo.sqlite` in the project folder.
+
+To do the same from the project root, use the launcher installed by the [locked development setup](#offline-verification).
 
 ```sh
-bible-music --database /tmp/bible-music-demo.sqlite \
+.venv/bin/bible-music --database .bible-music-demo.sqlite \
   --replay tests/functional/main/replays/repeated-chorus/replay.json
 ```
 
 Click **Assess replay** to see the omitted word **with**. Both authorized chorus placements are present. **Play audition window** starts at the inferred 220 ms mark and pauses once playback reaches the 1100 ms end. **Play take** starts the whole recording. Click **Save review**, relaunch with the same command, and open `review-repeat` under **Open saved review**. You can launch with only `--database` to reopen the saved evidence when the WAV or replay manifest is unavailable.
 
-Use `tests/functional/main/replays/terminal-chorus/replay.json` in the same command to audition a verse, pre-chorus, and single terminal chorus that matches its arrangement. The WAVs contain synthetic spoken words at known positions so the replays are repeatable and the omission is audible. Each launch accepts one prepared replay. [Replay format and playback behavior](docs/decisions/0013-offline-desktop-take-review.md)
+For the matching verse, pre-chorus, and single terminal chorus, edit the `--replay` argument in PyCharm’s **Run → Edit Configurations** or on the command line to use `tests/functional/main/replays/terminal-chorus/replay.json`. The WAVs contain synthetic spoken words at known positions so the replays are repeatable and the omission is audible. Each launch accepts one prepared replay. [Replay format and playback behavior](docs/decisions/0013-offline-desktop-take-review.md)
 
 ## Offline use cases
 

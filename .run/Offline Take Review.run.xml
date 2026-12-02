@@ -1,0 +1,13 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Offline Take Review" type="PythonConfigurationType" factoryName="Python">
+    <module name="bible-music" />
+    <option name="IS_MODULE_SDK" value="true" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$" />
+    <option name="ADD_CONTENT_ROOTS" value="false" />
+    <option name="ADD_SOURCE_ROOTS" value="false" />
+    <option name="SCRIPT_NAME" value="$PROJECT_DIR$/.venv/bin/bible-music" />
+    <option name="PARAMETERS" value="--database .bible-music-demo.sqlite --replay tests/functional/main/replays/repeated-chorus/replay.json" />
+    <option name="MODULE_MODE" value="false" />
+    <method v="2" />
+  </configuration>
+</component>

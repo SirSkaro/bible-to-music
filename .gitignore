@@ -33,6 +33,9 @@ wheels/
 *.egg
 MANIFEST
 
+# Local take-review demo database and SQLite sidecars
+/.bible-music-demo.sqlite*
+
 # Unit test / coverage / linters
 .pytest_cache/
 .tox/
