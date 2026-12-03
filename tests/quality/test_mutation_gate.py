@@ -1,11 +1,14 @@
 import json
+import tomllib
 from collections.abc import Callable, Iterable, Set
 from functools import partial
 from pathlib import Path
+from threading import Barrier
 from typing import Protocol
 
 import pytest
 
+from scripts._verification import mutation
 from scripts._verification.config import load_verification_settings
 from scripts._verification.mutation import score_report as score_mutations
 
@@ -147,3 +150,50 @@ def test_a_module_without_mutable_operators_can_have_an_empty_report(
     wrapper = Path("src/bible_music/app/passage_planning/ports/inbound.py")
     assert score_report("", {wrapper}, {wrapper})
     assert not score_report(session_report([(wrapper, None)]), {wrapper}, {wrapper})
+
+
+def test_package_mutation_workers_overlap_in_separate_source_copies(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    initializer = REVIEW.with_name("__init__.py")
+    for module in (REVIEW, initializer):
+        path = tmp_path / module
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("original = True\n")
+    (tmp_path / "tests/unit/domain").mkdir(parents=True)
+    (tmp_path / "pyproject.toml").write_text(
+        "[tool.bible-music.verification]\nminimum-kill-percent = 95\n"
+    )
+    ready = Barrier(2, timeout=5)
+
+    def init_worker(command: list[str], *, cwd: Path, **_: object) -> None:
+        if command[1] != "init":
+            return
+        module = selected_module(cwd)
+        assert module in {REVIEW, initializer}
+        (cwd / module).write_text("original = False\n")
+        ready.wait()
+        sibling = initializer if module == REVIEW else REVIEW
+        assert (cwd / sibling).read_text() == "original = True\n"
+
+    def selected_module(cwd: Path) -> Path:
+        return Path(
+            tomllib.loads((cwd / "mutation.toml").read_text())["cosmic-ray"][
+                "module-path"
+            ]
+        )
+
+    def report(_: list[str], *, cwd: Path, **_kwargs: object) -> str:
+        return session_report([(selected_module(cwd), CONFIRMED)])
+
+    monkeypatch.setattr(mutation, "ROOT", tmp_path)
+    monkeypatch.setattr(mutation.sys, "argv", ["mutation", "domain"])
+    monkeypatch.setattr(mutation.os, "process_cpu_count", lambda: 2)
+    monkeypatch.setattr(mutation.subprocess, "run", init_worker)
+    monkeypatch.setattr(mutation.subprocess, "check_output", report)
+
+    assert mutation.main() == 0
+    output = capsys.readouterr().out
+    assert f"{initializer}: 1/1 confirmed kills" in output
+    assert f"{REVIEW}: 1/1 confirmed kills" in output
+    assert (tmp_path / REVIEW).read_text() == "original = True\n"

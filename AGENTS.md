@@ -68,11 +68,13 @@ bash scripts/verify.sh --package storage_adapter --nfr lint,mutation
 
 Scope and quadrant select pytest cases. Use `--nfr` to select standalone checks explicitly. The runners in `scripts/_verification/` are internal to `verify.sh`.
 
-The defaults are a 95% confirmed mutation kill floor per covered file and a McCabe complexity cap of 10 per function. Mutation scores use the owning package's unit and component tests. A file threshold takes precedence over a package threshold, then the default. Configure overrides and record their reasons in `pyproject.toml`. [Mutation policy](docs/decisions/0003-replay-and-live-evaluation.md) · [Lint policy](docs/decisions/0009-python-lint-rules.md)
+The defaults are a 95% confirmed mutation kill floor per covered file and a McCabe complexity cap of 10 per function. Up to four mutation workers run in separate temporary copies. Each worker mutates one file at a time and uses the owning package's unit and component tests. A file threshold takes precedence over a package threshold, then the default. Configure overrides and record their reasons in `pyproject.toml`. [Mutation policy](docs/decisions/0003-replay-and-live-evaluation.md) · [Lint policy](docs/decisions/0009-python-lint-rules.md)
 
 The full gate and `--nfr portfolio` check the full behavioral portfolio. The default bounds are at least 70% unit, at most 25% component, and at most 5% functional. The denominator includes only these three groups. Configure each bound in `pyproject.toml` under `tool.bible-music.verification.test-portfolio`. Missing or conflicting scope and quadrant markers fail collection. [Portfolio policy](docs/decisions/0012-test-scope-and-quadrants.md)
 
 ## When to open another file
+
+Consult the [architecture diagram](docs/architecture.drawio) when planning or reviewing a package boundary, cross-package import, port ownership change, or composition root wiring change. Update **Source dependencies** when a package, layer, direct dependency, or illustrated port relationship changes. Check arrows against source imports and the Import Linter contracts. Update **Offline take review (runtime)** when a change alters the collaboration shown there, including how the screen loads a replay, saves a review, or resolves a WAV.
 
 | If the change involves… | Open this file for… |
 | --- | --- |

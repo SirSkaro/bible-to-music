@@ -97,7 +97,7 @@ bash scripts/verify.sh --nfr portfolio,architecture
 
 `--nfr` explicitly selects standalone checks. Add `--scope` or `--quadrant` to run selected pytest cases too. Package lint checks the package source and its owned test directories. Architecture combines the repository-wide pytest contracts with Import Linter. The portfolio also uses the full repository.
 
-Cosmic Ray mutates one package at a time in a temporary source copy and runs that package's unit and component tests. The full gate uses the same package-local evidence as a focused mutation run. Survivors and untested mutants earn zero, incomplete runs fail, and declaration-only files with zero generated mutants are reported separately. The default mutation floor is 95% per covered file. A file override takes precedence over a package override, which takes precedence over the default. The default McCabe complexity cap is 10 per function.
+The mutation gate runs up to four Cosmic Ray workers, capped by the CPUs available to the process. Each file gets a fresh temporary copy of the source and tests and its own session. In both full and focused runs, each mutant is checked by the unit and component tests for its owning package. Survivors and untested mutants earn zero, incomplete runs fail, and declaration-only files with zero generated mutants are reported separately. The default mutation floor is 95% per covered file. A file override takes precedence over a package override, which takes precedence over the default. The default McCabe complexity cap is 10 per function.
 
 The current package mutation floors are 98% for `domain`, 97% for `app`, and 95% for `storage_adapter`. Set and explain overrides in `pyproject.toml`. These examples show how to tighten the checks for individual files.
 
