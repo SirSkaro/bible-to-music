@@ -1,240 +1,270 @@
-<mxfile host="drawio-plugin" compressed="false" modified="2026-12-03T04:21:04.987Z" agent="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36" version="22.1.22" etag="8Q1a1ecy_7xyMKkzY6PB" type="embed" pages="2">
-  <diagram id="packages" name="Package dependencies">
-    <mxGraphModel dx="952" dy="675" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="0" page="1" pageScale="1" pageWidth="1300" pageHeight="750" background="#FFFFFF" math="0" shadow="0">
+<mxfile compressed="false" host="drawio-plugin" modified="2026-12-03T05:05:54.014Z" agent="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36" version="22.1.22" etag="fj_XgbCNimgcGcz9j4WY" type="embed" pages="2">
+  <diagram id="packages" name="Source dependencies">
+    <mxGraphModel dx="952" dy="675" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="0" page="1" pageScale="1" pageWidth="1500" pageHeight="1150" background="#FFFFFF" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="title" value="Package dependencies" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#173746;fontSize=34;fontStyle=1;connectable=0;" parent="1" vertex="1">
-          <mxGeometry x="40" y="22" width="1170" height="44" as="geometry" />
+        <mxCell id="title" value="Source dependencies" style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=38;fontStyle=1;" parent="1" vertex="1">
+          <mxGeometry x="70" y="24" width="1360" height="50" as="geometry" />
         </mxCell>
-        <mxCell id="subtitle" value="Bible Music · Solid arrows point from importers toward the packages they depend on" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#2D4755;fontSize=18;fontStyle=0;connectable=0;" parent="1" vertex="1">
-          <mxGeometry x="40" y="70" width="1180" height="30" as="geometry" />
+        <mxCell id="subtitle" value="Bible Music · Direct imports between packages point inward" style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=18;fontStyle=0;" parent="1" vertex="1">
+          <mxGeometry x="72" y="78" width="1360" height="28" as="geometry" />
         </mxCell>
-        <mxCell id="main" value="" style="rounded=1;arcSize=8;html=0;strokeColor=#667C98;fillColor=#E8EDF5;strokeWidth=1.5;container=1;collapsible=0;" parent="1" vertex="1">
-          <mxGeometry x="445" y="121" width="410" height="96" as="geometry" />
+        <mxCell id="outer-boundary" value="" style="ellipse;html=0;aspect=fixed;resizable=1;container=1;collapsible=0;strokeWidth=2;strokeColor=#7B8DA4;fillColor=#F1F4F8;" parent="1" vertex="1">
+          <mxGeometry x="70" y="125" width="1000" height="1000" as="geometry" />
         </mxCell>
-        <mxCell id="main-title" value="main.desktop" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#173746;fontSize=19;fontStyle=1;connectable=0;" parent="main" vertex="1">
-          <mxGeometry x="15" y="8" width="380" height="29" as="geometry" />
+        <mxCell id="adapter-boundary" value="" style="ellipse;html=0;aspect=fixed;resizable=1;container=1;collapsible=0;strokeWidth=2;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
+          <mxGeometry x="160" y="215" width="820" height="820" as="geometry" />
         </mxCell>
-        <mxCell id="main-body" value="Composition root&#xa;Creates and injects the concrete implementations." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#2B4450;fontSize=15;fontStyle=0;connectable=0;" parent="main" vertex="1">
-          <mxGeometry x="15" y="42" width="380" height="48" as="geometry" />
+        <mxCell id="app" value="" style="ellipse;html=0;aspect=fixed;resizable=1;container=1;collapsible=0;strokeWidth=2;strokeColor=#8474AA;fillColor=#EFEBF7;" parent="1" vertex="1">
+          <mxGeometry x="336" y="391" width="468" height="468" as="geometry" />
         </mxCell>
-        <mxCell id="desktop" value="" style="rounded=1;arcSize=8;html=0;strokeColor=#6684A9;fillColor=#E5EEF8;strokeWidth=1.5;container=1;collapsible=0;" parent="1" vertex="1">
-          <mxGeometry x="60" y="294" width="350" height="118" as="geometry" />
+        <mxCell id="app-title" value="app" style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=center;fontColor=#193746;fontSize=25;fontStyle=1;" parent="app" vertex="1">
+          <mxGeometry x="174" y="366" width="120" height="30" as="geometry" />
         </mxCell>
-        <mxCell id="desktop-title" value="desktop_adapter" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#173746;fontSize=19;fontStyle=1;connectable=0;" parent="desktop" vertex="1">
-          <mxGeometry x="15" y="8" width="320" height="29" as="geometry" />
+        <mxCell id="app-contracts" value="Use cases and their contracts&#xa;Inbound and outbound protocols" style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=center;fontColor=#193746;fontSize=15;fontStyle=0;" parent="app" vertex="1">
+          <mxGeometry x="94" y="400" width="280" height="44" as="geometry" />
         </mxCell>
-        <mxCell id="desktop-body" value="Drives the application through inbound ports.&#xa;Owns Qt widgets, the worker and playback." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#2B4450;fontSize=15;fontStyle=0;connectable=0;" parent="desktop" vertex="1">
-          <mxGeometry x="15" y="42" width="320" height="70" as="geometry" />
+        <mxCell id="domain" value="" style="ellipse;html=0;aspect=fixed;resizable=1;container=1;collapsible=0;strokeWidth=2;strokeColor=#73946E;fillColor=#E6F1E5;" parent="1" vertex="1">
+          <mxGeometry x="470" y="525" width="200" height="200" as="geometry" />
         </mxCell>
-        <mxCell id="replay" value="" style="rounded=1;arcSize=8;html=0;strokeColor=#519481;fillColor=#E2F2ED;strokeWidth=1.5;container=1;collapsible=0;" parent="1" vertex="1">
-          <mxGeometry x="475" y="294" width="350" height="118" as="geometry" />
+        <mxCell id="domain-title" value="domain" style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=center;fontColor=#193746;fontSize=25;fontStyle=1;" parent="domain" vertex="1">
+          <mxGeometry x="15" y="53" width="170" height="29" as="geometry" />
         </mxCell>
-        <mxCell id="replay-title" value="replay_adapter" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#173746;fontSize=19;fontStyle=1;connectable=0;" parent="replay" vertex="1">
-          <mxGeometry x="15" y="8" width="320" height="29" as="geometry" />
+        <mxCell id="domain-body" value="Business rules&#xa;Aggregates&#xa;Value objects" style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=center;fontColor=#193746;fontSize=15;fontStyle=0;" parent="domain" vertex="1">
+          <mxGeometry x="20" y="85" width="160" height="59" as="geometry" />
         </mxCell>
-        <mxCell id="replay-body" value="Reads prepared replay manifests.&#xa;Tracks and verifies exact WAV locations." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#2B4450;fontSize=15;fontStyle=0;connectable=0;" parent="replay" vertex="1">
-          <mxGeometry x="15" y="42" width="320" height="70" as="geometry" />
+        <mxCell id="main" value="&lt;b&gt;main&lt;/b&gt;&lt;br&gt;Composition root" style="rounded=1;arcSize=16;html=1;whiteSpace=wrap;verticalAlign=middle;spacing=0;strokeWidth=1.5;fillColor=#FFFFFF;fontSize=16;fontFamily=Helvetica;fontColor=#193746;strokeColor=#7B8DA4;" parent="1" vertex="1">
+          <mxGeometry x="475" y="145" width="190" height="62" as="geometry" />
         </mxCell>
-        <mxCell id="storage" value="" style="rounded=1;arcSize=8;html=0;strokeColor=#A68757;fillColor=#F5EDE0;strokeWidth=1.5;container=1;collapsible=0;" parent="1" vertex="1">
-          <mxGeometry x="890" y="294" width="350" height="118" as="geometry" />
+        <mxCell id="desktop" value="&lt;b&gt;desktop_adapter&lt;/b&gt;&lt;br&gt;Qt desktop driver" style="rounded=1;arcSize=16;html=1;whiteSpace=wrap;verticalAlign=middle;spacing=0;strokeWidth=1.5;fillColor=#FFFFFF;fontSize=16;fontFamily=Helvetica;fontColor=#193746;strokeColor=#6987AA;" parent="1" vertex="1">
+          <mxGeometry x="166" y="581" width="155" height="58" as="geometry" />
         </mxCell>
-        <mxCell id="storage-title" value="storage_adapter" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#173746;fontSize=19;fontStyle=1;connectable=0;" parent="storage" vertex="1">
-          <mxGeometry x="15" y="8" width="320" height="29" as="geometry" />
+        <mxCell id="replay" value="&lt;b&gt;replay_adapter&lt;/b&gt;&lt;br&gt;Recorded evidence" style="rounded=1;arcSize=16;html=1;whiteSpace=wrap;verticalAlign=middle;spacing=0;strokeWidth=1.5;fillColor=#FFFFFF;fontSize=16;fontFamily=Helvetica;fontColor=#193746;strokeColor=#6987AA;" parent="1" vertex="1">
+          <mxGeometry x="480" y="262" width="180" height="68" as="geometry" />
         </mxCell>
-        <mxCell id="storage-body" value="Implements the review store port.&#xa;Owns SQLite connections and migrations." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#2B4450;fontSize=15;fontStyle=0;connectable=0;" parent="storage" vertex="1">
-          <mxGeometry x="15" y="42" width="320" height="70" as="geometry" />
+        <mxCell id="storage" value="&lt;b&gt;storage_adapter&lt;/b&gt;&lt;br&gt;SQLite persistence" style="rounded=1;arcSize=16;html=1;whiteSpace=wrap;verticalAlign=middle;spacing=0;strokeWidth=1.5;fillColor=#FFFFFF;fontSize=16;fontFamily=Helvetica;fontColor=#193746;strokeColor=#6987AA;" parent="1" vertex="1">
+          <mxGeometry x="819" y="581" width="155" height="58" as="geometry" />
         </mxCell>
-        <mxCell id="app" value="" style="rounded=1;arcSize=8;html=0;strokeColor=#8474AA;fillColor=#EDE9F7;strokeWidth=1.5;container=1;collapsible=0;" parent="1" vertex="1">
-          <mxGeometry x="270" y="492" width="760" height="98" as="geometry" />
+        <mxCell id="adapter-label" value="Interface adapters" style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=center;fontColor=#193746;fontSize=21;fontStyle=1;" parent="1" vertex="1">
+          <mxGeometry x="399" y="942" width="342" height="34" as="geometry" />
         </mxCell>
-        <mxCell id="app-title" value="app" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#173746;fontSize=19;fontStyle=1;connectable=0;" parent="app" vertex="1">
-          <mxGeometry x="15" y="8" width="730" height="29" as="geometry" />
+        <mxCell id="adapter-caption" value="Independent packages" style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=center;fontColor=#193746;fontSize=15;fontStyle=0;" parent="1" vertex="1">
+          <mxGeometry x="399" y="977" width="342" height="25" as="geometry" />
         </mxCell>
-        <mxCell id="app-body" value="take_review · assess, save, reopen     |     passage_planning · preview boundaries&#xa;Owns use cases, commands, queries, ports and the views returned to callers." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#2B4450;fontSize=15;fontStyle=0;connectable=0;" parent="app" vertex="1">
-          <mxGeometry x="15" y="42" width="730" height="50" as="geometry" />
-        </mxCell>
-        <mxCell id="domain" value="" style="rounded=1;arcSize=8;html=0;strokeColor=#73946E;fillColor=#E8F0E4;strokeWidth=1.5;container=1;collapsible=0;" parent="1" vertex="1">
-          <mxGeometry x="360" y="638" width="580" height="88" as="geometry" />
-        </mxCell>
-        <mxCell id="domain-title" value="domain" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#173746;fontSize=19;fontStyle=1;connectable=0;" parent="domain" vertex="1">
-          <mxGeometry x="15" y="8" width="550" height="29" as="geometry" />
-        </mxCell>
-        <mxCell id="domain-body" value="Owns arrangement and review policy, exact revision references,&#xa;Scripture ranges and passage-boundary rules." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#2B4450;fontSize=15;fontStyle=0;connectable=0;" parent="domain" vertex="1">
-          <mxGeometry x="15" y="42" width="550" height="40" as="geometry" />
-        </mxCell>
-        <mxCell id="main-desktop" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=0;endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;fontColor=#2D4755;fontSize=13;labelBackgroundColor=#FFFFFF;exitY=1;entryY=0;exitX=0.256;entryX=0.5;" parent="1" source="main" target="desktop" edge="1">
+        <mxCell id="main-desktop" style="endArrow=block;endFill=1;strokeWidth=2;strokeColor=#284B70;edgeStyle=none;curved=1;exitX=0;exitY=0.52;exitPerimeter=0;entryX=0;entryY=0.45;entryPerimeter=0;" parent="1" source="main" target="desktop" edge="1">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="550" y="251" />
-              <mxPoint x="235" y="251" />
+              <mxPoint x="336" y="216" />
+              <mxPoint x="205" y="324" />
+              <mxPoint x="133" y="508" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="main-replay" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=0;endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;fontColor=#2D4755;fontSize=13;labelBackgroundColor=#FFFFFF;exitY=1;entryY=0;exitX=0.5;entryX=0.5;" parent="1" source="main" target="replay" edge="1">
+        <mxCell id="main-replay" style="endArrow=block;endFill=1;strokeWidth=2;strokeColor=#284B70;edgeStyle=none;exitX=0.5;exitY=1;exitPerimeter=0;entryX=0.5;entryY=0;entryPerimeter=0;" parent="1" source="main" target="replay" edge="1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="main-storage" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=0;endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;fontColor=#2D4755;fontSize=13;labelBackgroundColor=#FFFFFF;exitY=0.5;entryY=0;exitX=1;entryX=0.5;exitDx=0;exitDy=0;" parent="1" source="main" target="storage" edge="1">
+        <mxCell id="main-storage" style="endArrow=block;endFill=1;strokeWidth=2;strokeColor=#284B70;edgeStyle=none;curved=1;exitX=1;exitY=0.52;exitPerimeter=0;entryX=1;entryY=0.45;entryPerimeter=0;" parent="1" source="main" target="storage" edge="1">
           <mxGeometry relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="1065" y="169" />
+              <mxPoint x="804" y="216" />
+              <mxPoint x="935" y="324" />
+              <mxPoint x="1007" y="508" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="main-app" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=0;endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;fontColor=#2D4755;fontSize=13;labelBackgroundColor=#FFFFFF;exitX=0.75;exitY=1;entryX=0.77;entryY=0;exitDx=0;exitDy=0;" parent="1" source="main" target="app" edge="1">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="753" y="260" />
-              <mxPoint x="855" y="260" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="desktop-app" value="Inbound ports" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=0;endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;fontColor=#2D4755;fontSize=13;labelBackgroundColor=#FFFFFF;exitY=1;entryY=0;exitX=0.5;entryX=0.176;" parent="1" source="desktop" target="app" edge="1">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="235" y="452" />
-              <mxPoint x="404" y="452" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="replay-app" value="Lookup port" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=0;endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;fontColor=#2D4755;fontSize=13;labelBackgroundColor=#FFFFFF;exitY=1;entryY=0;exitX=0.5;entryX=0.5;" parent="1" source="replay" target="app" edge="1">
+        <mxCell id="main-app" style="endArrow=block;endFill=1;strokeWidth=2;strokeColor=#284B70;edgeStyle=none;exitX=1;exitY=0.85;exitPerimeter=0;entryX=0.814;entryY=0.111;entryPerimeter=0;" parent="1" source="main" target="app" edge="1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="storage-app" value="Storage port" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=0;endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;fontColor=#2D4755;fontSize=13;labelBackgroundColor=#FFFFFF;exitY=1;entryY=0;exitX=0.5;entryX=0.916;" parent="1" source="storage" target="app" edge="1">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="1065" y="452" />
-              <mxPoint x="966" y="452" />
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="app-domain" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=0;endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;fontColor=#2D4755;fontSize=13;labelBackgroundColor=#FFFFFF;exitY=1;entryY=0;exitX=0.5;entryX=0.5;" parent="1" source="app" target="domain" edge="1">
+        <mxCell id="desktop-app" style="endArrow=block;endFill=1;strokeWidth=2;strokeColor=#284B70;edgeStyle=none;exitX=1;exitY=0.8;exitPerimeter=0;entryX=0.022;entryY=0.645;entryPerimeter=0;" parent="1" source="desktop" target="app" edge="1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="domain-imports" value="The three adapters also use domain types where their contracts require them." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#2D4755;fontSize=14;fontStyle=0;connectable=0;" parent="1" vertex="1">
-          <mxGeometry x="60" y="615" width="250" height="90" as="geometry" />
+        <mxCell id="replay-app" style="endArrow=block;endFill=1;strokeWidth=2;strokeColor=#284B70;edgeStyle=none;exitX=0.72;exitY=1;exitPerimeter=0;entryX=0.628;entryY=0.017;entryPerimeter=0;" parent="1" source="replay" target="app" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="storage-app" style="endArrow=block;endFill=1;strokeWidth=2;strokeColor=#284B70;edgeStyle=none;exitX=0;exitY=0.8;exitPerimeter=0;entryX=0.978;entryY=0.645;entryPerimeter=0;" parent="1" source="storage" target="app" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="desktop-domain" style="endArrow=block;endFill=1;strokeWidth=2;strokeColor=#58727A;dashed=1;dashPattern=7 5;edgeStyle=none;exitX=1;exitY=0.31;exitPerimeter=0;entryX=0.032;entryY=0.325;entryPerimeter=0;" parent="1" source="desktop" target="domain" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="replay-domain" style="endArrow=block;endFill=1;strokeWidth=2;strokeColor=#58727A;dashed=1;dashPattern=7 5;edgeStyle=none;exitX=0.33;exitY=1;exitPerimeter=0;entryX=0.308;entryY=0.038;entryPerimeter=0;" parent="1" source="replay" target="domain" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="storage-domain" style="endArrow=block;endFill=1;strokeWidth=2;strokeColor=#58727A;dashed=1;dashPattern=7 5;edgeStyle=none;exitX=0;exitY=0.31;exitPerimeter=0;entryX=0.968;entryY=0.325;entryPerimeter=0;" parent="1" source="storage" target="domain" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="app-title-domain" style="endArrow=block;endFill=1;strokeWidth=2;strokeColor=#284B70;edgeStyle=none;exitX=0.5;exitY=0;exitPerimeter=0;entryX=0.5;entryY=1;entryPerimeter=0;" parent="1" source="app-title" target="domain" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-title" value="Source dependency arrows" style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=22;fontStyle=1;" parent="1" vertex="1">
+          <mxGeometry x="1108" y="245" width="346" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-solid" style="endArrow=block;endFill=1;strokeWidth=2;strokeColor=#284B70;" parent="1" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1108" y="300" as="sourcePoint" />
+            <mxPoint x="1150" y="300" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="legend-solid-text" value="Importer to imported package" style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
+          <mxGeometry x="1165" y="287" width="290" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-dashed" style="endArrow=block;endFill=1;strokeWidth=2;strokeColor=#58727A;dashed=1;dashPattern=7 5;" parent="1" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1108" y="335" as="sourcePoint" />
+            <mxPoint x="1150" y="335" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="legend-dashed-text" value="Direct adapter import of domain types" style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
+          <mxGeometry x="1165" y="315" width="298" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="dip-title" value="Dependency inversion" style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=22;fontStyle=1;" parent="1" vertex="1">
+          <mxGeometry x="1108" y="421" width="346" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="dip-app" value="app owns the outbound protocols" style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=1;" parent="1" vertex="1">
+          <mxGeometry x="1108" y="472" width="352" height="25" as="geometry" />
+        </mxCell>
+        <mxCell id="dip-app-detail" value="ReviewTake and SaveTakeReview use&#xa;TakeReviewLookup. SaveTakeReview also&#xa;uses TakeReviewStore." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
+          <mxGeometry x="1108" y="500" width="352" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="dip-adapters" value="Adapters conform by method signature" style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=1;" parent="1" vertex="1">
+          <mxGeometry x="1108" y="584" width="352" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="dip-replay-detail" value="TakeReplay satisfies TakeReviewLookup.&#xa;It reads the take, arrangement and recorded&#xa;listener evidence from a local manifest." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
+          <mxGeometry x="1108" y="613" width="358" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="dip-storage-detail" value="SqliteTakeReviewStore satisfies&#xa;TakeReviewStore using SQLite." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
+          <mxGeometry x="1108" y="688" width="358" height="46" as="geometry" />
+        </mxCell>
+        <mxCell id="dip-main" value="main wires the implementations" style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=1;" parent="1" vertex="1">
+          <mxGeometry x="1108" y="754" width="352" height="25" as="geometry" />
+        </mxCell>
+        <mxCell id="dip-main-detail" value="The composition root injects the adapters&#xa;into the use cases." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
+          <mxGeometry x="1108" y="785" width="352" height="45" as="geometry" />
+        </mxCell>
+        <mxCell id="gate" value="Import Linter enforces inward dependencies and adapter independence." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
+          <mxGeometry x="1108" y="934" width="330" height="50" as="geometry" />
         </mxCell>
       </root>
     </mxGraphModel>
   </diagram>
-  <diagram id="replay-flow" name="Offline take review">
-    <mxGraphModel dx="1300" dy="785" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="0" page="1" pageScale="1" pageWidth="1300" pageHeight="785" math="0" shadow="0" background="#FFFFFF">
+  <diagram id="replay-flow" name="Offline take review (runtime)">
+    <mxGraphModel dx="952" dy="675" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="0" page="1" pageScale="1" pageWidth="1300" pageHeight="785" background="#FFFFFF" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="title" value="Offline take review" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#173746;fontSize=34;fontStyle=1;connectable=0;" vertex="1" parent="1">
+        <mxCell id="title" value="Offline take review" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#173746;fontSize=34;fontStyle=1;connectable=0;" parent="1" vertex="1">
           <mxGeometry x="40" y="22" width="1170" height="44" as="geometry" />
         </mxCell>
-        <mxCell id="subtitle" value="Bible Music · Arrows show runtime calls and file access. Use-case results return to the screen as views." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#2D4755;fontSize=18;fontStyle=0;connectable=0;" vertex="1" parent="1">
+        <mxCell id="subtitle" value="Bible Music · Arrows show runtime calls and file access. Use-case results return to the screen as views." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#2D4755;fontSize=18;fontStyle=0;connectable=0;" parent="1" vertex="1">
           <mxGeometry x="40" y="70" width="1180" height="30" as="geometry" />
         </mxCell>
-        <mxCell id="desktop-label" value="DESKTOP" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#2D4755;fontSize=14;fontStyle=1;connectable=0;" vertex="1" parent="1">
+        <mxCell id="desktop-label" value="DESKTOP" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#2D4755;fontSize=14;fontStyle=1;connectable=0;" parent="1" vertex="1">
           <mxGeometry x="52" y="113" width="263" height="28" as="geometry" />
         </mxCell>
-        <mxCell id="app-label" value="APPLICATION" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#2D4755;fontSize=14;fontStyle=1;connectable=0;" vertex="1" parent="1">
+        <mxCell id="app-label" value="APPLICATION" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#2D4755;fontSize=14;fontStyle=1;connectable=0;" parent="1" vertex="1">
           <mxGeometry x="436" y="113" width="342" height="28" as="geometry" />
         </mxCell>
-        <mxCell id="local-label" value="LOCAL ADAPTERS AND FILES" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#2D4755;fontSize=14;fontStyle=1;connectable=0;" vertex="1" parent="1">
+        <mxCell id="local-label" value="LOCAL ADAPTERS AND FILES" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#2D4755;fontSize=14;fontStyle=1;connectable=0;" parent="1" vertex="1">
           <mxGeometry x="897" y="113" width="353" height="28" as="geometry" />
         </mxCell>
-        <mxCell id="open" value="" style="rounded=1;arcSize=8;html=0;strokeColor=#6684A9;fillColor=#E5EEF8;strokeWidth=1.5;container=1;collapsible=0;" vertex="1" parent="1">
+        <mxCell id="open" value="" style="rounded=1;arcSize=8;html=0;strokeColor=#6684A9;fillColor=#E5EEF8;strokeWidth=1.5;container=1;collapsible=0;" parent="1" vertex="1">
           <mxGeometry x="50" y="155" width="267" height="113" as="geometry" />
         </mxCell>
-        <mxCell id="open-title" value="Open replay…" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#173746;fontSize=19;fontStyle=1;connectable=0;" vertex="1" parent="open">
+        <mxCell id="open-title" value="Open replay…" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#173746;fontSize=19;fontStyle=1;connectable=0;" parent="open" vertex="1">
           <mxGeometry x="15" y="8" width="237" height="29" as="geometry" />
         </mxCell>
-        <mxCell id="open-body" value="Select a manifest. The loader prepares the take and assessment request." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#2B4450;fontSize=15;fontStyle=0;connectable=0;" vertex="1" parent="open">
+        <mxCell id="open-body" value="Select a manifest. The loader prepares the take and assessment request." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#2B4450;fontSize=15;fontStyle=0;connectable=0;" parent="open" vertex="1">
           <mxGeometry x="15" y="42" width="237" height="65" as="geometry" />
         </mxCell>
-        <mxCell id="assess" value="" style="rounded=1;arcSize=8;html=0;strokeColor=#8474AA;fillColor=#EDE9F7;strokeWidth=1.5;container=1;collapsible=0;" vertex="1" parent="1">
+        <mxCell id="assess" value="" style="rounded=1;arcSize=8;html=0;strokeColor=#8474AA;fillColor=#EDE9F7;strokeWidth=1.5;container=1;collapsible=0;" parent="1" vertex="1">
           <mxGeometry x="431" y="155" width="352" height="113" as="geometry" />
         </mxCell>
-        <mxCell id="assess-title" value="ReviewTake" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#173746;fontSize=19;fontStyle=1;connectable=0;" vertex="1" parent="assess">
+        <mxCell id="assess-title" value="ReviewTake" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#173746;fontSize=19;fontStyle=1;connectable=0;" parent="assess" vertex="1">
           <mxGeometry x="15" y="8" width="322" height="29" as="geometry" />
         </mxCell>
-        <mxCell id="assess-body" value="Checks the recorded observation against ordered lyric placements.&#xa;Projects an outcome and audition window." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#2B4450;fontSize=15;fontStyle=0;connectable=0;" vertex="1" parent="assess">
+        <mxCell id="assess-body" value="Checks the recorded observation against ordered lyric placements.&#xa;Projects an outcome and audition window." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#2B4450;fontSize=15;fontStyle=0;connectable=0;" parent="assess" vertex="1">
           <mxGeometry x="15" y="42" width="322" height="65" as="geometry" />
         </mxCell>
-        <mxCell id="reader" value="" style="rounded=1;arcSize=8;html=0;strokeColor=#519481;fillColor=#E2F2ED;strokeWidth=1.5;container=1;collapsible=0;" vertex="1" parent="1">
+        <mxCell id="reader" value="" style="rounded=1;arcSize=8;html=0;strokeColor=#519481;fillColor=#E2F2ED;strokeWidth=1.5;container=1;collapsible=0;" parent="1" vertex="1">
           <mxGeometry x="893" y="155" width="357" height="113" as="geometry" />
         </mxCell>
-        <mxCell id="reader-title" value="TakeReplay" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#173746;fontSize=19;fontStyle=1;connectable=0;" vertex="1" parent="reader">
+        <mxCell id="reader-title" value="TakeReplay" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#173746;fontSize=19;fontStyle=1;connectable=0;" parent="reader" vertex="1">
           <mxGeometry x="15" y="8" width="327" height="29" as="geometry" />
         </mxCell>
-        <mxCell id="reader-body" value="The loader reads the manifest. TakeReviewLookup then supplies the exact take and arrangement." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#2B4450;fontSize=15;fontStyle=0;connectable=0;" vertex="1" parent="reader">
+        <mxCell id="reader-body" value="The loader reads the manifest. TakeReviewLookup then supplies the exact take and arrangement." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#2B4450;fontSize=15;fontStyle=0;connectable=0;" parent="reader" vertex="1">
           <mxGeometry x="15" y="42" width="327" height="65" as="geometry" />
         </mxCell>
-        <mxCell id="manifest" value="" style="rounded=1;arcSize=8;html=0;strokeColor=#86999C;fillColor=#F1F4F4;strokeWidth=1.5;container=1;collapsible=0;" vertex="1" parent="1">
+        <mxCell id="manifest" value="" style="rounded=1;arcSize=8;html=0;strokeColor=#86999C;fillColor=#F1F4F4;strokeWidth=1.5;container=1;collapsible=0;" parent="1" vertex="1">
           <mxGeometry x="893" y="292" width="357" height="83" as="geometry" />
         </mxCell>
-        <mxCell id="manifest-title" value="replay.json" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#173746;fontSize=19;fontStyle=1;connectable=0;" vertex="1" parent="manifest">
+        <mxCell id="manifest-title" value="replay.json" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#173746;fontSize=19;fontStyle=1;connectable=0;" parent="manifest" vertex="1">
           <mxGeometry x="15" y="8" width="327" height="29" as="geometry" />
         </mxCell>
-        <mxCell id="manifest-body" value="Arrangement, audio revision and recorded listener words and timings" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#2B4450;fontSize=15;fontStyle=0;connectable=0;" vertex="1" parent="manifest">
+        <mxCell id="manifest-body" value="Arrangement, audio revision and recorded listener words and timings" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#2B4450;fontSize=15;fontStyle=0;connectable=0;" parent="manifest" vertex="1">
           <mxGeometry x="15" y="42" width="327" height="35" as="geometry" />
         </mxCell>
-        <mxCell id="save-open" value="" style="rounded=1;arcSize=8;html=0;strokeColor=#6684A9;fillColor=#E5EEF8;strokeWidth=1.5;container=1;collapsible=0;" vertex="1" parent="1">
+        <mxCell id="save-open" value="" style="rounded=1;arcSize=8;html=0;strokeColor=#6684A9;fillColor=#E5EEF8;strokeWidth=1.5;container=1;collapsible=0;" parent="1" vertex="1">
           <mxGeometry x="50" y="409" width="267" height="100" as="geometry" />
         </mxCell>
-        <mxCell id="save-open-title" value="Save or open a review" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#173746;fontSize=19;fontStyle=1;connectable=0;" vertex="1" parent="save-open">
+        <mxCell id="save-open-title" value="Save or open a review" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#173746;fontSize=19;fontStyle=1;connectable=0;" parent="save-open" vertex="1">
           <mxGeometry x="15" y="8" width="237" height="29" as="geometry" />
         </mxCell>
-        <mxCell id="save-open-body" value="Save the displayed revisions or reopen evidence by review ID." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#2B4450;fontSize=15;fontStyle=0;connectable=0;" vertex="1" parent="save-open">
+        <mxCell id="save-open-body" value="Save the displayed revisions or reopen evidence by review ID." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#2B4450;fontSize=15;fontStyle=0;connectable=0;" parent="save-open" vertex="1">
           <mxGeometry x="15" y="42" width="237" height="52" as="geometry" />
         </mxCell>
-        <mxCell id="save-use-case" value="" style="rounded=1;arcSize=8;html=0;strokeColor=#8474AA;fillColor=#EDE9F7;strokeWidth=1.5;container=1;collapsible=0;" vertex="1" parent="1">
+        <mxCell id="save-use-case" value="" style="rounded=1;arcSize=8;html=0;strokeColor=#8474AA;fillColor=#EDE9F7;strokeWidth=1.5;container=1;collapsible=0;" parent="1" vertex="1">
           <mxGeometry x="431" y="409" width="352" height="100" as="geometry" />
         </mxCell>
-        <mxCell id="save-use-case-title" value="Save / reopen review" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#173746;fontSize=19;fontStyle=1;connectable=0;" vertex="1" parent="save-use-case">
+        <mxCell id="save-use-case-title" value="Save / reopen review" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#173746;fontSize=19;fontStyle=1;connectable=0;" parent="save-use-case" vertex="1">
           <mxGeometry x="15" y="8" width="322" height="29" as="geometry" />
         </mxCell>
-        <mxCell id="save-use-case-body" value="SaveTakeReview checks and stores revisions.&#xa;GetSavedTakeReview projects stored evidence." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#2B4450;fontSize=15;fontStyle=0;connectable=0;" vertex="1" parent="save-use-case">
+        <mxCell id="save-use-case-body" value="SaveTakeReview checks and stores revisions.&#xa;GetSavedTakeReview projects stored evidence." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#2B4450;fontSize=15;fontStyle=0;connectable=0;" parent="save-use-case" vertex="1">
           <mxGeometry x="15" y="42" width="322" height="52" as="geometry" />
         </mxCell>
-        <mxCell id="store" value="" style="rounded=1;arcSize=8;html=0;strokeColor=#A68757;fillColor=#F5EDE0;strokeWidth=1.5;container=1;collapsible=0;" vertex="1" parent="1">
+        <mxCell id="store" value="" style="rounded=1;arcSize=8;html=0;strokeColor=#A68757;fillColor=#F5EDE0;strokeWidth=1.5;container=1;collapsible=0;" parent="1" vertex="1">
           <mxGeometry x="893" y="409" width="357" height="100" as="geometry" />
         </mxCell>
-        <mxCell id="store-title" value="SqliteTakeReviewStore" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#173746;fontSize=19;fontStyle=1;connectable=0;" vertex="1" parent="store">
+        <mxCell id="store-title" value="SqliteTakeReviewStore" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#173746;fontSize=19;fontStyle=1;connectable=0;" parent="store" vertex="1">
           <mxGeometry x="15" y="8" width="327" height="29" as="geometry" />
         </mxCell>
-        <mxCell id="store-body" value="Stores the immutable review, observation, findings and both revisions." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#2B4450;fontSize=15;fontStyle=0;connectable=0;" vertex="1" parent="store">
+        <mxCell id="store-body" value="Stores the immutable review, observation, findings and both revisions." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#2B4450;fontSize=15;fontStyle=0;connectable=0;" parent="store" vertex="1">
           <mxGeometry x="15" y="42" width="327" height="52" as="geometry" />
         </mxCell>
-        <mxCell id="database" value="" style="rounded=1;arcSize=8;html=0;strokeColor=#86999C;fillColor=#F1F4F4;strokeWidth=1.5;container=1;collapsible=0;" vertex="1" parent="1">
+        <mxCell id="database" value="" style="rounded=1;arcSize=8;html=0;strokeColor=#86999C;fillColor=#F1F4F4;strokeWidth=1.5;container=1;collapsible=0;" parent="1" vertex="1">
           <mxGeometry x="893" y="533" width="357" height="73" as="geometry" />
         </mxCell>
-        <mxCell id="database-title" value="Local SQLite database" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#173746;fontSize=19;fontStyle=1;connectable=0;" vertex="1" parent="database">
+        <mxCell id="database-title" value="Local SQLite database" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#173746;fontSize=19;fontStyle=1;connectable=0;" parent="database" vertex="1">
           <mxGeometry x="15" y="8" width="327" height="29" as="geometry" />
         </mxCell>
-        <mxCell id="database-body" value="Durable review evidence" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#2B4450;fontSize=15;fontStyle=0;connectable=0;" vertex="1" parent="database">
+        <mxCell id="database-body" value="Durable review evidence" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#2B4450;fontSize=15;fontStyle=0;connectable=0;" parent="database" vertex="1">
           <mxGeometry x="15" y="42" width="327" height="25" as="geometry" />
         </mxCell>
-        <mxCell id="audition" value="" style="rounded=1;arcSize=8;html=0;strokeColor=#6684A9;fillColor=#E5EEF8;strokeWidth=1.5;container=1;collapsible=0;" vertex="1" parent="1">
+        <mxCell id="audition" value="" style="rounded=1;arcSize=8;html=0;strokeColor=#6684A9;fillColor=#E5EEF8;strokeWidth=1.5;container=1;collapsible=0;" parent="1" vertex="1">
           <mxGeometry x="50" y="649" width="267" height="100" as="geometry" />
         </mxCell>
-        <mxCell id="audition-title" value="Play or locate a WAV" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#173746;fontSize=19;fontStyle=1;connectable=0;" vertex="1" parent="audition">
+        <mxCell id="audition-title" value="Play or locate a WAV" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#173746;fontSize=19;fontStyle=1;connectable=0;" parent="audition" vertex="1">
           <mxGeometry x="15" y="8" width="237" height="29" as="geometry" />
         </mxCell>
-        <mxCell id="audition-body" value="Choose the full take or the inferred audition window. Qt handles playback." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#2B4450;fontSize=15;fontStyle=0;connectable=0;" vertex="1" parent="audition">
+        <mxCell id="audition-body" value="Choose the full take or the inferred audition window. Qt handles playback." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#2B4450;fontSize=15;fontStyle=0;connectable=0;" parent="audition" vertex="1">
           <mxGeometry x="15" y="42" width="237" height="52" as="geometry" />
         </mxCell>
-        <mxCell id="audio" value="" style="rounded=1;arcSize=8;html=0;strokeColor=#519481;fillColor=#E2F2ED;strokeWidth=1.5;container=1;collapsible=0;" vertex="1" parent="1">
+        <mxCell id="audio" value="" style="rounded=1;arcSize=8;html=0;strokeColor=#519481;fillColor=#E2F2ED;strokeWidth=1.5;container=1;collapsible=0;" parent="1" vertex="1">
           <mxGeometry x="431" y="649" width="352" height="100" as="geometry" />
         </mxCell>
-        <mxCell id="audio-title" value="replay_adapter.LocalAudioFiles" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#173746;fontSize=19;fontStyle=1;connectable=0;" vertex="1" parent="audio">
+        <mxCell id="audio-title" value="replay_adapter.LocalAudioFiles" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#173746;fontSize=19;fontStyle=1;connectable=0;" parent="audio" vertex="1">
           <mxGeometry x="15" y="8" width="322" height="29" as="geometry" />
         </mxCell>
-        <mxCell id="audio-body" value="Finds candidate paths by exact revision and verifies the file digest. Paths are session-local." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#2B4450;fontSize=15;fontStyle=0;connectable=0;" vertex="1" parent="audio">
+        <mxCell id="audio-body" value="Finds candidate paths by exact revision and verifies the file digest. Paths are session-local." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#2B4450;fontSize=15;fontStyle=0;connectable=0;" parent="audio" vertex="1">
           <mxGeometry x="15" y="42" width="322" height="52" as="geometry" />
         </mxCell>
-        <mxCell id="wav" value="" style="rounded=1;arcSize=8;html=0;strokeColor=#86999C;fillColor=#F1F4F4;strokeWidth=1.5;container=1;collapsible=0;" vertex="1" parent="1">
+        <mxCell id="wav" value="" style="rounded=1;arcSize=8;html=0;strokeColor=#86999C;fillColor=#F1F4F4;strokeWidth=1.5;container=1;collapsible=0;" parent="1" vertex="1">
           <mxGeometry x="893" y="649" width="357" height="100" as="geometry" />
         </mxCell>
-        <mxCell id="wav-title" value="Local WAV" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#173746;fontSize=19;fontStyle=1;connectable=0;" vertex="1" parent="wav">
+        <mxCell id="wav-title" value="Local WAV" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#173746;fontSize=19;fontStyle=1;connectable=0;" parent="wav" vertex="1">
           <mxGeometry x="15" y="8" width="327" height="29" as="geometry" />
         </mxCell>
-        <mxCell id="wav-body" value="The replay bundle supplies a candidate path. Locate WAV… verifies a moved copy." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#2B4450;fontSize=15;fontStyle=0;connectable=0;" vertex="1" parent="wav">
+        <mxCell id="wav-body" value="The replay bundle supplies a candidate path. Locate WAV… verifies a moved copy." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#2B4450;fontSize=15;fontStyle=0;connectable=0;" parent="wav" vertex="1">
           <mxGeometry x="15" y="42" width="327" height="52" as="geometry" />
         </mxCell>
         <mxCell id="open-assess" value="Assess query" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=0;endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;fontColor=#2D4755;fontSize=13;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" source="open" target="assess" edge="1">
@@ -261,10 +291,10 @@
         <mxCell id="hash" value="SHA-256 check" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=0;endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;fontColor=#2D4755;fontSize=13;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" source="audio" target="wav" edge="1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="explanation" value="A replay uses words and timings captured before the review. The WAV supplies the sound for audition." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#2D4755;fontSize=16;fontStyle=0;connectable=0;" vertex="1" parent="1">
+        <mxCell id="explanation" value="A replay uses words and timings captured before the review. The WAV supplies the sound for audition." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#2D4755;fontSize=16;fontStyle=0;connectable=0;" parent="1" vertex="1">
           <mxGeometry x="50" y="297" width="733" height="52" as="geometry" />
         </mxCell>
-        <mxCell id="evidence" value="Saved evidence remains readable if the recording moves. Reattach the exact WAV to audition it." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#2D4755;fontSize=16;fontStyle=0;connectable=0;" vertex="1" parent="1">
+        <mxCell id="evidence" value="Saved evidence remains readable if the recording moves. Reattach the exact WAV to audition it." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#2D4755;fontSize=16;fontStyle=0;connectable=0;" parent="1" vertex="1">
           <mxGeometry x="50" y="551" width="720" height="40" as="geometry" />
         </mxCell>
       </root>

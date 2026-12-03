@@ -1,6 +1,6 @@
 # ADR 0001 · A local modular monolith with inward dependencies
 
-The [architecture diagram](../architecture.drawio) shows the current packages and the offline take-review flow.
+The [architecture diagram](../architecture.drawio) shows the concentric package boundaries and direct source imports on **Source dependencies**. The **Offline take review (runtime)** page shows how the wired components collaborate.
 
 **Decision.** One Python process can serve the producer, run a repeatable offline test and integrate workstation audio tools. Use Clean Architecture with ports and adapters. The domain owns invariants. The application owns use cases and defines the external capabilities each use case consumes. Adapters translate those contracts. The composition root selects the concrete implementations.
 
