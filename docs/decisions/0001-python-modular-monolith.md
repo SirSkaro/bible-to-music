@@ -1,5 +1,7 @@
 # ADR 0001 · A local modular monolith with inward dependencies
 
+The [architecture diagram](../architecture.drawio) shows the current packages and the offline take-review flow.
+
 **Decision.** One Python process can serve the producer, run a repeatable offline test and integrate workstation audio tools. Use Clean Architecture with ports and adapters. The domain owns invariants. The application owns use cases and defines the external capabilities each use case consumes. Adapters translate those contracts. The composition root selects the concrete implementations.
 
 **Package responsibilities.** Put each application capability in a subpackage of `bible_music.app`. Opening `app` shows what the workbench does through names such as `take_review` and `passage_planning`, in the spirit of Martin's Screaming Architecture. A capability owns its use cases, ports, views, and mappers. The shared model lives in `bible_music.domain`. Concrete adapters live in top-level packages named for their responsibility. `bible_music.storage_adapter` owns persistence and migrations, `bible_music.replay_adapter` reads local replay files, and `bible_music.desktop_adapter` presents the use cases through Qt. The composition root in `bible_music.main` selects and wires these components. [Robert C. Martin, Screaming Architecture](https://blog.cleancoder.com/uncle-bob/2011/09/30/Screaming-Architecture.html) · [ADR 0010](0010-local-sqlite-persistence.md) · [ADR 0013](0013-offline-desktop-take-review.md)

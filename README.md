@@ -27,6 +27,8 @@ The diagram and the glossary use the same words as a producer auditioning a reco
 
 ## Architecture
 
+Open the [architecture diagram](docs/architecture.drawio) in diagrams.net or PyCharm’s diagrams.net integration. The first page shows package dependencies. The second follows a replay through assessment, saving and audition.
+
 The workbench is a Python modular monolith using Clean Architecture and ports and adapters. The `app.take_review` and `app.passage_planning` packages own their use cases and application contracts. They share the domain model. A driving adapter calls an inbound protocol with a command or query and receives an application view. Use cases call injected outbound protocols that speak the domain language. The separate `storage_adapter` package owns SQLite. Source dependencies point inward. [Architecture decision](docs/decisions/0001-python-modular-monolith.md) · [Port contracts](docs/decisions/0011-port-contracts.md)
 
 | Component | Responsibility |
@@ -35,6 +37,8 @@ The workbench is a Python modular monolith using Clean Architecture and ports an
 | Application | Coordinates review, repair, generation and audition. Defines narrow ports for reading Scripture, generating audio, listening, rendering and persistence. Chooses when to use each one. |
 | Adapters | `desktop_adapter` provides the PySide6 review screen, `replay_adapter` reads prepared observations and resolves local WAVs, and `storage_adapter` persists reviews in SQLite. |
 | Composition root | `bible_music.main.desktop` wires local replay, review use cases, SQLite and the desktop. Durable execution can use LangGraph when paid-job recovery or a paused audition gives it a concrete job. |
+
+Inside `replay_adapter`, `TakeReplay` reads the prepared JSON and gives the assessment its recorded observation and exact arrangement. The review compares that evidence with the arrangement. `LocalAudioFiles` separately matches a WAV to its audio revision by SHA-256, including a file the producer locates after a move. The desktop plays that WAV for audition. [Replay format](docs/decisions/0013-offline-desktop-take-review.md)
 
 ## Try the offline take-review screen
 
