@@ -49,9 +49,11 @@ def source_packages(root: Path) -> tuple[str, ...]:
 
 
 def package_test_paths(
-    root: Path, package: str, scopes: tuple[str, ...] = TEST_SCOPES
+    root: Path,
+    package: str,
+    directories: tuple[str, ...] = (*TEST_SCOPES, "acceptance"),
 ) -> tuple[str, ...]:
-    candidates = (Path("tests") / scope / package for scope in scopes)
+    candidates = (Path("tests") / directory / package for directory in directories)
     return tuple(path.as_posix() for path in candidates if (root / path).is_dir())
 
 

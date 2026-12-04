@@ -31,7 +31,11 @@ def run(*command: str) -> int:
 
 
 def run_tests(
-    package: str | None, scopes: tuple[str, ...], quadrants: tuple[str, ...]
+    package: str | None,
+    scopes: tuple[str, ...],
+    quadrants: tuple[str, ...],
+    *,
+    acceptance: bool,
 ) -> int:
     paths = package_test_paths(ROOT, package) if package else ("tests",)
     if not paths:
@@ -41,6 +45,8 @@ def run_tests(
     marker_groups = [
         f"({' or '.join(group)})" for group in (scopes, quadrants) if group
     ]
+    if acceptance:
+        marker_groups.append("acceptance")
     markers = ("-m", " and ".join(marker_groups)) if marker_groups else ()
     return run(sys.executable, "-m", "pytest", *markers, *paths)
 
@@ -83,6 +89,11 @@ def main() -> int:
         help=f"pytest quadrants, comma-separated ({', '.join(QUADRANTS)})",
     )
     parser.add_argument(
+        "--acceptance",
+        action="store_true",
+        help="select executable acceptance examples",
+    )
+    parser.add_argument(
         "--nfr",
         default=(),
         type=partial(parse_list, allowed=NFR_CHECKS),
@@ -90,9 +101,12 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    full = not any((args.package, args.scope, args.quadrant, args.nfr))
-    if full or args.scope or args.quadrant or not args.nfr:
-        status = run_tests(args.package, args.scope, args.quadrant)
+    test_filters = any((args.scope, args.quadrant, args.acceptance))
+    full = not any((args.package, test_filters, args.nfr))
+    if test_filters or not args.nfr:
+        status = run_tests(
+            args.package, args.scope, args.quadrant, acceptance=args.acceptance
+        )
         if status:
             return status
     for check in NFR_CHECKS if full else args.nfr:

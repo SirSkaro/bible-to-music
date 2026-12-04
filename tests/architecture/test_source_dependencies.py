@@ -34,3 +34,13 @@ def test_domain_imports_only_the_standard_library_and_the_domain() -> None:
         and not module.startswith(f"{DOMAIN}.")
     ]
     assert not forbidden, "\n".join(forbidden)
+
+
+def test_production_modules_cannot_import_test_support() -> None:
+    forbidden = [
+        f"{path.relative_to(ROOT)}:{line} imports {module}"
+        for path in PACKAGE.rglob("*.py")
+        for line, module in imports_in(path)
+        if module.partition(".")[0] == "tests"
+    ]
+    assert not forbidden, "\n".join(forbidden)

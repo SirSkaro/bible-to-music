@@ -37,6 +37,16 @@ def test_package_scope_and_quadrant_narrow_the_test_run_together() -> None:
     assert "confirmed kills" not in result.stdout
 
 
+def test_acceptance_selects_the_desktop_scenario_within_its_package() -> None:
+    result = run_verify(
+        "--package", "main", "--scope", "functional", "--quadrant", "q2", "--acceptance"
+    )
+
+    assert result.returncode == 0, (result.stdout, result.stderr)
+    assert "tests/acceptance/main/test_reopen_take_review.py" in result.stdout
+    assert "tests/functional/main/test_offline_take_review.py" not in result.stdout
+
+
 def test_package_alone_runs_its_unit_and_component_tests() -> None:
     result = run_verify("--package", "storage_adapter")
 

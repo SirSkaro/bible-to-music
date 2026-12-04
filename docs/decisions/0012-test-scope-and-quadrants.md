@@ -21,7 +21,11 @@ Use a fake for stateful behavior such as remembering a review by ID. Use the sta
 
 The quadrant describes the test's purpose. An acceptance example that guides development belongs to Q2 even when run through a functional test. [Brian Marick, Agile Testing Directions](https://exampler.com/old-blog/2003/08/21.1.html)
 
+**Executable acceptance examples.** Put producer scenarios in `tests/acceptance/<package>` and mark them `acceptance`, `q2`, and their execution scope. A test-only fixture establishes the starting facts independently. A scenario protocol expresses the producer's actions and expectations. Its driver exercises a public production interface and observes the result there. For example, the saved-review fixture seeds a temporary SQLite database directly. The Qt driver opens the review by ID and reads the displayed evidence. The architecture check rejects production imports from `tests`. [Reopen example](../../tests/acceptance/main/test_reopen_take_review.py)
+
 **Selection.** Each pytest case has one execution group (`unit`, `component`, `functional`, or cross-cutting `nfr`) and one quadrant marker (`q1`–`q4`). Missing or conflicting classifications fail collection. `bash scripts/verify.sh` runs the full offline gate by default. Use `--package` to select package-owned tests under `tests/<scope>/<package>` and `--scope` and `--quadrant` to filter by marker. Values within each comma-separated list mean **or**. Separate pytest selectors combine with **and**. Tests for project-wide architecture and verification tooling live in `tests/architecture` and `tests/quality`. [pytest markers](https://docs.pytest.org/en/stable/how-to/mark.html)
+
+Use `--acceptance` to select just the marked examples. It combines with package, scope, and quadrant filters. Each example counts once toward its execution scope in the portfolio.
 
 **Standalone checks.** Use `--nfr portfolio,lint,architecture,mutation` to select checks independently of pytest scope and quadrant. Package selection limits source and test paths for lint and mutation. Architecture combines the repository-wide pytest architecture contracts and Import Linter. The portfolio uses the full collection. The full gate runs the architecture pytest cases in its initial test run. [ADR 0003](0003-replay-and-live-evaluation.md)
 

@@ -84,18 +84,19 @@ Run `bash scripts/verify.sh` with no arguments for the full offline gate. It run
 
 The portfolio check collects the full suite even when the gate selects only some groups to execute. Every case needs one execution-group marker and one quadrant marker. The balance uses the total unit, component, and functional cases, with a 70% unit floor, a 25% component ceiling, and a 5% functional ceiling. Configure these limits under `tool.bible-music.verification.test-portfolio` in `pyproject.toml`.
 
-Use `--package` to select tests owned by a top-level Python package. `--scope` accepts `unit`, `component`, `functional`, and `nfr`. `--quadrant` accepts `q1` through `q4`. Values within a comma-separated list mean **or**. Package, scope, and quadrant filters combine with **and**. The desktop functional cases use Qt offscreen and a temporary file-backed review database.
+Use `--package` to select tests owned by a top-level Python package. `--scope` accepts `unit`, `component`, `functional`, and `nfr`. `--quadrant` accepts `q1` through `q4`. `--acceptance` selects producer-facing scenarios with the `acceptance` marker. Values within a comma-separated list mean **or**. Separate filters combine with **and**. The desktop functional cases use Qt offscreen and a temporary file-backed review database.
 
 ```sh
 bash scripts/verify.sh --package storage_adapter
 bash scripts/verify.sh --package app --scope unit,component --quadrant q1,q2
 bash scripts/verify.sh --package main --scope functional
+bash scripts/verify.sh --acceptance
 bash scripts/verify.sh --scope nfr --quadrant q4
 bash scripts/verify.sh --package storage_adapter --nfr lint,mutation
 bash scripts/verify.sh --nfr portfolio,architecture
 ```
 
-`--nfr` explicitly selects standalone checks. Add `--scope` or `--quadrant` to run selected pytest cases too. Package lint checks the package source and its owned test directories. Architecture combines the repository-wide pytest contracts with Import Linter. The portfolio also uses the full repository.
+`--nfr` explicitly selects standalone checks. Add `--scope`, `--quadrant`, or `--acceptance` to run selected pytest cases too. Package lint checks the package source and its owned test directories. Architecture combines the repository-wide pytest contracts with Import Linter. The portfolio also uses the full repository.
 
 The mutation gate runs up to four Cosmic Ray workers, capped by the CPUs available to the process. Each file gets a fresh temporary copy of the source and tests and its own session. In both full and focused runs, each mutant is checked by the unit and component tests for its owning package. Survivors and untested mutants earn zero, incomplete runs fail, and declaration-only files with zero generated mutants are reported separately. The default mutation floor is 95% per covered file. A file override takes precedence over a package override, which takes precedence over the default. The default McCabe complexity cap is 10 per function.
 

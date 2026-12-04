@@ -34,6 +34,7 @@ markers = [
     "unit: one module with its behavioral collaborators replaced",
     "component: one component with doubles at its boundaries",
     "functional: complete use case through production composition",
+    "acceptance: executable producer-facing acceptance example",
     "nfr: cross-cutting nonfunctional verification",
     "q1: technology-facing tests that support development",
     "q2: business-facing tests that support development",

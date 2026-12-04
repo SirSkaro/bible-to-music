@@ -61,6 +61,7 @@ Use these commands for focused verification.
 bash scripts/verify.sh --package storage_adapter
 bash scripts/verify.sh --package app --scope unit,component --quadrant q1,q2
 bash scripts/verify.sh --package main --scope functional
+bash scripts/verify.sh --acceptance
 bash scripts/verify.sh --scope nfr
 bash scripts/verify.sh --nfr portfolio,architecture
 bash scripts/verify.sh --package storage_adapter --nfr lint,mutation
