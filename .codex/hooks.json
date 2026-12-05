@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "root=\"$(git rev-parse --show-toplevel)\" || exit 1\nif [ -x \"$root/.venv/bin/python\" ]; then\n    exec \"$root/.venv/bin/python\" \"$root/scripts/refresh_module_map.py\" --hook\nfi\nprintf '%s\\n' '{\"systemMessage\":\"Module map refresh skipped. Set up the project .venv using the README.\"}'",
+            "timeout": 15,
+            "statusMessage": "Refreshing the module dependency matrix"
+          }
+        ]
+      }
+    ]
+  }
+}

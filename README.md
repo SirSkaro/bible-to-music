@@ -29,6 +29,8 @@ The diagram and the glossary use the same words as a producer auditioning a reco
 
 Open the [architecture diagram](docs/architecture.drawio) in diagrams.net or PyCharm’s diagrams.net integration. **Source dependencies** shows the concentric package boundaries and how adapters satisfy protocols owned by `app`. **Offline take review (runtime)** follows a replay through assessment, saving and audition.
 
+Open the [generated module dependency matrix](docs/ground-truth/module-map.html) in a browser to inspect the current Python imports during a futures round. The [Pyreverse package diagram](docs/ground-truth/packages_bible_music.html) and [class diagram](docs/ground-truth/classes_bible_music.html) provide UML views. See [ADR 0015](docs/decisions/0015-observed-module-dependencies-for-futures-reviews.md) for the Codex hook and manual refresh command.
+
 The workbench is a Python modular monolith using Clean Architecture and ports and adapters. The `app.take_review` and `app.passage_planning` packages own their use cases and application contracts. They share the domain model. A driving adapter calls an inbound protocol with a command or query and receives an application view. Use cases call injected outbound protocols that speak the domain language. The separate `storage_adapter` package owns SQLite. Source dependencies point inward. [Architecture decision](docs/decisions/0001-python-modular-monolith.md) · [Port contracts](docs/decisions/0011-port-contracts.md)
 
 | Component | Responsibility |

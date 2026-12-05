@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bible Music module dependencies</title>
+<style>
+body { margin: 0; font: 16px system-ui, sans-serif; color: #192838; background: #f5f7fa }
+main { max-width: 1180px; margin: auto; padding: 30px 24px }
+h1 { margin: 0 0 8px; font-size: 28px }
+h2 { font: 600 16px ui-monospace, monospace; overflow-wrap: anywhere }
+h3 { font-size: 14px; margin: 8px 0 }
+p { margin: 7px 0 }
+.import-mark { fill: #2355a4 }
+.surface { overflow: auto; border: 1px solid #cdd7e0; border-radius: 8px; background: white; margin-top: 14px }
+svg { display: block; margin: auto; font: 10px ui-monospace, monospace; fill: #192838 }
+.column-label { font-size: 10px }
+.module-label { font-size: 9px }
+.group-label { font: 600 10px ui-monospace, monospace; fill: #365269 }
+.matrix-background { fill: #f4f7fa }
+.separator { stroke: #c5d1dd; fill: none }
+.diagonal { fill: #dbe3ec }
+.selection { fill: none; stroke: #192838; stroke-width: 1.3; pointer-events: none }
+.edge:hover rect, .edge:focus rect { stroke: #192838; stroke-width: 2 }
+.module-label:hover, .module-label:focus { text-decoration: underline }
+#details { border: 1px solid #cdd7e0; border-radius: 8px; padding: 12px 16px; background: white }
+.imports { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px }
+ul { margin-top: 4px; padding-left: 22px }
+li { margin: 6px 0 }
+small { display: block; font: 11px ui-monospace, monospace; color: #435a70; overflow-wrap: anywhere }
+a { color: #174686 }
+</style>
+</head>
+<body><main>
+<h1>Bible Music module dependencies</h1>
+<p id="counts"></p>
+<p>Each blue square marks a direct import from its row to its column. Select a module or square to see imports, importers, and source lines.</p>
+<div id="details" aria-live="polite">Select a module to inspect its dependencies.</div>
+<div class="surface"><svg id="matrix" aria-label="Module import matrix"></svg></div>
+</main>
+<script type="application/json" id="graph">
+<!-- GRAPH -->
+</script>
+<script>
+const {modules, imports} = JSON.parse(document.getElementById("graph").textContent);
+const svg = document.getElementById("matrix");
+const panel = document.getElementById("details");
+document.getElementById("counts").textContent =
+    `${modules.length} Python files · ${imports.length} direct internal imports`;
+
+function groupOf(name) {
+    const [, pkg, area] = name.split(".");
+    if (pkg === "app" && ["passage_planning", "take_review"].includes(area)) return `app.${area}`;
+    return pkg ?? "bible_music";
+}
+
+const groupOrder = ["bible_music", "main", "desktop_adapter", "replay_adapter", "storage_adapter",
+    "app", "app.passage_planning", "app.take_review", "domain"];
+function groupRank(name) {
+    const index = groupOrder.indexOf(groupOf(name));
+    return index === -1 ? groupOrder.length : index;
+}
+modules.sort(([a], [b]) => groupRank(a) - groupRank(b) || a.localeCompare(b, "en"));
+const indices = new Map(modules.map(([name], index) => [name, index]));
+const paths = new Map(modules);
+const x0 = 270, y0 = 182, dx = 18, dy = 19;
+const gridWidth = dx * modules.length, gridHeight = dy * modules.length;
+const width = x0 + gridWidth + 58, height = y0 + gridHeight + 16;
+svg.setAttribute("width", width);
+svg.setAttribute("height", height);
+svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+
+function add(parent, tag, attributes = {}, text = "") {
+    const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
+    if (text) node.textContent = text;
+    parent.append(node);
+    return node;
+}
+
+function rect(parent, x, y, width, height, style) {
+    return add(parent, "rect", {x, y, width, height, class: style});
+}
+
+function anchor(name, parent = svg, tip = paths.get(name)) {
+    const link = add(parent, "a", {href: `#${name}`});
+    add(link, "title", {}, tip);
+    return link;
+}
+
+rect(svg, x0, y0, gridWidth, gridHeight, "matrix-background");
+const groups = Map.groupBy(modules, ([name]) => groupOf(name));
+const colors = ["#e6edf3", "#e3eaff", "#e9f1f8", "#e4f1e8", "#eaf4ed", "#edf2e0", "#e8efdf", "#ecf1df", "#f0e8f7"];
+for (const [group, members] of groups) {
+    const first = indices.get(members[0][0]);
+    const x = x0 + first * dx, y = y0 + first * dy;
+    const fill = colors[groupOrder.indexOf(group)] ?? "#e6edf3";
+    add(svg, "rect", {x: 12, y, width: x0 - 20, height: members.length * dy, fill});
+    add(svg, "rect", {x, y: y0 - 14, width: members.length * dx, height: 12, fill});
+    add(svg, "path", {d: `M${x0},${y}h${gridWidth} M${x},${y0}v${gridHeight}`, class: "separator"});
+    add(svg, "text", {x: 18, y: y + 13, class: "group-label"}, group);
+}
+
+for (const [name, path] of modules) {
+    const index = indices.get(name);
+    const x = x0 + index * dx, y = y0 + index * dy;
+    const suffix = name.replace(/^bible_music\.?/, "").replace(groupOf(name), "").replace(/^\./, "");
+    const short = path.endsWith("/__init__.py") ? (suffix ? `${suffix}/__init__` : "__init__") : suffix || name;
+    add(anchor(name), "text", {x: 145, y: y + 13, class: "module-label"}, short);
+    const cx = x + dx / 2, cy = y0 - 20;
+    add(anchor(name), "text", {x: cx, y: cy, transform: `rotate(-60 ${cx} ${cy})`, class: "column-label"}, short);
+    rect(svg, x, y, dx, dy, "diagonal");
+}
+for (const [from, to] of imports) {
+    const link = anchor(from, svg, `${from} imports ${to}`);
+    link.classList.add("edge");
+    const mark = rect(link, x0 + indices.get(to) * dx + 3, y0 + indices.get(from) * dy + 3,
+        dx - 6, dy - 6, "import-mark");
+    mark.setAttribute("rx", 2);
+}
+
+const row = rect(svg, x0, y0, gridWidth, dy, "selection");
+const column = rect(svg, x0, y0, dx, gridHeight, "selection");
+function dependencyList(title, edges, nameIndex) {
+    const section = document.createElement("section");
+    const heading = document.createElement("h3");
+    heading.textContent = title;
+    section.append(heading);
+    if (!edges.length) {
+        section.append("None");
+        return section;
+    }
+    const list = document.createElement("ul");
+    for (const edge of edges) {
+        const [from, , lines] = edge;
+        const name = edge[nameIndex];
+        const item = document.createElement("li");
+        const link = document.createElement("a");
+        link.href = `#${name}`;
+        link.textContent = name;
+        const location = document.createElement("small");
+        location.textContent = lines.map(line => `${paths.get(from)}:${line}`).join(", ");
+        item.append(link, location);
+        list.append(item);
+    }
+    section.append(list);
+    return section;
+}
+
+function selectModule() {
+    const name = location.hash.slice(1);
+    const index = indices.get(name);
+    const visible = index === undefined ? "hidden" : "visible";
+    row.setAttribute("visibility", visible);
+    column.setAttribute("visibility", visible);
+    if (index === undefined) {
+        panel.textContent = "Select a module to inspect its dependencies.";
+        return;
+    }
+    row.setAttribute("y", y0 + dy * index);
+    column.setAttribute("x", x0 + dx * index);
+    const heading = document.createElement("h2");
+    heading.textContent = paths.get(name);
+    const sections = document.createElement("div");
+    sections.className = "imports";
+    sections.append(dependencyList("Imports", imports.filter(([from]) => from === name), 1),
+        dependencyList("Imported by", imports.filter(([, to]) => to === name), 0));
+    panel.replaceChildren(heading, sections);
+}
+
+window.addEventListener("hashchange", selectModule);
+selectModule();
+</script>
+</body></html>

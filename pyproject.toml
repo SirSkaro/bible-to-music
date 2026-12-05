@@ -16,7 +16,9 @@ bible-music = "bible_music.main.desktop:main"
 desktop = ["PySide6==6.10.2"]
 dev = [
     "cosmic-ray==8.9.0",
+    "grimp==3.20",
     "import-linter==2.17",
+    "pylint==4.1.5",
     "pytest==9.2.0",
     "ruff==0.17.6",
 ]

@@ -1,0 +1,206 @@
+<html>
+  <body>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+      <div class="mermaid">
+    
+        classDiagram
+          class bible_music {
+          }
+          style bible_music fill:#77AADD
+          class app {
+          }
+          style app fill:#99DDFF
+          class passage_planning {
+          }
+          style passage_planning fill:#99DDFF
+          class mapping {
+          }
+          style mapping fill:#99DDFF
+          class passage_preview {
+          }
+          style passage_preview fill:#99DDFF
+          class ports {
+          }
+          style ports fill:#99DDFF
+          class inbound {
+          }
+          style inbound fill:#99DDFF
+          class outbound {
+          }
+          style outbound fill:#99DDFF
+          class preview_passage {
+          }
+          style preview_passage fill:#99DDFF
+          class queries {
+          }
+          style queries fill:#99DDFF
+          class views {
+          }
+          style views fill:#99DDFF
+          class take_review {
+          }
+          style take_review fill:#99DDFF
+          class commands {
+          }
+          style commands fill:#99DDFF
+          class errors {
+          }
+          style errors fill:#99DDFF
+          class get_saved_take_review {
+          }
+          style get_saved_take_review fill:#99DDFF
+          class mapping {
+          }
+          style mapping fill:#99DDFF
+          class take_review_view {
+          }
+          style take_review_view fill:#99DDFF
+          class ports {
+          }
+          style ports fill:#99DDFF
+          class inbound {
+          }
+          style inbound fill:#99DDFF
+          class outbound {
+          }
+          style outbound fill:#99DDFF
+          class queries {
+          }
+          style queries fill:#99DDFF
+          class review_take {
+          }
+          style review_take fill:#99DDFF
+          class save_take_review {
+          }
+          style save_take_review fill:#99DDFF
+          class views {
+          }
+          style views fill:#99DDFF
+          class view_validation {
+          }
+          style view_validation fill:#99DDFF
+          class desktop_adapter {
+          }
+          style desktop_adapter fill:#44BB99
+          class playback {
+          }
+          style playback fill:#44BB99
+          class take_review {
+          }
+          style take_review fill:#44BB99
+          class domain {
+          }
+          style domain fill:#BBCC33
+          class arrangement {
+          }
+          style arrangement fill:#BBCC33
+          class passage_plan {
+          }
+          style passage_plan fill:#BBCC33
+          class scripture {
+          }
+          style scripture fill:#BBCC33
+          class take {
+          }
+          style take fill:#BBCC33
+          class take_review {
+          }
+          style take_review fill:#BBCC33
+          class main {
+          }
+          style main fill:#AAAA00
+          class desktop {
+          }
+          style desktop fill:#AAAA00
+          class replay_adapter {
+          }
+          style replay_adapter fill:#EEDD88
+          class audio_files {
+          }
+          style audio_files fill:#EEDD88
+          class take_replay {
+          }
+          style take_replay fill:#EEDD88
+          class storage_adapter {
+          }
+          style storage_adapter fill:#EE8866
+          class sqlite {
+          }
+          style sqlite fill:#EE8866
+          class take_reviews {
+          }
+          style take_reviews fill:#EE8866
+          passage_preview --> passage_plan
+          passage_preview --> scripture
+          outbound --> passage_plan
+          outbound --> scripture
+          preview_passage --> passage_preview
+          preview_passage --> outbound
+          preview_passage --> queries
+          preview_passage --> views
+          preview_passage --> passage_plan
+          queries --> passage_plan
+          views --> view_validation
+          commands --> arrangement
+          commands --> take
+          commands --> take_review
+          get_saved_take_review --> take_review_view
+          get_saved_take_review --> outbound
+          get_saved_take_review --> queries
+          get_saved_take_review --> views
+          take_review_view --> take_review
+          outbound --> arrangement
+          outbound --> take
+          outbound --> take_review
+          queries --> take
+          queries --> take_review
+          review_take --> take_review_view
+          review_take --> outbound
+          review_take --> queries
+          review_take --> views
+          review_take --> take
+          review_take --> take_review
+          save_take_review --> commands
+          save_take_review --> take_review_view
+          save_take_review --> outbound
+          save_take_review --> review_take
+          save_take_review --> views
+          views --> view_validation
+          playback --> views
+          take_review --> commands
+          take_review --> errors
+          take_review --> inbound
+          take_review --> queries
+          take_review --> views
+          take_review --> playback
+          take_review --> arrangement
+          take_review --> take
+          arrangement --> scripture
+          passage_plan --> scripture
+          take --> arrangement
+          take_review --> arrangement
+          take_review --> take
+          desktop --> get_saved_take_review
+          desktop --> review_take
+          desktop --> save_take_review
+          desktop --> playback
+          desktop --> take_review
+          desktop --> audio_files
+          desktop --> take_replay
+          desktop --> sqlite
+          desktop --> take_reviews
+          audio_files --> take
+          take_replay --> queries
+          take_replay --> arrangement
+          take_replay --> scripture
+          take_replay --> take
+          take_replay --> take_review
+          take_reviews --> errors
+          take_reviews --> arrangement
+          take_reviews --> take
+          take_reviews --> take_review
+          take_reviews --> sqlite
+  
+       </div>
+  </body>
+</html>
