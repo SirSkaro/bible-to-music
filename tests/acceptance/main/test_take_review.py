@@ -7,7 +7,7 @@ from .take_review_scenario import TakeReviewScenario
 pytestmark = [pytest.mark.acceptance, pytest.mark.functional, pytest.mark.q2]
 
 
-def test_producer_auditions_and_reopens_a_live_omission(
+def test_producer_auditions_and_reopens_an_omission_despite_case_differences(
     producer: TakeReviewScenario, live_take: Path
 ) -> None:
     review_id = producer.listen_to_take(live_take)

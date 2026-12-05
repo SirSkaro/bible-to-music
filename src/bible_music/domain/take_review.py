@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from enum import Enum, auto
 from typing import Optional
+from unicodedata import normalize
 
 from .arrangement import Arrangement, ArrangementRevision, ExpectedWord
 from .take import AudioRevisionRef, Take
@@ -35,7 +36,7 @@ class TimeSpan:
 
 @dataclass(frozen=True)
 class ObservedWord:
-    """A normalized word. Precision describes the reported timing when present."""
+    """A reported word. Precision describes its timing when present."""
 
     text: str
     timing: TimeSpan | None = None
@@ -82,16 +83,13 @@ class TakeReview:
         arrangement: Arrangement,
         observation: ListenerObservation,
     ) -> "TakeReview":
-        if take.arrangement_revision != arrangement.revision:
-            raise ValueError(
-                "The review needs the arrangement revision performed by the take."
-            )
-        if take.original_audio != observation.audio_revision:
-            raise ValueError("The observation belongs to a different audio revision.")
+        require_review_revisions(take, arrangement, observation.audio_revision)
 
         expected_words = arrangement.expected_words()
-        expected = tuple(word.text for word in expected_words)
-        observed = tuple(word.text for word in observation.words)
+        expected = tuple(normalize_lyric_spelling(word.text) for word in expected_words)
+        observed = tuple(
+            normalize_lyric_spelling(word.text) for word in observation.words
+        )
         if expected == observed:
             return cls(
                 review_id, arrangement.revision, observation, ReviewOutcome.MATCH, ()
@@ -117,6 +115,25 @@ class TakeReview:
             ReviewOutcome.OMISSION,
             (finding,),
         )
+
+
+def require_review_revisions(
+    take: Take, arrangement: Arrangement, audio_revision: AudioRevisionRef
+) -> None:
+    """Require the audio and arrangement revisions performed by the take."""
+    if take.arrangement_revision != arrangement.revision:
+        raise ValueError(
+            "The review needs the arrangement revision performed by the take."
+        )
+    if take.original_audio != audio_revision:
+        raise ValueError(
+            "The review refers to a different audio revision than the take."
+        )
+
+
+def normalize_lyric_spelling(text: str) -> str:
+    """Standardize Unicode forms, case and apostrophes for lyric comparison."""
+    return normalize("NFKC", text).casefold().replace("’", "'")
 
 
 def _omission_index(

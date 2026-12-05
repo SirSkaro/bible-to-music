@@ -88,7 +88,7 @@ HF_HOME="$PWD/.models/huggingface" .venv/bin/hf download Systran/faster-whisper-
 
 ## Offline verification
 
-The first domain operations, `TakeReview.assess` and `PassagePlan.preview`, run on normalized observations and edition-marked words. The review compares ordered lyric placements for an exact match or a uniquely located single-word omission. More complex or ambiguous observations yield an inconclusive review.
+`PassagePlan.preview` uses edition-marked words. `TakeReview.assess` compares ordered lyric placements for a match or a uniquely located single-word omission. It applies the same Unicode, case and apostrophe normalization to expected and observed words for comparison. More complex or ambiguous observations yield an inconclusive review.
 
 Create a fresh CPython 3.13 environment and install the locked build, development, and desktop dependencies. The Qt wheels support macOS 13 or later on ARM64 and x86-64. On Linux they require glibc 2.34 or later on x86-64 and glibc 2.39 or later on ARM64. [Dependency lock policy](docs/decisions/0005-reproducible-development-builds.md)
 

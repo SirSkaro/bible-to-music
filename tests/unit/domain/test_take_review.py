@@ -7,6 +7,12 @@ from bible_music.domain.arrangement import (
     Arrangement,
     ArrangementRevision,
     ExpectedWord,
+    LyricPlacement,
+)
+from bible_music.domain.scripture import (
+    PassagePlanRevision,
+    ScriptureRange,
+    SongPassage,
 )
 from bible_music.domain.take import AudioRevisionRef, Take
 from bible_music.domain.take_review import (
@@ -55,6 +61,32 @@ def test_take_review_locates_a_missing_lead_word_and_accepts_the_repeated_chorus
     assert review.findings == (
         Finding(
             ExpectedWord("with", 12, 0),
+            AuditionWindow(TimeSpan(220, 1100), TimingPrecision.INFERRED),
+        ),
+    )
+
+
+def test_review_compares_lyric_spelling_and_preserves_the_omission_evidence() -> None:
+    verse = ScriptureRange("edition", 10, 14)
+    arrangement = Arrangement(
+        ArrangementRevision("arrangement", "1"),
+        SongPassage(PassagePlanRevision("plan", "1"), verse),
+        ("the", "Lord’s", "Great", "glory"),
+        (LyricPlacement("Verse", "lead", verse),),
+    )
+    words = (
+        ObservedWord("ＴＨＥ", TimeSpan(0, 200)),
+        ObservedWord("lord's", TimeSpan(220, 560)),
+        ObservedWord("GLORY", TimeSpan(790, 1100)),
+    )
+
+    review = assess_words(arrangement, words)
+
+    assert review.outcome is ReviewOutcome.OMISSION
+    assert review.observation.words == words
+    assert review.findings == (
+        Finding(
+            ExpectedWord("Great", 12, 0),
             AuditionWindow(TimeSpan(220, 1100), TimingPrecision.INFERRED),
         ),
     )

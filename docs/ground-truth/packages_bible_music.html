@@ -70,6 +70,9 @@
           class queries {
           }
           style queries fill:#99DDFF
+          class review_inputs {
+          }
+          style review_inputs fill:#99DDFF
           class review_take {
           }
           style review_take fill:#99DDFF
@@ -163,7 +166,7 @@
           listen_to_take --> commands
           listen_to_take --> take_review_view
           listen_to_take --> outbound
-          listen_to_take --> review_take
+          listen_to_take --> review_inputs
           listen_to_take --> views
           listen_to_take --> take_review
           take_review_view --> take_review
@@ -172,17 +175,24 @@
           outbound --> take_review
           queries --> take
           queries --> take_review
+          review_inputs --> errors
+          review_inputs --> outbound
+          review_inputs --> arrangement
+          review_inputs --> take
+          review_inputs --> take_review
+          review_take --> errors
           review_take --> take_review_view
           review_take --> outbound
           review_take --> queries
+          review_take --> review_inputs
           review_take --> views
-          review_take --> take
           review_take --> take_review
           save_take_review --> commands
           save_take_review --> take_review_view
           save_take_review --> outbound
-          save_take_review --> review_take
+          save_take_review --> review_inputs
           save_take_review --> views
+          save_take_review --> take_review
           views --> view_validation
           playback --> views
           take_review --> commands

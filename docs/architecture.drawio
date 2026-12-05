@@ -309,7 +309,7 @@
         <mxCell id="listen-live" value="&lt;b&gt;Listen to take…&lt;/b&gt;&lt;br&gt;Choose a prepared take and audition its saved review." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
           <mxGeometry x="50" y="800" width="267" height="100" as="geometry" />
         </mxCell>
-        <mxCell id="live-command" value="&lt;b&gt;ListenToTake&lt;/b&gt;&lt;br&gt;Read the verified WAV. Compare the observation with the arrangement and save the review." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;strokeColor=#6987AA;fillColor=#EDE9F7;" parent="1" vertex="1">
+        <mxCell id="live-command" value="&lt;b&gt;ListenToTake&lt;/b&gt;&lt;br&gt;Check the audio and arrangement revisions. Listen to the verified WAV, compare and save." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;strokeColor=#6987AA;fillColor=#EDE9F7;" parent="1" vertex="1">
           <mxGeometry x="431" y="800" width="352" height="100" as="geometry" />
         </mxCell>
         <mxCell id="live-model" value="&lt;b&gt;WhisperListener&lt;/b&gt;&lt;br&gt;Run the local checkpoint and report words, timing estimates and provenance." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;strokeColor=#6987AA;fillColor=#E2F2ED;" parent="1" vertex="1">

@@ -5,9 +5,13 @@ from collections.abc import Callable, Iterable, Iterator
 from io import BytesIO
 from math import isfinite
 from typing import BinaryIO, Protocol
-from unicodedata import normalize
 
-from bible_music.domain.take_review import ObservedWord, TimeSpan, TimingPrecision
+from bible_music.domain.take_review import (
+    ObservedWord,
+    TimeSpan,
+    TimingPrecision,
+    normalize_lyric_spelling,
+)
 
 _WORD = re.compile(r"[^\W_]+(?:['-][^\W_]+)*")
 
@@ -78,7 +82,7 @@ def _observed_words(segments: Iterable[TranscriptionSegment]) -> Iterator[Observ
                 "Whisper returned a segment without word evidence."
             )
         for word in segment.words:
-            text = normalize("NFKC", word.word).casefold().replace("’", "'")
+            text = normalize_lyric_spelling(word.word)
             tokens = _WORD.findall(text)
             timing = _timing(word.start, word.end) if len(tokens) == 1 else None
             for token in tokens:
