@@ -34,6 +34,9 @@
           class BibleEdition {
           }
           style BibleEdition fill:#BBCC33
+          class BlindListener {
+          }
+          style BlindListener fill:#99DDFF
           class BoundaryConflict {
           }
           style BoundaryConflict fill:#BBCC33
@@ -70,12 +73,27 @@
           class GetSavedTakeReviewQuery {
           }
           style GetSavedTakeReviewQuery fill:#99DDFF
+          class ListenToTake {
+          }
+          style ListenToTake fill:#99DDFF
+          class ListenToTakeCommand {
+          }
+          style ListenToTakeCommand fill:#99DDFF
+          class ListenToTakePort {
+          }
+          style ListenToTakePort fill:#99DDFF
           class ListenerObservation {
           }
           style ListenerObservation fill:#BBCC33
+          class ListenerUnavailable {
+          }
+          style ListenerUnavailable fill:#AAAA00
+          class LiveTake {
+          }
+          style LiveTake fill:#EE8866
           class LocalAudioFiles {
           }
-          style LocalAudioFiles fill:#EEDD88
+          style LocalAudioFiles fill:#EE8866
           class LyricPlacement {
           }
           style LyricPlacement fill:#BBCC33
@@ -120,7 +138,7 @@
           style QtAudioPlayback fill:#44BB99
           class ReplayFormatError {
           }
-          style ReplayFormatError fill:#EEDD88
+          style ReplayFormatError fill:#EE8866
           class ReviewOutcome {
           }
           style ReviewOutcome fill:#BBCC33
@@ -174,13 +192,13 @@
           style SongPassage fill:#BBCC33
           class SqliteTakeReviewStore {
           }
-          style SqliteTakeReviewStore fill:#EE8866
+          style SqliteTakeReviewStore fill:#FFAABB
           class Take {
           }
           style Take fill:#BBCC33
           class TakeReplay {
           }
-          style TakeReplay fill:#EEDD88
+          style TakeReplay fill:#EE8866
           class TakeReview {
           }
           style TakeReview fill:#BBCC33
@@ -214,12 +232,27 @@
           class TimingPrecisionView {
           }
           style TimingPrecisionView fill:#99DDFF
+          class TranscriptionSegment {
+          }
+          style TranscriptionSegment fill:#AAAA00
+          class TranscriptionWord {
+          }
+          style TranscriptionWord fill:#AAAA00
           class UnsupportedSchemaVersion {
           }
-          style UnsupportedSchemaVersion fill:#EE8866
+          style UnsupportedSchemaVersion fill:#FFAABB
+          class VerifiedTakeAudio {
+          }
+          style VerifiedTakeAudio fill:#99DDFF
           class View {
           }
           style View fill:#99DDFF
+          class WhisperListener {
+          }
+          style WhisperListener fill:#AAAA00
+          class WhisperModel {
+          }
+          style WhisperModel fill:#AAAA00
           class WordEnding {
           }
           style WordEnding fill:#BBCC33
@@ -231,7 +264,7 @@
           style _BackgroundTask fill:#44BB99
           class _Replay {
           }
-          style _Replay fill:#EEDD88
+          style _Replay fill:#EE8866
           class _ReviewDisplay {
           }
           style _ReviewDisplay fill:#44BB99
@@ -276,10 +309,12 @@
           PassagePlanPreview --> ScriptureRange : source
           SongPassage --> ScriptureRange : scripture
           Arrangement --> SongPassage : song_passage
+          ListenToTakeCommand --> AudioRevisionRef : audio_revision
           SaveTakeReviewCommand --> AudioRevisionRef : audio_revision
           AssessTakeQuery --> AudioRevisionRef : audio_revision
           Take --> AudioRevisionRef : original_audio
           ListenerObservation --> AudioRevisionRef : audio_revision
+          LiveTake --> AudioRevisionRef : revision
           ListenerObservation --> EvidenceSource : source
           SaveTakeReviewCommand --> ListenerObservation : observation
           AssessTakeQuery --> ListenerObservation : observation

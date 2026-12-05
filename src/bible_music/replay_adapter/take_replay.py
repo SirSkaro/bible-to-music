@@ -2,6 +2,7 @@
 
 import json
 import re
+from hashlib import sha256
 from pathlib import Path
 from typing import NamedTuple, Optional
 
@@ -55,6 +56,53 @@ class TakeReplay:
         if replay.query.audio_revision != audio_revision:
             raise KeyError(audio_revision)
         return Take(replay.arrangement.revision, audio_revision), replay.arrangement
+
+
+class LiveTake:
+    """Supply the take, arrangement and verified audio for a prepared live review."""
+
+    def __init__(self, manifest: Path) -> None:
+        try:
+            data: object = json.loads(manifest.read_text(encoding="utf-8"))
+            self.revision, self.wav, self._arrangement = _parse_live_take(
+                data, manifest.resolve().parent
+            )
+        except (OSError, KeyError, ValueError) as error:
+            raise ReplayFormatError(
+                f"Could not open take {manifest.name!r}. {error}"
+            ) from error
+
+    def load(self, audio_revision: AudioRevisionRef) -> tuple[Take, Arrangement]:
+        if self.revision != audio_revision:
+            raise KeyError(audio_revision)
+        return Take(self._arrangement.revision, audio_revision), self._arrangement
+
+    def read_audio(self, audio_revision: AudioRevisionRef) -> bytes:
+        try:
+            audio = self.wav.read_bytes()
+        except OSError as error:
+            raise ReplayFormatError("The take's WAV could not be read.") from error
+        if (
+            audio_revision != self.revision
+            or sha256(audio).hexdigest() != self.revision.revision
+        ):
+            raise ReplayFormatError("The WAV does not match this audio revision.")
+        return audio
+
+
+def _parse_live_take(
+    data: object, directory: Path
+) -> tuple[AudioRevisionRef, Path, Arrangement]:
+    match data:
+        case {
+            "format": "bible-music-live-take-v1",
+            "audio": audio,
+            "arrangement": arrangement,
+        }:
+            revision, wav = _audio(audio, directory)
+            return revision, wav, _arrangement(arrangement)
+        case _:
+            raise ValueError("Expected a bible-music-live-take-v1 manifest.")
 
 
 def _read_replay(path: Path) -> _Replay:

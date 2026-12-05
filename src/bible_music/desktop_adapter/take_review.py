@@ -86,9 +86,11 @@ class TakeReviewWindow(QWidget):
         audio_files: AuditionFiles,
         playback: AudioPlayback,
         replay: Optional[PreparedReplay] = None,
+        listen_to_take: Optional[Callable[[Path], TakeReviewView]] = None,
     ) -> None:
         super().__init__()
         self._load_replay = load_replay
+        self._listen_to_take = listen_to_take
         self._get_saved = get_saved
         self._audio_files = audio_files
         self._playback = playback
@@ -106,6 +108,9 @@ class TakeReviewWindow(QWidget):
         self._open_replay_button = _button("Open replay…", "openReplay")
         self._open_replay_button.clicked.connect(self._open_replay)
         actions.addWidget(self._open_replay_button)
+        self._listen_button = _button("Listen to take…", "listenToTake")
+        self._listen_button.clicked.connect(self._listen_live)
+        actions.addWidget(self._listen_button)
         self._assess_button = _button("Assess replay", "assessReplay")
         self._assess_button.clicked.connect(self._assess_replay)
         actions.addWidget(self._assess_button)
@@ -128,7 +133,7 @@ class TakeReviewWindow(QWidget):
         self._evidence = QPlainTextEdit()
         self._evidence.setObjectName("reviewEvidence")
         self._evidence.setReadOnly(True)
-        self._evidence.setPlaceholderText("Open a replay or a saved review.")
+        self._evidence.setPlaceholderText("Listen to a take or open a review.")
         layout.addWidget(self._evidence)
         player = QHBoxLayout()
         layout.addLayout(player)
@@ -165,6 +170,20 @@ class TakeReviewWindow(QWidget):
     def _load_and_assess(self, path: Path) -> tuple[PreparedReplay, _ReviewDisplay]:
         replay = self._load_replay(path)
         return replay, self._assessment(replay)
+
+    def _listen_live(self) -> None:
+        listen = self._listen_to_take
+        if listen is None:
+            return
+        filename, _ = QFileDialog.getOpenFileName(
+            self, "Listen to a prepared take", "", "Take manifests (*.json)"
+        )
+        if filename:
+            self._perform(
+                "Listening to take…",
+                lambda: self._review_display(listen(Path(filename))),
+                partial(self._show_review, status="Live review saved."),
+            )
 
     def _show_new_replay(self, result: tuple[PreparedReplay, _ReviewDisplay]) -> None:
         self._replay, assessment = result
@@ -297,6 +316,7 @@ class TakeReviewWindow(QWidget):
         idle = self._task is None
         can_play = idle and self._audio_available
         self._open_replay_button.setEnabled(idle)
+        self._listen_button.setEnabled(idle and self._listen_to_take is not None)
         self._open_saved_button.setEnabled(idle)
         self._saved_id.setEnabled(idle)
         self._assess_button.setEnabled(idle and self._replay is not None)
@@ -359,6 +379,7 @@ def _evidence_text(review: TakeReviewView) -> str:
     lines = [f"Outcome: {_OUTCOME_TEXT[review.outcome]}"]
     for finding in review.findings:
         lines.append(f"Missing word: {finding.omitted_word}")
+        lines.append(f"Arrangement placement: {finding.placement_index + 1}")
         window = finding.audition_window
         if window is None:
             lines.append("Audition window: timing unavailable")

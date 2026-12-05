@@ -2,7 +2,21 @@ from typing import Optional, Protocol
 
 from bible_music.domain.arrangement import Arrangement
 from bible_music.domain.take import AudioRevisionRef, Take
-from bible_music.domain.take_review import TakeReview
+from bible_music.domain.take_review import ObservedWord, TakeReview
+
+
+class VerifiedTakeAudio(Protocol):
+    def read_audio(self, audio_revision: AudioRevisionRef) -> bytes:
+        """Read the bytes of this exact audio revision."""
+        ...
+
+
+class BlindListener(Protocol):
+    def listen(
+        self, audio: bytes, neutral_id: str
+    ) -> tuple[str, tuple[ObservedWord, ...]]:
+        """Return listener provenance and ordered words heard in the full mix."""
+        ...
 
 
 class TakeReviewLookup(Protocol):

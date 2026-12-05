@@ -7,6 +7,19 @@ from .take_review_scenario import TakeReviewScenario
 pytestmark = [pytest.mark.acceptance, pytest.mark.functional, pytest.mark.q2]
 
 
+def test_producer_auditions_and_reopens_a_live_omission(
+    producer: TakeReviewScenario, live_take: Path
+) -> None:
+    review_id = producer.listen_to_take(live_take)
+
+    producer.expect_single_omission("with", inferred_window_ms=(220, 1100))
+    producer.expect_audition_window(available=True)
+    evidence = producer.review_evidence()
+    producer.restart()
+    producer.open_saved_review(review_id)
+    assert producer.review_evidence() == evidence
+
+
 def test_producer_recovers_a_saved_review_after_restart(
     producer: TakeReviewScenario, omission_replay: Path
 ) -> None:

@@ -6,6 +6,8 @@ A listener might transcribe *fulfillment* correctly while the singer audibly dro
 
 ## From passage to a keeper
 
+See the [feature roadmap](docs/roadmap.md) for what works today and the scope of the first live-listening slice.
+
 | Producer decision | How the workbench should respond |
 | --- | --- |
 | Choose the source | Resolve the translation, text edition and range. A whole book such as Titus is a **source passage**. Each contiguous span assigned to one song is a **song passage**. Reject a nonexistent chapter such as Titus 4. |
@@ -37,8 +39,8 @@ The workbench is a Python modular monolith using Clean Architecture and ports an
 | --- | --- |
 | Domain | Validates a passage plan, preserves an arrangement’s permitted lyrics, accounts for reservations and selects eligible finalists. Plain Python expresses these rules. |
 | Application | Coordinates review, repair, generation and audition. Defines narrow ports for reading Scripture, generating audio, listening, rendering and persistence. Chooses when to use each one. |
-| Adapters | `desktop_adapter` provides the PySide6 review screen, `replay_adapter` reads prepared observations and resolves local WAVs, and `storage_adapter` persists reviews in SQLite. |
-| Composition root | `bible_music.main.desktop` wires local replay, review use cases, SQLite and the desktop. Durable execution can use LangGraph when paid-job recovery or a paused audition gives it a concrete job. |
+| Adapters | `desktop_adapter` provides the PySide6 review screen, `replay_adapter` reads prepared manifests and resolves local WAVs, `listener_adapter` translates local Whisper results, and `storage_adapter` persists reviews in SQLite. |
+| Composition root | `bible_music.main.desktop` wires prepared takes, replay, the local listener, SQLite and the desktop. Durable execution can use LangGraph when paid-job recovery or a paused audition gives it a concrete job. |
 
 Inside `replay_adapter`, `TakeReplay` reads the prepared JSON and gives the assessment its recorded observation and exact arrangement. The review compares that evidence with the arrangement. `LocalAudioFiles` separately matches a WAV to its audio revision by SHA-256, including a file the producer locates after a move. The desktop plays that WAV for audition. [Replay format](docs/decisions/0013-offline-desktop-take-review.md)
 
@@ -58,6 +60,23 @@ Click **Assess replay** to see the omitted word **with**. Both authorized chorus
 Use **Open replay…** and choose `tests/fixtures/replays/terminal-chorus/replay.json` to switch to the matching verse, pre-chorus, and single terminal chorus. The WAVs contain synthetic spoken words at known positions so the replays are repeatable and the omission is audible.
 
 Launch with only `--database` to start with the saved review store. If a recording has moved, open its saved review, click **Locate WAV…**, and choose the original WAV at its new location. The screen checks that its bytes match the review and remembers the location for the session. [Replay format and playback behavior](docs/decisions/0013-offline-desktop-take-review.md)
+
+## Listen to one original WAV
+
+From the workspace root, install the optional listener and download the pinned 3.09 GB checkpoint. The model files live in the Git-ignored `.models/` directory. After setup, listening uses the local CPU and runs offline. [Checkpoint](https://huggingface.co/Systran/faster-whisper-large-v2/tree/f0fe81560cb8b68660e564f55dd99207059c092e)
+
+```sh
+.venv/bin/python -m pip install --only-binary=:all: 'faster-whisper==1.2.1'
+HF_HOME="$PWD/.models/huggingface" .venv/bin/hf download Systran/faster-whisper-large-v2 \
+  config.json model.bin tokenizer.json vocabulary.txt \
+  --revision f0fe81560cb8b68660e564f55dd99207059c092e \
+  --local-dir .models/whisper-large-v2
+.venv/bin/bible-music --database .bible-music-demo.sqlite
+```
+
+1. Prepare a `take.json` beside your WAV. Copy the `audio` and `arrangement` structure from the [repeated chorus example](tests/fixtures/replays/repeated-chorus/replay.json) and set `format` to `bible-music-live-take-v1`. Set `audio.take_id` to a unique take ID, `audio.file` to the WAV filename, and `audio.revision` to the SHA-256 from `shasum -a 256 path/to/take.wav`. Use the intended lyrics, including the word you expect but believe is missing. [Manifest fields](docs/decisions/0013-offline-desktop-take-review.md#prepared-live-take)
+2. Click **Listen to take…** and choose `take.json`. The workbench saves the review automatically and shows its ID. If a finding has an inferred window, click **Play audition window** to hear the neighboring words.
+3. Compare the result and playback with your own notes. You can reopen the same evidence by review ID, including after deleting `.models/`. To audition after a restart, use **Locate WAV…** to attach the original recording again. [Listening evaluation](docs/workflows/listener-evaluation.md)
 
 ## Offline use cases
 

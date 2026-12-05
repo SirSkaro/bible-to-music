@@ -75,6 +75,7 @@ class Screen:
     get_saved: Mock
     files: Mock
     load_replay: Mock
+    listen: Mock
     playback: Mock
     wait_until: Callable[[Callable[[], bool]], bool]
 
@@ -108,13 +109,62 @@ def screen(qt_wait: Callable[[Callable[[], bool]], bool]) -> Iterator[Screen]:
     playback = Mock(spec_set=AudioPlayback)
     replay = PreparedReplay(ASSESS, assess, save)
     load_replay = Mock(return_value=replay)
-    window = TakeReviewWindow(load_replay, get_saved, files, playback, replay)
+    listen = Mock(return_value=REVIEW)
+    window = TakeReviewWindow(load_replay, get_saved, files, playback, replay, listen)
     try:
         yield Screen(
-            window, assess, save, get_saved, files, load_replay, playback, qt_wait
+            window,
+            assess,
+            save,
+            get_saved,
+            files,
+            load_replay,
+            listen,
+            playback,
+            qt_wait,
         )
     finally:
         window.close()
+
+
+def test_live_review_uses_the_background_worker_and_displays_the_placement(
+    screen: Screen, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    selected = Path("/takes/selected.json")
+    listening = Event()
+    complete = Event()
+
+    def listen(path: Path) -> TakeReviewView:
+        assert path == selected
+        assert not QThread.isMainThread()
+        listening.set()
+        assert complete.wait(2)
+        return replace(REVIEW, findings=(FindingView("with", 12, 4, WINDOW),))
+
+    screen.listen.side_effect = listen
+    choose_file(monkeypatch, str(selected))
+    screen.button("listenToTake").click()
+    try:
+        assert listening.wait(2)
+        assert not screen.button("listenToTake").isEnabled()
+        assert screen.status() == "Listening to take…"
+    finally:
+        complete.set()
+    screen.wait_for_status("Live review saved.")
+
+    assert screen.button("listenToTake").isEnabled()
+    assert screen.button("playFinding").isEnabled()
+    assert "Arrangement placement: 5" in screen.evidence().toPlainText().splitlines()
+
+
+def test_canceling_live_take_selection_does_not_start_a_listener(
+    screen: Screen, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    choose_file(monkeypatch, "")
+    screen.button("listenToTake").click()
+
+    assert screen.status() == ""
+    screen.listen.assert_not_called()
 
 
 def test_producer_auditions_the_finding_on_the_exact_audio_revision(

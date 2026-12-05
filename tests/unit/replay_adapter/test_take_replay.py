@@ -7,7 +7,11 @@ import pytest
 from bible_music.domain.arrangement import ArrangementRevision
 from bible_music.domain.take import AudioRevisionRef
 from bible_music.domain.take_review import EvidenceSource, ObservedWord, TimeSpan
-from bible_music.replay_adapter.take_replay import ReplayFormatError, TakeReplay
+from bible_music.replay_adapter.take_replay import (
+    LiveTake,
+    ReplayFormatError,
+    TakeReplay,
+)
 
 pytestmark = [pytest.mark.unit, pytest.mark.q1]
 REVISION = "a" * 64
@@ -183,3 +187,64 @@ def test_replay_reports_malformed_json() -> None:
         ),
     ):
         TakeReplay(MANIFEST)
+
+
+@pytest.fixture
+def live_manifest(manifest: dict[str, object], tmp_path: Path) -> Path:
+    manifest["format"] = "bible-music-live-take-v1"
+    manifest.pop("observation")
+    manifest.pop("review_id")
+    manifest["audio"] = {
+        "take_id": "take-a",
+        "revision": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+        "file": "take.wav",
+    }
+    path = tmp_path / "take.json"
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    path.with_suffix(".wav").write_bytes(b"abc")
+    return path
+
+
+def test_live_take_supplies_only_the_verified_audio_and_its_arrangement(
+    live_manifest: Path,
+) -> None:
+    take = LiveTake(live_manifest)
+    assert take.read_audio(take.revision) == b"abc"
+    imported, arrangement = take.load(take.revision)
+    assert imported.original_audio == take.revision
+    assert imported.arrangement_revision == arrangement.revision
+    assert arrangement.revision == ArrangementRevision("arrangement-a", "arrangement-1")
+
+
+def test_live_take_rejects_another_reference(live_manifest: Path) -> None:
+    take = LiveTake(live_manifest)
+    wrong_revision = AudioRevisionRef("wrong take", take.revision.revision)
+    with pytest.raises(ReplayFormatError, match="does not match this audio revision"):
+        take.read_audio(wrong_revision)
+    with pytest.raises(KeyError, match="wrong take"):
+        take.load(wrong_revision)
+
+
+def test_live_take_refuses_changed_audio(live_manifest: Path) -> None:
+    take = LiveTake(live_manifest)
+    live_manifest.with_suffix(".wav").write_bytes(b"other")
+
+    with pytest.raises(ReplayFormatError, match="does not match this audio revision"):
+        take.read_audio(take.revision)
+
+
+def test_live_take_reports_a_missing_wav(live_manifest: Path) -> None:
+    take = LiveTake(live_manifest)
+    live_manifest.with_suffix(".wav").unlink()
+
+    with pytest.raises(ReplayFormatError, match="WAV could not be read"):
+        take.read_audio(take.revision)
+
+
+def test_live_take_reports_an_invalid_manifest(live_manifest: Path) -> None:
+    live_manifest.write_text('{"format": "replay-v1"}', encoding="utf-8")
+
+    with pytest.raises(
+        ReplayFormatError, match=r"take\.json.*Expected a bible-music-live-take-v1"
+    ):
+        LiveTake(live_manifest)

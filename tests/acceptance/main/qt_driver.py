@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
 )
 from pytest import MonkeyPatch
 
+from bible_music.app.take_review.ports.outbound import BlindListener
 from bible_music.main.desktop import create_review_window
 
 
@@ -22,15 +23,19 @@ class QtTakeReviewDriver:
         database: Path,
         wait_until: Callable[[Callable[[], bool]], bool],
         monkeypatch: MonkeyPatch,
+        listener: BlindListener,
     ) -> None:
         self._database = database
         self._wait_until = wait_until
         self._monkeypatch = monkeypatch
+        self._listener = listener
         self._window: QWidget | None = None
 
     def _review_window(self, *, replay_path: Path | None = None) -> QWidget:
         if self._window is None:
-            self._window = create_review_window(self._database, replay_path=replay_path)
+            self._window = create_review_window(
+                self._database, replay_path=replay_path, listener=self._listener
+            )
             self._window.show()
         return self._window
 
@@ -53,6 +58,7 @@ class QtTakeReviewDriver:
 
     def _click(self, action: str) -> str:
         button = self._button(action)
+        assert button is not None, f"The window has no {action} action."
         assert button.isEnabled(), (button.text(), self._status())
         QTest.mouseClick(button, Qt.MouseButton.LeftButton)
         assert self._wait_until(self._button("openReplay").isEnabled), self._status()
@@ -75,6 +81,11 @@ class QtTakeReviewDriver:
     def open_replay(self, replay: Path) -> None:
         status = self._choose_file("openReplay", replay)
         assert status.startswith("Replay assessed."), status
+
+    def listen_to_take(self, manifest: Path) -> str:
+        status = self._choose_file("listenToTake", manifest)
+        assert status.startswith("Live review saved."), status
+        return self._review_window().findChild(QLineEdit, "savedReviewId").text()
 
     def save_review(self) -> None:
         status = self._click("saveReview")

@@ -1,7 +1,9 @@
+from pathlib import Path
 from sqlite3 import OperationalError
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import pytest
+from PySide6.QtWidgets import QApplication, QPushButton
 
 from bible_music.main import desktop
 from bible_music.replay_adapter.take_replay import ReplayFormatError
@@ -17,6 +19,20 @@ def test_desktop_entrypoint_requires_an_explicit_database(
         desktop.main([])
 
     assert "required: --database" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("live_enabled", (True, False))
+def test_composition_enables_live_review_only_with_a_configured_listener(
+    qt_app: QApplication, tmp_path: Path, live_enabled: bool
+) -> None:
+    listener = Mock() if live_enabled else None
+    window = desktop.create_review_window(
+        tmp_path / "reviews.sqlite", listener=listener
+    )
+    try:
+        assert window.findChild(QPushButton, "listenToTake").isEnabled() is live_enabled
+    finally:
+        window.close()
 
 
 @pytest.mark.parametrize(

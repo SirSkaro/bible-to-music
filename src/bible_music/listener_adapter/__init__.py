@@ -1,0 +1,1 @@
+"""Local blind listening adapters."""

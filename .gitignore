@@ -35,6 +35,7 @@ MANIFEST
 
 # Local take-review demo database and SQLite sidecars
 /.bible-music-demo.sqlite*
+/.models/
 
 # Unit test / coverage / linters
 .pytest_cache/

@@ -108,16 +108,26 @@ include_external_packages = true
 name = "The composition root wires independent adapters around the application and domain"
 type = "layers"
 containers = ["bible_music"]
-layers = ["main", "desktop_adapter | replay_adapter | storage_adapter", "app", "domain"]
+layers = ["main", "desktop_adapter | listener_adapter | replay_adapter | storage_adapter", "app", "domain"]
 
 [[tool.importlinter.contracts]]
 name = "Qt stays in the desktop driver and composition root"
 type = "forbidden"
 source_modules = [
     "bible_music.app", "bible_music.domain", "bible_music.replay_adapter",
-    "bible_music.storage_adapter",
+    "bible_music.storage_adapter", "bible_music.listener_adapter",
 ]
 forbidden_modules = ["PySide6"]
+
+[[tool.importlinter.contracts]]
+name = "The Whisper SDK stays behind the listener adapter"
+type = "forbidden"
+source_modules = [
+    "bible_music.app", "bible_music.domain", "bible_music.desktop_adapter",
+    "bible_music.replay_adapter", "bible_music.storage_adapter", "bible_music.main",
+]
+forbidden_modules = ["faster_whisper"]
+allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
 name = "The desktop driver calls take review through inbound contracts"
@@ -127,6 +137,7 @@ forbidden_modules = [
     "bible_music.app.take_review.review_take",
     "bible_music.app.take_review.save_take_review",
     "bible_music.app.take_review.get_saved_take_review",
+    "bible_music.app.take_review.listen_to_take",
 ]
 
 [[tool.importlinter.contracts]]

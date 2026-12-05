@@ -31,12 +31,13 @@ class MutationResult(TypedDict):
     output: str | None
 
 
-# Cosmic Ray 8.9.0 generates no mutants for these declarations.
+# Cosmic Ray 8.9.0 generates no mutants for these declarations and straight-line use case.
 MAY_HAVE_NO_MUTANTS = frozenset(
     {
         SOURCE_PACKAGE / "app/passage_planning/ports/inbound.py",
         SOURCE_PACKAGE / "app/passage_planning/ports/outbound.py",
         SOURCE_PACKAGE / "app/take_review/errors.py",
+        SOURCE_PACKAGE / "app/take_review/listen_to_take.py",
         SOURCE_PACKAGE / "app/take_review/ports/inbound.py",
         SOURCE_PACKAGE / "app/take_review/ports/outbound.py",
     }

@@ -1,6 +1,6 @@
 from typing import Protocol
 
-from ..commands import SaveTakeReviewCommand
+from ..commands import ListenToTakeCommand, SaveTakeReviewCommand
 from ..queries import AssessTakeQuery, GetSavedTakeReviewQuery
 from ..views import TakeReviewView
 
@@ -8,6 +8,12 @@ from ..views import TakeReviewView
 class AssessTakePort(Protocol):
     def __call__(self, query: AssessTakeQuery) -> TakeReviewView:
         """Assess recorded evidence for an exact audio revision."""
+        ...
+
+
+class ListenToTakePort(Protocol):
+    def __call__(self, command: ListenToTakeCommand) -> TakeReviewView:
+        """Listen blind to the exact audio revision and record its review."""
         ...
 
 
