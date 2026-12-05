@@ -151,6 +151,23 @@ def test_review_leaves_an_ambiguous_or_more_complex_difference_inconclusive(
     assert (review.outcome, review.findings) == (ReviewOutcome.INCONCLUSIVE, ())
 
 
+def test_review_cannot_locate_an_omission_between_identical_words_late_in_a_take() -> (
+    None
+):
+    source = ScriptureRange("edition", 10, 16)
+    arrangement = Arrangement(
+        ArrangementRevision("arrangement", "1"),
+        SongPassage(PassagePlanRevision("plan", "1"), source),
+        ("we", "sing", "with", "joy", "joy", "today"),
+        (LyricPlacement("verse", "lead", source),),
+    )
+    heard = tuple(ObservedWord(word) for word in ("we", "sing", "with", "joy", "today"))
+
+    review = assess_words(arrangement, heard)
+
+    assert (review.outcome, review.findings) == (ReviewOutcome.INCONCLUSIVE, ())
+
+
 @pytest.mark.parametrize(
     ("observed", "omission"),
     [

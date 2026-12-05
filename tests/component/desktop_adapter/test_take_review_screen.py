@@ -127,7 +127,7 @@ def screen(qt_wait: Callable[[Callable[[], bool]], bool]) -> Iterator[Screen]:
         window.close()
 
 
-def test_live_review_uses_the_background_worker_and_displays_the_placement(
+def test_live_review_shows_progress_and_disables_repeated_listening(
     screen: Screen, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     selected = Path("/takes/selected.json")
@@ -139,7 +139,7 @@ def test_live_review_uses_the_background_worker_and_displays_the_placement(
         assert not QThread.isMainThread()
         listening.set()
         assert complete.wait(2)
-        return replace(REVIEW, findings=(FindingView("with", 12, 4, WINDOW),))
+        return REVIEW
 
     screen.listen.side_effect = listen
     choose_file(monkeypatch, str(selected))
@@ -153,8 +153,31 @@ def test_live_review_uses_the_background_worker_and_displays_the_placement(
     screen.wait_for_status("Live review saved.")
 
     assert screen.button("listenToTake").isEnabled()
+
+
+def test_producer_auditions_the_finding_from_the_live_review(
+    screen: Screen, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    live_revision = AudioRevisionRef("live-take", "live-audio-revision")
+    live_wav = Path("/takes/live.wav")
+    live_window = AuditionWindowView(400, 1450, TimingPrecisionView.INFERRED)
+    screen.files.find.side_effect = {REVISION: WAV, live_revision: live_wav}.__getitem__
+    screen.listen.return_value = replace(
+        REVIEW,
+        review_id="live-review",
+        take_id=live_revision.take_id,
+        audio_revision=live_revision.revision,
+        findings=(FindingView("with", 12, 4, live_window),),
+    )
+    screen.click_and_wait("assessReplay", "Replay assessed.")
+    choose_file(monkeypatch, "/takes/selected.json")
+
+    screen.click_and_wait("listenToTake", "Live review saved.")
+
     assert screen.button("playFinding").isEnabled()
     assert "Arrangement placement: 5" in screen.evidence().toPlainText().splitlines()
+    screen.click_and_wait("playFinding", "Playing audition window.")
+    screen.playback.play.assert_called_once_with(live_wav, live_window)
 
 
 def test_canceling_live_take_selection_does_not_start_a_listener(
@@ -320,6 +343,24 @@ def test_locating_a_wav_restores_audition_for_the_displayed_audio_revision(
     screen.files.attach.assert_called_once_with(REVISION, Path("/relocated/take.wav"))
     assert screen.button("playFinding").isEnabled()
     assert "Missing word: with" in screen.evidence().toPlainText()
+
+
+def test_producer_cannot_attach_a_wav_from_a_different_revision(
+    screen: Screen, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    wrong_wav = Path("/other/take.wav")
+    mismatch = "The selected WAV is unavailable or does not match this audio revision."
+    screen.files.find.return_value = None
+    screen.files.attach.side_effect = ValueError(mismatch)
+    screen.saved_id().setText("review-id")
+    screen.click_and_wait("openSavedReview", "Saved review opened.")
+    choose_file(monkeypatch, str(wrong_wav))
+
+    screen.click_and_wait("locateWav", mismatch)
+
+    screen.files.attach.assert_called_once_with(REVISION, wrong_wav)
+    assert not screen.button("playTake").isEnabled()
+    assert not screen.button("playFinding").isEnabled()
 
 
 def test_canceling_the_replay_picker_leaves_the_current_review_available(

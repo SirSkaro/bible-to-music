@@ -9,6 +9,7 @@ from bible_music.app.take_review.listen_to_take import ListenToTake
 from bible_music.app.take_review.ports.outbound import (
     BlindListener,
     TakeReviewLookup,
+    TakeReviewStore,
     VerifiedTakeAudio,
 )
 from bible_music.app.take_review.queries import AssessTakeQuery
@@ -57,6 +58,23 @@ def test_a_blind_listener_supplies_evidence_for_the_exact_imported_take(
     assert recorded.audio_revision == revision
     assert recorded.observation.source is EvidenceSource.FULL_MIX
     assert recorded.observation.listener == "canned model"
+
+
+def test_listener_failure_leaves_the_review_store_untouched(
+    replayed_take: tuple[TakeReviewLookup, AssessTakeQuery],
+) -> None:
+    lookup, assessment = replayed_take
+    audio = create_autospec(VerifiedTakeAudio, instance=True, spec_set=True)
+    audio.read_audio.return_value = b"full mix"
+    listener = create_autospec(BlindListener, instance=True, spec_set=True)
+    listener.listen.side_effect = RuntimeError("Listener unavailable")
+    store = create_autospec(TakeReviewStore, instance=True, spec_set=True)
+    listen = ListenToTake(lookup, audio, listener, store)
+
+    with pytest.raises(RuntimeError, match="Listener unavailable"):
+        listen(ListenToTakeCommand(assessment.audio_revision))
+
+    store.save_if_absent.assert_not_called()
 
 
 def test_an_unavailable_audio_revision_is_rejected_before_listening(

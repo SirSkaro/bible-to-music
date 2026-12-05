@@ -13,10 +13,11 @@ from bible_music.app.take_review.save_take_review import (
 from bible_music.app.take_review.views import (
     AuditionWindowView,
     FindingView,
+    ReviewOutcomeView,
     TimingPrecisionView,
 )
 from bible_music.domain.arrangement import ArrangementRevision
-from bible_music.domain.take_review import TakeReview
+from bible_music.domain.take_review import ReviewOutcome, TakeReview
 
 pytestmark = [pytest.mark.unit, pytest.mark.q2]
 
@@ -112,6 +113,28 @@ def test_reusing_a_review_id_for_a_new_arrangement_revision_reports_a_conflict(
     recorded = store.find(command.review_id)
     assert recorded is not None
     assert recorded.arrangement_revision == ArrangementRevision("arrangement", "1")
+
+
+def test_a_matching_competing_write_returns_the_original_assessment(
+    replayed_take: tuple[TakeReviewLookup, AssessTakeQuery],
+) -> None:
+    lookup, assessment = replayed_take
+    command = command_for(assessment)
+    winner = TakeReview(
+        command.review_id,
+        command.arrangement_revision,
+        command.observation,
+        ReviewOutcome.INCONCLUSIVE,
+        (),
+    )
+    contention = create_autospec(TakeReviewStore, instance=True, spec_set=True)
+    contention.find.return_value = None
+    contention.save_if_absent.return_value = winner
+
+    saved = SaveTakeReview(lookup, contention)(command)
+
+    assert saved.outcome is ReviewOutcomeView.INCONCLUSIVE
+    assert saved.findings == ()
 
 
 def test_a_competing_write_reports_a_conflict_through_the_application(

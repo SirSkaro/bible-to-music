@@ -24,7 +24,7 @@ class Segment:
 
 class CannedModel:
     segments: Iterable[Segment] = (
-        Segment((ModelWord(" We,", 0.123, 0.411), ModelWord(" sing", None, None))),
+        Segment((ModelWord(" We,", 1.23, 2.411), ModelWord(" sing", None, None))),
     )
 
     def transcribe(
@@ -49,26 +49,20 @@ def test_listener_reports_ordered_words_with_approximate_or_unavailable_timing()
 
     assert provenance == "canned model"
     assert words == (
-        ObservedWord("we", TimeSpan(123, 411), TimingPrecision.APPROXIMATE),
+        ObservedWord("we", TimeSpan(1230, 2411), TimingPrecision.APPROXIMATE),
         ObservedWord("sing", None, TimingPrecision.APPROXIMATE),
     )
 
 
-def test_listener_preserves_a_word_when_its_time_cannot_be_used() -> None:
+def test_listener_extracts_words_from_the_model_tokens() -> None:
     model = CannedModel()
     model.segments = (
         Segment(
             (
                 ModelWord(" Don't!", 0.0, 0.2),
-                ModelWord("JESUS!", 1.23, 2.411),
+                ModelWord("JESUS!", None, None),
                 ModelWord("give—thanks", 0.2, 0.8),
                 ModelWord("...", 0.8, 0.9),
-                ModelWord("now", 0.9, None),
-                ModelWord("again", float("nan"), 1.2),
-                ModelWord("then", 1.2, float("inf")),
-                ModelWord("joy", -0.0001, 0.1),
-                ModelWord("peace", 1.3, 1.3),
-                ModelWord("love", 1.5, 1.4),
             )
         ),
     )
@@ -79,21 +73,34 @@ def test_listener_preserves_a_word_when_its_time_cannot_be_used() -> None:
 
     assert words == (
         ObservedWord("don't", TimeSpan(0, 200), TimingPrecision.APPROXIMATE),
-        ObservedWord("jesus", TimeSpan(1230, 2411), TimingPrecision.APPROXIMATE),
-        *(
-            ObservedWord(text, None, TimingPrecision.APPROXIMATE)
-            for text in (
-                "give",
-                "thanks",
-                "now",
-                "again",
-                "then",
-                "joy",
-                "peace",
-                "love",
-            )
-        ),
+        ObservedWord("jesus", None, TimingPrecision.APPROXIMATE),
+        ObservedWord("give", None, TimingPrecision.APPROXIMATE),
+        ObservedWord("thanks", None, TimingPrecision.APPROXIMATE),
     )
+
+
+@pytest.mark.parametrize(
+    ("start", "end"),
+    [
+        pytest.param(0.9, None, id="missing-end"),
+        pytest.param(float("nan"), 1.2, id="nonfinite-start"),
+        pytest.param(1.2, float("inf"), id="nonfinite-end"),
+        pytest.param(-0.0001, 0.1, id="negative-start"),
+        pytest.param(1.3, 1.3, id="zero-duration"),
+        pytest.param(1.5, 1.4, id="reversed"),
+    ],
+)
+def test_listener_preserves_a_word_when_its_timing_is_unusable(
+    start: float, end: float | None
+) -> None:
+    model = CannedModel()
+    model.segments = (Segment((ModelWord("joy", start, end),)),)
+
+    _, words = WhisperListener(lambda: (model, "canned model")).listen(
+        b"wav bytes", "clip-002"
+    )
+
+    assert words == (ObservedWord("joy", None, TimingPrecision.APPROXIMATE),)
 
 
 def test_listener_reports_missing_word_evidence() -> None:

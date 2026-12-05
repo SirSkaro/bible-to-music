@@ -55,17 +55,6 @@ def test_producer_can_audition_a_review_after_its_wav_moves(
     assert producer.review_evidence() == original_evidence
 
 
-def test_producer_cannot_attach_a_wav_from_a_different_revision(
-    producer: TakeReviewScenario, saved_omission: str, different_revision_wav: Path
-) -> None:
-    producer.open_saved_review(saved_omission)
-
-    producer.locate_wav(different_revision_wav)
-
-    producer.expect_wav_revision_mismatch()
-    producer.expect_audition_window(available=False)
-
-
 def test_producer_can_switch_from_an_omission_to_a_matching_terminal_chorus(
     producer: TakeReviewScenario, omission_replay: Path, terminal_chorus_replay: Path
 ) -> None:

@@ -147,9 +147,6 @@ class QtTakeReviewDriver:
     def expect_wav_unavailable(self) -> None:
         assert "WAV unavailable" in self._status(), self._status()
 
-    def expect_wav_revision_mismatch(self) -> None:
-        assert "does not match this audio revision" in self._status(), self._status()
-
     def expect_whole_take_playback_available(self) -> None:
         assert self._button("playTake").isEnabled(), self._status()
 

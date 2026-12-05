@@ -22,7 +22,7 @@ from bible_music.domain.passage_plan import (
 )
 from bible_music.domain.scripture import ScriptureRange
 
-pytestmark = [pytest.mark.component, pytest.mark.q1]
+pytestmark = [pytest.mark.unit, pytest.mark.q1]
 
 
 def test_passage_preview_projection_preserves_conflicts_and_word_context() -> None:

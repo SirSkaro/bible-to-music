@@ -24,7 +24,7 @@ from bible_music.domain.take_review import (
     TimingPrecision,
 )
 
-pytestmark = [pytest.mark.component, pytest.mark.q1]
+pytestmark = [pytest.mark.unit, pytest.mark.q1]
 
 
 @pytest.mark.parametrize(

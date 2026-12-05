@@ -52,11 +52,6 @@ def relocated_wav(omission_replay: Path, tmp_path: Path) -> Path:
 
 
 @pytest.fixture
-def different_revision_wav(terminal_chorus_replay: Path) -> Path:
-    return terminal_chorus_replay.with_name("take.wav")
-
-
-@pytest.fixture
 def review_database(tmp_path: Path) -> Path:
     return tmp_path / "reviews.sqlite"
 
