@@ -6,7 +6,7 @@
 
 ## Prepared replay
 
-A UTF-8 JSON manifest and its WAV live in the same directory. Use the checked-in [repeated chorus](../../tests/functional/main/replays/repeated-chorus/replay.json) and [single terminal chorus](../../tests/functional/main/replays/terminal-chorus/replay.json) as examples.
+A UTF-8 JSON manifest and its WAV live in the same directory. Use the checked-in [repeated chorus](../../tests/fixtures/replays/repeated-chorus/replay.json) and [single terminal chorus](../../tests/fixtures/replays/terminal-chorus/replay.json) as examples.
 
 | Field | Meaning |
 | --- | --- |
@@ -22,7 +22,7 @@ A UTF-8 JSON manifest and its WAV live in the same directory. Use the checked-in
 
 **Playback.** For an audition window, wait for loaded, seekable media with a known duration. Seek to the start and pause on the first position notification at or after the end. The notification cadence can move the audible endpoint slightly past the requested time. The screen displays the recorded timing precision and offers whole-take playback when the review lacks a window. [Qt QMediaPlayer](https://doc.qt.io/qtforpython-6/PySide6/QtMultimedia/QMediaPlayer.html)
 
-**Verification.** Functional tests run offscreen with both synthetic spoken WAVs and the production composition. They switch to the matching terminal-chorus replay, and reopen a saved omission and locate its moved WAV. Desktop tests use inbound port doubles to check playback bounds and keep a save waiting while a Qt event is delivered. Player unit tests drive the Qt readiness and position signals with a media double. Physical audio output is checked in an interactive desktop audition. [ADR 0012](0012-test-scope-and-quadrants.md)
+**Verification.** Acceptance scenarios run offscreen with both synthetic spoken WAVs and the production composition. They save and reopen a review through a fresh window, recover a moved WAV, reject a different revision, and switch to the matching terminal-chorus replay. Desktop component tests use inbound port doubles to check playback bounds and keep a save waiting while a Qt event is delivered. Player unit tests drive the Qt readiness and position signals with a media double. Physical audio output is checked in an interactive desktop audition. [Acceptance scenarios](../../tests/acceptance/main/test_take_review.py) · [ADR 0012](0012-test-scope-and-quadrants.md)
 
 ### Responsiveness measurement
 

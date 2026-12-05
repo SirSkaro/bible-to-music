@@ -48,12 +48,12 @@ To do the same from the project root, use the launcher installed by the [locked 
 
 ```sh
 .venv/bin/bible-music --database .bible-music-demo.sqlite \
-  --replay tests/functional/main/replays/repeated-chorus/replay.json
+  --replay tests/fixtures/replays/repeated-chorus/replay.json
 ```
 
 Click **Assess replay** to see the omitted word **with**. Both authorized chorus placements are present. **Play audition window** starts at the inferred 220 ms mark and pauses once playback reaches the 1100 ms end. **Play take** starts the whole recording. Click **Save review**, relaunch, and open `review-repeat` under **Open saved review**.
 
-Use **Open replay…** and choose `tests/functional/main/replays/terminal-chorus/replay.json` to switch to the matching verse, pre-chorus, and single terminal chorus. The WAVs contain synthetic spoken words at known positions so the replays are repeatable and the omission is audible.
+Use **Open replay…** and choose `tests/fixtures/replays/terminal-chorus/replay.json` to switch to the matching verse, pre-chorus, and single terminal chorus. The WAVs contain synthetic spoken words at known positions so the replays are repeatable and the omission is audible.
 
 Launch with only `--database` to start with the saved review store. If a recording has moved, open its saved review, click **Locate WAV…**, and choose the original WAV at its new location. The screen checks that its bytes match the review and remembers the location for the session. [Replay format and playback behavior](docs/decisions/0013-offline-desktop-take-review.md)
 

@@ -8,7 +8,7 @@ from bible_music.domain.take import AudioRevisionRef
 from bible_music.replay_adapter.audio_files import LocalAudioFiles
 
 pytestmark = [pytest.mark.component, pytest.mark.q1]
-SAMPLE = Path(__file__).parents[2] / "functional/main/replays/repeated-chorus"
+SAMPLE = Path(__file__).parents[2] / "fixtures/replays/repeated-chorus"
 
 
 def test_local_audio_resolves_only_the_wav_for_the_exact_audio_revision(

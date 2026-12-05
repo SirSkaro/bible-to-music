@@ -25,5 +25,4 @@ INSERT INTO take_review_findings (
     start_ms, end_ms, precision
 ) VALUES ('review-repeat', 0, 'with', 12, 0, 220, 1100, 'INFERRED');
 
-PRAGMA user_version = 1;
 COMMIT;

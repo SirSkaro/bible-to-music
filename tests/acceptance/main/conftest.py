@@ -1,13 +1,39 @@
 import sqlite3
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from contextlib import closing
 from importlib.resources import files
 from pathlib import Path
+from shutil import copyfile
 
 import pytest
 
 from .qt_driver import QtTakeReviewDriver
 from .take_review_scenario import TakeReviewScenario
+
+FIXTURES = Path(__file__).parents[2] / "fixtures"
+REPLAYS = FIXTURES / "replays"
+
+
+@pytest.fixture
+def omission_replay() -> Path:
+    return REPLAYS / "repeated-chorus" / "replay.json"
+
+
+@pytest.fixture
+def terminal_chorus_replay() -> Path:
+    return REPLAYS / "terminal-chorus" / "replay.json"
+
+
+@pytest.fixture
+def relocated_wav(omission_replay: Path, tmp_path: Path) -> Path:
+    target = tmp_path / "relocated.wav"
+    copyfile(omission_replay.with_name("take.wav"), target)
+    return target
+
+
+@pytest.fixture
+def different_revision_wav(terminal_chorus_replay: Path) -> Path:
+    return terminal_chorus_replay.with_name("take.wav")
 
 
 @pytest.fixture
@@ -20,16 +46,23 @@ def saved_omission(review_database: Path) -> str:
     schema = files("bible_music.storage_adapter").joinpath(
         "migrations", "0001_create_take_reviews.sql"
     )
-    seed = Path(__file__).parent / "fixtures" / "saved_omission_v1.sql"
+    seed = FIXTURES / "saved_omission_v1.sql"
     with closing(sqlite3.connect(review_database)) as connection:
         connection.execute("PRAGMA foreign_keys = ON")
         connection.executescript(schema.read_text(encoding="utf-8"))
         connection.executescript(seed.read_text(encoding="utf-8"))
+        connection.execute("PRAGMA user_version = 1")
     return "review-repeat"
 
 
 @pytest.fixture
 def producer(
-    review_database: Path, qt_wait: Callable[[Callable[[], bool]], bool]
-) -> TakeReviewScenario:
-    return QtTakeReviewDriver(review_database, qt_wait)
+    review_database: Path,
+    qt_wait: Callable[[Callable[[], bool]], bool],
+    monkeypatch: pytest.MonkeyPatch,
+) -> Iterator[TakeReviewScenario]:
+    driver = QtTakeReviewDriver(review_database, qt_wait, monkeypatch)
+    try:
+        yield driver
+    finally:
+        driver.close()

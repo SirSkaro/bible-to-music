@@ -127,7 +127,8 @@ def test_producer_auditions_the_finding_on_the_exact_audio_revision(
     screen.assess.assert_called_once_with(ASSESS)
     screen.files.find.assert_called_with(REVISION)
     screen.playback.play.assert_called_once_with(WAV, WINDOW)
-    assert "220–1100 ms (inferred)" in screen.evidence().toPlainText()
+    evidence = screen.evidence().toPlainText()
+    assert evidence.index("220–1100 ms (inferred)") < evidence.index("Audio revision:")
     assert screen.evidence().isReadOnly()
 
 

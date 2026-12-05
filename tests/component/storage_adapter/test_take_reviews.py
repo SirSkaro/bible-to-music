@@ -1,5 +1,6 @@
 from contextlib import nullcontext
 from dataclasses import replace
+from pathlib import Path
 from sqlite3 import Connection
 
 import pytest
@@ -69,6 +70,39 @@ def test_storage_round_trips_reviews_with_and_without_an_audition_window(
     assert store.save_if_absent(untimed) == untimed
     assert store.find(untimed.review_id) == untimed
     assert store.find(review.review_id) == review
+
+
+def test_storage_reads_a_review_seeded_with_its_recorded_evidence(
+    connection: Connection, store: SqliteTakeReviewStore
+) -> None:
+    seed = Path(__file__).parents[2] / "fixtures/saved_omission_v1.sql"
+    connection.executescript(seed.read_text(encoding="utf-8"))
+    connection.execute("PRAGMA query_only = ON")
+
+    restored = store.find("review-repeat")
+
+    assert restored is not None
+    assert restored.audio_revision == AudioRevisionRef(
+        "repeated-chorus",
+        "7e050a083c9b5ba155d2826f084f0886ca7f80cb500fcb84aa2cf5b5fc483fc8",
+    )
+    assert restored.arrangement_revision == ArrangementRevision("repeated-chorus", "1")
+    assert restored.outcome == ReviewOutcome.OMISSION
+    assert tuple(word.text for word in restored.observation.words) == (
+        "we",
+        "sing",
+        "joy",
+        "give",
+        "thanks",
+        "give",
+        "thanks",
+    )
+    assert restored.findings == (
+        Finding(
+            ExpectedWord("with", 12, 0),
+            AuditionWindow(TimeSpan(220, 1100), TimingPrecision.INFERRED),
+        ),
+    )
 
 
 def test_a_second_write_leaves_the_first_assessment_intact(

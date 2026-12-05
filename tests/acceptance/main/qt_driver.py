@@ -3,34 +3,96 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QLabel, QLineEdit, QPlainTextEdit, QPushButton
+from PySide6.QtWidgets import (
+    QFileDialog,
+    QLabel,
+    QLineEdit,
+    QPlainTextEdit,
+    QPushButton,
+    QWidget,
+)
+from pytest import MonkeyPatch
 
 from bible_music.main.desktop import create_review_window
 
 
 class QtTakeReviewDriver:
     def __init__(
-        self, database: Path, wait_until: Callable[[Callable[[], bool]], bool]
+        self,
+        database: Path,
+        wait_until: Callable[[Callable[[], bool]], bool],
+        monkeypatch: MonkeyPatch,
     ) -> None:
         self._database = database
         self._wait_until = wait_until
-        self._evidence: list[str] = []
+        self._monkeypatch = monkeypatch
+        self._window: QWidget | None = None
+
+    def _review_window(self, *, replay_path: Path | None = None) -> QWidget:
+        if self._window is None:
+            self._window = create_review_window(self._database, replay_path=replay_path)
+            self._window.show()
+        return self._window
+
+    def close(self) -> None:
+        window = self._window
+        if window is not None:
+            if not window.close():
+                assert self._wait_until(lambda: not window.isVisible()), self._status()
+            self._window = None
+
+    def restart(self) -> None:
+        self.close()
+        self._review_window()
+
+    def _button(self, name: str) -> QPushButton:
+        return self._review_window().findChild(QPushButton, name)
+
+    def _status(self) -> str:
+        return self._review_window().findChild(QLabel, "reviewStatus").text()
+
+    def _click(self, action: str) -> str:
+        button = self._button(action)
+        assert button.isEnabled(), (button.text(), self._status())
+        QTest.mouseClick(button, Qt.MouseButton.LeftButton)
+        assert self._wait_until(self._button("openReplay").isEnabled), self._status()
+        return self._status()
+
+    def _choose_file(self, action: str, path: Path) -> str:
+        def selected_file(*args: object) -> tuple[str, str]:
+            return str(path), ""
+
+        with self._monkeypatch.context() as chooser:
+            chooser.setattr(QFileDialog, "getOpenFileName", selected_file)
+            return self._click(action)
+
+    def assess_startup_replay(self, replay: Path) -> None:
+        self.close()
+        self._review_window(replay_path=replay)
+        status = self._click("assessReplay")
+        assert status.startswith("Replay assessed."), status
+
+    def open_replay(self, replay: Path) -> None:
+        status = self._choose_file("openReplay", replay)
+        assert status.startswith("Replay assessed."), status
+
+    def save_review(self) -> None:
+        status = self._click("saveReview")
+        assert status.startswith("Review saved."), status
 
     def open_saved_review(self, review_id: str) -> None:
-        window = create_review_window(self._database)
-        try:
-            window.show()
-            QTest.keyClicks(window.findChild(QLineEdit, "savedReviewId"), review_id)
-            open_review = window.findChild(QPushButton, "openSavedReview")
-            QTest.mouseClick(open_review, Qt.MouseButton.LeftButton)
+        field = self._review_window().findChild(QLineEdit, "savedReviewId")
+        field.clear()
+        QTest.keyClicks(field, review_id)
+        status = self._click("openSavedReview")
+        assert status.startswith("Saved review opened."), status
 
-            status = window.findChild(QLabel, "reviewStatus")
-            assert self._wait_until(open_review.isEnabled), status.text()
-            evidence = window.findChild(QPlainTextEdit, "reviewEvidence").toPlainText()
-            assert evidence, status.text()
-            self._evidence = evidence.splitlines()
-        finally:
-            window.close()
+    def locate_wav(self, wav: Path) -> None:
+        self._choose_file("locateWav", wav)
+
+    def review_evidence(self) -> str:
+        evidence = self._review_window().findChild(QPlainTextEdit, "reviewEvidence")
+        return evidence.toPlainText()
 
     def expect_revisions(
         self,
@@ -40,20 +102,24 @@ class QtTakeReviewDriver:
         arrangement_id: str,
         arrangement_revision: str,
     ) -> None:
-        assert f"Take: {take_id}" in self._evidence, self._evidence
-        assert f"Audio revision: {audio_revision}" in self._evidence, self._evidence
+        evidence = self.review_evidence().splitlines()
+        assert f"Take: {take_id}" in evidence, evidence
+        assert f"Audio revision: {audio_revision}" in evidence, evidence
         arrangement = f"Arrangement: {arrangement_id} (revision {arrangement_revision})"
-        assert arrangement in self._evidence, self._evidence
+        assert arrangement in evidence, evidence
 
     def expect_observed_words(self, words: str) -> None:
-        assert f"Observed words: {words}" in self._evidence, self._evidence
+        evidence = self.review_evidence().splitlines()
+        assert f"Observed words: {words}" in evidence, evidence
 
     def expect_single_omission(
         self, word: str, *, inferred_window_ms: tuple[int, int]
     ) -> None:
+        evidence = self.review_evidence().splitlines()
+        assert "Outcome: Omitted word" in evidence, evidence
         findings = [
             line
-            for line in self._evidence
+            for line in evidence
             if line.startswith(("Missing word:", "Audition window:"))
         ]
         start_ms, end_ms = inferred_window_ms
@@ -61,3 +127,20 @@ class QtTakeReviewDriver:
             f"Missing word: {word}",
             f"Audition window: {start_ms}–{end_ms} ms (inferred)",
         ], findings
+
+    def expect_review_matches_arrangement(self) -> None:
+        evidence = self.review_evidence().splitlines()
+        assert "Outcome: Matches arrangement" in evidence, evidence
+        assert not any(line.startswith("Missing word:") for line in evidence), evidence
+
+    def expect_wav_unavailable(self) -> None:
+        assert "WAV unavailable" in self._status(), self._status()
+
+    def expect_wav_revision_mismatch(self) -> None:
+        assert "does not match this audio revision" in self._status(), self._status()
+
+    def expect_whole_take_playback_available(self) -> None:
+        assert self._button("playTake").isEnabled(), self._status()
+
+    def expect_audition_window(self, *, available: bool) -> None:
+        assert self._button("playFinding").isEnabled() == available, self._status()
