@@ -228,7 +228,7 @@
         <mxCell id="save-use-case-title" value="Save / reopen review" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#173746;fontSize=19;fontStyle=1;connectable=0;" parent="save-use-case" vertex="1">
           <mxGeometry x="15" y="8" width="322" height="29" as="geometry" />
         </mxCell>
-        <mxCell id="save-use-case-body" value="SaveTakeReview checks and stores revisions.&#xa;GetSavedTakeReview projects stored evidence." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#2B4450;fontSize=15;fontStyle=0;connectable=0;" parent="save-use-case" vertex="1">
+        <mxCell id="save-use-case-body" value="TakeReview checks reuse on save.&#xa;GetSavedTakeReview projects stored evidence." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#2B4450;fontSize=15;fontStyle=0;connectable=0;" parent="save-use-case" vertex="1">
           <mxGeometry x="15" y="42" width="322" height="52" as="geometry" />
         </mxCell>
         <mxCell id="store" value="" style="rounded=1;arcSize=8;html=0;strokeColor=#A68757;fillColor=#F5EDE0;strokeWidth=1.5;container=1;collapsible=0;" parent="1" vertex="1">

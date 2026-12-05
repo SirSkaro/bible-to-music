@@ -24,6 +24,11 @@ class ReviewOutcome(Enum):
     INCONCLUSIVE = auto()
 
 
+class ReviewReuseConflict(Enum):
+    ARRANGEMENT_REVISION = auto()
+    OBSERVATION = auto()
+
+
 @dataclass(frozen=True)
 class TimeSpan:
     start_ms: int
@@ -74,6 +79,18 @@ class TakeReview:
     @property
     def audio_revision(self) -> AudioRevisionRef:
         return self.observation.audio_revision
+
+    def reuse_conflict(
+        self,
+        arrangement_revision: ArrangementRevision,
+        observation: ListenerObservation,
+    ) -> Optional[ReviewReuseConflict]:
+        """Identify a change to the inputs bound to this review ID."""
+        if self.arrangement_revision != arrangement_revision:
+            return ReviewReuseConflict.ARRANGEMENT_REVISION
+        if self.observation != observation:
+            return ReviewReuseConflict.OBSERVATION
+        return None
 
     @classmethod
     def assess(

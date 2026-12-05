@@ -1,4 +1,4 @@
-from bible_music.domain.take_review import TakeReview
+from bible_music.domain.take_review import ReviewReuseConflict, TakeReview
 
 from .commands import SaveTakeReviewCommand
 from .mapping.take_review_view import to_take_review_view
@@ -8,6 +8,13 @@ from .review_inputs import (
     _require_matching_observation_revision,
 )
 from .views import TakeReviewView
+
+_REUSE_CONFLICT_DETAILS = {
+    ReviewReuseConflict.ARRANGEMENT_REVISION: (
+        "a different arrangement revision. Use a new review ID."
+    ),
+    ReviewReuseConflict.OBSERVATION: "different evidence.",
+}
 
 
 class TakeReviewConflict(ValueError):
@@ -36,13 +43,12 @@ class SaveTakeReview:
                     "The take's arrangement revision changed. Assess the replay again."
                 )
             saved = self._store.save_if_absent(assessment)
-        if saved.arrangement_revision != command.arrangement_revision:
+        conflict = saved.reuse_conflict(
+            command.arrangement_revision, command.observation
+        )
+        if conflict:
+            detail = _REUSE_CONFLICT_DETAILS[conflict]
             raise TakeReviewConflict(
-                f"Review {command.review_id!r} already records a different "
-                "arrangement revision. Use a new review ID."
-            )
-        if saved.observation != command.observation:
-            raise TakeReviewConflict(
-                f"Review {command.review_id!r} already records different evidence."
+                f"Review {command.review_id!r} already records {detail}"
             )
         return to_take_review_view(saved)

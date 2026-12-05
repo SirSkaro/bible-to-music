@@ -22,6 +22,7 @@ from bible_music.domain.take_review import (
     ListenerObservation,
     ObservedWord,
     ReviewOutcome,
+    ReviewReuseConflict,
     TakeReview,
     TimeSpan,
     TimingPrecision,
@@ -283,3 +284,39 @@ def test_the_review_keeps_immutable_evidence(
     for value, field, alternative in values:
         with pytest.raises(FrozenInstanceError):
             setattr(value, field, alternative)
+
+
+def test_review_identity_can_be_reused_with_the_same_inputs(
+    arrangement: Arrangement,
+) -> None:
+    review = assess_words(arrangement, (ObservedWord("we"), ObservedWord("softly")))
+
+    assert (
+        review.reuse_conflict(
+            replace(review.arrangement_revision), replace(review.observation)
+        )
+        is None
+    )
+
+
+@pytest.mark.parametrize(
+    ("revision", "heard_word", "conflict"),
+    [
+        ("2", "we", ReviewReuseConflict.ARRANGEMENT_REVISION),
+        ("1", "We", ReviewReuseConflict.OBSERVATION),
+        ("2", "We", ReviewReuseConflict.ARRANGEMENT_REVISION),
+    ],
+)
+def test_review_reuse_identifies_changes_to_its_recorded_inputs(
+    arrangement: Arrangement,
+    revision: str,
+    heard_word: str,
+    conflict: ReviewReuseConflict,
+) -> None:
+    review = assess_words(arrangement, (ObservedWord("we"), ObservedWord("softly")))
+    requested_revision = replace(review.arrangement_revision, revision=revision)
+    requested_observation = replace(
+        review.observation, words=(ObservedWord(heard_word), ObservedWord("softly"))
+    )
+
+    assert review.reuse_conflict(requested_revision, requested_observation) is conflict
