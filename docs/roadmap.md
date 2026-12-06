@@ -18,8 +18,10 @@ Live listener calls are reserved for deliberately initiated evaluation or produc
 
 | Stage | Producer outcome |
 | --- | --- |
-| Review a generated take | Open a take created by the production workflow with its existing arrangement and audition findings on the exact audio revision. |
+| Review a generated take | Browse imported and generated takes by song passage, open saved reviews by audio revision, and audition findings on the exact WAV. When a registered WAV moves, verify its new location and remember it across sessions. |
 | Review multiple omissions | Find multiple dropped words or phrases in the same take when the evidence identifies their locations. Show each finding in arrangement order and let the producer play its audition window on the exact audio revision. Keep findings visible when timing is unavailable, and report ambiguous locations as inconclusive. |
+| Review wrong and extra lyrics | Show substitutions and unplanned words or lines, including what the arrangement called for and what the listener heard. Offer an audition window when the evidence supports one. |
+| Review echoes and overlapping vocals | Account for intentional echoes and simultaneous vocal parts when checking the arrangement. Identify the intended part for each finding and flag uncertainty when the full mix makes it unclear who sang a word. |
 | Repair and re-review | Bring in a repaired WAV as a new audio revision of the same take. Review the full mix and audition the edit joins. Add targeted listening when there are labeled pronunciation or other rubric examples to judge it against. |
 | Choose and export a keeper | Compare eligible revisions for the same song passage, audition finalists, and export the exact chosen WAV. |
 
