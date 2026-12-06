@@ -8,6 +8,11 @@ from bible_music.domain.take_review import ListenerObservation
 
 
 @dataclass(frozen=True)
+class ImportTakeCommand:
+    manifest_path: str
+
+
+@dataclass(frozen=True)
 class ListenToTakeCommand:
     audio_revision: AudioRevisionRef
 

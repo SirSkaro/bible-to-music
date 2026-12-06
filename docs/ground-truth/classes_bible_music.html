@@ -64,6 +64,15 @@
           class FindingView {
           }
           style FindingView fill:#99DDFF
+          class GetImportedTake {
+          }
+          style GetImportedTake fill:#99DDFF
+          class GetImportedTakePort {
+          }
+          style GetImportedTakePort fill:#99DDFF
+          class GetImportedTakeQuery {
+          }
+          style GetImportedTakeQuery fill:#99DDFF
           class GetSavedTakeReview {
           }
           style GetSavedTakeReview fill:#99DDFF
@@ -73,6 +82,24 @@
           class GetSavedTakeReviewQuery {
           }
           style GetSavedTakeReviewQuery fill:#99DDFF
+          class ImportTake {
+          }
+          style ImportTake fill:#99DDFF
+          class ImportTakeCommand {
+          }
+          style ImportTakeCommand fill:#99DDFF
+          class ImportTakePort {
+          }
+          style ImportTakePort fill:#99DDFF
+          class ImportedTakeLookup {
+          }
+          style ImportedTakeLookup fill:#99DDFF
+          class ImportedTakeStore {
+          }
+          style ImportedTakeStore fill:#99DDFF
+          class ImportedTakeView {
+          }
+          style ImportedTakeView fill:#99DDFF
           class ListenToTake {
           }
           style ListenToTake fill:#99DDFF
@@ -124,6 +151,9 @@
           class PreparedReplay {
           }
           style PreparedReplay fill:#44BB99
+          class PreparedTakeSource {
+          }
+          style PreparedTakeSource fill:#EE8866
           class PreviewPassage {
           }
           style PreviewPassage fill:#99DDFF
@@ -196,9 +226,15 @@
           class SqliteTakeReviewStore {
           }
           style SqliteTakeReviewStore fill:#FFAABB
+          class SqliteTakeStore {
+          }
+          style SqliteTakeStore fill:#FFAABB
           class Take {
           }
           style Take fill:#BBCC33
+          class TakeImportSource {
+          }
+          style TakeImportSource fill:#99DDFF
           class TakeReplay {
           }
           style TakeReplay fill:#EE8866
@@ -279,6 +315,7 @@
           TakeReviewStore --|> SavedTakeReviewLookup
           AuditionWindowView --|> View
           FindingView --|> View
+          ImportedTakeView --|> View
           ObservedWordView --|> View
           TakeReviewView --|> View
           BoundaryConflictView --> BoundaryConflictKindView : kind

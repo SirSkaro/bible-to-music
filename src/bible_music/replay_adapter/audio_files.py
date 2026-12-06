@@ -1,6 +1,7 @@
 """Resolve a take's audio revision independently of its replay manifest."""
 
-from hashlib import file_digest
+from collections.abc import Callable, Iterator
+from hashlib import file_digest, sha256
 from hmac import compare_digest
 from pathlib import Path
 from typing import Optional
@@ -9,10 +10,16 @@ from bible_music.domain.take import AudioRevisionRef
 
 
 class LocalAudioFiles:
-    """Remember candidate paths and verify the exact revision when needed."""
+    """Resolve and verify session and registered audio locations."""
 
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        registered_location: Optional[
+            Callable[[AudioRevisionRef], Optional[str]]
+        ] = None,
+    ) -> None:
         self._locations: dict[AudioRevisionRef, dict[Path, None]] = {}
+        self._registered_location = registered_location
 
     def remember(self, revision: AudioRevisionRef, path: Path) -> None:
         locations = self._locations.setdefault(revision, {})
@@ -20,21 +27,41 @@ class LocalAudioFiles:
         locations[path] = None
 
     def find(self, revision: AudioRevisionRef) -> Optional[Path]:
-        for candidate in reversed(self._locations.get(revision, {})):
-            if _matches(candidate, revision.revision):
+        for candidate in self._candidates(revision):
+            if wav_matches(candidate, revision.revision):
                 return candidate
         return None
 
+    def read_audio(self, audio_revision: AudioRevisionRef) -> bytes:
+        for candidate in self._candidates(audio_revision):
+            try:
+                audio = candidate.read_bytes()
+            except OSError:
+                continue
+            if compare_digest(
+                sha256(audio).hexdigest().encode(), audio_revision.revision.encode()
+            ):
+                return audio
+        raise ValueError("WAV unavailable for this audio revision.")
+
     def attach(self, revision: AudioRevisionRef, path: Path) -> None:
         location = path.resolve()
-        if not _matches(location, revision.revision):
+        if not wav_matches(location, revision.revision):
             raise ValueError(
                 "The selected WAV is unavailable or does not match this audio revision."
             )
         self.remember(revision, location)
 
+    def _candidates(self, revision: AudioRevisionRef) -> Iterator[Path]:
+        yield from reversed(self._locations.get(revision, {}))
+        lookup = self._registered_location
+        if lookup is not None:
+            location = lookup(revision)
+            if location is not None:
+                yield Path(location)
 
-def _matches(path: Path, revision: str) -> bool:
+
+def wav_matches(path: Path, revision: str) -> bool:
     try:
         with path.open("rb") as wav:
             digest = file_digest(wav, "sha256").hexdigest()

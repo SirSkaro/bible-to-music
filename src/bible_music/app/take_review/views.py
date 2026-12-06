@@ -6,6 +6,14 @@ from enum import StrEnum
 from bible_music.app.view_validation import View
 
 
+@dataclass(frozen=True)
+class ImportedTakeView(View):
+    take_id: str
+    audio_revision: str
+    arrangement_id: str
+    arrangement_revision: str
+
+
 class ReviewOutcomeView(StrEnum):
     MATCH = "match"
     OMISSION = "omission"

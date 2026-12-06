@@ -1,8 +1,20 @@
 from typing import Protocol
 
-from ..commands import ListenToTakeCommand, SaveTakeReviewCommand
-from ..queries import AssessTakeQuery, GetSavedTakeReviewQuery
-from ..views import TakeReviewView
+from ..commands import ImportTakeCommand, ListenToTakeCommand, SaveTakeReviewCommand
+from ..queries import AssessTakeQuery, GetImportedTakeQuery, GetSavedTakeReviewQuery
+from ..views import ImportedTakeView, TakeReviewView
+
+
+class ImportTakePort(Protocol):
+    def __call__(self, command: ImportTakeCommand) -> ImportedTakeView:
+        """Register a take with its verified original WAV and arrangement."""
+        ...
+
+
+class GetImportedTakePort(Protocol):
+    def __call__(self, query: GetImportedTakeQuery) -> ImportedTakeView:
+        """Read an imported take and its original revision references."""
+        ...
 
 
 class AssessTakePort(Protocol):

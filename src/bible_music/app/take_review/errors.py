@@ -3,4 +3,4 @@ class TakeReviewInputNotFound(LookupError):
 
 
 class TakeReviewStorageError(RuntimeError):
-    """A saved take review could not be read or written."""
+    """A registered take or saved take review could not be read or written."""

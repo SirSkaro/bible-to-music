@@ -6,7 +6,7 @@ A listener might transcribe *fulfillment* correctly while the singer audibly dro
 
 ## From passage to a keeper
 
-See the [feature roadmap](docs/roadmap.md) for what works today and the scope of the first live-listening slice.
+See the [feature roadmap](docs/roadmap.md) for what works today and the milestones toward producing songs from a brief.
 
 | Producer decision | How the workbench should respond |
 | --- | --- |
@@ -29,7 +29,7 @@ The diagram and the glossary use the same words as a producer auditioning a reco
 
 ## Architecture
 
-Open the [architecture diagram](docs/architecture.drawio) in diagrams.net or PyCharm’s diagrams.net integration. **Source dependencies** shows the concentric package boundaries and how adapters satisfy protocols owned by `app`. **Offline take review (runtime)** follows a replay through assessment, saving and audition.
+Open the [architecture diagram](docs/architecture.drawio) in diagrams.net or PyCharm’s diagrams.net integration. **Source dependencies** shows the concentric package boundaries and how adapters satisfy protocols owned by `app`. **Offline take review (runtime)** shows how prepared replays and imported takes reach review and audition.
 
 Open the [generated module dependency matrix](docs/ground-truth/module-map.html) in a browser to inspect the current Python imports during a futures round. The [Pyreverse package diagram](docs/ground-truth/packages_bible_music.html) and [class diagram](docs/ground-truth/classes_bible_music.html) provide UML views. See [ADR 0015](docs/decisions/0015-observed-module-dependencies-for-futures-reviews.md) for the Codex hook and manual refresh command.
 
@@ -39,10 +39,10 @@ The workbench is a Python modular monolith using Clean Architecture and ports an
 | --- | --- |
 | Domain | Validates a passage plan, preserves an arrangement’s permitted lyrics, accounts for reservations and selects eligible finalists. Plain Python expresses these rules. |
 | Application | Coordinates review, repair, generation and audition. Defines narrow ports for reading Scripture, generating audio, listening, rendering and persistence. Chooses when to use each one. |
-| Adapters | `desktop_adapter` provides the PySide6 review screen, `replay_adapter` reads prepared manifests and resolves local WAVs, `listener_adapter` translates local Whisper results, and `storage_adapter` persists reviews in SQLite. |
-| Composition root | `bible_music.main.desktop` wires prepared takes, replay, the local listener, SQLite and the desktop. Durable execution can use LangGraph when paid-job recovery or a paused audition gives it a concrete job. |
+| Adapters | `desktop_adapter` provides the PySide6 review screen, `replay_adapter` reads prepared manifests and resolves local WAVs, `listener_adapter` translates local Whisper results, and `storage_adapter` persists imported takes, arrangements and reviews in SQLite. |
+| Composition root | `bible_music.main.desktop` wires import, prepared take review, replay, the local listener, SQLite and the desktop. Durable execution can use LangGraph when paid-job recovery or a paused audition gives it a concrete job. |
 
-Inside `replay_adapter`, `TakeReplay` reads the prepared JSON and gives the assessment its recorded observation and exact arrangement. The review compares that evidence with the arrangement. `LocalAudioFiles` separately matches a WAV to its audio revision by SHA-256, including a file the producer locates after a move. The desktop plays that WAV for audition. [Replay format](docs/decisions/0013-offline-desktop-take-review.md)
+Inside `replay_adapter`, `TakeReplay` supplies the recorded observation and exact arrangement from a prepared replay. For imported takes, the review loads the take and arrangement from SQLite. `LocalAudioFiles` matches candidate WAVs to their audio revision by SHA-256. Candidates include the stored location of an imported take and a file the producer locates after a move. The desktop plays the verified WAV for audition. [Review inputs and playback](docs/decisions/0013-offline-desktop-take-review.md)
 
 ## Try the offline take-review screen
 
@@ -66,7 +66,7 @@ Launch with only `--database` to start with the saved review store. If a recordi
 From the workspace root, install the optional listener and download the pinned 3.09 GB checkpoint. The model files live in the Git-ignored `.models/` directory. After setup, listening uses the local CPU and runs offline. [Checkpoint](https://huggingface.co/Systran/faster-whisper-large-v2/tree/f0fe81560cb8b68660e564f55dd99207059c092e)
 
 ```sh
-.venv/bin/python -m pip install --only-binary=:all: 'faster-whisper==1.2.1'
+.venv/bin/python -m pip install --only-binary=:all: 'faster-whisper==1.2.1' 'av==18.1.1'
 HF_HOME="$PWD/.models/huggingface" .venv/bin/hf download Systran/faster-whisper-large-v2 \
   config.json model.bin tokenizer.json vocabulary.txt \
   --revision f0fe81560cb8b68660e564f55dd99207059c092e \
@@ -74,13 +74,20 @@ HF_HOME="$PWD/.models/huggingface" .venv/bin/hf download Systran/faster-whisper-
 .venv/bin/bible-music --database .bible-music-demo.sqlite
 ```
 
-1. Prepare a `take.json` beside your WAV. Copy the `audio` and `arrangement` structure from the [repeated chorus example](tests/fixtures/replays/repeated-chorus/replay.json) and set `format` to `bible-music-live-take-v1`. Set `audio.take_id` to a unique take ID, `audio.file` to the WAV filename, and `audio.revision` to the SHA-256 from `shasum -a 256 path/to/take.wav`. Use the intended lyrics, including the word you expect but believe is missing. [Manifest fields](docs/decisions/0013-offline-desktop-take-review.md#prepared-live-take)
-2. Click **Listen to take…** and choose `take.json`. The workbench saves the review automatically and shows its ID. If a finding has an inferred window, click **Play audition window** to hear the neighboring words.
-3. Compare the result and playback with your own notes. You can reopen the same evidence by review ID, including after deleting `.models/`. To audition after a restart, use **Locate WAV…** to attach the original recording again. [Listening evaluation](docs/workflows/listener-evaluation.md)
+Faster-whisper 1.2.1 uses an audio decoding argument that PyAV 19 removed. The pinned PyAV wheel for Apple Silicon requires macOS 14 or later. [PyAV release notes](https://github.com/PyAV-Org/PyAV/releases/tag/v19.0.0) · [PyAV 18.1.1 release files](https://pypi.org/project/av/18.1.1/#files)
+
+1. Prepare a `take.json` beside your WAV. Copy the `audio` and `arrangement` structure from the repeated chorus example and set `format` to `bible-music-live-take-v1`. Set `audio.take_id` to a unique take ID, `audio.file` to the WAV filename, and `audio.revision` to the SHA-256 from `shasum -a 256 path/to/take.wav`. Use the intended lyrics, including any word you believe is missing from the recording. [Repeated chorus example](tests/fixtures/replays/repeated-chorus/replay.json) · [Manifest fields](docs/decisions/0013-offline-desktop-take-review.md#prepared-live-take)
+2. Click **Import take…** and choose `take.json`. The workbench verifies the WAV and stores the take, arrangement and WAV location. The WAV stays in its original location. To select this take in a later session, enter its take ID and click **Open imported take**.
+3. Click **Review selected take** to run the listener. The workbench saves the review and shows its ID. If a finding has an inferred window, click **Play audition window** to hear the neighboring words. Compare what you hear with your own notes. [Listening evaluation](docs/workflows/listener-evaluation.md)
+4. After relaunch, use **Open saved review** with the review ID to read the same evidence and audition the registered WAV. Opening a saved review works without the listener checkpoint. If the WAV has moved, use **Locate WAV…** to select a matching file for that session. To update the registered location, reimport the same take from a manifest beside the moved WAV.
+
+For a one-off review of a prepared manifest, click **Listen to take…**. This saves the review directly. If the WAV is unavailable after relaunch, use **Locate WAV…** to audition it.
 
 ## Offline use cases
 
-`ReviewTake(lookup)` implements `AssessTakePort`. It accepts an `AssessTakeQuery` with a review ID, an exact audio revision reference, and a recorded listener observation. The lookup supplies the imported take and its arrangement. The immutable `TakeReviewView` carries the revision identifiers, evidence, and findings. A finding includes an inferred audition window when both neighboring words have usable timing.
+`ReviewTake(lookup)` implements `AssessTakePort`. It accepts an `AssessTakeQuery` with a review ID, an exact audio revision reference, and a recorded listener observation. The lookup supplies the take and its arrangement. The immutable `TakeReviewView` carries the revision identifiers, evidence, and findings. A finding includes an inferred audition window when both neighboring words have usable timing.
+
+`ImportTake` registers a verified original WAV with its take and arrangement revision. `GetImportedTake` loads the registered take by ID. The desktop issues the existing `ListenToTakeCommand` for the exact audio revision returned by import or lookup. [Review and import decisions](docs/decisions/0013-offline-desktop-take-review.md#imported-take)
 
 `PreviewPassage(scripture)` implements `PreviewPassagePort`. It accepts a `PreviewPassageQuery` with the edition, source reference, plan ID, song boundary policy, pins, and proposed cuts. Its immutable `PassagePlanPreviewView` provides the song passages or conflicts with word context and legal alternatives. Component tests supply an in-memory Scripture lookup. [Command and query conventions](docs/decisions/0007-command-query-separation.md)
 

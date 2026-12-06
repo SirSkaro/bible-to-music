@@ -26,6 +26,8 @@ from bible_music.domain.take_review import (
     TimingPrecision,
 )
 
+from .audio_files import wav_matches
+
 
 class ReplayFormatError(ValueError):
     """The replay manifest could not be read or describes invalid input."""
@@ -88,6 +90,21 @@ class LiveTake:
         ):
             raise ReplayFormatError("The WAV does not match this audio revision.")
         return audio
+
+
+class PreparedTakeSource:
+    """Read a prepared live take for registration in the workbench."""
+
+    def read(self, manifest_path: str) -> tuple[Take, Arrangement, str]:
+        prepared = LiveTake(Path(manifest_path))
+        if not prepared.revision.take_id.strip():
+            raise ReplayFormatError("Supply a take ID to reopen this imported take.")
+        if not wav_matches(prepared.wav, prepared.revision.revision):
+            raise ReplayFormatError(
+                "The take's WAV is unavailable or does not match this audio revision."
+            )
+        take, arrangement = prepared.load(prepared.revision)
+        return take, arrangement, str(prepared.wav)
 
 
 def _parse_live_take(

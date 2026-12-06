@@ -7,7 +7,7 @@ from importlib.resources import files
 from pathlib import Path
 from typing import Union
 
-_MIGRATIONS = ("0001_create_take_reviews.sql",)
+_MIGRATIONS = ("0001_create_take_reviews.sql", "0002_register_takes.sql")
 
 
 class UnsupportedSchemaVersion(RuntimeError):

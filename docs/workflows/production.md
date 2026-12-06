@@ -2,6 +2,8 @@
 
 The producer can enter at planning with a source passage or at review with an existing recording and its arrangement. Each generated performance has its own take identity. A repair changes the audio revision that needs review.
 
+The desktop supports the import path through review and audition. Importing records the take and its arrangement, consumes zero generation attempts, and lets the producer open the take later by ID. Reviewing it stores the findings against the exact audio revision for playback. [Import and review a WAV](../../README.md#listen-to-one-original-wav)
+
 ```mermaid
 flowchart TD
     P[Validate passage plan] --> A[Approve arrangement]

@@ -14,18 +14,30 @@ from PySide6.QtWidgets import (
     QPushButton,
 )
 
-from bible_music.app.take_review.commands import SaveTakeReviewCommand
+from bible_music.app.take_review.commands import (
+    ImportTakeCommand,
+    ListenToTakeCommand,
+    SaveTakeReviewCommand,
+)
 from bible_music.app.take_review.errors import TakeReviewStorageError
 from bible_music.app.take_review.ports.inbound import (
     AssessTakePort,
+    GetImportedTakePort,
     GetSavedTakeReviewPort,
+    ImportTakePort,
+    ListenToTakePort,
     SaveTakeReviewPort,
 )
-from bible_music.app.take_review.queries import AssessTakeQuery, GetSavedTakeReviewQuery
+from bible_music.app.take_review.queries import (
+    AssessTakeQuery,
+    GetImportedTakeQuery,
+    GetSavedTakeReviewQuery,
+)
 from bible_music.app.take_review.views import (
     AuditionWindowView,
     EvidenceSourceView,
     FindingView,
+    ImportedTakeView,
     ReviewOutcomeView,
     TakeReviewView,
     TimingPrecisionView,
@@ -58,6 +70,9 @@ REVIEW = TakeReviewView(
     ReviewOutcomeView.OMISSION,
     (FindingView("with", 12, 0, WINDOW),),
 )
+IMPORTED = ImportedTakeView(
+    "imported", "imported-revision", "imported-arrangement", "2"
+)
 
 
 def choose_file(monkeypatch: pytest.MonkeyPatch, path: str) -> None:
@@ -76,6 +91,9 @@ class Screen:
     files: Mock
     load_replay: Mock
     listen: Mock
+    import_take: Mock
+    get_imported_take: Mock
+    review_imported_take: Mock
     playback: Mock
     wait_until: Callable[[Callable[[], bool]], bool]
 
@@ -84,6 +102,9 @@ class Screen:
 
     def saved_id(self) -> QLineEdit:
         return self.window.findChild(QLineEdit, "savedReviewId")
+
+    def imported_id(self) -> QLineEdit:
+        return self.window.findChild(QLineEdit, "importedTakeId")
 
     def evidence(self) -> QPlainTextEdit:
         return self.window.findChild(QPlainTextEdit, "reviewEvidence")
@@ -110,7 +131,29 @@ def screen(qt_wait: Callable[[Callable[[], bool]], bool]) -> Iterator[Screen]:
     replay = PreparedReplay(ASSESS, assess, save)
     load_replay = Mock(return_value=replay)
     listen = Mock(return_value=REVIEW)
-    window = TakeReviewWindow(load_replay, get_saved, files, playback, replay, listen)
+    import_take = Mock(spec_set=ImportTakePort, return_value=IMPORTED)
+    get_imported_take = Mock(spec_set=GetImportedTakePort, return_value=IMPORTED)
+    review_imported_take = Mock(
+        spec_set=ListenToTakePort,
+        return_value=replace(
+            REVIEW,
+            take_id=IMPORTED.take_id,
+            audio_revision=IMPORTED.audio_revision,
+            arrangement_id=IMPORTED.arrangement_id,
+            arrangement_revision=IMPORTED.arrangement_revision,
+        ),
+    )
+    window = TakeReviewWindow(
+        load_replay,
+        get_saved,
+        files,
+        playback,
+        replay,
+        listen,
+        import_take=import_take,
+        get_imported_take=get_imported_take,
+        review_imported_take=review_imported_take,
+    )
     try:
         yield Screen(
             window,
@@ -120,9 +163,120 @@ def screen(qt_wait: Callable[[Callable[[], bool]], bool]) -> Iterator[Screen]:
             files,
             load_replay,
             listen,
+            import_take,
+            get_imported_take,
+            review_imported_take,
             playback,
             qt_wait,
         )
+    finally:
+        window.close()
+
+
+def test_producer_reviews_the_exact_revision_of_an_imported_take(
+    screen: Screen, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert not screen.button("reviewSelectedTake").isEnabled()
+    screen.click_and_wait("assessReplay", "Replay assessed.")
+    choose_file(monkeypatch, "/takes/imported.json")
+
+    screen.click_and_wait("importTake", "Take imported.")
+
+    screen.import_take.assert_called_once_with(
+        ImportTakeCommand("/takes/imported.json")
+    )
+    screen.review_imported_take.assert_not_called()
+    assert screen.imported_id().text() == "imported"
+    assert screen.evidence().toPlainText().splitlines() == [
+        "Take: imported",
+        "Audio revision: imported-revision",
+        "Arrangement: imported-arrangement (revision 2)",
+    ]
+    assert not screen.button("saveReview").isEnabled()
+    assert not screen.button("playTake").isEnabled()
+    assert not screen.button("playFinding").isEnabled()
+
+    for unopened_take in ("another-take", "unopened-take"):
+        screen.imported_id().setText(unopened_take)
+        assert not screen.button("reviewSelectedTake").isEnabled()
+    screen.imported_id().setText("imported")
+    assert screen.button("reviewSelectedTake").isEnabled()
+
+    screen.click_and_wait("reviewSelectedTake", "Live review saved.")
+    assert screen.button("reviewSelectedTake").isEnabled()
+    screen.click_and_wait("playFinding", "Playing audition window.")
+
+    revision = AudioRevisionRef("imported", "imported-revision")
+    screen.review_imported_take.assert_called_once_with(ListenToTakeCommand(revision))
+    screen.files.find.assert_called_with(revision)
+    screen.playback.play.assert_called_once_with(WAV, WINDOW)
+
+
+def test_opening_an_imported_take_leaves_reviewing_an_explicit_action(
+    screen: Screen,
+) -> None:
+    take_id = " imported "
+    screen.get_imported_take.return_value = replace(IMPORTED, take_id=take_id)
+    screen.imported_id().setText(take_id)
+
+    screen.click_and_wait("openImportedTake", "Imported take opened.")
+
+    screen.get_imported_take.assert_called_once_with(GetImportedTakeQuery(take_id))
+    screen.review_imported_take.assert_not_called()
+    assert screen.button("reviewSelectedTake").isEnabled()
+
+    screen.click_and_wait("assessReplay", "Replay assessed.")
+    assert not screen.button("reviewSelectedTake").isEnabled()
+
+
+def test_producer_reconnects_the_wav_of_an_imported_take_before_review(
+    screen: Screen, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    screen.imported_id().setText("imported")
+    screen.click_and_wait("openImportedTake", "Imported take opened.")
+    moved_wav = Path("/relocated/take.wav")
+    choose_file(monkeypatch, str(moved_wav))
+
+    screen.click_and_wait("locateWav", "WAV located.")
+
+    screen.files.attach.assert_called_once_with(
+        AudioRevisionRef("imported", "imported-revision"), moved_wav
+    )
+    assert screen.button("reviewSelectedTake").isEnabled()
+    assert not screen.button("playTake").isEnabled()
+
+
+def test_empty_imported_take_id_prompts_for_an_identity(screen: Screen) -> None:
+    screen.imported_id().setText(" ")
+    screen.button("openImportedTake").click()
+
+    assert screen.status() == "Enter an imported take ID."
+    screen.get_imported_take.assert_not_called()
+
+
+def test_canceling_take_import_does_not_change_the_open_review(
+    screen: Screen, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    screen.click_and_wait("assessReplay", "Replay assessed.")
+    choose_file(monkeypatch, "")
+
+    screen.button("importTake").click()
+
+    screen.import_take.assert_not_called()
+    assert screen.button("playFinding").isEnabled()
+
+
+def test_replay_window_disables_import_actions_when_import_is_unavailable(
+    screen: Screen,
+) -> None:
+    window = TakeReviewWindow(
+        screen.load_replay, screen.get_saved, screen.files, screen.playback
+    )
+    try:
+        assert window.findChild(QPushButton, "openReplay").isEnabled()
+        assert not window.findChild(QPushButton, "importTake").isEnabled()
+        assert not window.findChild(QPushButton, "openImportedTake").isEnabled()
+        assert not window.findChild(QLineEdit, "importedTakeId").isEnabled()
     finally:
         window.close()
 
@@ -167,7 +321,7 @@ def test_producer_auditions_the_finding_from_the_live_review(
         review_id="live-review",
         take_id=live_revision.take_id,
         audio_revision=live_revision.revision,
-        findings=(FindingView("with", 12, 4, live_window),),
+        findings=(FindingView("with", 12, 3, live_window),),
     )
     screen.click_and_wait("assessReplay", "Replay assessed.")
     choose_file(monkeypatch, "/takes/selected.json")
@@ -175,7 +329,7 @@ def test_producer_auditions_the_finding_from_the_live_review(
     screen.click_and_wait("listenToTake", "Live review saved.")
 
     assert screen.button("playFinding").isEnabled()
-    assert "Arrangement placement: 5" in screen.evidence().toPlainText().splitlines()
+    assert "Arrangement placement: 4" in screen.evidence().toPlainText().splitlines()
     screen.click_and_wait("playFinding", "Playing audition window.")
     screen.playback.play.assert_called_once_with(live_wav, live_window)
 
@@ -398,6 +552,9 @@ def test_save_allows_the_window_to_process_events_while_sqlite_is_waiting(
         assert entered.wait(timeout=1)
         for action in (
             "saveReview",
+            "importTake",
+            "openImportedTake",
+            "reviewSelectedTake",
             "openReplay",
             "assessReplay",
             "openSavedReview",
@@ -407,6 +564,7 @@ def test_save_allows_the_window_to_process_events_while_sqlite_is_waiting(
             "stopPlayback",
         ):
             assert not screen.button(action).isEnabled(), action
+        assert not screen.imported_id().isEnabled()
         assert not screen.saved_id().isEnabled()
         QTimer.singleShot(0, release.set)
         screen.wait_for_status("Review saved.")

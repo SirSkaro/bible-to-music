@@ -51,3 +51,40 @@ def test_attach_uses_the_verified_location_and_falls_back_if_it_disappears(
     assert files.find(revision) == moved.resolve()
     moved.unlink()
     assert files.find(revision) == SAMPLE / "take.wav"
+
+
+def test_registered_wav_is_resolved_and_reverified_for_listening_and_playback(
+    tmp_path: Path,
+) -> None:
+    revision = AudioRevisionRef(
+        "registered",
+        "7e050a083c9b5ba155d2826f084f0886ca7f80cb500fcb84aa2cf5b5fc483fc8",
+    )
+    registered = tmp_path / "registered.wav"
+    original = SAMPLE / "take.wav"
+    copyfile(original, registered)
+    locations = {revision: str(registered)}
+    files = LocalAudioFiles(locations.get)
+    files.remember(revision, tmp_path / "missing-session-copy.wav")
+
+    assert files.find(revision) == registered
+    assert files.read_audio(revision) == original.read_bytes()
+
+    registered.write_bytes(b"replacement")
+    assert files.find(revision) is None
+    with pytest.raises(ValueError, match="WAV unavailable"):
+        files.read_audio(revision)
+
+    files.attach(revision, original)
+    assert files.find(revision) == original.resolve()
+    assert files.read_audio(revision) == original.read_bytes()
+
+
+def test_unknown_audio_revision_has_no_registered_location() -> None:
+    locations: dict[AudioRevisionRef, str] = {}
+    files = LocalAudioFiles(locations.get)
+    unknown = AudioRevisionRef("missing", "revision")
+
+    assert files.find(unknown) is None
+    with pytest.raises(ValueError, match="WAV unavailable"):
+        files.read_audio(unknown)

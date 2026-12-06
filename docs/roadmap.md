@@ -6,11 +6,11 @@ The desktop workbench can open a prepared replay containing a reference to an ex
 
 Passage-boundary preview is also available through the application layer. It validates proposed and pinned cuts, including the final endpoint. [Passage planning decision and examples](decisions/0004-song-passages-and-creative-authority.md)
 
-The desktop can also review one prepared take with local Whisper large-v2 on CPU. The take pairs an exact WAV with its arrangement. The blind listener receives the verified audio and a neutral ID, and the app compares the returned words and timings with the arrangement. The saved review retains the observation and listener provenance for offline inspection. [Try live review](../README.md#listen-to-one-original-wav)
+The producer can import an original WAV with its arrangement and reopen the take by ID in a later desktop session. A deliberate review uses local Whisper large-v2 on CPU. The blind listener receives the verified audio and a neutral ID, and the app compares the returned words and timings with the arrangement. The producer can reopen the saved observation and audition findings on the exact registered WAV after a restart. The desktop also supports one-off review from a prepared manifest. [Import and review a WAV](../README.md#listen-to-one-original-wav)
 
 ## First live audition
 
-When the production workflow is ready for an end-to-end audition, run one deliberate evaluation on a producer-labeled take with a known omission. Keep the expected lyrics and the producer’s notes out of the listener input. Check whether the review identifies the correct occurrence and whether the audition window lets the producer hear and judge the surrounding phrase. Use clean takes and intentional chorus repeats for follow-up evaluation. Pronunciation and musical quality belong to later targeted listening. [Listener evaluation](workflows/listener-evaluation.md)
+For the first end-to-end audition, import one producer-labeled take with a known omission and deliberately run the listener. Keep the expected lyrics and the producer’s notes out of the listener input. Check whether the review identifies the correct occurrence and whether the audition window lets the producer hear and judge the surrounding phrase. Use clean takes and intentional chorus repeats for follow-up evaluation. Pronunciation and musical quality belong to later targeted listening. [Listener evaluation](workflows/listener-evaluation.md)
 
 Live listener calls are reserved for deliberately initiated evaluation or production runs. Automated tests and the offline gate use recorded observations and listener doubles. A future billable listener needs the production run’s cost reservation and recovery rules before submission. [Offline verification](decisions/0003-replay-and-live-evaluation.md) · [Paid work and recovery](decisions/0002-replaceable-workflow-steps.md)
 
@@ -18,7 +18,7 @@ Live listener calls are reserved for deliberately initiated evaluation or produc
 
 | Stage | Producer outcome |
 | --- | --- |
-| Review a take from the production workflow | Open a generated or imported take with its existing arrangement and audition findings on the exact audio revision. |
+| Review a generated take | Open a take created by the production workflow with its existing arrangement and audition findings on the exact audio revision. |
 | Repair and re-review | Bring in a repaired WAV as a new audio revision of the same take. Review the full mix and audition the edit joins. Add targeted listening when there are labeled pronunciation or other rubric examples to judge it against. |
 | Choose and export a keeper | Compare eligible revisions for the same song passage, audition finalists, and export the exact chosen WAV. |
 

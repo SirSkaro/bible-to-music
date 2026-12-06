@@ -16,3 +16,8 @@ class AssessTakeQuery:
 @dataclass(frozen=True)
 class GetSavedTakeReviewQuery:
     review_id: str
+
+
+@dataclass(frozen=True)
+class GetImportedTakeQuery:
+    take_id: str

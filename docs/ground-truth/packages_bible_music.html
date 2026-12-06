@@ -46,15 +46,24 @@
           class errors {
           }
           style errors fill:#99DDFF
+          class get_imported_take {
+          }
+          style get_imported_take fill:#99DDFF
           class get_saved_take_review {
           }
           style get_saved_take_review fill:#99DDFF
+          class import_take {
+          }
+          style import_take fill:#99DDFF
           class listen_to_take {
           }
           style listen_to_take fill:#99DDFF
           class mapping {
           }
           style mapping fill:#99DDFF
+          class imported_take_view {
+          }
+          style imported_take_view fill:#99DDFF
           class take_review_view {
           }
           style take_review_view fill:#99DDFF
@@ -145,6 +154,9 @@
           class take_reviews {
           }
           style take_reviews fill:#FFAABB
+          class takes {
+          }
+          style takes fill:#FFAABB
           passage_preview --> passage_plan
           passage_preview --> scripture
           outbound --> passage_plan
@@ -159,16 +171,26 @@
           commands --> arrangement
           commands --> take
           commands --> take_review
+          get_imported_take --> errors
+          get_imported_take --> imported_take_view
+          get_imported_take --> outbound
+          get_imported_take --> queries
+          get_imported_take --> views
           get_saved_take_review --> take_review_view
           get_saved_take_review --> outbound
           get_saved_take_review --> queries
           get_saved_take_review --> views
+          import_take --> commands
+          import_take --> imported_take_view
+          import_take --> outbound
+          import_take --> views
           listen_to_take --> commands
           listen_to_take --> take_review_view
           listen_to_take --> outbound
           listen_to_take --> review_inputs
           listen_to_take --> views
           listen_to_take --> take_review
+          imported_take_view --> take
           take_review_view --> take_review
           outbound --> arrangement
           outbound --> take
@@ -211,7 +233,9 @@
           runtime --> whisper
           whisper --> take_review
           desktop --> commands
+          desktop --> get_imported_take
           desktop --> get_saved_take_review
+          desktop --> import_take
           desktop --> listen_to_take
           desktop --> outbound
           desktop --> review_take
@@ -225,17 +249,24 @@
           desktop --> take_replay
           desktop --> sqlite
           desktop --> take_reviews
+          desktop --> takes
           audio_files --> take
           take_replay --> queries
           take_replay --> arrangement
           take_replay --> scripture
           take_replay --> take
           take_replay --> take_review
+          take_replay --> audio_files
           take_reviews --> errors
           take_reviews --> arrangement
           take_reviews --> take
           take_reviews --> take_review
           take_reviews --> sqlite
+          takes --> errors
+          takes --> arrangement
+          takes --> scripture
+          takes --> take
+          takes --> sqlite
   
        </div>
   </body>

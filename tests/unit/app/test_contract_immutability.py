@@ -12,12 +12,20 @@ from bible_music.app.passage_planning.views import (
     SongBoundaryView,
     WordEndingView,
 )
-from bible_music.app.take_review.commands import SaveTakeReviewCommand
-from bible_music.app.take_review.queries import AssessTakeQuery, GetSavedTakeReviewQuery
+from bible_music.app.take_review.commands import (
+    ImportTakeCommand,
+    SaveTakeReviewCommand,
+)
+from bible_music.app.take_review.queries import (
+    AssessTakeQuery,
+    GetImportedTakeQuery,
+    GetSavedTakeReviewQuery,
+)
 from bible_music.app.take_review.views import (
     AuditionWindowView,
     EvidenceSourceView,
     FindingView,
+    ImportedTakeView,
     ObservedWordView,
     ReviewOutcomeView,
     TakeReviewView,
@@ -56,6 +64,9 @@ TIMING = TimingPrecisionView.INFERRED
             "source",
         ),
         (AssessTakeQuery("review", AUDIO, OBSERVATION), "audio_revision"),
+        (ImportTakeCommand("take.json"), "manifest_path"),
+        (GetImportedTakeQuery("take"), "take_id"),
+        (ImportedTakeView("take", "audio", "arrangement", "v1"), "audio_revision"),
         (GetSavedTakeReviewQuery("review"), "review_id"),
         (
             SaveTakeReviewCommand(
@@ -90,6 +101,9 @@ TIMING = TimingPrecisionView.INFERRED
         "conflict-view",
         "preview-view",
         "assess-query",
+        "import-command",
+        "get-imported-query",
+        "imported-take-view",
         "get-saved-query",
         "save-command",
         "window-view",

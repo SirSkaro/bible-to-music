@@ -7,6 +7,33 @@ from .take_review_scenario import TakeReviewScenario
 pytestmark = [pytest.mark.acceptance, pytest.mark.functional, pytest.mark.q2]
 
 
+def test_producer_imports_and_returns_to_an_audition_on_the_same_wav(
+    producer: TakeReviewScenario, live_take: Path
+) -> None:
+    producer.import_take(live_take)
+    live_take.unlink()
+    producer.restart()
+    producer.open_imported_take("repeated-chorus")
+
+    review_id = producer.review_selected_take()
+
+    producer.expect_revisions(
+        take_id="repeated-chorus",
+        audio_revision="7e050a083c9b5ba155d2826f084f0886ca7f80cb500fcb84aa2cf5b5fc483fc8",
+        arrangement_id="repeated-chorus",
+        arrangement_revision="1",
+    )
+    producer.expect_single_omission("with", inferred_window_ms=(220, 1100))
+    producer.expect_audition_window(available=True)
+    evidence = producer.review_evidence()
+
+    producer.restart()
+    producer.open_saved_review(review_id)
+    producer.expect_audition_window(available=True)
+    assert producer.review_evidence() == evidence
+    producer.play_audition_window()
+
+
 def test_producer_auditions_and_reopens_an_omission_despite_case_differences(
     producer: TakeReviewScenario, live_take: Path
 ) -> None:

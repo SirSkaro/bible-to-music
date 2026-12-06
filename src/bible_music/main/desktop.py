@@ -11,7 +11,9 @@ from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
 from PySide6.QtWidgets import QApplication
 
 from bible_music.app.take_review.commands import ListenToTakeCommand
+from bible_music.app.take_review.get_imported_take import GetImportedTake
 from bible_music.app.take_review.get_saved_take_review import GetSavedTakeReview
+from bible_music.app.take_review.import_take import ImportTake
 from bible_music.app.take_review.listen_to_take import ListenToTake
 from bible_music.app.take_review.ports.outbound import BlindListener
 from bible_music.app.take_review.review_take import ReviewTake
@@ -24,6 +26,7 @@ from bible_music.listener_adapter.whisper import WhisperListener
 from bible_music.replay_adapter.audio_files import LocalAudioFiles
 from bible_music.replay_adapter.take_replay import (
     LiveTake,
+    PreparedTakeSource,
     ReplayFormatError,
     TakeReplay,
 )
@@ -33,6 +36,7 @@ from bible_music.storage_adapter.sqlite import (
     initialize_schema,
 )
 from bible_music.storage_adapter.take_reviews import SqliteTakeReviewStore
+from bible_music.storage_adapter.takes import SqliteTakeStore
 
 
 def create_review_window(
@@ -42,14 +46,15 @@ def create_review_window(
 ) -> TakeReviewWindow:
     connection = partial(connect, database)
     store = SqliteTakeReviewStore(connection)
-    audio_files = LocalAudioFiles()
+    takes = SqliteTakeStore(connection)
+    audio_files = LocalAudioFiles(takes.wav_location)
     load_replay = partial(_prepare_replay, store, audio_files)
     replay = load_replay(replay_path) if replay_path else None
-    listen = (
-        partial(_listen_to_take, store, audio_files, listener)
-        if listener is not None
-        else None
-    )
+    listen = None
+    review_imported = None
+    if listener is not None:
+        listen = partial(_listen_to_take, store, audio_files, listener)
+        review_imported = ListenToTake(takes, audio_files, listener, store)
     with connection() as opened:
         initialize_schema(opened)
     return TakeReviewWindow(
@@ -59,6 +64,9 @@ def create_review_window(
         QtAudioPlayback(QMediaPlayer(), QAudioOutput()),
         replay,
         listen,
+        import_take=ImportTake(PreparedTakeSource(), takes),
+        get_imported_take=GetImportedTake(takes),
+        review_imported_take=review_imported,
     )
 
 

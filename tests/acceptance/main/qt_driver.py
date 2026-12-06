@@ -87,6 +87,22 @@ class QtTakeReviewDriver:
         assert status.startswith("Live review saved."), status
         return self._review_window().findChild(QLineEdit, "savedReviewId").text()
 
+    def import_take(self, manifest: Path) -> None:
+        status = self._choose_file("importTake", manifest)
+        assert status.startswith("Take imported."), status
+
+    def open_imported_take(self, take_id: str) -> None:
+        field = self._review_window().findChild(QLineEdit, "importedTakeId")
+        field.clear()
+        QTest.keyClicks(field, take_id)
+        status = self._click("openImportedTake")
+        assert status.startswith("Imported take opened."), status
+
+    def review_selected_take(self) -> str:
+        status = self._click("reviewSelectedTake")
+        assert status.startswith("Live review saved."), status
+        return self._review_window().findChild(QLineEdit, "savedReviewId").text()
+
     def save_review(self) -> None:
         status = self._click("saveReview")
         assert status.startswith("Review saved."), status
@@ -152,3 +168,7 @@ class QtTakeReviewDriver:
 
     def expect_audition_window(self, *, available: bool) -> None:
         assert self._button("playFinding").isEnabled() == available, self._status()
+
+    def play_audition_window(self) -> None:
+        status = self._click("playFinding")
+        assert status == "Playing audition window.", status

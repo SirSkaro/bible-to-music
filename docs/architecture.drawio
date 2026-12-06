@@ -40,7 +40,7 @@
         <mxCell id="desktop" value="&lt;b&gt;desktop_adapter&lt;/b&gt;&lt;br&gt;Qt desktop driver" style="rounded=1;arcSize=16;html=1;whiteSpace=wrap;verticalAlign=middle;spacing=0;strokeWidth=1.5;fillColor=#FFFFFF;fontSize=16;fontFamily=Helvetica;fontColor=#193746;strokeColor=#6987AA;" parent="1" vertex="1">
           <mxGeometry x="166" y="581" width="155" height="58" as="geometry" />
         </mxCell>
-        <mxCell id="replay" value="&lt;b&gt;replay_adapter&lt;/b&gt;&lt;br&gt;Recorded evidence" style="rounded=1;arcSize=16;html=1;whiteSpace=wrap;verticalAlign=middle;spacing=0;strokeWidth=1.5;fillColor=#FFFFFF;fontSize=16;fontFamily=Helvetica;fontColor=#193746;strokeColor=#6987AA;" parent="1" vertex="1">
+        <mxCell id="replay" value="&lt;b&gt;replay_adapter&lt;/b&gt;&lt;br&gt;Manifests and WAVs" style="rounded=1;arcSize=16;html=1;whiteSpace=wrap;verticalAlign=middle;spacing=0;strokeWidth=1.5;fillColor=#FFFFFF;fontSize=16;fontFamily=Helvetica;fontColor=#193746;strokeColor=#6987AA;" parent="1" vertex="1">
           <mxGeometry x="480" y="262" width="180" height="68" as="geometry" />
         </mxCell>
         <mxCell id="storage" value="&lt;b&gt;storage_adapter&lt;/b&gt;&lt;br&gt;SQLite persistence" style="rounded=1;arcSize=16;html=1;whiteSpace=wrap;verticalAlign=middle;spacing=0;strokeWidth=1.5;fillColor=#FFFFFF;fontSize=16;fontFamily=Helvetica;fontColor=#193746;strokeColor=#6987AA;" parent="1" vertex="1">
@@ -133,23 +133,23 @@
         <mxCell id="dip-app" value="app owns the outbound protocols" style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=1;" parent="1" vertex="1">
           <mxGeometry x="1108" y="472" width="352" height="25" as="geometry" />
         </mxCell>
-        <mxCell id="dip-app-detail" value="ListenToTake calls TakeReviewLookup, VerifiedTakeAudio, BlindListener and TakeReviewStore." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
-          <mxGeometry x="1108" y="500" width="352" height="65" as="geometry" />
+        <mxCell id="dip-app-detail" value="ImportTake calls TakeImportSource and ImportedTakeStore. ListenToTake calls TakeReviewLookup, VerifiedTakeAudio, BlindListener and TakeReviewStore." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
+          <mxGeometry x="1108" y="500" width="352" height="86" as="geometry" />
         </mxCell>
         <mxCell id="dip-adapters" value="Adapters conform by method signature" style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=1;" parent="1" vertex="1">
-          <mxGeometry x="1108" y="584" width="352" height="26" as="geometry" />
+          <mxGeometry x="1108" y="601" width="352" height="26" as="geometry" />
         </mxCell>
-        <mxCell id="dip-replay-detail" value="TakeReplay reads recorded evidence. LiveTake supplies the verified WAV bytes and arrangement from a prepared manifest." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
-          <mxGeometry x="1108" y="613" width="358" height="65" as="geometry" />
+        <mxCell id="dip-replay-detail" value="PreparedTakeSource reads the import manifest and verifies its WAV. LocalAudioFiles supplies verified bytes for imported take review." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
+          <mxGeometry x="1108" y="630" width="358" height="77" as="geometry" />
         </mxCell>
-        <mxCell id="dip-storage-detail" value="SqliteTakeReviewStore satisfies&#xa;TakeReviewStore using SQLite." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
-          <mxGeometry x="1108" y="688" width="358" height="46" as="geometry" />
+        <mxCell id="dip-storage-detail" value="SqliteTakeStore implements ImportedTakeStore, ImportedTakeLookup and TakeReviewLookup. SqliteTakeReviewStore records review evidence." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
+          <mxGeometry x="1108" y="711" width="358" height="77" as="geometry" />
         </mxCell>
         <mxCell id="dip-main" value="main wires the implementations" style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=1;" parent="1" vertex="1">
-          <mxGeometry x="1108" y="754" width="352" height="25" as="geometry" />
+          <mxGeometry x="1108" y="813" width="352" height="25" as="geometry" />
         </mxCell>
-        <mxCell id="dip-main-detail" value="The composition root injects the adapters&#xa;into the use cases." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
-          <mxGeometry x="1108" y="785" width="352" height="45" as="geometry" />
+        <mxCell id="dip-main-detail" value="The composition root injects the adapters and supplies the registered WAV location lookup to LocalAudioFiles." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
+          <mxGeometry x="1108" y="843" width="352" height="65" as="geometry" />
         </mxCell>
         <mxCell id="gate" value="Import Linter enforces inward dependencies and adapter independence." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
           <mxGeometry x="1108" y="934" width="330" height="50" as="geometry" />
@@ -158,7 +158,7 @@
     </mxGraphModel>
   </diagram>
   <diagram id="replay-flow" name="Offline take review (runtime)">
-    <mxGraphModel dx="952" dy="675" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="0" page="1" pageScale="1" pageWidth="1300" pageHeight="1000" background="#FFFFFF" math="0" shadow="0">
+    <mxGraphModel dx="952" dy="675" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="0" page="1" pageScale="1" pageWidth="1300" pageHeight="1200" background="#FFFFFF" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -246,7 +246,7 @@
         <mxCell id="database-title" value="Local SQLite database" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#173746;fontSize=19;fontStyle=1;connectable=0;" parent="database" vertex="1">
           <mxGeometry x="15" y="8" width="327" height="29" as="geometry" />
         </mxCell>
-        <mxCell id="database-body" value="Durable review evidence" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#2B4450;fontSize=15;fontStyle=0;connectable=0;" parent="database" vertex="1">
+        <mxCell id="database-body" value="Imported takes and durable review evidence" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#2B4450;fontSize=15;fontStyle=0;connectable=0;" parent="database" vertex="1">
           <mxGeometry x="15" y="42" width="327" height="25" as="geometry" />
         </mxCell>
         <mxCell id="audition" value="" style="rounded=1;arcSize=8;html=0;strokeColor=#6684A9;fillColor=#E5EEF8;strokeWidth=1.5;container=1;collapsible=0;" parent="1" vertex="1">
@@ -264,7 +264,7 @@
         <mxCell id="audio-title" value="replay_adapter.LocalAudioFiles" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#173746;fontSize=19;fontStyle=1;connectable=0;" parent="audio" vertex="1">
           <mxGeometry x="15" y="8" width="322" height="29" as="geometry" />
         </mxCell>
-        <mxCell id="audio-body" value="Finds candidate paths by exact revision and verifies the file digest. Paths are session-local." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#2B4450;fontSize=15;fontStyle=0;connectable=0;" parent="audio" vertex="1">
+        <mxCell id="audio-body" value="Finds the registered or session-local WAV by exact audio revision and verifies the file digest." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#2B4450;fontSize=15;fontStyle=0;connectable=0;" parent="audio" vertex="1">
           <mxGeometry x="15" y="42" width="322" height="52" as="geometry" />
         </mxCell>
         <mxCell id="wav" value="" style="rounded=1;arcSize=8;html=0;strokeColor=#86999C;fillColor=#F1F4F4;strokeWidth=1.5;container=1;collapsible=0;" parent="1" vertex="1">
@@ -273,7 +273,7 @@
         <mxCell id="wav-title" value="Local WAV" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#173746;fontSize=19;fontStyle=1;connectable=0;" parent="wav" vertex="1">
           <mxGeometry x="15" y="8" width="327" height="29" as="geometry" />
         </mxCell>
-        <mxCell id="wav-body" value="The replay bundle supplies a candidate path. Locate WAV… verifies a moved copy." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#2B4450;fontSize=15;fontStyle=0;connectable=0;" parent="wav" vertex="1">
+        <mxCell id="wav-body" value="The import or manifest supplies a candidate path. Locate WAV… verifies a moved copy." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#2B4450;fontSize=15;fontStyle=0;connectable=0;" parent="wav" vertex="1">
           <mxGeometry x="15" y="42" width="327" height="52" as="geometry" />
         </mxCell>
         <mxCell id="open-assess" value="Assess query" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=0;endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;fontColor=#2D4755;fontSize=13;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" source="open" target="assess" edge="1">
@@ -306,14 +306,38 @@
         <mxCell id="evidence" value="Saved evidence remains readable if the recording moves. Reattach the exact WAV to audition it." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#2D4755;fontSize=16;fontStyle=0;connectable=0;" parent="1" vertex="1">
           <mxGeometry x="50" y="551" width="720" height="40" as="geometry" />
         </mxCell>
-        <mxCell id="listen-live" value="&lt;b&gt;Listen to take…&lt;/b&gt;&lt;br&gt;Choose a prepared take and audition its saved review." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
+        <mxCell id="import-open" value="&lt;b&gt;Import or open a take&lt;/b&gt;&lt;br&gt;Choose a live-take manifest or open a registered take by ID." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
           <mxGeometry x="50" y="800" width="267" height="100" as="geometry" />
         </mxCell>
-        <mxCell id="live-command" value="&lt;b&gt;ListenToTake&lt;/b&gt;&lt;br&gt;Check the audio and arrangement revisions. Listen to the verified WAV, compare and save." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;strokeColor=#6987AA;fillColor=#EDE9F7;" parent="1" vertex="1">
+        <mxCell id="import-use-cases" value="&lt;b&gt;ImportTake / GetImportedTake&lt;/b&gt;&lt;br&gt;Import a verified WAV and its arrangement, or retrieve an existing take and its revision references." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;strokeColor=#8474AA;fillColor=#EDE9F7;" parent="1" vertex="1">
           <mxGeometry x="431" y="800" width="352" height="100" as="geometry" />
         </mxCell>
-        <mxCell id="live-model" value="&lt;b&gt;WhisperListener&lt;/b&gt;&lt;br&gt;Run the local checkpoint and report words, timing estimates and provenance." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;strokeColor=#6987AA;fillColor=#E2F2ED;" parent="1" vertex="1">
+        <mxCell id="take-store" value="&lt;b&gt;SqliteTakeStore&lt;/b&gt;&lt;br&gt;Registers the original audio revision, WAV location and arrangement in one transaction." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;strokeColor=#A68757;fillColor=#F5EDE0;" parent="1" vertex="1">
           <mxGeometry x="893" y="800" width="357" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="take-import-source" value="&lt;b&gt;PreparedTakeSource&lt;/b&gt;&lt;br&gt;Reads the live-take manifest and verifies the sibling WAV against its digest." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;strokeColor=#519481;fillColor=#E2F2ED;" parent="1" vertex="1">
+          <mxGeometry x="893" y="924" width="357" height="84" as="geometry" />
+        </mxCell>
+        <mxCell id="import-request" value="Command / query" style="endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;fontSize=13;" parent="1" source="import-open" target="import-use-cases" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="import-store" value="Register / find" style="endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;fontSize=13;" parent="1" source="import-use-cases" target="take-store" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="registered-wav-path" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;exitX=1;exitY=0.78;entryX=0;entryY=0.18;" parent="1" source="audio" target="take-store" edge="1">
+          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="854" y="727" /><mxPoint x="854" y="818" /></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="read-import" value="Verify import" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;fontSize=13;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0;entryY=0.5;" parent="1" source="import-use-cases" target="take-import-source" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="listen-live" value="&lt;b&gt;Review selected take&lt;/b&gt;&lt;br&gt;Review an imported take or use Listen to take… for a one-off review." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
+          <mxGeometry x="50" y="1050" width="267" height="108" as="geometry" />
+        </mxCell>
+        <mxCell id="live-command" value="&lt;b&gt;ListenToTake&lt;/b&gt;&lt;br&gt;Load the exact take and arrangement from SQLite or the manifest. Listen to the verified WAV, compare and save." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;strokeColor=#6987AA;fillColor=#EDE9F7;" parent="1" vertex="1">
+          <mxGeometry x="431" y="1050" width="352" height="108" as="geometry" />
+        </mxCell>
+        <mxCell id="live-model" value="&lt;b&gt;WhisperListener&lt;/b&gt;&lt;br&gt;Run the local checkpoint and report words, timing estimates and provenance." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;strokeColor=#6987AA;fillColor=#E2F2ED;" parent="1" vertex="1">
+          <mxGeometry x="893" y="1050" width="357" height="108" as="geometry" />
         </mxCell>
         <mxCell id="live-start" value="Command" style="endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;fontSize=13;" parent="1" source="listen-live" target="live-command" edge="1">
           <mxGeometry relative="1" as="geometry" />
@@ -321,8 +345,8 @@
         <mxCell id="live-listen" value="Audio + ID" style="endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;fontSize=13;" parent="1" source="live-command" target="live-model" edge="1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="live-persist" value="Review store" style="endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;fontSize=13;edgeStyle=orthogonalEdgeStyle;rounded=1;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.15;entryX=0;entryY=0.8;" parent="1" source="live-command" target="store" edge="1">
-          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="836" y="815" /><mxPoint x="836" y="489" /></Array></mxGeometry>
+        <mxCell id="live-persist" value="Review store" style="endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;fontSize=13;edgeStyle=orthogonalEdgeStyle;rounded=1;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=1;entryY=0.8;" parent="1" source="live-command" target="store" edge="1">
+          <mxGeometry relative="1" x="-0.55" as="geometry"><Array as="points"><mxPoint x="607" y="1176" /><mxPoint x="1272" y="1176" /><mxPoint x="1272" y="489" /></Array></mxGeometry>
         </mxCell>
       </root>
     </mxGraphModel>
