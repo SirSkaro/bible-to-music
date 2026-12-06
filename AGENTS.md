@@ -47,7 +47,11 @@ Use these principles to explain a consequential design choice in terms of the be
 
 ## Modules and verification
 
-Set up the locked Python 3.13 development environment using the [README](README.md#offline-verification). Run the full offline gate before handing off a change.
+Skip tests and verification gates for documentation-only changes. Review the diff and check affected links or examples as appropriate.
+
+For code changes, use the locked Python 3.13 environment described in the [README](README.md#offline-verification). Focused gates are sufficient during development and for code changes that do not complete a feature. Select checks that cover the changed components and affected downstream behavior or contracts. When building a feature from the domain up, run focused domain checks after changing the domain, then run focused application and affected downstream checks as you wire in each layer.
+
+Run the full offline gate before declaring a feature done.
 
 ```sh
 bash scripts/verify.sh
