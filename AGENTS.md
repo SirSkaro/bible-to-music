@@ -24,7 +24,7 @@ Declare inbound and outbound ports as application-owned protocols shaped for the
 
 Annotate parameters, return types, and contract fields across source, tests, and scripts. The containing class supplies the types of `self` and `cls`. [ADR 0006](docs/decisions/0006-python-type-hints.md)
 
-Kent Beck’s **features and futures** both matter in review. After the feature passes, inspect the next concrete change it makes likely. For example, ask what a second listening model would force you to edit. If a provider field leaks into omission policy, translate it at the adapter now and rerun the same acceptance example. Defer general extension machinery until a real second use warrants it. [Kent Beck, Features Versus Futures, 13:45](https://www.youtube.com/watch?v=AZn7JZiNetA&t=825s) · [Why Does Development Slow?](https://newsletter.kentbeck.com/p/why-does-development-slow)
+Use the [local futures skill](.agents/skills/futures/SKILL.md) once a feature passes its relevant behavioral checks and either the user requests a futures round or the team is reviewing the implementation or tests in preparation for a concrete follow-on change, such as adding a second listener. Start with that change and trace what it would force you to edit. Use the [local TDD skill](.agents/skills/tdd/SKILL.md) while implementing the current behavior or fixing a failing example. [Kent Beck, Features Versus Futures, 13:45](https://www.youtube.com/watch?v=AZn7JZiNetA&t=825s) · [Why Does Development Slow?](https://newsletter.kentbeck.com/p/why-does-development-slow)
 
 | SOLID principle | Apply it in a change |
 | --- | --- |
