@@ -6,8 +6,8 @@ from bible_music.domain.take_review import ObservedWord, TakeReview
 
 
 class TakeImportSource(Protocol):
-    def read(self, manifest_path: str) -> tuple[Take, Arrangement, str]:
-        """Read a prepared take and arrangement and verify its WAV location."""
+    def read(self, manifest_path: str) -> tuple[AudioRevisionRef, Arrangement, str]:
+        """Read the arrangement and verify the original audio revision and its location."""
         ...
 
 

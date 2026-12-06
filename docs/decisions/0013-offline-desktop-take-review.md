@@ -28,6 +28,8 @@
 
 **Import take…** verifies the original WAV and records the take, arrangement revision, and WAV location in SQLite. The WAV stays in its original location. Importing consumes zero generation attempts. **Open imported take** retrieves the take by ID. **Review selected take** uses its exact audio revision reference. A saved review of an imported take can resolve the verified WAV after a restart using its registered location. [Persistence decision](0010-local-sqlite-persistence.md)
 
+The manifest adapter supplies the arrangement, the verified audio revision reference, and the WAV location. The import use case creates the take from those references. When a saved review opens, the desktop keeps an imported take selected only if both the audio and arrangement revisions match the displayed review.
+
 Both review paths use `ListenToTake`. It loads the take and its arrangement, checks the revision references, and passes the verified WAV bytes and a neutral ID through the application's blind-listener port. The optional local Whisper adapter reports ordered words, estimated word times and listener provenance. The command compares the observation with the arrangement, saves a new review under its own ID and returns the same view used for replay.
 
 Both live and replay assessment use the same lyric comparison. It compares each expected and observed word after applying Unicode normalization, case folding and apostrophe normalization. The review retains the supplied words, lyric positions and reported timing in its evidence.

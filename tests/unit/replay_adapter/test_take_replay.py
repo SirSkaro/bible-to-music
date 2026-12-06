@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 
@@ -210,15 +211,20 @@ def test_live_take_supplies_only_the_verified_audio_and_its_arrangement(
     live_manifest: Path,
 ) -> None:
     take = LiveTake(live_manifest)
-    assert take.read_audio(take.revision) == b"abc"
-    imported, arrangement = take.load(take.revision)
-    assert imported.original_audio == take.revision
+    reference = replace(take.revision)
+
+    assert take.read_audio(reference) == b"abc"
+    imported, arrangement = take.load(reference)
+    assert imported.original_audio == reference
     assert imported.arrangement_revision == arrangement.revision
     assert arrangement.revision == ArrangementRevision("arrangement-a", "arrangement-1")
 
 
-def test_live_take_rejects_another_reference(live_manifest: Path) -> None:
+def test_live_take_rejects_another_reference_before_opening_the_wav(
+    live_manifest: Path,
+) -> None:
     take = LiveTake(live_manifest)
+    live_manifest.with_suffix(".wav").unlink()
     wrong_revision = AudioRevisionRef("wrong take", take.revision.revision)
     with pytest.raises(ReplayFormatError, match="does not match this audio revision"):
         take.read_audio(wrong_revision)
@@ -254,16 +260,14 @@ def test_live_take_reports_an_invalid_manifest(live_manifest: Path) -> None:
 def test_prepared_take_source_imports_the_verified_wav_and_arrangement(
     live_manifest: Path,
 ) -> None:
-    take, arrangement, location = PreparedTakeSource().read(str(live_manifest))
+    audio_revision, arrangement, location = PreparedTakeSource().read(
+        str(live_manifest)
+    )
 
-    assert take.original_audio == AudioRevisionRef(
+    assert audio_revision == AudioRevisionRef(
         "take-a", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
     )
-    assert (
-        take.arrangement_revision
-        == arrangement.revision
-        == ArrangementRevision("arrangement-a", "arrangement-1")
-    )
+    assert arrangement.revision == ArrangementRevision("arrangement-a", "arrangement-1")
     assert location == str(live_manifest.resolve().with_suffix(".wav"))
 
 

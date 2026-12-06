@@ -1,5 +1,4 @@
 from dataclasses import FrozenInstanceError, replace
-from unittest.mock import Mock
 
 import pytest
 
@@ -31,12 +30,26 @@ from bible_music.domain.take_review import (
 pytestmark = [pytest.mark.unit, pytest.mark.q2]
 
 
-def test_take_review_locates_a_missing_lead_word_and_accepts_the_repeated_chorus() -> (
-    None
-):
-    arrangement = arrangement_with(
-        ("we", "sing", "with", "joy", "give", "thanks", "give", "thanks"), start=10
+@pytest.fixture
+def repeated_chorus_arrangement() -> Arrangement:
+    source = ScriptureRange("edition", 10, 16)
+    chorus = ScriptureRange("edition", 14, 16)
+    return Arrangement(
+        ArrangementRevision("arrangement", "1"),
+        SongPassage(PassagePlanRevision("plan", "1"), source),
+        ("we", "sing", "with", "joy", "give", "thanks"),
+        (
+            LyricPlacement("verse", "lead", ScriptureRange("edition", 10, 14)),
+            LyricPlacement("chorus", "lead", chorus),
+            LyricPlacement("chorus", "lead", chorus, repeat=True),
+        ),
     )
+
+
+def test_take_review_locates_a_missing_lead_word_and_accepts_the_repeated_chorus(
+    repeated_chorus_arrangement: Arrangement,
+) -> None:
+    arrangement = repeated_chorus_arrangement
     take = Take(arrangement.revision, AudioRevisionRef("take", "original"))
     observation = ListenerObservation(
         take.original_audio,
@@ -93,15 +106,13 @@ def test_review_compares_lyric_spelling_and_preserves_the_omission_evidence() ->
     )
 
 
-def arrangement_with(words: tuple[str, ...], *, start: int = 300) -> Arrangement:
-    return Mock(
-        spec_set=("revision", "expected_words"),
-        revision=ArrangementRevision("arrangement", "1"),
-        expected_words=Mock(
-            return_value=tuple(
-                ExpectedWord(word, index, 0) for index, word in enumerate(words, start)
-            )
-        ),
+def arrangement_with(words: tuple[str, ...]) -> Arrangement:
+    source = ScriptureRange("edition", 300, 300 + len(words))
+    return Arrangement(
+        ArrangementRevision("arrangement", "1"),
+        SongPassage(PassagePlanRevision("plan", "1"), source),
+        words,
+        (LyricPlacement("verse", "lead", source),),
     )
 
 
@@ -120,10 +131,12 @@ def assess_words(
     return TakeReview.assess("review", take, arrangement, observation)
 
 
-def test_review_accepts_both_placements_of_a_repeated_chorus() -> None:
-    expected = ("we", "sing", "softly") * 2
+def test_review_accepts_both_placements_of_a_repeated_chorus(
+    repeated_chorus_arrangement: Arrangement,
+) -> None:
+    heard = ("we", "sing", "with", "joy", "give", "thanks", "give", "thanks")
     review = assess_words(
-        arrangement_with(expected), tuple(ObservedWord(word) for word in expected)
+        repeated_chorus_arrangement, tuple(ObservedWord(word) for word in heard)
     )
     assert (review.review_id, review.outcome, review.findings) == (
         "review",

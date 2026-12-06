@@ -35,12 +35,10 @@ class LocalAudioFiles:
     def read_audio(self, audio_revision: AudioRevisionRef) -> bytes:
         for candidate in self._candidates(audio_revision):
             try:
-                audio = candidate.read_bytes()
+                audio = read_verified_wav(candidate, audio_revision.revision)
             except OSError:
                 continue
-            if compare_digest(
-                sha256(audio).hexdigest().encode(), audio_revision.revision.encode()
-            ):
+            if audio is not None:
                 return audio
         raise ValueError("WAV unavailable for this audio revision.")
 
@@ -67,4 +65,16 @@ def wav_matches(path: Path, revision: str) -> bool:
             digest = file_digest(wav, "sha256").hexdigest()
     except OSError:
         return False
+    return _matches_revision(digest, revision)
+
+
+def read_verified_wav(path: Path, revision: str) -> Optional[bytes]:
+    """Return the exact WAV bytes or None for a digest mismatch. Propagate I/O errors."""
+    audio = path.read_bytes()
+    if _matches_revision(sha256(audio).hexdigest(), revision):
+        return audio
+    return None
+
+
+def _matches_revision(digest: str, revision: str) -> bool:
     return compare_digest(digest.encode(), revision.encode())

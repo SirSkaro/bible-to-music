@@ -59,7 +59,6 @@ def review_database(tmp_path: Path) -> Path:
 @pytest.fixture
 def live_take(omission_replay: Path, tmp_path: Path) -> Path:
     replay = json.loads(omission_replay.read_text(encoding="utf-8"))
-    replay["arrangement"]["words"][3] = "Joy"
     copyfile(omission_replay.with_name("take.wav"), tmp_path / "take.wav")
     manifest = tmp_path / "take.json"
     manifest.write_text(

@@ -173,10 +173,16 @@ def screen(qt_wait: Callable[[Callable[[], bool]], bool]) -> Iterator[Screen]:
         window.close()
 
 
-def test_producer_reviews_the_exact_revision_of_an_imported_take(
+@pytest.fixture
+def open_take(screen: Screen) -> Screen:
+    screen.imported_id().setText(IMPORTED.take_id)
+    screen.click_and_wait("openImportedTake", "Imported take opened.")
+    return screen
+
+
+def test_importing_a_take_replaces_the_review_with_its_revision_details(
     screen: Screen, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    assert not screen.button("reviewSelectedTake").isEnabled()
     screen.click_and_wait("assessReplay", "Replay assessed.")
     choose_file(monkeypatch, "/takes/imported.json")
 
@@ -196,20 +202,40 @@ def test_producer_reviews_the_exact_revision_of_an_imported_take(
     assert not screen.button("playTake").isEnabled()
     assert not screen.button("playFinding").isEnabled()
 
-    for unopened_take in ("another-take", "unopened-take"):
-        screen.imported_id().setText(unopened_take)
-        assert not screen.button("reviewSelectedTake").isEnabled()
-    screen.imported_id().setText("imported")
-    assert screen.button("reviewSelectedTake").isEnabled()
 
-    screen.click_and_wait("reviewSelectedTake", "Live review saved.")
-    assert screen.button("reviewSelectedTake").isEnabled()
-    screen.click_and_wait("playFinding", "Playing audition window.")
+@pytest.mark.parametrize("unopened_id", ["another-take", "unopened-take"])
+def test_review_requires_opening_the_entered_take(
+    open_take: Screen, unopened_id: str
+) -> None:
+    open_take.imported_id().setText(unopened_id)
+    assert not open_take.button("reviewSelectedTake").isEnabled()
 
-    revision = AudioRevisionRef("imported", "imported-revision")
-    screen.review_imported_take.assert_called_once_with(ListenToTakeCommand(revision))
-    screen.files.find.assert_called_with(revision)
-    screen.playback.play.assert_called_once_with(WAV, WINDOW)
+    open_take.imported_id().setText(IMPORTED.take_id)
+    assert open_take.button("reviewSelectedTake").isEnabled()
+
+
+def test_producer_reviews_the_exact_revision_of_an_imported_take(
+    open_take: Screen,
+) -> None:
+    open_take.click_and_wait("reviewSelectedTake", "Live review saved.")
+
+    open_take.review_imported_take.assert_called_once_with(
+        ListenToTakeCommand(AudioRevisionRef("imported", "imported-revision"))
+    )
+    assert open_take.button("reviewSelectedTake").isEnabled()
+
+
+def test_producer_auditions_the_finding_on_the_reviewed_revision(
+    open_take: Screen,
+) -> None:
+    open_take.click_and_wait("reviewSelectedTake", "Live review saved.")
+
+    open_take.click_and_wait("playFinding", "Playing audition window.")
+
+    open_take.files.find.assert_called_with(
+        AudioRevisionRef("imported", "imported-revision")
+    )
+    open_take.playback.play.assert_called_once_with(WAV, WINDOW)
 
 
 def test_opening_an_imported_take_leaves_reviewing_an_explicit_action(
@@ -227,6 +253,49 @@ def test_opening_an_imported_take_leaves_reviewing_an_explicit_action(
 
     screen.click_and_wait("assessReplay", "Replay assessed.")
     assert not screen.button("reviewSelectedTake").isEnabled()
+
+
+@pytest.mark.parametrize(
+    ("reviewed_take", "can_review_selected"),
+    [
+        pytest.param(IMPORTED, True, id="same-revisions"),
+        pytest.param(
+            replace(IMPORTED, take_id="another-take"), False, id="different-take"
+        ),
+        pytest.param(
+            replace(IMPORTED, audio_revision="other-audio"), False, id="different-audio"
+        ),
+        pytest.param(
+            replace(IMPORTED, arrangement_revision="1"),
+            False,
+            id="different-arrangement-revision",
+        ),
+        pytest.param(
+            replace(IMPORTED, arrangement_id="another-arrangement"),
+            False,
+            id="different-arrangement",
+        ),
+    ],
+)
+def test_a_saved_review_keeps_the_selection_only_for_its_exact_revisions(
+    open_take: Screen,
+    reviewed_take: ImportedTakeView,
+    can_review_selected: bool,
+) -> None:
+    open_take.get_saved.return_value = replace(
+        REVIEW,
+        take_id=reviewed_take.take_id,
+        audio_revision=reviewed_take.audio_revision,
+        arrangement_id=reviewed_take.arrangement_id,
+        arrangement_revision=reviewed_take.arrangement_revision,
+    )
+    open_take.saved_id().setText(REVIEW.review_id)
+
+    open_take.click_and_wait("openSavedReview", "Saved review opened.")
+
+    assert open_take.button("reviewSelectedTake").isEnabled() == can_review_selected
+    assert open_take.button("playFinding").isEnabled()
+    open_take.review_imported_take.assert_not_called()
 
 
 def test_producer_reconnects_the_wav_of_an_imported_take_before_review(

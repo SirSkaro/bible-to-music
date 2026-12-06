@@ -301,6 +301,9 @@
           class _BackgroundTask {
           }
           style _BackgroundTask fill:#44BB99
+          class _PreparedTake {
+          }
+          style _PreparedTake fill:#EE8866
           class _Replay {
           }
           style _Replay fill:#EE8866
@@ -331,6 +334,7 @@
           _ReviewDisplay --> TakeReviewView : view
           AuditionWindowView --> TimingPrecisionView : precision
           ObservedWordView --> TimingPrecisionView : precision
+          _PreparedTake --> Arrangement : arrangement
           _Replay --> Arrangement : arrangement
           SaveTakeReviewCommand --> ArrangementRevision : arrangement_revision
           Arrangement --> ArrangementRevision : revision
@@ -354,7 +358,7 @@
           AssessTakeQuery --> AudioRevisionRef : audio_revision
           Take --> AudioRevisionRef : original_audio
           ListenerObservation --> AudioRevisionRef : audio_revision
-          LiveTake --> AudioRevisionRef : revision
+          _PreparedTake --> AudioRevisionRef : revision
           ListenerObservation --> EvidenceSource : source
           SaveTakeReviewCommand --> ListenerObservation : observation
           AssessTakeQuery --> ListenerObservation : observation

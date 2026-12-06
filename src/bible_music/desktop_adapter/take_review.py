@@ -2,6 +2,7 @@
 
 import logging
 from collections.abc import Callable
+from copy import replace
 from functools import partial
 from pathlib import Path
 from typing import NamedTuple, Optional, Protocol
@@ -114,9 +115,7 @@ class TakeReviewWindow(QWidget):
         self._playback = playback
         self._replay = replay
         self._selected_take: Optional[ImportedTakeView] = None
-        self._review: Optional[TakeReviewView] = None
-        self._save_assessment: Optional[Callable[[], TakeReviewView]] = None
-        self._audio_available = False
+        self._display: Optional[_ReviewDisplay] = None
         self._task: Optional[_BackgroundTask] = None
         self._close_after_task = False
 
@@ -255,9 +254,7 @@ class TakeReviewWindow(QWidget):
 
     def _show_selected_take(self, take: ImportedTakeView, status: str) -> None:
         self._selected_take = take
-        self._review = None
-        self._save_assessment = None
-        self._audio_available = False
+        self._display = None
         self._imported_id.setText(take.take_id)
         self._evidence.setPlainText(
             f"Take: {take.take_id}\n"
@@ -297,12 +294,13 @@ class TakeReviewWindow(QWidget):
             review.review_id,
             query.audio_revision,
             query.observation,
-            ArrangementRevision(review.arrangement_id, review.arrangement_revision),
+            _arrangement_ref(review),
         )
         return self._review_display(review, partial(replay.save, command))
 
     def _save_review(self) -> None:
-        save = self._save_assessment
+        display = self._display
+        save = display.save if display is not None else None
         if save is not None:
             self._perform(
                 "Saving review…",
@@ -323,7 +321,8 @@ class TakeReviewWindow(QWidget):
         )
 
     def _choose_wav(self) -> None:
-        take = self._review or self._selected_take
+        display = self._display
+        take = display.view if display is not None else self._selected_take
         if take is None:
             return
         filename, _ = QFileDialog.getOpenFileName(
@@ -337,7 +336,8 @@ class TakeReviewWindow(QWidget):
             )
 
     def _wav_located(self, result: None) -> None:
-        self._audio_available = self._review is not None
+        if self._display is not None:
+            self._display = replace(self._display, audio_available=True)
         self._status.setText("WAV located.")
 
     def _perform[Result](
@@ -397,11 +397,12 @@ class TakeReviewWindow(QWidget):
     def _show_review(self, display: _ReviewDisplay, status: str) -> None:
         review = display.view
         take = self._selected_take
-        if take is not None and _audio_ref(take) != _audio_ref(review):
+        if take is not None and (
+            _audio_ref(take) != _audio_ref(review)
+            or _arrangement_ref(take) != _arrangement_ref(review)
+        ):
             self._selected_take = None
-        self._review = review
-        self._save_assessment = display.save
-        self._audio_available = display.audio_available
+        self._display = display
         self._saved_id.setText(review.review_id)
         self._evidence.setPlainText(_evidence_text(review))
         self._status.setText(
@@ -410,7 +411,8 @@ class TakeReviewWindow(QWidget):
 
     def _update_controls(self) -> None:
         idle = self._task is None
-        can_play = idle and self._audio_available
+        display = self._display
+        can_play = idle and display is not None and display.audio_available
         take = self._selected_take
         self._import_button.setEnabled(idle and self._import_take is not None)
         self._open_imported_button.setEnabled(
@@ -428,36 +430,40 @@ class TakeReviewWindow(QWidget):
         self._open_saved_button.setEnabled(idle)
         self._saved_id.setEnabled(idle)
         self._assess_button.setEnabled(idle and self._replay is not None)
-        self._locate_wav.setEnabled(
-            idle and (self._review is not None or take is not None)
+        self._locate_wav.setEnabled(idle and (display is not None or take is not None))
+        self._save_button.setEnabled(
+            idle and display is not None and display.save is not None
         )
-        self._save_button.setEnabled(idle and self._save_assessment is not None)
         self._play_take.setEnabled(can_play)
         self._play_finding.setEnabled(can_play and self._audition_window() is not None)
         self._stop.setEnabled(can_play)
 
     def _audition_window(self) -> Optional[AuditionWindowView]:
-        if self._review is None:
+        display = self._display
+        if display is None:
             return None
-        finding = next(iter(self._review.findings), None)
+        finding = next(iter(display.view.findings), None)
         return None if finding is None else finding.audition_window
 
     def _play(self, finding: bool) -> None:
-        review = self._review
-        if review is None:
+        display = self._display
+        if display is None:
             return
         window = self._audition_window() if finding else None
         self._perform(
             "Checking WAV…",
-            partial(self._audio_files.find, _audio_ref(review)),
-            partial(self._start_playback, window=window),
+            partial(self._audio_files.find, _audio_ref(display.view)),
+            partial(self._start_playback, display=display, window=window),
         )
 
     def _start_playback(
-        self, path: Optional[Path], window: Optional[AuditionWindowView]
+        self,
+        path: Optional[Path],
+        display: _ReviewDisplay,
+        window: Optional[AuditionWindowView],
     ) -> None:
         if path is None:
-            self._audio_available = False
+            self._display = replace(display, audio_available=False)
             self._status.setText(_WAV_UNAVAILABLE)
             return
         self._status.setText(
@@ -483,6 +489,10 @@ def _button(text: str, name: str) -> QPushButton:
 
 def _audio_ref(take: "TakeReviewView | ImportedTakeView") -> AudioRevisionRef:
     return AudioRevisionRef(take.take_id, take.audio_revision)
+
+
+def _arrangement_ref(take: "TakeReviewView | ImportedTakeView") -> ArrangementRevision:
+    return ArrangementRevision(take.arrangement_id, take.arrangement_revision)
 
 
 def _evidence_text(review: TakeReviewView) -> str:

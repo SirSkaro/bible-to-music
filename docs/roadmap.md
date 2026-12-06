@@ -8,9 +8,9 @@ Passage-boundary preview is also available through the application layer. It val
 
 The producer can import an original WAV with its arrangement and reopen the take by ID in a later desktop session. A deliberate review uses local Whisper large-v2 on CPU. The blind listener receives the verified audio and a neutral ID, and the app compares the returned words and timings with the arrangement. The producer can reopen the saved observation and audition findings on the exact registered WAV after a restart. The desktop also supports one-off review from a prepared manifest. [Import and review a WAV](../README.md#listen-to-one-original-wav)
 
-## First live audition
+## First evaluation on producer-labeled music
 
-For the first end-to-end audition, import one producer-labeled take with a known omission and deliberately run the listener. Keep the expected lyrics and the producer’s notes out of the listener input. Check whether the review identifies the correct occurrence and whether the audition window lets the producer hear and judge the surrounding phrase. Use clean takes and intentional chorus repeats for follow-up evaluation. Pronunciation and musical quality belong to later targeted listening. [Listener evaluation](workflows/listener-evaluation.md)
+Import one producer-labeled take with a known omission and deliberately run the listener. Keep the expected lyrics and the producer’s notes out of the listener input. Check whether the review identifies the correct occurrence and whether the audition window lets the producer hear and judge the surrounding phrase. Use clean takes and intentional chorus repeats for follow-up evaluation. Pronunciation and musical quality belong to later targeted listening. [Listener evaluation](workflows/listener-evaluation.md)
 
 Live listener calls are reserved for deliberately initiated evaluation or production runs. Automated tests and the offline gate use recorded observations and listener doubles. A future billable listener needs the production run’s cost reservation and recovery rules before submission. [Offline verification](decisions/0003-replay-and-live-evaluation.md) · [Paid work and recovery](decisions/0002-replaceable-workflow-steps.md)
 

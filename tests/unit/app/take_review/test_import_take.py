@@ -29,16 +29,18 @@ def arrangement(replayed_take: tuple[TakeReviewLookup, AssessTakeQuery]) -> Arra
 def test_import_returns_the_registered_take_and_arrangement(
     arrangement: Arrangement,
 ) -> None:
-    take = Take(arrangement.revision, AudioRevisionRef("take-7", "digest"))
+    audio_revision = AudioRevisionRef("take-7", "digest")
     source = create_autospec(TakeImportSource, instance=True)
-    source.read.return_value = (take, arrangement, "/audio/take.wav")
+    source.read.return_value = (audio_revision, arrangement, "/audio/take.wav")
     store = create_autospec(ImportedTakeStore, instance=True)
 
     imported = ImportTake(source, store)(ImportTakeCommand("prepared.json"))
 
     assert imported == ImportedTakeView("take-7", "digest", "arrangement", "1")
     source.read.assert_called_once_with("prepared.json")
-    store.register.assert_called_once_with(take, arrangement, "/audio/take.wav")
+    store.register.assert_called_once_with(
+        Take(arrangement.revision, audio_revision), arrangement, "/audio/take.wav"
+    )
 
 
 def test_import_does_not_register_a_take_when_its_audio_cannot_be_verified() -> None:

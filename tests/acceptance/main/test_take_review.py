@@ -34,7 +34,7 @@ def test_producer_imports_and_returns_to_an_audition_on_the_same_wav(
     producer.play_audition_window()
 
 
-def test_producer_auditions_and_reopens_an_omission_despite_case_differences(
+def test_producer_can_reopen_a_review_started_from_a_prepared_take(
     producer: TakeReviewScenario, live_take: Path
 ) -> None:
     review_id = producer.listen_to_take(live_take)

@@ -139,7 +139,7 @@
         <mxCell id="dip-adapters" value="Adapters conform by method signature" style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=1;" parent="1" vertex="1">
           <mxGeometry x="1108" y="601" width="352" height="26" as="geometry" />
         </mxCell>
-        <mxCell id="dip-replay-detail" value="PreparedTakeSource reads the import manifest and verifies its WAV. LocalAudioFiles supplies verified bytes for imported take review." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
+        <mxCell id="dip-replay-detail" value="PreparedTakeSource supplies the arrangement and verified audio reference. LiveTake and LocalAudioFiles share WAV verification." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
           <mxGeometry x="1108" y="630" width="358" height="77" as="geometry" />
         </mxCell>
         <mxCell id="dip-storage-detail" value="SqliteTakeStore implements ImportedTakeStore, ImportedTakeLookup and TakeReviewLookup. SqliteTakeReviewStore records review evidence." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
@@ -309,7 +309,7 @@
         <mxCell id="import-open" value="&lt;b&gt;Import or open a take&lt;/b&gt;&lt;br&gt;Choose a live-take manifest or open a registered take by ID." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
           <mxGeometry x="50" y="800" width="267" height="100" as="geometry" />
         </mxCell>
-        <mxCell id="import-use-cases" value="&lt;b&gt;ImportTake / GetImportedTake&lt;/b&gt;&lt;br&gt;Import a verified WAV and its arrangement, or retrieve an existing take and its revision references." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;strokeColor=#8474AA;fillColor=#EDE9F7;" parent="1" vertex="1">
+        <mxCell id="import-use-cases" value="&lt;b&gt;ImportTake / GetImportedTake&lt;/b&gt;&lt;br&gt;Create a take from the verified audio and arrangement revisions, or open a take by ID." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;strokeColor=#8474AA;fillColor=#EDE9F7;" parent="1" vertex="1">
           <mxGeometry x="431" y="800" width="352" height="100" as="geometry" />
         </mxCell>
         <mxCell id="take-store" value="&lt;b&gt;SqliteTakeStore&lt;/b&gt;&lt;br&gt;Registers the original audio revision, WAV location and arrangement in one transaction." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;strokeColor=#A68757;fillColor=#F5EDE0;" parent="1" vertex="1">

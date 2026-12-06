@@ -2,7 +2,6 @@
 
 import json
 import re
-from hashlib import sha256
 from pathlib import Path
 from typing import NamedTuple, Optional
 
@@ -26,7 +25,9 @@ from bible_music.domain.take_review import (
     TimingPrecision,
 )
 
-from .audio_files import wav_matches
+from .audio_files import read_verified_wav, wav_matches
+
+_WAV_MISMATCH = "The WAV does not match this audio revision."
 
 
 class ReplayFormatError(ValueError):
@@ -37,6 +38,12 @@ class _Replay(NamedTuple):
     query: AssessTakeQuery
     arrangement: Arrangement
     wav: Path
+
+
+class _PreparedTake(NamedTuple):
+    revision: AudioRevisionRef
+    wav: Path
+    arrangement: Arrangement
 
 
 class TakeReplay:
@@ -64,15 +71,7 @@ class LiveTake:
     """Supply the take, arrangement and verified audio for a prepared live review."""
 
     def __init__(self, manifest: Path) -> None:
-        try:
-            data: object = json.loads(manifest.read_text(encoding="utf-8"))
-            self.revision, self.wav, self._arrangement = _parse_live_take(
-                data, manifest.resolve().parent
-            )
-        except (OSError, KeyError, ValueError) as error:
-            raise ReplayFormatError(
-                f"Could not open take {manifest.name!r}. {error}"
-            ) from error
+        self.revision, self.wav, self._arrangement = _read_prepared_take(manifest)
 
     def load(self, audio_revision: AudioRevisionRef) -> tuple[Take, Arrangement]:
         if self.revision != audio_revision:
@@ -80,36 +79,42 @@ class LiveTake:
         return Take(self._arrangement.revision, audio_revision), self._arrangement
 
     def read_audio(self, audio_revision: AudioRevisionRef) -> bytes:
+        if audio_revision != self.revision:
+            raise ReplayFormatError(_WAV_MISMATCH)
         try:
-            audio = self.wav.read_bytes()
+            audio = read_verified_wav(self.wav, audio_revision.revision)
         except OSError as error:
             raise ReplayFormatError("The take's WAV could not be read.") from error
-        if (
-            audio_revision != self.revision
-            or sha256(audio).hexdigest() != self.revision.revision
-        ):
-            raise ReplayFormatError("The WAV does not match this audio revision.")
+        if audio is None:
+            raise ReplayFormatError(_WAV_MISMATCH)
         return audio
 
 
 class PreparedTakeSource:
     """Read a prepared live take for registration in the workbench."""
 
-    def read(self, manifest_path: str) -> tuple[Take, Arrangement, str]:
-        prepared = LiveTake(Path(manifest_path))
+    def read(self, manifest_path: str) -> tuple[AudioRevisionRef, Arrangement, str]:
+        prepared = _read_prepared_take(Path(manifest_path))
         if not prepared.revision.take_id.strip():
             raise ReplayFormatError("Supply a take ID to reopen this imported take.")
         if not wav_matches(prepared.wav, prepared.revision.revision):
             raise ReplayFormatError(
                 "The take's WAV is unavailable or does not match this audio revision."
             )
-        take, arrangement = prepared.load(prepared.revision)
-        return take, arrangement, str(prepared.wav)
+        return prepared.revision, prepared.arrangement, str(prepared.wav)
 
 
-def _parse_live_take(
-    data: object, directory: Path
-) -> tuple[AudioRevisionRef, Path, Arrangement]:
+def _read_prepared_take(manifest: Path) -> _PreparedTake:
+    try:
+        data: object = json.loads(manifest.read_text(encoding="utf-8"))
+        return _parse_live_take(data, manifest.resolve().parent)
+    except (OSError, KeyError, ValueError) as error:
+        raise ReplayFormatError(
+            f"Could not open take {manifest.name!r}. {error}"
+        ) from error
+
+
+def _parse_live_take(data: object, directory: Path) -> _PreparedTake:
     match data:
         case {
             "format": "bible-music-live-take-v1",
@@ -117,7 +122,7 @@ def _parse_live_take(
             "arrangement": arrangement,
         }:
             revision, wav = _audio(audio, directory)
-            return revision, wav, _arrangement(arrangement)
+            return _PreparedTake(revision, wav, _arrangement(arrangement))
         case _:
             raise ValueError("Expected a bible-music-live-take-v1 manifest.")
 
