@@ -19,6 +19,7 @@ Live listener calls are reserved for deliberately initiated evaluation or produc
 | Stage | Producer outcome |
 | --- | --- |
 | Review a generated take | Open a take created by the production workflow with its existing arrangement and audition findings on the exact audio revision. |
+| Review multiple omissions | Find multiple dropped words or phrases in the same take when the evidence identifies their locations. Show each finding in arrangement order and let the producer play its audition window on the exact audio revision. Keep findings visible when timing is unavailable, and report ambiguous locations as inconclusive. |
 | Repair and re-review | Bring in a repaired WAV as a new audio revision of the same take. Review the full mix and audition the edit joins. Add targeted listening when there are labeled pronunciation or other rubric examples to judge it against. |
 | Choose and export a keeper | Compare eligible revisions for the same song passage, audition finalists, and export the exact chosen WAV. |
 
