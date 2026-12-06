@@ -40,3 +40,7 @@ Double check all docs are up-to-date. If there is opportunity for a new ADR, sug
 ## Readability
 
 If you can find a place to make the code more expressive, do so. There is often ample opportunity for this in tests, such as polishing test DSL.
+
+## Domain
+
+Potentially the most important step with the most consequences (and may kick off another futures cycle). After all the polish, does the domain model still meet the needs of the features? This step isn't here to suggest the domain model is wrong. What is true is that at the start of a project we have incorrect knowledge and faulty assumptions. Those get corrected as we learn the problem space and solution space. This step is to reevaluate the domain given we've updated our knowledge and assumptions. **What do we know now that we didn't know earlier, and does the domain model need to be updated to capture that?**
