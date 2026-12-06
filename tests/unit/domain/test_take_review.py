@@ -323,7 +323,9 @@ def test_review_identity_can_be_reused_with_the_same_inputs(
 
     assert (
         review.reuse_conflict(
-            replace(review.arrangement_revision), replace(review.observation)
+            replace(review.arrangement_revision),
+            replace(review.observation),
+            replace(arrangement).content_digest(),
         )
         is None
     )
@@ -349,4 +351,50 @@ def test_review_reuse_identifies_changes_to_its_recorded_inputs(
         review.observation, words=(ObservedWord(heard_word), ObservedWord("softly"))
     )
 
-    assert review.reuse_conflict(requested_revision, requested_observation) is conflict
+    assert (
+        review.reuse_conflict(
+            requested_revision, requested_observation, arrangement.content_digest()
+        )
+        is conflict
+    )
+
+
+def test_review_identity_binds_to_voice_placement_even_if_lyrics_match(
+    arrangement: Arrangement,
+) -> None:
+    review = assess_words(arrangement, (ObservedWord("we"), ObservedWord("softly")))
+    revised = replace(
+        arrangement,
+        placements=(
+            replace(arrangement.placements[0], voice="another voice"),
+            *arrangement.placements[1:],
+        ),
+    )
+
+    assert (
+        review.reuse_conflict(
+            revised.revision, review.observation, revised.content_digest()
+        )
+        is ReviewReuseConflict.ARRANGEMENT_CONTENT
+    )
+    revised_review = assess_words(revised, review.observation.words)
+    assert (
+        revised_review.reuse_conflict(
+            arrangement.revision, review.observation, arrangement.content_digest()
+        )
+        is ReviewReuseConflict.ARRANGEMENT_CONTENT
+    )
+
+
+def test_review_reuse_requires_a_verified_arrangement(
+    arrangement: Arrangement,
+) -> None:
+    review = assess_words(arrangement, (ObservedWord("we"), ObservedWord("softly")))
+    legacy = replace(review, arrangement_digest=None)
+
+    assert (
+        legacy.reuse_conflict(
+            arrangement.revision, review.observation, arrangement.content_digest()
+        )
+        is ReviewReuseConflict.UNVERIFIED_ARRANGEMENT
+    )

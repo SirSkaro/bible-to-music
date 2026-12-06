@@ -27,6 +27,8 @@ class ReviewOutcome(Enum):
 class ReviewReuseConflict(Enum):
     ARRANGEMENT_REVISION = auto()
     OBSERVATION = auto()
+    ARRANGEMENT_CONTENT = auto()
+    UNVERIFIED_ARRANGEMENT = auto()
 
 
 @dataclass(frozen=True)
@@ -75,6 +77,7 @@ class TakeReview:
     observation: ListenerObservation
     outcome: ReviewOutcome
     findings: tuple[Finding, ...]
+    arrangement_digest: str | None = None
 
     @property
     def audio_revision(self) -> AudioRevisionRef:
@@ -84,12 +87,17 @@ class TakeReview:
         self,
         arrangement_revision: ArrangementRevision,
         observation: ListenerObservation,
+        arrangement_digest: str | None,
     ) -> Optional[ReviewReuseConflict]:
         """Identify a change to the inputs bound to this review ID."""
         if self.arrangement_revision != arrangement_revision:
             return ReviewReuseConflict.ARRANGEMENT_REVISION
         if self.observation != observation:
             return ReviewReuseConflict.OBSERVATION
+        if self.arrangement_digest is None:
+            return ReviewReuseConflict.UNVERIFIED_ARRANGEMENT
+        if self.arrangement_digest != arrangement_digest:
+            return ReviewReuseConflict.ARRANGEMENT_CONTENT
         return None
 
     @classmethod
@@ -107,30 +115,25 @@ class TakeReview:
         observed = tuple(
             normalize_lyric_spelling(word.text) for word in observation.words
         )
+        findings: tuple[Finding, ...] = ()
         if expected == observed:
-            return cls(
-                review_id, arrangement.revision, observation, ReviewOutcome.MATCH, ()
+            outcome = ReviewOutcome.MATCH
+        elif (index := _omission_index(expected, observed)) is None:
+            outcome = ReviewOutcome.INCONCLUSIVE
+        else:
+            outcome = ReviewOutcome.OMISSION
+            findings = (
+                Finding(
+                    expected_words[index], _audition_window(observation.words, index)
+                ),
             )
-
-        index = _omission_index(expected, observed)
-        if index is None:
-            return cls(
-                review_id,
-                arrangement.revision,
-                observation,
-                ReviewOutcome.INCONCLUSIVE,
-                (),
-            )
-
-        finding = Finding(
-            expected_words[index], _audition_window(observation.words, index)
-        )
         return cls(
             review_id,
             arrangement.revision,
             observation,
-            ReviewOutcome.OMISSION,
-            (finding,),
+            outcome,
+            findings,
+            arrangement.content_digest(),
         )
 
 

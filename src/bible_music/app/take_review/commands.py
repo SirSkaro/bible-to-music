@@ -23,3 +23,4 @@ class SaveTakeReviewCommand:
     audio_revision: AudioRevisionRef
     observation: ListenerObservation
     arrangement_revision: ArrangementRevision
+    arrangement_digest: str | None

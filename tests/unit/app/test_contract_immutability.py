@@ -70,7 +70,11 @@ TIMING = TimingPrecisionView.INFERRED
         (GetSavedTakeReviewQuery("review"), "review_id"),
         (
             SaveTakeReviewCommand(
-                "review", AUDIO, OBSERVATION, ArrangementRevision("arrangement", "v1")
+                "review",
+                AUDIO,
+                OBSERVATION,
+                ArrangementRevision("arrangement", "v1"),
+                "displayed-arrangement-digest",
             ),
             "arrangement_revision",
         ),

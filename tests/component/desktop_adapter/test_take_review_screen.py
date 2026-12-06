@@ -69,6 +69,7 @@ REVIEW = TakeReviewView(
     (),
     ReviewOutcomeView.OMISSION,
     (FindingView("with", 12, 0, WINDOW),),
+    arrangement_digest="displayed-arrangement-digest",
 )
 IMPORTED = ImportedTakeView(
     "imported", "imported-revision", "imported-arrangement", "2"
@@ -482,6 +483,7 @@ def test_producer_can_save_the_evidence_from_the_current_replay(screen: Screen) 
             REVISION,
             OBSERVATION,
             ArrangementRevision("arrangement-id", "arrangement-revision"),
+            "displayed-arrangement-digest",
         )
     )
     assert screen.status() == "Review saved."

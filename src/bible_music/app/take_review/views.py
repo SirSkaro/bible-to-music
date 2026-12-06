@@ -66,3 +66,4 @@ class TakeReviewView(View):
     observed_words: tuple[ObservedWordView, ...]
     outcome: ReviewOutcomeView
     findings: tuple[FindingView, ...]
+    arrangement_digest: str | None = None

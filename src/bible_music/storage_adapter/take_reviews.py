@@ -80,6 +80,7 @@ def _find_review(connection: Connection, review_id: str) -> TakeReview | None:
         ),
         outcome=ReviewOutcome[review["outcome"]],
         findings=tuple(_finding(finding) for finding in findings),
+        arrangement_digest=review["arrangement_digest"],
     )
 
 
@@ -110,8 +111,8 @@ def _insert_review(connection: Connection, review: TakeReview) -> None:
         """
         INSERT INTO take_reviews (
             review_id, take_id, audio_revision, arrangement_id, arrangement_revision,
-            listener, evidence_source, outcome
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            listener, evidence_source, outcome, arrangement_digest
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             review.review_id,
@@ -122,6 +123,7 @@ def _insert_review(connection: Connection, review: TakeReview) -> None:
             review.observation.listener,
             review.observation.source.name,
             review.outcome.name,
+            review.arrangement_digest,
         ),
     )
     connection.executemany(

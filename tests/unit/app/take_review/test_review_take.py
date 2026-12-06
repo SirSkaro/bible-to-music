@@ -61,6 +61,7 @@ def test_producer_reviews_an_imported_take_and_gets_a_window_for_the_missing_wor
                 AuditionWindowView(220, 1100, TimingPrecisionView.INFERRED),
             ),
         ),
+        arrangement_digest="c827a9726997fc993dab91824b2b9341c943dd36a54db377d2d3c397dbe999dc",
     )
 
 

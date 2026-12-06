@@ -49,6 +49,14 @@ def arrangement() -> Arrangement:
     )
 
 
+def test_arrangement_content_digest_is_stable_for_saved_reviews(
+    arrangement: Arrangement,
+) -> None:
+    assert arrangement.content_digest() == (
+        "45b110f8219527effde87e3a2d8b60e5e8bc9550c2441091e31a5137cdcfbbfd"
+    )
+
+
 def test_arrangement_preserves_source_word_positions_and_performance_order(
     arrangement: Arrangement,
 ) -> None:
