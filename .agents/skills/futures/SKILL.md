@@ -5,34 +5,38 @@ description: Review a working software feature for ease of future change. Use fo
 
 # Futures
 
-Start from a working feature and the behavioral examples that establish it. Use the feature diff, its verification results, and the roadmap or the user's next goal. Pick a concrete next change. If the next step is uncertain, state the assumption behind the review and tie each proposed change to a specific trigger.
+Typically, each feature becomes harder to implement. This phenomenon is usually from top-down pressure to get features out the door. Of course, this can be avoided by sticking to software engineering principles and refactoring between features. The goal to avoid "going solid", or running out of "futures". In other words, having such a mess that changing the system is impractical or impossible. Features are good, but we need to maintain optionality. The only way to do that is to stick to design principles. The best time to do that is when writing the code. But because we're not all-knowing, the second best time is after you write the code and have learned more about both the problem space and solution space.
 
-## Trace the next change
+While it's necessary to use the roadmap of features to inform our thinking, it shouldn't fully drive the changes. Rather, this is an opportunity to look at the design of the code and find ways to improve it. It's a time to improve tests; to improve ergonomics; to improve economics.
 
-Follow the feature from its normal entry point through the relevant use cases, domain decisions, ports, and adapters. Identify which modules the next change would touch and why. When the repo maintains an import graph, compare it with the feature's starting revision. Check runtime composition and injected behavior in the source as well.
+## Class-Level Futures: Kick the Bricks
 
-Apply SOLID and component cohesion and coupling principles where the trace exposes a consequence.
+Look for concrete violations or only partial adherence to the SOLID principles. Some violations may be intentional, others may not be. For example, DIP being partially violated within modules is acceptable when it's a detail of a detail (such as invoking the constructor of a mapper class in the client's constructor); it's not a high-impact seam and adding abstraction there causes more overhead than it's worth. Reevaluate the trade-offs to see if they have changed.
 
-- When a business rule changes, look for every place that would need to agree. Domain code owns business invariants and what counts as equivalent evidence. The application owns request validation, sequencing, and coordination of persistence. Adapters translate external representations. Preserve distinctions such as comparing lyrics for a match and comparing recorded evidence for immutable identity.
-- When a caller or provider changes, check whether the existing contract can support it. Trace inputs, outputs, error semantics, and policy ownership. A second implementation should honor the same consumer expectations and require changes at the seam where it is selected.
-- When a dependency spreads a change, ask which parts really change together and which consumers need each capability. Check for cycles, dependencies on replaceable details, and unrelated infrastructure that a small caller must bring along. Use the likely change to judge the cost of a new abstraction or boundary.
+This isn't an exercise in purity. It's an exercise of being practical.
 
-## Decide when to act
+## Component-Level Futures: Check the Rooms
 
-For a review request, report the finding, its source, the behavior at stake, and the next change that would make it costly. When edits are in scope, use the smallest change that fixes a demonstrated problem or removes friction from a concrete next step. Preserve established behavior and public contracts unless the request calls for a change.
+Apply Robert Martin's component cohesion and coupling principles. Take a similar approach as you did for the class-level futures: reevaluate the trade-offs. Remember the cohesion principles fight one another.
 
-Defer larger changes that depend on a new workflow, provider, persistence model, or second consumer until that trigger is real. Check assumptions with a small probe, an existing example, or a test double when the answer could change the decision. Finish the round when the remaining changes have clear triggers and the feature can move forward.
+## Domain Futures: Responsibility Check
+
+It's very easy to let domain policy slip into the application layer/policy. Take a second look at what the app does and reevaluate if that's actually domain policy. If you see duplication, look for opportunities for localization. Don't be afraid to use all of Evans' constructs that live in the domain: entities, value objects, factories, services, etc.
+
+## Doc Futures
+
+Double check all docs are up-to-date. If there is opportunity for a new ADR, suggest it before writing it. If there is new, important information, suggest a home for it. Don't assume you can rely on the session history in your window to have everything you need. I typically use a different session per feature.
+
 
 ## Review the tests
 
 - Look for missed behavior at the boundary that owns it. Use meaningful surviving mutations, failure paths, and state transitions to find cases that would catch a real regression. A test of an equivalent mutant adds no behavioral evidence.
-- Split cases that fail for independent reasons. Use named parameters for distinct inputs that exercise the same rule. Keep an end-to-end scenario together when its promise depends on the sequence, such as saving and reopening after a restart.
-- Move a test down when a smaller boundary proves the same guarantee. Test domain rules and pure projections with values, use-case orchestration with port doubles, and adapter behavior at its own interface. Use functional coverage where the guarantee depends on production wiring, real I/O, or the full workflow.
+- Split cases that fail for independent reasons. Use named parameters for distinct inputs that exercise the same rule. Keep a functional scenario together when its promise depends on the sequence, such as saving and reopening after a restart. Otherwise, reevaluate tests with many assertions - those are the tests that typically need splitting. Tests don't necessarily need to have only one assertion, but they should assert only a single aspect. Lean into Pytest's fixtures for setup if there may be lots of shared setup when splitting tests out.
+- Identify tests that can be moved down the test pyramid. This may be used in tandem with the previous bullet point to split cases. Keep the gate economic.
+- Double check you didn't miss any acceptance tests. Or, perhaps there's another acceptance scenario worth cauterizing. Remember
 
-For a test addition, show that it detects the defect or a deliberate faulty variant when practical. Rerun the affected examples and the project's verification gate after edits. Prefer doubles and recorded evidence for provider-dependent checks in this round. Follow the project's boundary between software verification and provider quality evaluation. Get authorization before any paid operation.
+ Prefer doubles and recorded evidence for provider-dependent checks in this round. Follow the project's boundary between software verification and provider quality evaluation. Get authorization before any paid operation.
 
-## Worked example
+## Readability
 
-Tracing a possible second listener in Bible Music exposed inconsistent word equivalence. Canned observations showed that a typographic apostrophe could mask a genuine omission. The review domain took ownership of comparison, and the listener adapter kept decoding its provider's words and timings. The live command also began validating the exact take and arrangement before dispatch. Durable take lineage could wait until a generated or repaired take needed it. Paid-operation handling belonged with the first billable provider.
-
-The test review then used a surviving mutation to find a missed ambiguity late in a repeated phrase. It split timing inputs into named adapter cases, split desktop worker behavior from playback, and moved wrong-WAV feedback to a desktop component test. The real-file adapter still proved digest rejection, and the functional scenario still proved recovery of a moved WAV.
+If you can find a place to make the code more expressive, do so. There is often ample opportunity for this in tests, such as polishing test DSL.
