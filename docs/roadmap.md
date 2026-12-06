@@ -23,3 +23,9 @@ Live listener calls are reserved for deliberately initiated evaluation or produc
 | Choose and export a keeper | Compare eligible revisions for the same song passage, audition finalists, and export the exact chosen WAV. |
 
 Passage planning, arrangement, and generation are a parallel track for producing new songs. The first live review can use a song the producer has already recorded. [Production workflow](workflows/production.md)
+
+## Produce songs from a brief
+
+The user can ask for a source passage in a specific translation with a single chorus at the end or a repeated chorus. The automated producer preserves those choices and handles the decisions the user delegates, such as song boundaries, genre, and the generation prompt. It validates the passage plan and arrangements, generates takes, and reviews each candidate on its exact audio revision. It can repair a take or try another performance within the run's budget and attempt limits.
+
+The completed run presents eligible finalists for each song passage. The user can audition them, choose a keeper, and export the exact WAV. If a limit is reached, the run returns the eligible finalists it has and explains why it stopped. [Creative authority](decisions/0004-song-passages-and-creative-authority.md) · [Production workflow](workflows/production.md)
