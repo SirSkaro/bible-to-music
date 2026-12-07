@@ -6,6 +6,8 @@
 
 ## Prepared replay
 
+Prepared replay manifests are temporary proof-of-concept inputs. The manifest's editable `review_id` gives a demo assessment a stable ID. If a manifest changes the expected lyrics while retaining the saved review ID, arrangement revision label, and observation, Save can return the existing review. The [review history milestone](../roadmap.md#follow-on-slices) retires **Open replay…** from the producer workflow. Producers will open reviews from the audio revision's history, and the workbench will assign review IDs. Keep recorded observations for offline tests and evaluation.
+
 **Open replay…** reads and assesses the selected UTF-8 JSON manifest. Each prepared replay supplies its own take and arrangement to the assess and save use cases. The manifest and its WAV live in the same directory. Use the checked-in examples to see both chorus placements. [Repeated chorus](../../tests/fixtures/replays/repeated-chorus/replay.json) · [Single terminal chorus](../../tests/fixtures/replays/terminal-chorus/replay.json)
 
 | Field | Meaning |
