@@ -12,16 +12,13 @@ from bible_music.app.take_review.ports.outbound import (
     TakeReviewStore,
     VerifiedTakeAudio,
 )
-from bible_music.app.take_review.queries import AssessTakeQuery
 from bible_music.app.take_review.views import (
     AuditionWindowView,
     FindingView,
     TimingPrecisionView,
 )
 from bible_music.domain.take import AudioRevisionRef
-from bible_music.domain.take_review import EvidenceSource
-
-from .test_saved_take_review import InMemoryReviewStore
+from bible_music.domain.take_review import EvidenceSource, ListenerObservation
 
 pytestmark = [pytest.mark.unit, pytest.mark.q2]
 
@@ -33,37 +30,45 @@ def test_listen_command_preserves_its_requested_audio_revision() -> None:
         command.audio_revision = AudioRevisionRef("take", "another revision")
 
 
-def test_a_blind_listener_supplies_evidence_for_the_exact_imported_take(
-    replayed_take: tuple[TakeReviewLookup, AssessTakeQuery],
+def test_a_blind_listener_supplies_evidence_for_the_exact_registered_take(
+    registered_take: tuple[TakeReviewLookup, ListenerObservation],
 ) -> None:
-    lookup, assessment = replayed_take
-    revision = assessment.audio_revision
+    lookup, observation = registered_take
+    revision = observation.audio_revision
     audio = create_autospec(VerifiedTakeAudio, instance=True, spec_set=True)
     audio.read_audio.return_value = b"full mix"
     listener = create_autospec(BlindListener, instance=True, spec_set=True)
-    listener.listen.return_value = "canned model", assessment.observation.words
-    store = InMemoryReviewStore()
+    listener.listen.return_value = "canned model", observation.words
+    store = create_autospec(TakeReviewStore, instance=True, spec_set=True)
+
+    store.save_if_absent.side_effect = lambda review: review
 
     result = ListenToTake(lookup, audio, listener, store)(ListenToTakeCommand(revision))
 
     audio.read_audio.assert_called_once_with(revision)
-    listener.listen.assert_called_once_with(b"full mix", f"clip-{result.review_id}")
+    listener.listen.assert_called_once()
+    recorded_audio, clip_id = listener.listen.call_args.args
+    assert recorded_audio == b"full mix"
+    assert clip_id.startswith("clip-")
+    assert result.review_id not in clip_id
+    assert revision.take_id not in clip_id
     assert result.findings == (
         FindingView(
             "with", 12, 0, AuditionWindowView(220, 1100, TimingPrecisionView.INFERRED)
         ),
     )
-    recorded = store.find(result.review_id)
-    assert recorded is not None
+    store.save_if_absent.assert_called_once()
+    (recorded,) = store.save_if_absent.call_args.args
+    assert recorded.review_id == result.review_id
     assert recorded.audio_revision == revision
     assert recorded.observation.source is EvidenceSource.FULL_MIX
     assert recorded.observation.listener == "canned model"
 
 
 def test_listener_failure_leaves_the_review_store_untouched(
-    replayed_take: tuple[TakeReviewLookup, AssessTakeQuery],
+    registered_take: tuple[TakeReviewLookup, ListenerObservation],
 ) -> None:
-    lookup, assessment = replayed_take
+    lookup, observation = registered_take
     audio = create_autospec(VerifiedTakeAudio, instance=True, spec_set=True)
     audio.read_audio.return_value = b"full mix"
     listener = create_autospec(BlindListener, instance=True, spec_set=True)
@@ -72,42 +77,47 @@ def test_listener_failure_leaves_the_review_store_untouched(
     listen = ListenToTake(lookup, audio, listener, store)
 
     with pytest.raises(RuntimeError, match="Listener unavailable"):
-        listen(ListenToTakeCommand(assessment.audio_revision))
+        listen(ListenToTakeCommand(observation.audio_revision))
 
     store.save_if_absent.assert_not_called()
 
 
 def test_an_unavailable_audio_revision_is_rejected_before_listening(
-    replayed_take: tuple[TakeReviewLookup, AssessTakeQuery],
+    registered_take: tuple[TakeReviewLookup, ListenerObservation],
 ) -> None:
-    lookup, assessment = replayed_take
+    lookup, observation = registered_take
     audio = create_autospec(VerifiedTakeAudio, instance=True, spec_set=True)
     audio.read_audio.side_effect = ValueError("WAV differs from the requested revision")
     listener = create_autospec(BlindListener, instance=True, spec_set=True)
-    store = InMemoryReviewStore()
+    store = create_autospec(TakeReviewStore, instance=True, spec_set=True)
 
     with pytest.raises(ValueError, match="WAV differs"):
         ListenToTake(lookup, audio, listener, store)(
-            ListenToTakeCommand(assessment.audio_revision)
+            ListenToTakeCommand(observation.audio_revision)
         )
 
     listener.listen.assert_not_called()
 
 
 def test_a_take_with_an_unavailable_arrangement_cannot_start_listening(
-    replayed_take: tuple[TakeReviewLookup, AssessTakeQuery],
+    registered_take: tuple[TakeReviewLookup, ListenerObservation],
 ) -> None:
-    _, assessment = replayed_take
+    _, observation = registered_take
     lookup = create_autospec(TakeReviewLookup, instance=True, spec_set=True)
     lookup.load.side_effect = KeyError("arrangement revision")
     audio = create_autospec(VerifiedTakeAudio, instance=True, spec_set=True)
     audio.read_audio.return_value = b"full mix"
     listener = create_autospec(BlindListener, instance=True, spec_set=True)
-    listener.listen.return_value = "canned model", assessment.observation.words
-    listen = ListenToTake(lookup, audio, listener, InMemoryReviewStore())
+    listener.listen.return_value = "canned model", observation.words
+    listen = ListenToTake(
+        lookup,
+        audio,
+        listener,
+        create_autospec(TakeReviewStore, instance=True, spec_set=True),
+    )
 
     with pytest.raises(TakeReviewInputNotFound, match="arrangement is unavailable"):
-        listen(ListenToTakeCommand(assessment.audio_revision))
+        listen(ListenToTakeCommand(observation.audio_revision))
 
     listener.listen.assert_not_called()
 
@@ -120,13 +130,13 @@ def test_a_take_with_an_unavailable_arrangement_cannot_start_listening(
     ],
 )
 def test_live_review_rejects_unrelated_revisions_before_listening(
-    replayed_take: tuple[TakeReviewLookup, AssessTakeQuery],
+    registered_take: tuple[TakeReviewLookup, ListenerObservation],
     arrangement_revision: str,
     audio_revision: str,
     message: str,
 ) -> None:
-    prepared, assessment = replayed_take
-    take, arrangement = prepared.load(assessment.audio_revision)
+    prepared, observation = registered_take
+    take, arrangement = prepared.load(observation.audio_revision)
     unrelated_take = replace(
         take,
         arrangement_revision=replace(
@@ -139,10 +149,15 @@ def test_live_review_rejects_unrelated_revisions_before_listening(
     audio = create_autospec(VerifiedTakeAudio, instance=True, spec_set=True)
     audio.read_audio.return_value = b"full mix"
     listener = create_autospec(BlindListener, instance=True, spec_set=True)
-    listener.listen.return_value = "canned model", assessment.observation.words
-    listen = ListenToTake(lookup, audio, listener, InMemoryReviewStore())
+    listener.listen.return_value = "canned model", observation.words
+    listen = ListenToTake(
+        lookup,
+        audio,
+        listener,
+        create_autospec(TakeReviewStore, instance=True, spec_set=True),
+    )
 
     with pytest.raises(ValueError, match=message):
-        listen(ListenToTakeCommand(assessment.audio_revision))
+        listen(ListenToTakeCommand(observation.audio_revision))
 
     listener.listen.assert_not_called()

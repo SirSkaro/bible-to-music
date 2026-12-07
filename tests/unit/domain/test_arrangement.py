@@ -1,4 +1,5 @@
 from dataclasses import FrozenInstanceError, replace
+from uuid import UUID
 
 import pytest
 
@@ -25,11 +26,10 @@ def test_arrangement_requires_the_words_of_the_complete_song_passage(
 ) -> None:
     source = ScriptureRange("edition", 5, 9)
     passage = SongPassage(PassagePlanRevision("plan", "1"), source)
-    revision = ArrangementRevision("arrangement", "1")
     placements = (LyricPlacement("verse", "lead", source),)
 
     with pytest.raises(ValueError, match="one normalized word for each position"):
-        Arrangement(revision, passage, words, placements)
+        Arrangement.create("1", passage, words, placements)
 
 
 @pytest.fixture
@@ -47,6 +47,25 @@ def arrangement() -> Arrangement:
         ("we", "sing", "for", "joy"),
         placements,
     )
+
+
+def test_new_arrangements_get_distinct_identities(arrangement: Arrangement) -> None:
+    first = Arrangement.create(
+        "2",
+        arrangement.song_passage,
+        arrangement.scripture_words,
+        arrangement.placements,
+    )
+    second = Arrangement.create(
+        "2",
+        arrangement.song_passage,
+        arrangement.scripture_words,
+        arrangement.placements,
+    )
+
+    assert first.revision.revision == "2"
+    assert first.revision.arrangement_id != second.revision.arrangement_id
+    assert UUID(first.revision.arrangement_id).version == 4
 
 
 def test_arrangement_preserves_source_word_positions_and_performance_order(

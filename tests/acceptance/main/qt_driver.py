@@ -31,11 +31,9 @@ class QtTakeReviewDriver:
         self._listener = listener
         self._window: QWidget | None = None
 
-    def _review_window(self, *, replay_path: Path | None = None) -> QWidget:
+    def _review_window(self) -> QWidget:
         if self._window is None:
-            self._window = create_review_window(
-                self._database, replay_path=replay_path, listener=self._listener
-            )
+            self._window = create_review_window(self._database, listener=self._listener)
             self._window.show()
         return self._window
 
@@ -61,7 +59,7 @@ class QtTakeReviewDriver:
         assert button is not None, f"The window has no {action} action."
         assert button.isEnabled(), (button.text(), self._status())
         QTest.mouseClick(button, Qt.MouseButton.LeftButton)
-        assert self._wait_until(self._button("openReplay").isEnabled), self._status()
+        assert self._wait_until(self._button("openTake").isEnabled), self._status()
         return self._status()
 
     def _choose_file(self, action: str, path: Path) -> str:
@@ -72,40 +70,17 @@ class QtTakeReviewDriver:
             chooser.setattr(QFileDialog, "getOpenFileName", selected_file)
             return self._click(action)
 
-    def assess_startup_replay(self, replay: Path) -> None:
-        self.close()
-        self._review_window(replay_path=replay)
-        status = self._click("assessReplay")
-        assert status.startswith("Replay assessed."), status
-
-    def open_replay(self, replay: Path) -> None:
-        status = self._choose_file("openReplay", replay)
-        assert status.startswith("Replay assessed."), status
-
-    def listen_to_take(self, manifest: Path) -> str:
-        status = self._choose_file("listenToTake", manifest)
-        assert status.startswith("Live review saved."), status
-        return self._review_window().findChild(QLineEdit, "savedReviewId").text()
-
-    def import_take(self, manifest: Path) -> None:
-        status = self._choose_file("importTake", manifest)
-        assert status.startswith("Take imported."), status
-
-    def open_imported_take(self, take_id: str) -> None:
-        field = self._review_window().findChild(QLineEdit, "importedTakeId")
+    def open_take(self, take_id: str) -> None:
+        field = self._review_window().findChild(QLineEdit, "takeId")
         field.clear()
         QTest.keyClicks(field, take_id)
-        status = self._click("openImportedTake")
-        assert status.startswith("Imported take opened."), status
+        status = self._click("openTake")
+        assert status.startswith("Take opened."), status
 
     def review_selected_take(self) -> str:
         status = self._click("reviewSelectedTake")
-        assert status.startswith("Live review saved."), status
-        return self._review_window().findChild(QLineEdit, "savedReviewId").text()
-
-    def save_review(self) -> None:
-        status = self._click("saveReview")
         assert status.startswith("Review saved."), status
+        return self._review_window().findChild(QLineEdit, "savedReviewId").text()
 
     def open_saved_review(self, review_id: str) -> None:
         field = self._review_window().findChild(QLineEdit, "savedReviewId")
@@ -172,3 +147,15 @@ class QtTakeReviewDriver:
     def play_audition_window(self) -> None:
         status = self._click("playFinding")
         assert status == "Playing audition window.", status
+
+    def expect_workspace_lookup_only(self) -> None:
+        assert self._button("openTake").isEnabled()
+        assert self._button("openSavedReview").isEnabled()
+        for action in (
+            "openReplay",
+            "assessReplay",
+            "listenToTake",
+            "importTake",
+            "saveReview",
+        ):
+            assert self._button(action) is None, f"The workspace exposes {action}."

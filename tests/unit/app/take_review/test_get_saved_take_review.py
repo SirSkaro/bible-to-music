@@ -10,25 +10,23 @@ from bible_music.app.take_review.ports.outbound import (
     SavedTakeReviewLookup,
     TakeReviewLookup,
 )
-from bible_music.app.take_review.queries import AssessTakeQuery, GetSavedTakeReviewQuery
+from bible_music.app.take_review.queries import GetSavedTakeReviewQuery
 from bible_music.app.take_review.views import (
     AuditionWindowView,
     FindingView,
     TimingPrecisionView,
 )
-from bible_music.domain.take_review import TakeReview
+from bible_music.domain.take_review import ListenerObservation, TakeReview
 
 pytestmark = [pytest.mark.unit, pytest.mark.q2]
 
 
 def test_a_producer_can_retrieve_a_saved_omission_and_its_audition_window(
-    replayed_take: tuple[TakeReviewLookup, AssessTakeQuery],
+    registered_take: tuple[TakeReviewLookup, ListenerObservation],
 ) -> None:
-    take_lookup, assessment = replayed_take
-    take, arrangement = take_lookup.load(assessment.audio_revision)
-    recorded = TakeReview.assess(
-        assessment.review_id, take, arrangement, assessment.observation
-    )
+    take_lookup, observation = registered_take
+    take, arrangement = take_lookup.load(observation.audio_revision)
+    recorded = TakeReview.create(take, arrangement, observation)
     lookup = create_autospec(SavedTakeReviewLookup, instance=True, spec_set=True)
     lookup.find.return_value = recorded
 
@@ -36,7 +34,7 @@ def test_a_producer_can_retrieve_a_saved_omission_and_its_audition_window(
 
     lookup.find.assert_called_once_with(recorded.review_id)
     assert result.review_id == recorded.review_id
-    assert result.audio_revision == assessment.audio_revision.revision
+    assert result.audio_revision == observation.audio_revision.revision
     assert result.findings == (
         FindingView(
             "with", 12, 0, AuditionWindowView(220, 1100, TimingPrecisionView.INFERRED)

@@ -1,10 +1,8 @@
 from collections.abc import Mapping
-from dataclasses import replace
 
 import pytest
 
 from bible_music.app.take_review.ports.outbound import TakeReviewLookup
-from bible_music.app.take_review.queries import AssessTakeQuery
 from bible_music.domain.arrangement import (
     Arrangement,
     ArrangementRevision,
@@ -25,7 +23,7 @@ from bible_music.domain.take_review import (
 
 
 class InMemoryTakeReview:
-    """Read imported takes and their exact arrangement revisions from memory."""
+    """Read registered takes and their exact arrangement revisions from memory."""
 
     def __init__(
         self,
@@ -41,7 +39,7 @@ class InMemoryTakeReview:
 
 
 @pytest.fixture
-def replayed_take() -> tuple[TakeReviewLookup, AssessTakeQuery]:
+def registered_take() -> tuple[TakeReviewLookup, ListenerObservation]:
     song = SongPassage(
         PassagePlanRevision("plan", "1"), ScriptureRange("synthetic", 10, 16)
     )
@@ -57,7 +55,7 @@ def replayed_take() -> tuple[TakeReviewLookup, AssessTakeQuery]:
             LyricPlacement("final chorus", "lead", chorus.source, repeat=True),
         ),
     )
-    take = Take(arrangement.revision, AudioRevisionRef("imported-take", "original"))
+    take = Take(arrangement.revision, AudioRevisionRef("registered-take", "original"))
     observation = ListenerObservation(
         take.original_audio,
         "recorded listener",
@@ -76,6 +74,4 @@ def replayed_take() -> tuple[TakeReviewLookup, AssessTakeQuery]:
     lookup = InMemoryTakeReview(
         {take.original_audio: take}, {arrangement.revision: arrangement}
     )
-    return lookup, AssessTakeQuery(
-        "offline-review", replace(take.original_audio), observation
-    )
+    return lookup, observation

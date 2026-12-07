@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from enum import Enum, auto
 from typing import Optional
 from unicodedata import normalize
+from uuid import uuid4
 
 from .arrangement import Arrangement, ArrangementRevision, ExpectedWord
 from .take import AudioRevisionRef, Take
@@ -22,11 +23,6 @@ class ReviewOutcome(Enum):
     MATCH = auto()
     OMISSION = auto()
     INCONCLUSIVE = auto()
-
-
-class ReviewReuseConflict(Enum):
-    ARRANGEMENT_REVISION = auto()
-    OBSERVATION = auto()
 
 
 @dataclass(frozen=True)
@@ -76,31 +72,23 @@ class TakeReview:
     outcome: ReviewOutcome
     findings: tuple[Finding, ...]
 
+    def __post_init__(self) -> None:
+        if (self.outcome is ReviewOutcome.OMISSION) != bool(self.findings):
+            raise ValueError("The review findings must agree with the outcome.")
+
     @property
     def audio_revision(self) -> AudioRevisionRef:
         return self.observation.audio_revision
 
-    def reuse_conflict(
-        self,
-        arrangement_revision: ArrangementRevision,
-        observation: ListenerObservation,
-    ) -> Optional[ReviewReuseConflict]:
-        """Identify a change to the inputs bound to this review ID."""
-        if self.arrangement_revision != arrangement_revision:
-            return ReviewReuseConflict.ARRANGEMENT_REVISION
-        if self.observation != observation:
-            return ReviewReuseConflict.OBSERVATION
-        return None
-
     @classmethod
-    def assess(
+    def create(
         cls,
-        review_id: str,
         take: Take,
         arrangement: Arrangement,
         observation: ListenerObservation,
     ) -> "TakeReview":
         require_review_revisions(take, arrangement, observation.audio_revision)
+        review_id = uuid4().hex
 
         expected_words = arrangement.expected_words()
         expected = tuple(normalize_lyric_spelling(word.text) for word in expected_words)
@@ -132,6 +120,17 @@ class TakeReview:
             ReviewOutcome.OMISSION,
             (finding,),
         )
+
+    @classmethod
+    def reconstitute(
+        cls,
+        review_id: str,
+        arrangement_revision: ArrangementRevision,
+        observation: ListenerObservation,
+        outcome: ReviewOutcome,
+        findings: tuple[Finding, ...],
+    ) -> "TakeReview":
+        return cls(review_id, arrangement_revision, observation, outcome, findings)
 
 
 def require_review_revisions(

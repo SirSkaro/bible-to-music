@@ -13,7 +13,7 @@ See the [feature roadmap](docs/roadmap.md) for what works today and the mileston
 | Choose the source | Resolve the translation, text edition and range. A whole book such as Titus is a **source passage**. Each contiguous span assigned to one song is a **song passage**. Reject a nonexistent chapter such as Titus 4. |
 | Decide where songs end | Set every cut, pin particular cuts or delegate the plan to the artist. Choose sentence endings, sentence endings or semicolons, or any whole word. Optionally require verse ends as well. Preview conflicts, including at the final word. The approved songs cover the entire source exactly once in order. |
 | Direct the artist | Set **structure**, **genre** and **generation prompt** independently to fixed, guided or delegated. Set how adventurous the artist may be about open choices, with guidance such as “let EDM lead and experiment with brass.” A fixed prompt passes verbatim. Surface conflicts between fixed instructions for the producer to resolve. Additional sung words require explicit permission. |
-| Arrange and record | Capture the expected words in each section and vocal part, including declared echoes, overlapping lines and refrains. Generate full performances with Mureka or import recordings with their arrangements. Each performance is a **take**. |
+| Arrange and record | Capture the expected words in each section and vocal part, including declared echoes, overlapping lines and refrains. Generate full performances with Mureka. Each performance is a **take**. |
 | Listen and repair | First listen blind to the recording. Compare the observation against the arrangement, then perform targeted musical and pronunciation checks using the producer’s rubric. Jump to a finding when timing is available. A local SoundCraft edit or a region regeneration produces a new **audio revision** of the same take. Review the full render and its joins. |
 | Audition finalists | Rank the strongest eligible recordings for **each song passage** under the same rubric revision. The default is three, pooled across genres and arrangements, with at most one revision of each distinct take. All three may be in one genre. The producer auditions the finalists, chooses a **keeper** and exports that exact WAV. |
 
@@ -29,7 +29,7 @@ The diagram and the glossary use the same words as a producer auditioning a reco
 
 ## Architecture
 
-Open the [architecture diagram](docs/architecture.drawio) in diagrams.net or PyCharm’s diagrams.net integration. **Source dependencies** shows the concentric package boundaries and how adapters satisfy protocols owned by `app`. **Offline take review (runtime)** shows how prepared replays and imported takes reach review and audition.
+Open the [architecture diagram](docs/architecture.drawio) in diagrams.net or PyCharm’s diagrams.net integration. **Source dependencies** shows the concentric package boundaries and how adapters satisfy protocols owned by `app`. **Offline take review (runtime)** shows how the desktop loads registered takes, records reviews, and auditions exact audio revisions.
 
 Open the [generated module dependency matrix](docs/ground-truth/module-map.html) in a browser to inspect the current Python imports during a futures round. The [Pyreverse package diagram](docs/ground-truth/packages_bible_music.html) and [class diagram](docs/ground-truth/classes_bible_music.html) provide UML views. See [ADR 0015](docs/decisions/0015-observed-module-dependencies-for-futures-reviews.md) for the Codex hook and manual refresh command.
 
@@ -39,27 +39,20 @@ The workbench is a Python modular monolith using Clean Architecture and ports an
 | --- | --- |
 | Domain | Validates a passage plan, preserves an arrangement’s permitted lyrics, accounts for reservations and selects eligible finalists. Plain Python expresses these rules. |
 | Application | Coordinates review, repair, generation and audition. Defines narrow ports for reading Scripture, generating audio, listening, rendering and persistence. Chooses when to use each one. |
-| Adapters | `desktop_adapter` provides the PySide6 review screen, `replay_adapter` reads prepared manifests and resolves local WAVs, `listener_adapter` translates local Whisper results, and `storage_adapter` persists imported takes, arrangements and reviews in SQLite. |
-| Composition root | `bible_music.main.desktop` wires import, prepared take review, replay, the local listener, SQLite and the desktop. Durable execution can use LangGraph when paid-job recovery or a paused audition gives it a concrete job. |
+| Adapters | `desktop_adapter` provides the PySide6 review screen, `audio_adapter` resolves and verifies local WAVs, `listener_adapter` translates local Whisper results, and `storage_adapter` loads takes, arrangements, and reviews from SQLite and saves new reviews. |
+| Composition root | `bible_music.main.desktop` wires the desktop, review use cases, local audio files, the local listener, and SQLite. Durable execution can use LangGraph when paid-job recovery or a paused audition gives it a concrete job. |
 
-Inside `replay_adapter`, `TakeReplay` supplies the recorded observation and exact arrangement from a prepared replay. For imported takes, the review loads the take and arrangement from SQLite. `LocalAudioFiles` matches candidate WAVs to their audio revision by SHA-256. Candidates include the stored location of an imported take and a file the producer locates after a move. The desktop plays the verified WAV for audition. [Review inputs and playback](docs/decisions/0013-offline-desktop-take-review.md)
+The storage adapter reconstitutes aggregates from SQLite by identity or exact revision reference. `LocalAudioFiles` matches candidate WAVs to their audio revision by SHA-256. Candidates include the registered location of a take and a file the producer locates after a move. [Review inputs and playback](docs/decisions/0013-offline-desktop-take-review.md) · [Aggregate lifecycle](docs/decisions/0016-explicit-aggregate-lifecycle.md)
 
 ## Try the offline take-review screen
 
-In PyCharm, use the project’s `.venv/bin/python` interpreter, select **Offline Take Review** in the Run/Debug dropdown, and click **Run** or **Debug**. The shared configuration runs the supplied synthetic take and saves reviews to `.bible-music-demo.sqlite` in the project folder.
-
-To do the same from the project root, use the launcher installed by the [locked development setup](#offline-verification).
+Use a SQLite database with a registered take or a saved review. The launcher initializes a new database with an empty schema. In PyCharm, use the project’s `.venv/bin/python` interpreter and the **Offline Take Review** configuration, which opens `.bible-music-demo.sqlite`. Set the path to your database in the configuration or pass it to the launcher from the project root.
 
 ```sh
-.venv/bin/bible-music --database .bible-music-demo.sqlite \
-  --replay tests/fixtures/replays/repeated-chorus/replay.json
+.venv/bin/bible-music --database path/to/workspace.sqlite
 ```
 
-Click **Assess replay** to see the omitted word **with**. Both authorized chorus placements are present. **Play audition window** starts at the inferred 220 ms mark and pauses once playback reaches the 1100 ms end. **Play take** starts the whole recording. Click **Save review**, relaunch, and open `review-repeat` under **Open saved review**.
-
-Use **Open replay…** and choose `tests/fixtures/replays/terminal-chorus/replay.json` to switch to the matching verse, pre-chorus, and single terminal chorus. The WAVs contain synthetic spoken words at known positions so the replays are repeatable and the omission is audible.
-
-Launch with only `--database` to start with the saved review store. If a recording has moved, open its saved review, click **Locate WAV…**, and choose the original WAV at its new location. The screen checks that its bytes match the review and remembers the location for the session. [Replay format and playback behavior](docs/decisions/0013-offline-desktop-take-review.md)
+Enter a take ID and click **Open take** to select a recording for review. Enter a review ID and click **Open saved review** to see earlier evidence and play its exact WAV. If the recording has moved, click **Locate WAV…** and choose it at its new location. The screen checks that its bytes match the reviewed revision and remembers the location for the session. [Desktop review](docs/decisions/0013-offline-desktop-take-review.md)
 
 ## Listen to one original WAV
 
@@ -76,26 +69,21 @@ HF_HOME="$PWD/.models/huggingface" .venv/bin/hf download Systran/faster-whisper-
 
 Faster-whisper 1.2.1 uses an audio decoding argument that PyAV 19 removed. The pinned PyAV wheel for Apple Silicon requires macOS 14 or later. [PyAV release notes](https://github.com/PyAV-Org/PyAV/releases/tag/v19.0.0) · [PyAV 18.1.1 release files](https://pypi.org/project/av/18.1.1/#files)
 
-1. Prepare a `take.json` beside your WAV. Copy the `audio` and `arrangement` structure from the repeated chorus example and set `format` to `bible-music-live-take-v1`. Set `audio.take_id` to a unique take ID, `audio.file` to the WAV filename, and `audio.revision` to the SHA-256 from `shasum -a 256 path/to/take.wav`. Use the intended lyrics, including any word you believe is missing from the recording. [Repeated chorus example](tests/fixtures/replays/repeated-chorus/replay.json) · [Manifest fields](docs/decisions/0013-offline-desktop-take-review.md#prepared-live-take)
-2. Click **Import take…** and choose `take.json`. The workbench verifies the WAV and stores the take, arrangement and WAV location. The WAV stays in its original location. To select this take in a later session, enter its take ID and click **Open imported take**.
-3. Click **Review selected take** to run the listener. The workbench saves the review and shows its ID. If a finding has an inferred window, click **Play audition window** to hear the neighboring words. Compare what you hear with your own notes. [Listening evaluation](docs/workflows/listener-evaluation.md)
-4. After relaunch, use **Open saved review** with the review ID to read the same evidence and audition the registered WAV. Opening a saved review works without the listener checkpoint. If the WAV has moved, use **Locate WAV…** to select a matching file for that session. To update the registered location, reimport the same take from a manifest beside the moved WAV.
-
-For a one-off review of a prepared manifest, click **Listen to take…**. This saves the review directly. If the WAV is unavailable after relaunch, use **Locate WAV…** to audition it.
+1. Open the database containing the take you want to review. Enter its ID and click **Open take**.
+2. Click **Review selected take** to run the listener. The workbench saves the review and shows its ID. If a finding has an inferred window, click **Play audition window** to hear the neighboring words. Compare what you hear with your own notes. [Listening evaluation](docs/workflows/listener-evaluation.md)
+3. After relaunch, use **Open saved review** with the review ID to read the same evidence and audition the registered WAV. Opening a saved review works without the listener checkpoint.
 
 ## Offline use cases
 
-`ReviewTake(lookup)` implements `AssessTakePort`. It accepts an `AssessTakeQuery` with a review ID, an exact audio revision reference, and a recorded listener observation. The lookup supplies the take and its arrangement. The immutable `TakeReviewView` carries the revision identifiers, evidence, and findings. A finding includes an inferred audition window when both neighboring words have usable timing.
-
-`ImportTake` registers a verified original WAV with its take and arrangement revision. `GetImportedTake` loads the registered take by ID. The desktop issues the existing `ListenToTakeCommand` for the exact audio revision returned by import or lookup. [Review and import decisions](docs/decisions/0013-offline-desktop-take-review.md#imported-take)
+`GetTake` loads a registered take by ID. The desktop sends the returned audio revision in `ListenToTakeCommand`. `ListenToTake` loads the relevant take and arrangement, listens to verified audio, and saves a new review. The immutable `TakeReviewView` carries the exact revision identifiers, evidence, and findings, including an inferred audition window when neighboring words have usable timing. [Desktop review](docs/decisions/0013-offline-desktop-take-review.md)
 
 `PreviewPassage(scripture)` implements `PreviewPassagePort`. It accepts a `PreviewPassageQuery` with the edition, source reference, plan ID, song boundary policy, pins, and proposed cuts. Its immutable `PassagePlanPreviewView` provides the song passages or conflicts with word context and legal alternatives. Component tests supply an in-memory Scripture lookup. [Command and query conventions](docs/decisions/0007-command-query-separation.md)
 
-`SaveTakeReview(lookup, store)` accepts a `SaveTakeReviewCommand` with a review ID, audio revision, displayed arrangement revision, and recorded observation. `GetSavedTakeReview(store)` retrieves the stored evidence by ID. The SQLite review store implements the outbound storage port and preserves the exact revisions and audition window. Use `storage_adapter.sqlite.initialize_schema(connection)` to apply the packaged migrations. [Persistence decision](docs/decisions/0010-local-sqlite-persistence.md)
+`GetSavedTakeReview(store)` retrieves the stored evidence by ID. The SQLite review store preserves the exact revisions and audition window. Use `storage_adapter.sqlite.initialize_schema(connection)` to apply the packaged migrations. [Persistence decision](docs/decisions/0010-local-sqlite-persistence.md)
 
 ## Offline verification
 
-`PassagePlan.preview` uses edition-marked words. `TakeReview.assess` compares ordered lyric placements for a match or a uniquely located single-word omission. It applies the same Unicode, case and apostrophe normalization to expected and observed words for comparison. More complex or ambiguous observations yield an inconclusive review.
+`PassagePlan.preview` uses edition-marked words. `TakeReview.create` compares the ordered lyric placements and the listener’s words for a match or a uniquely located single-word omission. It applies the same Unicode, case and apostrophe normalization to expected and observed words. More complex or ambiguous observations yield an inconclusive review.
 
 Create a fresh CPython 3.13 environment and install the locked build, development, and desktop dependencies. The Qt wheels support macOS 13 or later on ARM64 and x86-64. On Linux they require glibc 2.34 or later on x86-64 and glibc 2.39 or later on ARM64. [Dependency lock policy](docs/decisions/0005-reproducible-development-builds.md)
 
@@ -135,5 +123,5 @@ The current package mutation floors are 98% for `domain`, 97% for `app`, and 95%
 "src/bible_music/domain/arrangement.py" = 100
 
 [tool.bible-music.verification.complexity-overrides]
-"src/bible_music/app/take_review/review_take.py" = 8
+"src/bible_music/app/take_review/listen_to_take.py" = 8
 ```

@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from uuid import uuid4
 
 from .scripture import ScriptureRange, SongPassage
 
@@ -32,6 +33,37 @@ class Arrangement:
     song_passage: SongPassage
     scripture_words: tuple[str, ...]
     placements: tuple[LyricPlacement, ...]
+
+    @classmethod
+    def create(
+        cls,
+        revision: str,
+        song_passage: SongPassage,
+        scripture_words: tuple[str, ...],
+        placements: tuple[LyricPlacement, ...],
+    ) -> "Arrangement":
+        return cls(
+            ArrangementRevision(uuid4().hex, revision),
+            song_passage,
+            scripture_words,
+            placements,
+        )
+
+    @classmethod
+    def reconstitute(
+        cls,
+        arrangement_id: str,
+        revision: str,
+        song_passage: SongPassage,
+        scripture_words: tuple[str, ...],
+        placements: tuple[LyricPlacement, ...],
+    ) -> "Arrangement":
+        return cls(
+            ArrangementRevision(arrangement_id, revision),
+            song_passage,
+            scripture_words,
+            placements,
+        )
 
     def __post_init__(self) -> None:
         scripture = self.song_passage.scripture

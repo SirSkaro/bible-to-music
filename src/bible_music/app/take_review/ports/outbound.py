@@ -5,19 +5,7 @@ from bible_music.domain.take import AudioRevisionRef, Take
 from bible_music.domain.take_review import ObservedWord, TakeReview
 
 
-class TakeImportSource(Protocol):
-    def read(self, manifest_path: str) -> tuple[AudioRevisionRef, Arrangement, str]:
-        """Read the arrangement and verify the original audio revision and its location."""
-        ...
-
-
-class ImportedTakeStore(Protocol):
-    def register(self, take: Take, arrangement: Arrangement, wav_location: str) -> None:
-        """Atomically record an original take and its immutable arrangement."""
-        ...
-
-
-class ImportedTakeLookup(Protocol):
+class TakeLookup(Protocol):
     def find_take(self, take_id: str) -> Take:
         """Read a registered take or raise KeyError."""
         ...

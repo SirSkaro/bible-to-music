@@ -1,24 +1,25 @@
-import json
 from pathlib import Path
-from shutil import copyfile, copytree
+from shutil import copyfile
 
 import pytest
 
+from bible_music.audio_adapter.audio_files import LocalAudioFiles
 from bible_music.domain.take import AudioRevisionRef
-from bible_music.replay_adapter.audio_files import LocalAudioFiles
 
 pytestmark = [pytest.mark.component, pytest.mark.q1]
 SAMPLE = Path(__file__).parents[2] / "fixtures/replays/repeated-chorus"
+ORIGINAL = AudioRevisionRef(
+    "repeated-chorus",
+    "7e050a083c9b5ba155d2826f084f0886ca7f80cb500fcb84aa2cf5b5fc483fc8",
+)
 
 
 def test_local_audio_resolves_only_the_wav_for_the_exact_audio_revision(
     tmp_path: Path,
 ) -> None:
-    bundle = copytree(SAMPLE, tmp_path / "bundle")
-    manifest = bundle / "replay.json"
-    audio = json.loads(manifest.read_text(encoding="utf-8"))["audio"]
-    known_wav = bundle / "take.wav"
-    revision = AudioRevisionRef(audio["take_id"], audio["revision"])
+    known_wav = tmp_path / "take.wav"
+    copyfile(SAMPLE / "take.wav", known_wav)
+    revision = ORIGINAL
     files = LocalAudioFiles()
     files.remember(revision, known_wav)
 
@@ -35,8 +36,7 @@ def test_local_audio_resolves_only_the_wav_for_the_exact_audio_revision(
 def test_attach_uses_the_verified_location_and_falls_back_if_it_disappears(
     tmp_path: Path,
 ) -> None:
-    audio = json.loads((SAMPLE / "replay.json").read_text(encoding="utf-8"))["audio"]
-    revision = AudioRevisionRef(audio["take_id"], audio["revision"])
+    revision = ORIGINAL
     moved = tmp_path / "moved.wav"
     copyfile(SAMPLE / "take.wav", moved)
     files = LocalAudioFiles()
@@ -56,10 +56,7 @@ def test_attach_uses_the_verified_location_and_falls_back_if_it_disappears(
 def test_registered_wav_is_resolved_and_reverified_for_listening_and_playback(
     tmp_path: Path,
 ) -> None:
-    revision = AudioRevisionRef(
-        "registered",
-        "7e050a083c9b5ba155d2826f084f0886ca7f80cb500fcb84aa2cf5b5fc483fc8",
-    )
+    revision = ORIGINAL
     registered = tmp_path / "registered.wav"
     original = SAMPLE / "take.wav"
     copyfile(original, registered)

@@ -18,36 +18,18 @@ import pytest
 
 from bible_music.app import passage_planning as passage_planning_app
 from bible_music.app import take_review as take_review_app
-from bible_music.app.take_review.queries import AssessTakeQuery
-from bible_music.app.take_review.review_take import ReviewTake
+from bible_music.app.take_review.get_take import GetTake
+from bible_music.app.take_review.queries import GetTakeQuery
 from bible_music.app.take_review.views import TakeReviewView
-from bible_music.domain.arrangement import ArrangementRevision
 from bible_music.domain.passage_plan import PermittedEnding, SongBoundaryPolicy
 from bible_music.domain.take import AudioRevisionRef, Take
-from bible_music.domain.take_review import (
-    EvidenceSource,
-    ListenerObservation,
-    ObservedWord,
-    TimeSpan,
-    TimingPrecision,
-)
 
 APPLICATIONS = (passage_planning_app, take_review_app)
 VALUE_TYPES = (bool, int, str, NoneType, Ellipsis)
 VALUE_CONTAINERS = (tuple, frozenset, Union, UnionType)
 OUTBOUND_SCALARS = (*VALUE_TYPES, bytes, float, complex)
 REQUEST_DOMAIN_VALUES = frozenset(
-    {
-        ArrangementRevision,
-        AudioRevisionRef,
-        EvidenceSource,
-        ListenerObservation,
-        ObservedWord,
-        PermittedEnding,
-        SongBoundaryPolicy,
-        TimeSpan,
-        TimingPrecision,
-    }
+    {AudioRevisionRef, PermittedEnding, SongBoundaryPolicy}
 )
 
 pytestmark = [pytest.mark.nfr, pytest.mark.q4]
@@ -260,7 +242,7 @@ def test_request_contract_rejects_a_frozen_aggregate_inside_a_collection(
 
 
 @pytest.mark.parametrize(
-    "annotation", [tuple[AssessTakeQuery, ...], TakeReviewView, ReviewTake]
+    "annotation", [tuple[GetTakeQuery, ...], TakeReviewView, GetTake]
 )
 def test_outbound_contract_rejects_application_types(annotation: object) -> None:
     with pytest.raises(AssertionError, match="exposes a type outside the domain"):

@@ -7,7 +7,7 @@ from bible_music.app.view_validation import View
 
 
 @dataclass(frozen=True)
-class ImportedTakeView(View):
+class TakeView(View):
     take_id: str
     audio_revision: str
     arrangement_id: str

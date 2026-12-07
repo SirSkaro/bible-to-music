@@ -37,12 +37,10 @@ MAY_HAVE_NO_MUTANTS = frozenset(
         SOURCE_PACKAGE / "app/passage_planning/ports/inbound.py",
         SOURCE_PACKAGE / "app/passage_planning/ports/outbound.py",
         SOURCE_PACKAGE / "app/take_review/errors.py",
-        SOURCE_PACKAGE / "app/take_review/import_take.py",
         SOURCE_PACKAGE / "app/take_review/listen_to_take.py",
-        SOURCE_PACKAGE / "app/take_review/mapping/imported_take_view.py",
+        SOURCE_PACKAGE / "app/take_review/mapping/take_view.py",
         SOURCE_PACKAGE / "app/take_review/ports/inbound.py",
         SOURCE_PACKAGE / "app/take_review/ports/outbound.py",
-        SOURCE_PACKAGE / "app/take_review/review_take.py",
     }
 )
 PYTEST_STATUS = "PYTEST_EXIT="

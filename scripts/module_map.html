@@ -54,7 +54,7 @@ function groupOf(name) {
     return pkg ?? "bible_music";
 }
 
-const groupOrder = ["bible_music", "main", "desktop_adapter", "replay_adapter", "storage_adapter",
+const groupOrder = ["bible_music", "main", "desktop_adapter", "audio_adapter", "storage_adapter",
     "app", "app.passage_planning", "app.take_review", "domain"];
 function groupRank(name) {
     const index = groupOrder.indexOf(groupOf(name));

@@ -67,7 +67,7 @@ def _find_review(connection: Connection, review_id: str) -> TakeReview | None:
         "SELECT * FROM take_review_findings WHERE review_id = ? ORDER BY position",
         parameters,
     )
-    return TakeReview(
+    return TakeReview.reconstitute(
         review_id=review["review_id"],
         arrangement_revision=ArrangementRevision(
             review["arrangement_id"], review["arrangement_revision"]

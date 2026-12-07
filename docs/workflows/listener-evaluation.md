@@ -22,7 +22,7 @@ Record a result as a count with its denominator, such as two missed omissions ou
 
 ## Synthetic live smoke check
 
-A one-off headless run used the bundled spoken WAV with a repeated chorus. Local Whisper large-v2 found the expected omission of “with,” transcribed both chorus placements, and returned an inferred 200–1,060 ms audition window. The run saved and reopened the review. Listening to that window by ear and evaluating a producer-labeled recording are separate checks. The run used faster-whisper 1.2.1 with PyAV 18.1.1. [Synthetic input](../../tests/fixtures/replays/repeated-chorus/replay.json) · [Listener setup and checkpoint](../../README.md#listen-to-one-original-wav)
+A one-off headless run used a synthetic spoken WAV with a repeated chorus. Local Whisper large-v2 found the expected omission of “with,” transcribed both chorus placements, and returned an inferred 200–1,060 ms audition window. The run saved and reopened the review. Listening to that window by ear and evaluating a producer-labeled recording are separate checks. The run used faster-whisper 1.2.1 with PyAV 18.1.1. [Listener setup and checkpoint](../../README.md#listen-to-one-original-wav)
 
 ## Applying the producer's criteria
 

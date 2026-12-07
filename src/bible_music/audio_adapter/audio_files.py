@@ -1,4 +1,4 @@
-"""Resolve a take's audio revision independently of its replay manifest."""
+"""Resolve and verify WAV files for exact audio revisions."""
 
 from collections.abc import Callable, Iterator
 from hashlib import file_digest, sha256

@@ -58,7 +58,6 @@ storage_adapter = 95
 [tool.bible-music.verification.mutation-overrides]
 
 [tool.bible-music.verification.complexity-overrides]
-# "src/bible_music/app/take_review/review_take.py" = 8
 
 [tool.bible-music.verification.test-portfolio]
 minimum-unit-percent = 70
@@ -94,8 +93,7 @@ max-complexity = 10
 "src/bible_music/desktop_adapter/playback.py" = ["UP045"]
 "src/bible_music/desktop_adapter/take_review.py" = ["UP045"]
 "src/bible_music/main/desktop.py" = ["UP045"]
-"src/bible_music/replay_adapter/take_replay.py" = ["UP045"]
-"src/bible_music/replay_adapter/audio_files.py" = ["UP045"]
+"src/bible_music/audio_adapter/audio_files.py" = ["UP045"]
 "src/bible_music/storage_adapter/sqlite.py" = ["UP007"]
 # Pytest rewrites test assertions to explain failures.
 "tests/**" = ["S101"]
@@ -108,13 +106,13 @@ include_external_packages = true
 name = "The composition root wires independent adapters around the application and domain"
 type = "layers"
 containers = ["bible_music"]
-layers = ["main", "desktop_adapter | listener_adapter | replay_adapter | storage_adapter", "app", "domain"]
+layers = ["main", "desktop_adapter | listener_adapter | audio_adapter | storage_adapter", "app", "domain"]
 
 [[tool.importlinter.contracts]]
 name = "Qt stays in the desktop driver and composition root"
 type = "forbidden"
 source_modules = [
-    "bible_music.app", "bible_music.domain", "bible_music.replay_adapter",
+    "bible_music.app", "bible_music.domain", "bible_music.audio_adapter",
     "bible_music.storage_adapter", "bible_music.listener_adapter",
 ]
 forbidden_modules = ["PySide6"]
@@ -124,7 +122,7 @@ name = "The Whisper SDK stays behind the listener adapter"
 type = "forbidden"
 source_modules = [
     "bible_music.app", "bible_music.domain", "bible_music.desktop_adapter",
-    "bible_music.replay_adapter", "bible_music.storage_adapter", "bible_music.main",
+    "bible_music.audio_adapter", "bible_music.storage_adapter", "bible_music.main",
 ]
 forbidden_modules = ["faster_whisper"]
 allow_indirect_imports = true
@@ -134,12 +132,9 @@ name = "The desktop driver calls take review through inbound contracts"
 type = "forbidden"
 source_modules = ["bible_music.desktop_adapter"]
 forbidden_modules = [
-    "bible_music.app.take_review.review_take",
-    "bible_music.app.take_review.save_take_review",
     "bible_music.app.take_review.get_saved_take_review",
     "bible_music.app.take_review.listen_to_take",
-    "bible_music.app.take_review.import_take",
-    "bible_music.app.take_review.get_imported_take",
+    "bible_music.app.take_review.get_take",
 ]
 
 [[tool.importlinter.contracts]]

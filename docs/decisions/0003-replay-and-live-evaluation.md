@@ -1,6 +1,6 @@
 # ADR 0003 · Verify software and evaluate listeners
 
-**Decision.** Deterministic tests drive public use cases using synthetic text, recorded observations and replay adapters. Each live adapter runs the same behavioral contract where applicable. The default software gate, `bash scripts/verify.sh`, runs all offline tests and checks test portfolio balance, lint and formatting, architecture, and mutation scores. A failed check fails the gate. Production listening quality is assessed separately on producer-labeled audio. [Lint policy](0009-python-lint-rules.md) · [Test scope and portfolio policy](0012-test-scope-and-quadrants.md)
+**Decision.** Deterministic tests drive public use cases using synthetic text and listener doubles that return recorded words and timing. Each live adapter runs the same behavioral contract where applicable. The default software gate, `bash scripts/verify.sh`, runs all offline tests and checks test portfolio balance, lint and formatting, architecture, and mutation scores. A failed check fails the gate. Production listening quality is assessed separately on producer-labeled audio. [Lint policy](0009-python-lint-rules.md) · [Test scope and portfolio policy](0012-test-scope-and-quadrants.md)
 
 **Reason.** A replay can prove that a timestamp selects the intended phrase, that a declared repeat is accepted, or that a paid retry is idempotent. Establishing whether a listener can hear a missing consonant requires audio and an independent human judgment. The listener, evaluator and answer key must remain identifiable.
 
@@ -14,11 +14,11 @@ Set justified thresholds under `tool.bible-music.verification` in `pyproject.tom
 
 | Given and when | Expected producer-visible outcome |
 | --- | --- |
-| A take assessment query names an exact audio revision and its observation omits a lead word between two observed words with timings | Report the omission and the inferred phrase window for that revision. Keep the inference explicit. |
-| A take assessment query carries observation evidence for a different audio revision | Reject the mismatched evidence. |
+| A producer reviews an exact audio revision and the observation omits a lead word between two observed words with timings | Report the omission and the inferred phrase window for that revision. Keep the inference explicit. |
+| Review evidence refers to a different audio revision | Reject the mismatched evidence. |
 | The arrangement calls for a repeated Scripture chorus and the take sings it twice | Accept both placements. A duplicate finding would be a false alarm. |
 | The arrangement places a single chorus at the end after a verse and pre-chorus | Accept the terminal chorus when the take performs the placements in order. |
-| A producer saves a take review with a recorded omission and opens it after restarting | Show the original audio and arrangement revisions, evidence, finding, and inferred audition window. |
+| A producer reviews a take with a recorded omission and opens the saved review after restarting | Show the original audio and arrangement revisions, evidence, finding, and inferred audition window. |
 | A producer fixes the prompt but delegates genre and receives a conflicting proposal | Preserve the prompt verbatim and surface the conflict before dispatch. |
 | Three distinct takes in genre A outrank every take in genre B for this song | All three places go to A. Another song passage has its own list. |
 | $6 is settled and $1 reserved under a $10 cap, then two workers each reserve $3 | Only one succeeds. Available budget becomes $0. |

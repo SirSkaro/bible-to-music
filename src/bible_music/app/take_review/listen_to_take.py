@@ -37,10 +37,9 @@ class ListenToTake:
         take, arrangement = _load_take_and_arrangement(self._lookup, revision)
         require_review_revisions(take, arrangement, revision)
         audio = self._audio.read_audio(revision)
-        review_id = uuid4().hex
-        provenance, words = self._listener.listen(audio, f"clip-{review_id}")
+        provenance, words = self._listener.listen(audio, f"clip-{uuid4().hex}")
         observation = ListenerObservation(
             revision, provenance, EvidenceSource.FULL_MIX, words
         )
-        review = TakeReview.assess(review_id, take, arrangement, observation)
+        review = TakeReview.create(take, arrangement, observation)
         return to_take_review_view(self._store.save_if_absent(review))

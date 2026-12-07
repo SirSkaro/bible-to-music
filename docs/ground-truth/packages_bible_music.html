@@ -46,27 +46,24 @@
           class errors {
           }
           style errors fill:#99DDFF
-          class get_imported_take {
-          }
-          style get_imported_take fill:#99DDFF
           class get_saved_take_review {
           }
           style get_saved_take_review fill:#99DDFF
-          class import_take {
+          class get_take {
           }
-          style import_take fill:#99DDFF
+          style get_take fill:#99DDFF
           class listen_to_take {
           }
           style listen_to_take fill:#99DDFF
           class mapping {
           }
           style mapping fill:#99DDFF
-          class imported_take_view {
-          }
-          style imported_take_view fill:#99DDFF
           class take_review_view {
           }
           style take_review_view fill:#99DDFF
+          class take_view {
+          }
+          style take_view fill:#99DDFF
           class ports {
           }
           style ports fill:#99DDFF
@@ -82,69 +79,60 @@
           class review_inputs {
           }
           style review_inputs fill:#99DDFF
-          class review_take {
-          }
-          style review_take fill:#99DDFF
-          class save_take_review {
-          }
-          style save_take_review fill:#99DDFF
           class views {
           }
           style views fill:#99DDFF
           class view_validation {
           }
           style view_validation fill:#99DDFF
+          class audio_adapter {
+          }
+          style audio_adapter fill:#44BB99
+          class audio_files {
+          }
+          style audio_files fill:#44BB99
           class desktop_adapter {
           }
-          style desktop_adapter fill:#44BB99
+          style desktop_adapter fill:#BBCC33
           class playback {
           }
-          style playback fill:#44BB99
-          class take_review {
-          }
-          style take_review fill:#44BB99
-          class domain {
-          }
-          style domain fill:#BBCC33
-          class arrangement {
-          }
-          style arrangement fill:#BBCC33
-          class passage_plan {
-          }
-          style passage_plan fill:#BBCC33
-          class scripture {
-          }
-          style scripture fill:#BBCC33
-          class take {
-          }
-          style take fill:#BBCC33
+          style playback fill:#BBCC33
           class take_review {
           }
           style take_review fill:#BBCC33
+          class domain {
+          }
+          style domain fill:#AAAA00
+          class arrangement {
+          }
+          style arrangement fill:#AAAA00
+          class passage_plan {
+          }
+          style passage_plan fill:#AAAA00
+          class scripture {
+          }
+          style scripture fill:#AAAA00
+          class take {
+          }
+          style take fill:#AAAA00
+          class take_review {
+          }
+          style take_review fill:#AAAA00
           class listener_adapter {
           }
-          style listener_adapter fill:#AAAA00
+          style listener_adapter fill:#EEDD88
           class runtime {
           }
-          style runtime fill:#AAAA00
+          style runtime fill:#EEDD88
           class whisper {
           }
-          style whisper fill:#AAAA00
+          style whisper fill:#EEDD88
           class main {
           }
-          style main fill:#EEDD88
+          style main fill:#EE8866
           class desktop {
           }
-          style desktop fill:#EEDD88
-          class replay_adapter {
-          }
-          style replay_adapter fill:#EE8866
-          class audio_files {
-          }
-          style audio_files fill:#EE8866
-          class take_replay {
-          }
-          style take_replay fill:#EE8866
+          style desktop fill:#EE8866
           class storage_adapter {
           }
           style storage_adapter fill:#FFAABB
@@ -168,55 +156,33 @@
           preview_passage --> passage_plan
           queries --> passage_plan
           views --> view_validation
-          commands --> arrangement
           commands --> take
-          commands --> take_review
-          get_imported_take --> errors
-          get_imported_take --> imported_take_view
-          get_imported_take --> outbound
-          get_imported_take --> queries
-          get_imported_take --> views
           get_saved_take_review --> take_review_view
           get_saved_take_review --> outbound
           get_saved_take_review --> queries
           get_saved_take_review --> views
-          import_take --> commands
-          import_take --> imported_take_view
-          import_take --> outbound
-          import_take --> views
-          import_take --> take
+          get_take --> errors
+          get_take --> take_view
+          get_take --> outbound
+          get_take --> queries
+          get_take --> views
           listen_to_take --> commands
           listen_to_take --> take_review_view
           listen_to_take --> outbound
           listen_to_take --> review_inputs
           listen_to_take --> views
           listen_to_take --> take_review
-          imported_take_view --> take
           take_review_view --> take_review
+          take_view --> take
           outbound --> arrangement
           outbound --> take
           outbound --> take_review
-          queries --> take
-          queries --> take_review
           review_inputs --> errors
           review_inputs --> outbound
           review_inputs --> arrangement
           review_inputs --> take
-          review_inputs --> take_review
-          review_take --> errors
-          review_take --> take_review_view
-          review_take --> outbound
-          review_take --> queries
-          review_take --> review_inputs
-          review_take --> views
-          review_take --> take_review
-          save_take_review --> commands
-          save_take_review --> take_review_view
-          save_take_review --> outbound
-          save_take_review --> review_inputs
-          save_take_review --> views
-          save_take_review --> take_review
           views --> view_validation
+          audio_files --> take
           playback --> views
           take_review --> commands
           take_review --> errors
@@ -233,31 +199,18 @@
           take_review --> take
           runtime --> whisper
           whisper --> take_review
-          desktop --> commands
-          desktop --> get_imported_take
           desktop --> get_saved_take_review
-          desktop --> import_take
+          desktop --> get_take
           desktop --> listen_to_take
           desktop --> outbound
-          desktop --> review_take
-          desktop --> save_take_review
-          desktop --> views
+          desktop --> audio_files
           desktop --> playback
           desktop --> take_review
           desktop --> runtime
           desktop --> whisper
-          desktop --> audio_files
-          desktop --> take_replay
           desktop --> sqlite
           desktop --> take_reviews
           desktop --> takes
-          audio_files --> take
-          take_replay --> queries
-          take_replay --> arrangement
-          take_replay --> scripture
-          take_replay --> take
-          take_replay --> take_review
-          take_replay --> audio_files
           take_reviews --> errors
           take_reviews --> arrangement
           take_reviews --> take
@@ -267,7 +220,6 @@
           takes --> arrangement
           takes --> scripture
           takes --> take
-          takes --> sqlite
   
        </div>
   </body>

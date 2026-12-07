@@ -1,0 +1,13 @@
+# ADR 0016 · Make aggregate creation and reconstitution explicit
+
+**Decision.** Give each persisted aggregate root two named domain factories. `create` assigns a random root ID and takes the inputs needed to produce a valid aggregate. Add optional state through a domain operation when the initial aggregate is already valid. `reconstitute` takes the stored ID and complete domain state, including any revision and optional values, and preserves that identity and state.
+
+**Validation.** Keep invariants on the aggregate and its value objects when they can enforce them. A factory can check a rule specific to assembly when the product cannot check it. Both factories validate the state they return. Creation can make a new domain decision, such as assessing an observation against an arrangement. Reconstitution validates the recorded state and preserves its recorded decisions. If a rule change makes old state invalid, decide explicitly how to migrate it or report it. [Eric Evans, *Domain-Driven Design*, chapter 6](https://fabiofumarola.github.io/nosql/readingMaterial/Evans03.pdf#page=103)
+
+**Persistence boundary.** Production callers use named factories to construct roots. Only `storage_adapter` calls `reconstitute` in production. The application supplies an identity or an exact revision reference through its lookup port. The SQLite adapter maps rows to domain values and supplies the complete stored state. Recorded observations can drive offline examples through the listener port, and acceptance fixtures can provision their known SQLite starting state. [ADR 0010](0010-local-sqlite-persistence.md) · [ADR 0011](0011-port-contracts.md) · [ADR 0014](0014-acceptance-test-driven-development.md)
+
+**Scope.** Apply the persisted lifecycle to `Take`, `Arrangement`, and `TakeReview`. Passage planning currently previews boundaries without persisting an approved plan. Apply the persisted lifecycle when approved plans gain storage. Keep value object constructors available for callers assembling immutable references and values.
+
+**Reason.** The call site says which lifecycle transition is happening. Allocating a new identity stays separate from loading recorded state. A take review can reopen with the findings the producer saw even after assessment policy changes. Keeping the distinction in the domain API also makes it possible to verify who can reconstitute production state.
+
+**Verification.** Architecture tests check production call sites for root construction and access to reconstitution. Storage tests cover independently seeded reviews and restore exact take and arrangement revisions. Desktop acceptance exercises review and reopening through SQLite with a recorded listener. [ADR 0013](0013-offline-desktop-take-review.md)

@@ -2,7 +2,7 @@
 
 The producer can enter at planning with a source passage or at review with an existing recording and its arrangement. Each generated performance has its own take identity. A repair changes the audio revision that needs review.
 
-The desktop supports the import path through review and audition. Importing records the take and its arrangement, consumes zero generation attempts, and lets the producer open the take later by ID. Reviewing it stores the findings against the exact audio revision for playback. [Import and review a WAV](../../README.md#listen-to-one-original-wav)
+The desktop opens registered takes by ID from SQLite. Reviewing one stores the findings against the exact audio revision for playback. [Review a registered take](../decisions/0013-offline-desktop-take-review.md#review-a-registered-take)
 
 ```mermaid
 flowchart TD
@@ -10,7 +10,7 @@ flowchart TD
     A --> B{Budget and attempts available?}
     B -->|Yes| G[Generate take]
     B -->|No| F[Rank eligible recordings]
-    I[Import take and arrangement] --> L[Listen blind]
+    I[Open registered take] --> L[Listen blind]
     G --> L
     L --> R[Compare and review full revision]
     R --> D{Review outcome}

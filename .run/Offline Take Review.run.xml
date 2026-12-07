@@ -6,7 +6,7 @@
     <option name="ADD_CONTENT_ROOTS" value="false" />
     <option name="ADD_SOURCE_ROOTS" value="false" />
     <option name="SCRIPT_NAME" value="$PROJECT_DIR$/.venv/bin/bible-music" />
-    <option name="PARAMETERS" value="--database .bible-music-demo.sqlite --replay tests/fixtures/replays/repeated-chorus/replay.json" />
+    <option name="PARAMETERS" value="--database .bible-music-demo.sqlite" />
     <option name="MODULE_MODE" value="false" />
     <method v="2" />
   </configuration>

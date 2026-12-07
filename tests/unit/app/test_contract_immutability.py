@@ -12,37 +12,24 @@ from bible_music.app.passage_planning.views import (
     SongBoundaryView,
     WordEndingView,
 )
-from bible_music.app.take_review.commands import (
-    ImportTakeCommand,
-    SaveTakeReviewCommand,
-)
-from bible_music.app.take_review.queries import (
-    AssessTakeQuery,
-    GetImportedTakeQuery,
-    GetSavedTakeReviewQuery,
-)
+from bible_music.app.take_review.queries import GetSavedTakeReviewQuery, GetTakeQuery
 from bible_music.app.take_review.views import (
     AuditionWindowView,
     EvidenceSourceView,
     FindingView,
-    ImportedTakeView,
     ObservedWordView,
     ReviewOutcomeView,
     TakeReviewView,
+    TakeView,
     TimingPrecisionView,
 )
-from bible_music.domain.arrangement import ArrangementRevision
 from bible_music.domain.passage_plan import PermittedEnding, SongBoundaryPolicy
-from bible_music.domain.take import AudioRevisionRef
-from bible_music.domain.take_review import EvidenceSource, ListenerObservation
 
 pytestmark = [pytest.mark.unit, pytest.mark.q1]
 
 SOURCE = ScriptureRangeView("synthetic", 0, 1)
 WORD = ScriptureWordView("sing", "1:1", WordEndingView.SENTENCE, True)
 BOUNDARY = SongBoundaryView(1, WORD, None)
-AUDIO = AudioRevisionRef("take", "audio")
-OBSERVATION = ListenerObservation(AUDIO, "listener", EvidenceSource.FULL_MIX, ())
 TIMING = TimingPrecisionView.INFERRED
 
 
@@ -63,17 +50,9 @@ TIMING = TimingPrecisionView.INFERRED
             PassagePlanPreviewView(SOURCE, frozenset(), (BOUNDARY,), (SOURCE,), ()),
             "source",
         ),
-        (AssessTakeQuery("review", AUDIO, OBSERVATION), "audio_revision"),
-        (ImportTakeCommand("take.json"), "manifest_path"),
-        (GetImportedTakeQuery("take"), "take_id"),
-        (ImportedTakeView("take", "audio", "arrangement", "v1"), "audio_revision"),
+        (GetTakeQuery("take"), "take_id"),
+        (TakeView("take", "audio", "arrangement", "v1"), "audio_revision"),
         (GetSavedTakeReviewQuery("review"), "review_id"),
-        (
-            SaveTakeReviewCommand(
-                "review", AUDIO, OBSERVATION, ArrangementRevision("arrangement", "v1")
-            ),
-            "arrangement_revision",
-        ),
         (AuditionWindowView(0, 10, TIMING), "start_ms"),
         (FindingView("sing", 0, 0, None), "omitted_word"),
         (ObservedWordView("sing", None, None, TIMING), "text"),
@@ -100,12 +79,9 @@ TIMING = TimingPrecisionView.INFERRED
         "boundary-view",
         "conflict-view",
         "preview-view",
-        "assess-query",
-        "import-command",
-        "get-imported-query",
-        "imported-take-view",
+        "get-take-query",
+        "take-view",
         "get-saved-query",
-        "save-command",
         "window-view",
         "finding-view",
         "observed-word-view",

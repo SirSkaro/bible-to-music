@@ -1,4 +1,5 @@
 from dataclasses import FrozenInstanceError, replace
+from uuid import UUID
 
 import pytest
 
@@ -21,7 +22,6 @@ from bible_music.domain.take_review import (
     ListenerObservation,
     ObservedWord,
     ReviewOutcome,
-    ReviewReuseConflict,
     TakeReview,
     TimeSpan,
     TimingPrecision,
@@ -66,7 +66,7 @@ def test_take_review_locates_a_missing_lead_word_and_accepts_the_repeated_chorus
         ),
     )
 
-    review = TakeReview.assess("review", take, arrangement, observation)
+    review = TakeReview.create(take, arrangement, observation)
 
     assert review.audio_revision == take.original_audio
     assert review.arrangement_revision == arrangement.revision
@@ -128,7 +128,7 @@ def assess_words(
     observation = ListenerObservation(
         take.original_audio, "listener", EvidenceSource.FULL_MIX, words
     )
-    return TakeReview.assess("review", take, arrangement, observation)
+    return TakeReview.create(take, arrangement, observation)
 
 
 def test_review_accepts_both_placements_of_a_repeated_chorus(
@@ -138,11 +138,45 @@ def test_review_accepts_both_placements_of_a_repeated_chorus(
     review = assess_words(
         repeated_chorus_arrangement, tuple(ObservedWord(word) for word in heard)
     )
-    assert (review.review_id, review.outcome, review.findings) == (
-        "review",
+    assert (review.outcome, review.findings) == (
         ReviewOutcome.MATCH,
         (),
     )
+
+
+def test_new_reviews_receive_distinct_identities_for_the_same_evidence(
+    arrangement: Arrangement,
+) -> None:
+    take = Take(arrangement.revision, AudioRevisionRef("take", "original"))
+    observation = ListenerObservation(
+        take.original_audio, "listener", EvidenceSource.FULL_MIX, ()
+    )
+
+    first = TakeReview.create(take, arrangement, observation)
+    second = TakeReview.create(take, arrangement, observation)
+
+    assert UUID(first.review_id).version == 4
+    assert first.review_id != second.review_id
+
+
+@pytest.mark.parametrize(
+    ("outcome", "findings"),
+    [
+        (ReviewOutcome.OMISSION, ()),
+        (ReviewOutcome.MATCH, (Finding(ExpectedWord("sing", 301, 0), None),)),
+    ],
+)
+def test_a_stored_review_requires_findings_consistent_with_its_outcome(
+    arrangement: Arrangement, outcome: ReviewOutcome, findings: tuple[Finding, ...]
+) -> None:
+    observation = ListenerObservation(
+        AudioRevisionRef("take", "original"), "listener", EvidenceSource.FULL_MIX, ()
+    )
+
+    with pytest.raises(ValueError, match="findings must agree with the outcome"):
+        TakeReview.reconstitute(
+            "review", arrangement.revision, observation, outcome, findings
+        )
 
 
 @pytest.mark.parametrize(
@@ -185,6 +219,7 @@ def test_review_cannot_locate_an_omission_between_identical_words_late_in_a_take
     ("observed", "omission"),
     [
         ((("sing", (0, 10)), ("softly", (15, 20))), "we"),
+        ((("sing", (15, 20)), ("softly", (0, 10))), "we"),
         ((("we", (0, 10)), ("sing", (15, 20))), "softly"),
         ((("we", None), ("softly", (15, 20))), "sing"),
         ((("we", (0, 10)), ("softly", None)), "sing"),
@@ -237,7 +272,7 @@ def test_review_rejects_an_observation_for_a_different_audio_revision(
         (),
     )
     with pytest.raises(ValueError, match="different audio revision"):
-        TakeReview.assess("review", take, arrangement, observation)
+        TakeReview.create(take, arrangement, observation)
 
 
 def test_review_rejects_a_different_arrangement_revision(
@@ -251,7 +286,7 @@ def test_review_rejects_a_different_arrangement_revision(
         take.original_audio, "listener", EvidenceSource.FULL_MIX, ()
     )
     with pytest.raises(ValueError, match="arrangement revision"):
-        TakeReview.assess("review", take, arrangement, observation)
+        TakeReview.create(take, arrangement, observation)
 
 
 def test_review_uses_value_equality_for_evidence_and_revision_references(
@@ -268,7 +303,7 @@ def test_review_uses_value_equality_for_evidence_and_revision_references(
             ObservedWord("softly", TimeSpan(35, 41)),
         ),
     )
-    review = TakeReview.assess("review", take, arrangement, observation)
+    review = TakeReview.create(take, arrangement, observation)
     assert review.outcome is ReviewOutcome.OMISSION
     assert review.observation.source is EvidenceSource.ISOLATED_VOCAL
 
@@ -301,7 +336,7 @@ def test_the_review_keeps_immutable_evidence(
     observation = ListenerObservation(
         take.original_audio, "listener", EvidenceSource.FULL_MIX, words
     )
-    review = TakeReview.assess("review", take, arrangement, observation)
+    review = TakeReview.create(take, arrangement, observation)
     (finding,) = review.findings
     values = (
         (observation, "listener", "other listener"),
@@ -314,39 +349,3 @@ def test_the_review_keeps_immutable_evidence(
     for value, field, alternative in values:
         with pytest.raises(FrozenInstanceError):
             setattr(value, field, alternative)
-
-
-def test_review_identity_can_be_reused_with_the_same_inputs(
-    arrangement: Arrangement,
-) -> None:
-    review = assess_words(arrangement, (ObservedWord("we"), ObservedWord("softly")))
-
-    assert (
-        review.reuse_conflict(
-            replace(review.arrangement_revision), replace(review.observation)
-        )
-        is None
-    )
-
-
-@pytest.mark.parametrize(
-    ("revision", "heard_word", "conflict"),
-    [
-        ("2", "we", ReviewReuseConflict.ARRANGEMENT_REVISION),
-        ("1", "We", ReviewReuseConflict.OBSERVATION),
-        ("2", "We", ReviewReuseConflict.ARRANGEMENT_REVISION),
-    ],
-)
-def test_review_reuse_identifies_changes_to_its_recorded_inputs(
-    arrangement: Arrangement,
-    revision: str,
-    heard_word: str,
-    conflict: ReviewReuseConflict,
-) -> None:
-    review = assess_words(arrangement, (ObservedWord("we"), ObservedWord("softly")))
-    requested_revision = replace(review.arrangement_revision, revision=revision)
-    requested_observation = replace(
-        review.observation, words=(ObservedWord(heard_word), ObservedWord("softly"))
-    )
-
-    assert review.reuse_conflict(requested_revision, requested_observation) is conflict
