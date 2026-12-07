@@ -84,6 +84,7 @@ Consult the [architecture diagram](docs/architecture.drawio) when planning or re
 | If the change involves… | Open this file for… |
 | --- | --- |
 | Naming, identity, versioning or transaction ownership | [Glossary](docs/domain/ubiquitous-language.md) and [editable domain model](docs/domain/domain-model.drawio) for meanings, root boundaries and invariants. |
+| Aggregate root creation, ID assignment or reconstitution | [ADR 0016](docs/decisions/0016-explicit-aggregate-lifecycle.md) for factory contracts, invariant validation and storage-only reconstitution. |
 | A module, port, adapter, cross-layer import or new dependency | [ADR 0001](docs/decisions/0001-python-modular-monolith.md) for dependency direction and the cost of introducing a boundary. |
 | Billable work, retry, repair, resumption, persistence or a new workflow branch | [ADR 0002](docs/decisions/0002-replaceable-workflow-steps.md) and [production workflow](docs/workflows/production.md) for operation identity, limits and routing. |
 | A change in a test gate, listener inputs, rubric or evaluation method | [ADR 0003](docs/decisions/0003-replay-and-live-evaluation.md) for the boundary between software evidence and listening evidence. |
