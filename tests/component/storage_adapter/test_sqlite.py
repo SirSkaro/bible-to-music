@@ -49,7 +49,7 @@ def test_failed_migration_leaves_the_prior_version_and_data_intact(
     assert version == 2
 
 
-@pytest.mark.parametrize("version", [-1, 4])
+@pytest.mark.parametrize("version", [-1, 3])
 def test_an_incompatible_version_is_rejected_before_startup_writes(
     connection: sqlite3.Connection, version: int
 ) -> None:

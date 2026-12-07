@@ -54,7 +54,6 @@ def test_review_projection_preserves_revision_and_observation_evidence(
         ),
         ReviewOutcome.OMISSION,
         (Finding(ExpectedWord("sing", 15, 2), window),),
-        arrangement_digest="recorded-arrangement-digest",
     )
 
     assert to_take_review_view(review) == TakeReviewView(
@@ -71,5 +70,4 @@ def test_review_projection_preserves_revision_and_observation_evidence(
         ),
         outcome=ReviewOutcomeView.OMISSION,
         findings=(FindingView("sing", 15, 2, expected_window),),
-        arrangement_digest="recorded-arrangement-digest",
     )

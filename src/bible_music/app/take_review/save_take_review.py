@@ -14,12 +14,6 @@ _REUSE_CONFLICT_DETAILS = {
         "a different arrangement revision. Use a new review ID."
     ),
     ReviewReuseConflict.OBSERVATION: "different evidence.",
-    ReviewReuseConflict.ARRANGEMENT_CONTENT: (
-        "different arrangement content. Use a new arrangement revision and review ID."
-    ),
-    ReviewReuseConflict.UNVERIFIED_ARRANGEMENT: (
-        "an assessment whose arrangement content could not be verified. Use a new review ID."
-    ),
 }
 
 
@@ -48,15 +42,9 @@ class SaveTakeReview:
                 raise TakeReviewConflict(
                     "The take's arrangement revision changed. Assess the replay again."
                 )
-            if assessment.arrangement_digest != command.arrangement_digest:
-                raise TakeReviewConflict(
-                    "The take's arrangement content changed. Assess the replay again."
-                )
             saved = self._store.save_if_absent(assessment)
         conflict = saved.reuse_conflict(
-            command.arrangement_revision,
-            command.observation,
-            command.arrangement_digest,
+            command.arrangement_revision, command.observation
         )
         if conflict:
             detail = _REUSE_CONFLICT_DETAILS[conflict]

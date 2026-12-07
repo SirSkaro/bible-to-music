@@ -53,7 +53,6 @@ def review() -> TakeReview:
                 AuditionWindow(TimeSpan(0, 300), TimingPrecision.INFERRED),
             ),
         ),
-        arrangement_digest="recorded-arrangement-digest",
     )
 
 
@@ -88,7 +87,6 @@ def test_storage_reads_a_review_seeded_with_its_recorded_evidence(
         "7e050a083c9b5ba155d2826f084f0886ca7f80cb500fcb84aa2cf5b5fc483fc8",
     )
     assert restored.arrangement_revision == ArrangementRevision("repeated-chorus", "1")
-    assert restored.arrangement_digest is None
     assert restored.outcome == ReviewOutcome.OMISSION
     assert tuple(word.text for word in restored.observation.words) == (
         "we",

@@ -82,20 +82,6 @@ def test_producer_can_audition_a_review_after_its_wav_moves(
     assert producer.review_evidence() == original_evidence
 
 
-def test_producer_cannot_save_edited_lyrics_over_the_same_review(
-    producer: TakeReviewScenario, omission_replay: Path, replay_with_edited_lyrics: Path
-) -> None:
-    producer.open_replay(omission_replay)
-    producer.save_review()
-    producer.restart()
-
-    producer.open_replay(replay_with_edited_lyrics)
-    producer.expect_save_conflict("different arrangement content")
-
-    producer.open_saved_review("review-repeat")
-    producer.expect_single_omission("with", inferred_window_ms=(220, 1100))
-
-
 def test_producer_can_switch_from_an_omission_to_a_matching_terminal_chorus(
     producer: TakeReviewScenario, omission_replay: Path, terminal_chorus_replay: Path
 ) -> None:

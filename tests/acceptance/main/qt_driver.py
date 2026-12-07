@@ -107,10 +107,6 @@ class QtTakeReviewDriver:
         status = self._click("saveReview")
         assert status.startswith("Review saved."), status
 
-    def expect_save_conflict(self, message: str) -> None:
-        status = self._click("saveReview")
-        assert message in status, status
-
     def open_saved_review(self, review_id: str) -> None:
         field = self._review_window().findChild(QLineEdit, "savedReviewId")
         field.clear()

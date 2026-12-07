@@ -45,16 +45,6 @@ def terminal_chorus_replay() -> Path:
 
 
 @pytest.fixture
-def replay_with_edited_lyrics(omission_replay: Path, tmp_path: Path) -> Path:
-    replay = json.loads(omission_replay.read_text(encoding="utf-8"))
-    replay["arrangement"]["words"][1] = "shout"
-    copyfile(omission_replay.with_name("take.wav"), tmp_path / "take.wav")
-    manifest = tmp_path / "edited-replay.json"
-    manifest.write_text(json.dumps(replay), encoding="utf-8")
-    return manifest
-
-
-@pytest.fixture
 def relocated_wav(omission_replay: Path, tmp_path: Path) -> Path:
     target = tmp_path / "relocated.wav"
     copyfile(omission_replay.with_name("take.wav"), target)

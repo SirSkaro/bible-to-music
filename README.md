@@ -91,7 +91,7 @@ For a one-off review of a prepared manifest, click **Listen to take…**. This s
 
 `PreviewPassage(scripture)` implements `PreviewPassagePort`. It accepts a `PreviewPassageQuery` with the edition, source reference, plan ID, song boundary policy, pins, and proposed cuts. Its immutable `PassagePlanPreviewView` provides the song passages or conflicts with word context and legal alternatives. Component tests supply an in-memory Scripture lookup. [Command and query conventions](docs/decisions/0007-command-query-separation.md)
 
-`SaveTakeReview(lookup, store)` accepts a `SaveTakeReviewCommand` with a review ID, audio revision, displayed arrangement revision and content fingerprint, and recorded observation. `GetSavedTakeReview(store)` retrieves the stored evidence by ID. The SQLite review store implements the outbound storage port and preserves the exact revisions and audition window. Use `storage_adapter.sqlite.initialize_schema(connection)` to apply the packaged migrations. [Persistence decision](docs/decisions/0010-local-sqlite-persistence.md)
+`SaveTakeReview(lookup, store)` accepts a `SaveTakeReviewCommand` with a review ID, audio revision, displayed arrangement revision, and recorded observation. `GetSavedTakeReview(store)` retrieves the stored evidence by ID. The SQLite review store implements the outbound storage port and preserves the exact revisions and audition window. Use `storage_adapter.sqlite.initialize_schema(connection)` to apply the packaged migrations. [Persistence decision](docs/decisions/0010-local-sqlite-persistence.md)
 
 ## Offline verification
 

@@ -1,6 +1,4 @@
 from dataclasses import dataclass
-from hashlib import sha256
-from json import dumps
 
 from .scripture import ScriptureRange, SongPassage
 
@@ -69,29 +67,3 @@ class Arrangement:
             for placement_index, placement in enumerate(self.placements)
             for index in range(placement.source.start, placement.source.stop)
         )
-
-    def content_digest(self) -> str:
-        """Identify the content behind the separately assigned revision label."""
-        plan = self.song_passage.plan_revision
-        scripture = self.song_passage.scripture
-        # Keep the serialized field order stable for already saved reviews.
-        content = (
-            plan.plan_id,
-            plan.revision,
-            scripture.edition,
-            scripture.start,
-            scripture.stop,
-            self.scripture_words,
-            tuple(
-                (
-                    placement.section,
-                    placement.voice,
-                    placement.source.edition,
-                    placement.source.start,
-                    placement.source.stop,
-                    placement.repeat,
-                )
-                for placement in self.placements
-            ),
-        )
-        return sha256(dumps(content, separators=(",", ":")).encode("utf-8")).hexdigest()

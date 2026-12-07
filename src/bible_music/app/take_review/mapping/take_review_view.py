@@ -48,7 +48,6 @@ def to_take_review_view(review: TakeReview) -> TakeReviewView:
         ),
         outcome=_OUTCOMES[review.outcome],
         findings=tuple(_finding_view(finding) for finding in review.findings),
-        arrangement_digest=review.arrangement_digest,
     )
 
 

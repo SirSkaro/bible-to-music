@@ -295,7 +295,6 @@ class TakeReviewWindow(QWidget):
             query.audio_revision,
             query.observation,
             _arrangement_ref(review),
-            review.arrangement_digest,
         )
         return self._review_display(review, partial(replay.save, command))
 

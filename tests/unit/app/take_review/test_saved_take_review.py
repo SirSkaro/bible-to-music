@@ -6,7 +6,6 @@ import pytest
 from bible_music.app.take_review.commands import SaveTakeReviewCommand
 from bible_music.app.take_review.ports.outbound import TakeReviewLookup, TakeReviewStore
 from bible_music.app.take_review.queries import AssessTakeQuery
-from bible_music.app.take_review.review_take import ReviewTake
 from bible_music.app.take_review.save_take_review import (
     SaveTakeReview,
     TakeReviewConflict,
@@ -34,18 +33,12 @@ class InMemoryReviewStore:
         return self._reviews.setdefault(review.review_id, review)
 
 
-def command_for(
-    lookup: TakeReviewLookup, query: AssessTakeQuery
-) -> SaveTakeReviewCommand:
-    assessment = ReviewTake(lookup)(query)
+def command_for(query: AssessTakeQuery) -> SaveTakeReviewCommand:
     return SaveTakeReviewCommand(
         query.review_id,
         query.audio_revision,
         query.observation,
-        arrangement_revision=ArrangementRevision(
-            assessment.arrangement_id, assessment.arrangement_revision
-        ),
-        arrangement_digest=assessment.arrangement_digest,
+        arrangement_revision=ArrangementRevision("arrangement", "1"),
     )
 
 
@@ -55,7 +48,7 @@ def test_a_producer_can_save_an_assessment_with_an_inferred_audition_window(
     lookup, assessment = replayed_take
     store = InMemoryReviewStore()
 
-    saved = SaveTakeReview(lookup, store)(command_for(lookup, assessment))
+    saved = SaveTakeReview(lookup, store)(command_for(assessment))
     recorded = store.find(assessment.review_id)
 
     assert recorded is not None
@@ -72,7 +65,7 @@ def test_retry_with_matching_evidence_returns_the_stored_review(
     replayed_take: tuple[TakeReviewLookup, AssessTakeQuery],
 ) -> None:
     lookup, assessment = replayed_take
-    command = command_for(lookup, assessment)
+    command = command_for(assessment)
     store = InMemoryReviewStore()
     saved = SaveTakeReview(lookup, store)(command)
     unavailable = create_autospec(TakeReviewLookup, instance=True, spec_set=True)
@@ -86,7 +79,7 @@ def test_different_evidence_cannot_replace_a_saved_assessment(
     replayed_take: tuple[TakeReviewLookup, AssessTakeQuery],
 ) -> None:
     lookup, assessment = replayed_take
-    command = command_for(lookup, assessment)
+    command = command_for(assessment)
     store = InMemoryReviewStore()
     save = SaveTakeReview(lookup, store)
     save(command)
@@ -104,7 +97,7 @@ def test_reusing_a_review_id_for_a_new_arrangement_revision_reports_a_conflict(
     replayed_take: tuple[TakeReviewLookup, AssessTakeQuery],
 ) -> None:
     lookup, assessment = replayed_take
-    command = command_for(lookup, assessment)
+    command = command_for(assessment)
     store = InMemoryReviewStore()
     save = SaveTakeReview(lookup, store)
     save(command)
@@ -126,14 +119,13 @@ def test_a_matching_competing_write_returns_the_original_assessment(
     replayed_take: tuple[TakeReviewLookup, AssessTakeQuery],
 ) -> None:
     lookup, assessment = replayed_take
-    command = command_for(lookup, assessment)
+    command = command_for(assessment)
     winner = TakeReview(
         command.review_id,
         command.arrangement_revision,
         command.observation,
         ReviewOutcome.INCONCLUSIVE,
         (),
-        command.arrangement_digest,
     )
     contention = create_autospec(TakeReviewStore, instance=True, spec_set=True)
     contention.find.return_value = None
@@ -149,7 +141,7 @@ def test_a_competing_write_reports_a_conflict_through_the_application(
     replayed_take: tuple[TakeReviewLookup, AssessTakeQuery],
 ) -> None:
     lookup, assessment = replayed_take
-    command = command_for(lookup, assessment)
+    command = command_for(assessment)
     store = InMemoryReviewStore()
     different = replace(command.observation, listener="the other listener")
     SaveTakeReview(lookup, store)(replace(command, observation=different))
@@ -166,7 +158,7 @@ def test_a_competing_write_with_a_different_arrangement_reports_a_conflict(
     replayed_take: tuple[TakeReviewLookup, AssessTakeQuery],
 ) -> None:
     lookup, assessment = replayed_take
-    command = command_for(lookup, assessment)
+    command = command_for(assessment)
     store = InMemoryReviewStore()
     SaveTakeReview(lookup, store)(command)
     record = store.find(command.review_id)
@@ -189,7 +181,7 @@ def test_mismatched_evidence_leaves_review_history_empty(
 ) -> None:
     lookup, assessment = replayed_take
     store = InMemoryReviewStore()
-    command = command_for(lookup, assessment)
+    command = command_for(assessment)
     save = SaveTakeReview(lookup, store)
     wrong_revision = replace(assessment.audio_revision, revision="another revision")
     with pytest.raises(ValueError, match="different audio revision"):
@@ -205,7 +197,7 @@ def test_first_save_checks_the_arrangement_revision_before_writing(
     store = InMemoryReviewStore()
     save = SaveTakeReview(lookup, store)
     command = replace(
-        command_for(lookup, assessment),
+        command_for(assessment),
         arrangement_revision=ArrangementRevision("arrangement", "older"),
     )
 
@@ -213,37 +205,3 @@ def test_first_save_checks_the_arrangement_revision_before_writing(
         save(command)
 
     assert store.find(command.review_id) is None
-
-
-@pytest.mark.parametrize("stale_digest", ["0" * 64, "f" * 64])
-def test_first_save_rejects_arrangement_content_changed_since_assessment(
-    replayed_take: tuple[TakeReviewLookup, AssessTakeQuery],
-    stale_digest: str,
-) -> None:
-    lookup, assessment = replayed_take
-    store = InMemoryReviewStore()
-    command = replace(command_for(lookup, assessment), arrangement_digest=stale_digest)
-
-    with pytest.raises(TakeReviewConflict, match="arrangement content changed"):
-        SaveTakeReview(lookup, store)(command)
-
-    assert store.find(command.review_id) is None
-
-
-def test_a_legacy_review_requires_a_new_review_id_to_save_again(
-    replayed_take: tuple[TakeReviewLookup, AssessTakeQuery],
-) -> None:
-    lookup, assessment = replayed_take
-    command = command_for(lookup, assessment)
-    store = InMemoryReviewStore()
-    take, arrangement = lookup.load(command.audio_revision)
-    legacy = replace(
-        TakeReview.assess(command.review_id, take, arrangement, command.observation),
-        arrangement_digest=None,
-    )
-    store.save_if_absent(legacy)
-
-    with pytest.raises(
-        TakeReviewConflict, match=r"could not be verified\. Use a new review ID"
-    ):
-        SaveTakeReview(lookup, store)(command)
