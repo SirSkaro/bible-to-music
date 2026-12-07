@@ -125,7 +125,26 @@ def open_take(screen: Screen) -> Screen:
     return screen
 
 
-@pytest.mark.parametrize("unopened_id", ["another-take", "unopened-take"])
+def test_the_workspace_opens_registered_takes_and_saved_reviews(screen: Screen) -> None:
+    assert screen.button("openTake").isEnabled()
+    assert screen.button("openSavedReview").isEnabled()
+    for action in (
+        "openReplay",
+        "assessReplay",
+        "listenToTake",
+        "importTake",
+        "saveReview",
+    ):
+        assert screen.window.findChild(QPushButton, action) is None
+
+
+@pytest.mark.parametrize(
+    "unopened_id",
+    [
+        pytest.param("another-take", id="sorts-before-selected-id"),
+        pytest.param("unopened-take", id="sorts-after-selected-id"),
+    ],
+)
 def test_review_requires_opening_the_entered_take(
     open_take: Screen, unopened_id: str
 ) -> None:

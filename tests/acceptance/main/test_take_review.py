@@ -32,20 +32,12 @@ def test_producer_returns_to_an_audition_on_the_same_wav(
     producer.play_audition_window()
 
 
-def test_producer_opens_reviews_and_takes_from_the_database(
-    producer: TakeReviewScenario, saved_omission: str
-) -> None:
-    producer.open_saved_review(saved_omission)
-
-    producer.expect_workspace_lookup_only()
-    producer.expect_observed_words("we sing joy give thanks give thanks")
-    producer.expect_single_omission("with", inferred_window_ms=(220, 1100))
-
-
 def test_producer_can_audition_a_review_after_its_wav_moves(
     producer: TakeReviewScenario, saved_omission: str, relocated_wav: Path
 ) -> None:
     producer.open_saved_review(saved_omission)
+    producer.expect_observed_words("we sing joy give thanks give thanks")
+    producer.expect_single_omission("with", inferred_window_ms=(220, 1100))
     producer.expect_wav_unavailable()
     producer.expect_audition_window(available=False)
     original_evidence = producer.review_evidence()

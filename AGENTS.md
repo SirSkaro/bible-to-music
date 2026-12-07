@@ -1,6 +1,6 @@
 # Engineering Bible Music
 
-Bible Music is a local Scripture music production workbench. Its producer directs an artist, auditions recordings and chooses the performance people will use to memorize the passage. Build an offline, inspectable path through each use case. An imported recording and a replayed observation are valid inputs from the first slice.
+Bible Music is a local Scripture music production workbench. Its producer directs an artist, auditions recordings and chooses the performance people will use to memorize the passage. Build an offline, inspectable path through each use case. The offline review examples seed registered takes or saved reviews in SQLite and supply recorded observations through the listener port.
 
 ## Workflow and product rules
 
@@ -79,7 +79,7 @@ The full gate and `--nfr portfolio` check the full behavioral portfolio. The def
 
 ## When to open another file
 
-Consult the [architecture diagram](docs/architecture.drawio) when planning or reviewing a package boundary, cross-package import, port ownership change, or composition root wiring change. Update **Source dependencies** when a package, layer, direct dependency, or illustrated port relationship changes. Check arrows against source imports and the Import Linter contracts. Update **Offline take review (runtime)** when a change alters the collaboration shown there, including how the screen loads a replay, saves a review, or resolves a WAV.
+Consult the [architecture diagram](docs/architecture.drawio) when planning or reviewing a package boundary, cross-package import, port ownership change, or composition root wiring change. Update **Source dependencies** when a package, layer, direct dependency, or illustrated port relationship changes. Check arrows against source imports and the Import Linter contracts. Update **Offline take review (runtime)** when a change alters the collaboration shown there, including how the screen opens a take, saves or reopens a review, or resolves a WAV.
 
 | If the change involves… | Open this file for… |
 | --- | --- |
@@ -93,7 +93,7 @@ Consult the [architecture diagram](docs/architecture.drawio) when planning or re
 | Mapping a domain result to an application view | [ADR 0008](docs/decisions/0008-application-view-mapping.md) for projection ownership and tests. |
 | Ruff rules, lint exceptions, formatting or complexity | [ADR 0009](docs/decisions/0009-python-lint-rules.md) for rule selection and verification scope. |
 | SQLite, a persistence adapter or a schema change | [ADR 0010](docs/decisions/0010-local-sqlite-persistence.md) for schema ownership, migration ordering and transactions. |
-| The desktop take-review screen, local replay files or playback | [ADR 0013](docs/decisions/0013-offline-desktop-take-review.md) for the offline entry point, revision binding and verification. |
+| The desktop take-review screen, recorded listener evidence or playback | [ADR 0013](docs/decisions/0013-offline-desktop-take-review.md) for the offline entry point, revision binding and verification. |
 | Inbound or outbound method signatures | [ADR 0011](docs/decisions/0011-port-contracts.md) for interface ownership and contract types. |
 | Choosing a test boundary, double, or marker | [ADR 0012](docs/decisions/0012-test-scope-and-quadrants.md) for the pyramid, scope, and purpose. |
 | Cut positions, creative authority, authorized lyrics or finalist eligibility | [ADR 0004](docs/decisions/0004-song-passages-and-creative-authority.md) for conflicts, fixed choices and selection. |

@@ -68,6 +68,20 @@ def test_new_arrangements_get_distinct_identities(arrangement: Arrangement) -> N
     assert UUID(first.revision.arrangement_id).version == 4
 
 
+def test_reconstituting_an_arrangement_preserves_its_identity_and_revision(
+    arrangement: Arrangement,
+) -> None:
+    restored = Arrangement.reconstitute(
+        "stored-arrangement",
+        "2",
+        arrangement.song_passage,
+        arrangement.scripture_words,
+        arrangement.placements,
+    )
+
+    assert restored.revision == ArrangementRevision("stored-arrangement", "2")
+
+
 def test_arrangement_preserves_source_word_positions_and_performance_order(
     arrangement: Arrangement,
 ) -> None:

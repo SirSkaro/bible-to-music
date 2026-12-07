@@ -21,11 +21,6 @@ class LocalAudioFiles:
         self._locations: dict[AudioRevisionRef, dict[Path, None]] = {}
         self._registered_location = registered_location
 
-    def remember(self, revision: AudioRevisionRef, path: Path) -> None:
-        locations = self._locations.setdefault(revision, {})
-        locations.pop(path, None)
-        locations[path] = None
-
     def find(self, revision: AudioRevisionRef) -> Optional[Path]:
         for candidate in self._candidates(revision):
             if wav_matches(candidate, revision.revision):
@@ -48,7 +43,9 @@ class LocalAudioFiles:
             raise ValueError(
                 "The selected WAV is unavailable or does not match this audio revision."
             )
-        self.remember(revision, location)
+        locations = self._locations.setdefault(revision, {})
+        locations.pop(location, None)
+        locations[location] = None
 
     def _candidates(self, revision: AudioRevisionRef) -> Iterator[Path]:
         yield from reversed(self._locations.get(revision, {}))

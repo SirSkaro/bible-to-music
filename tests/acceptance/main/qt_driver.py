@@ -147,15 +147,3 @@ class QtTakeReviewDriver:
     def play_audition_window(self) -> None:
         status = self._click("playFinding")
         assert status == "Playing audition window.", status
-
-    def expect_workspace_lookup_only(self) -> None:
-        assert self._button("openTake").isEnabled()
-        assert self._button("openSavedReview").isEnabled()
-        for action in (
-            "openReplay",
-            "assessReplay",
-            "listenToTake",
-            "importTake",
-            "saveReview",
-        ):
-            assert self._button(action) is None, f"The workspace exposes {action}."

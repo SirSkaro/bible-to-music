@@ -8,6 +8,7 @@ from bible_music.domain.take_review import (
 )
 
 from .commands import ListenToTakeCommand
+from .errors import TakeReviewInputNotFound
 from .mapping.take_review_view import to_take_review_view
 from .ports.outbound import (
     BlindListener,
@@ -15,7 +16,6 @@ from .ports.outbound import (
     TakeReviewStore,
     VerifiedTakeAudio,
 )
-from .review_inputs import _load_take_and_arrangement
 from .views import TakeReviewView
 
 
@@ -34,7 +34,13 @@ class ListenToTake:
 
     def __call__(self, command: ListenToTakeCommand) -> TakeReviewView:
         revision = command.audio_revision
-        take, arrangement = _load_take_and_arrangement(self._lookup, revision)
+        try:
+            take, arrangement = self._lookup.load(revision)
+        except KeyError:
+            raise TakeReviewInputNotFound(
+                f"Take {revision.take_id!r}, audio revision {revision.revision!r}, "
+                "or its arrangement is unavailable."
+            ) from None
         require_review_revisions(take, arrangement, revision)
         audio = self._audio.read_audio(revision)
         provenance, words = self._listener.listen(audio, f"clip-{uuid4().hex}")
