@@ -1,4 +1,5 @@
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from dataclasses import replace
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -6,6 +7,11 @@ import pytest
 from PySide6.QtWidgets import QFileDialog, QLabel, QLineEdit, QPushButton
 
 from bible_music.app.take_review.commands import ExportWavCommand
+from bible_music.app.take_review.ports.inbound import (
+    ExportWavPort,
+    GetSavedTakeReviewPort,
+)
+from bible_music.app.take_review.queries import GetSavedTakeReviewQuery
 from bible_music.app.take_review.views import (
     EvidenceSourceView,
     ExportWavView,
@@ -18,16 +24,17 @@ from bible_music.domain.take import AudioRevisionRef
 pytestmark = [pytest.mark.unit, pytest.mark.q2]
 
 
-@pytest.mark.parametrize("destination", ["/exports/reviewed.wav", ""])
-def test_export_uses_the_displayed_revision_when_the_producer_chooses_a_path(
-    destination: str,
-    qt_wait: Callable[[Callable[[], bool]], bool],
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    review = TakeReviewView(
-        "review",
+@pytest.fixture
+def exporter() -> Mock:
+    return Mock(spec_set=ExportWavPort)
+
+
+@pytest.fixture
+def review_window(exporter: Mock) -> Iterator[TakeReviewWindow]:
+    original = TakeReviewView(
+        "original-review",
         "take",
-        "audio",
+        "original-audio",
         "arrangement",
         "1",
         "Recorded listener",
@@ -36,32 +43,79 @@ def test_export_uses_the_displayed_revision_when_the_producer_chooses_a_path(
         ReviewOutcomeView.MATCH,
         (),
     )
+    revised = replace(
+        original, review_id="revised-review", audio_revision="revised-audio"
+    )
+    reviews = {
+        GetSavedTakeReviewQuery(review.review_id): review
+        for review in (original, revised)
+    }
+    get_saved = Mock(spec_set=GetSavedTakeReviewPort, side_effect=reviews.__getitem__)
     files = Mock()
     files.find.return_value = Path("/recordings/reviewed.wav")
-    export = Mock(return_value=ExportWavView("take", "audio", destination))
-    choose_file = Mock(return_value=(destination, ""))
-    monkeypatch.setattr(QFileDialog, "getSaveFileName", choose_file)
-    window = TakeReviewWindow(Mock(), Mock(return_value=review), files, Mock(), export)
+    window = TakeReviewWindow(Mock(), get_saved, files, Mock(), exporter)
     try:
-        open_review = window.findChild(QPushButton, "openSavedReview")
-        export_button = window.findChild(QPushButton, "exportWav")
-        assert not export_button.isEnabled()
-        window.findChild(QLineEdit, "savedReviewId").setText("review")
-        open_review.click()
-        assert qt_wait(export_button.isEnabled)
-
-        export_button.click()
-        assert qt_wait(open_review.isEnabled)
-
-        status = window.findChild(QLabel, "reviewStatus").text()
-        choose_file.assert_called_once()
-        if destination:
-            export.assert_called_once_with(
-                ExportWavCommand(AudioRevisionRef("take", "audio"), destination)
-            )
-            assert status == f"WAV exported. {destination}"
-        else:
-            export.assert_not_called()
-            assert status == "Saved review opened."
+        yield window
     finally:
         window.close()
+
+
+def _open_review(
+    window: TakeReviewWindow,
+    review_id: str,
+    qt_wait: Callable[[Callable[[], bool]], bool],
+) -> None:
+    open_review = window.findChild(QPushButton, "openSavedReview")
+    window.findChild(QLineEdit, "savedReviewId").setText(review_id)
+    open_review.click()
+    assert qt_wait(open_review.isEnabled)
+
+
+def _choose_export_destination(
+    window: TakeReviewWindow,
+    destination: str,
+    qt_wait: Callable[[Callable[[], bool]], bool],
+    monkeypatch: pytest.MonkeyPatch,
+) -> str:
+    choose_file = Mock(return_value=(destination, ""))
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", choose_file)
+    window.findChild(QPushButton, "exportWav").click()
+    assert qt_wait(window.findChild(QPushButton, "openSavedReview").isEnabled)
+    choose_file.assert_called_once()
+    return window.findChild(QLabel, "reviewStatus").text()
+
+
+def test_export_follows_the_displayed_review_when_the_producer_switches_reviews(
+    review_window: TakeReviewWindow,
+    exporter: Mock,
+    qt_wait: Callable[[Callable[[], bool]], bool],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    assert not review_window.findChild(QPushButton, "exportWav").isEnabled()
+    _open_review(review_window, "original-review", qt_wait)
+    _open_review(review_window, "revised-review", qt_wait)
+    destination = "/exports/reviewed.wav"
+    exporter.return_value = ExportWavView("take", "revised-audio", destination)
+
+    status = _choose_export_destination(
+        review_window, destination, qt_wait, monkeypatch
+    )
+
+    exporter.assert_called_once_with(
+        ExportWavCommand(AudioRevisionRef("take", "revised-audio"), destination)
+    )
+    assert status == f"WAV exported. {destination}"
+
+
+def test_cancelling_export_leaves_the_review_open(
+    review_window: TakeReviewWindow,
+    exporter: Mock,
+    qt_wait: Callable[[Callable[[], bool]], bool],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _open_review(review_window, "original-review", qt_wait)
+
+    status = _choose_export_destination(review_window, "", qt_wait, monkeypatch)
+
+    exporter.assert_not_called()
+    assert status == "Saved review opened."

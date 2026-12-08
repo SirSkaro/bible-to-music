@@ -18,6 +18,8 @@
 
 The workspace root is the folder containing the SQLite database. The audio adapter stores WAVs under `audio/<sha256>.wav` and publishes a complete file before returning the revision digest. A repeated write with the same bytes reuses the existing WAV. A conflicting file at that location is preserved and reported. The digest already recorded in a review also locates its workspace WAV when the database and audio folder move together.
 
+Distinct takes can share a WAV when their bytes match. A saved review identifies the audio revision by both the take ID and the revision key.
+
 **Export WAV…** copies the displayed review’s exact audio revision to the producer’s chosen path outside the workspace’s managed `audio/` folder. The export verifies the source again before writing and leaves the stored revision intact. Registered external paths and session locations are also eligible when the bytes match.
 
 **Verification.** Desktop acceptance scenarios seed SQLite before the producer acts and inject a recorded listener through the application port. The production composition reviews synthetic spoken WAVs, reopens recorded evidence in a fresh session, recovers a moved external WAV, auditions a review after moving its workspace, and exports exact WAV bytes. Local audio component tests check revision verification and immutable storage. Desktop component tests use inbound port doubles to check playback and responsiveness. Player unit tests drive Qt readiness and position signals with a media double. Interactive audition covers physical audio output. [Acceptance scenarios](../../tests/acceptance/main/test_take_review.py) · [ADR 0003](0003-replay-and-live-evaluation.md) · [ADR 0012](0012-test-scope-and-quadrants.md)
