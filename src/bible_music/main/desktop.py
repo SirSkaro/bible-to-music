@@ -10,6 +10,7 @@ from typing import Optional
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
 from PySide6.QtWidgets import QApplication
 
+from bible_music.app.take_review.export_wav import ExportWav
 from bible_music.app.take_review.get_saved_take_review import GetSavedTakeReview
 from bible_music.app.take_review.get_take import GetTake
 from bible_music.app.take_review.listen_to_take import ListenToTake
@@ -34,7 +35,7 @@ def create_review_window(
     connection = partial(connect, database)
     store = SqliteTakeReviewStore(connection)
     takes = SqliteTakeStore(connection)
-    audio_files = LocalAudioFiles(takes.wav_location)
+    audio_files = LocalAudioFiles(takes.wav_location, workspace=database.parent)
     listen = None
     if listener is not None:
         listen = ListenToTake(takes, audio_files, listener, store)
@@ -45,6 +46,7 @@ def create_review_window(
         GetSavedTakeReview(store),
         audio_files,
         QtAudioPlayback(QMediaPlayer(), QAudioOutput()),
+        ExportWav(audio_files),
         listen,
     )
 

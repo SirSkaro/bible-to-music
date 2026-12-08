@@ -6,6 +6,8 @@ The desktop workbench opens a registered take by ID from SQLite. A deliberate re
 
 Passage-boundary preview is also available through the application layer. It validates proposed and pinned cuts, including the final endpoint. [Passage planning decision and examples](decisions/0004-song-passages-and-creative-authority.md)
 
+The workbench can reopen and audition an exact WAV after a workspace move or backup and export it from a saved review. The audio adapter can store WAVs for new audio revisions. Older external recordings can be recovered with **Locate WAV…**. [Workspace audio](decisions/0013-offline-desktop-take-review.md#workspace-audio)
+
 ## First evaluation on producer-labeled music
 
 Start with a registered producer-labeled take with a known omission and deliberately run the listener. Keep the expected lyrics and the producer’s notes out of the listener input. Check whether the review identifies the correct occurrence and whether the audition window lets the producer hear and judge the surrounding phrase. Use clean takes and intentional chorus repeats for follow-up evaluation. Pronunciation and musical quality belong to later targeted listening. [Listener evaluation](workflows/listener-evaluation.md)
@@ -16,7 +18,6 @@ Live listener calls are reserved for deliberately initiated evaluation or produc
 
 | Stage | Producer outcome |
 | --- | --- |
-| Manage workspace audio | Store generated takes and repairs as exact audio revisions in the workspace. Move or back up the workspace as a unit, and let producers export WAVs wherever they choose. Use **Locate WAV…** to recover older reviews that reference external files. |
 | Browse takes and review history | Browse takes by song passage, open a take with its arrangement, and list saved review summaries for the exact audio revision. Load the full evidence when the producer opens a review, then audition findings on the exact workspace WAV. [Desktop review](decisions/0013-offline-desktop-take-review.md#review-a-registered-take) |
 | Review multiple omissions | Find multiple dropped words or phrases in the same take when the evidence identifies their locations. Show each finding in arrangement order and play the audition window for the finding the producer selects. Keep findings visible when timing is unavailable, and report ambiguous locations as inconclusive. |
 | Review wrong and extra lyrics | Show substitutions and unplanned words or lines, including what the arrangement called for and what the listener heard. Offer an audition window when the evidence supports one. |

@@ -42,7 +42,7 @@ The workbench is a Python modular monolith using Clean Architecture and ports an
 | Adapters | `desktop_adapter` provides the PySide6 review screen, `audio_adapter` resolves and verifies local WAVs, `listener_adapter` translates local Whisper results, and `storage_adapter` loads takes, arrangements, and reviews from SQLite and saves new reviews. |
 | Composition root | `bible_music.main.desktop` wires the desktop, review use cases, local audio files, the local listener, and SQLite. Durable execution can use LangGraph when paid-job recovery or a paused audition gives it a concrete job. |
 
-The storage adapter reconstitutes aggregates from SQLite by identity or exact revision reference. `LocalAudioFiles` matches candidate WAVs to their audio revision by SHA-256. Candidates include the registered location of a take and a file the producer locates after a move. [Review inputs and playback](docs/decisions/0013-offline-desktop-take-review.md) · [Aggregate lifecycle](docs/decisions/0016-explicit-aggregate-lifecycle.md)
+The storage adapter reconstitutes aggregates from SQLite by identity or exact revision reference. `LocalAudioFiles` matches WAVs to their audio revision by SHA-256. It can resolve a workspace WAV, a take's registered location, or a file the producer located during the session. [Review inputs and playback](docs/decisions/0013-offline-desktop-take-review.md) · [Aggregate lifecycle](docs/decisions/0016-explicit-aggregate-lifecycle.md)
 
 ## Try the offline take-review screen
 
@@ -52,7 +52,9 @@ Use a SQLite database with a registered take or a saved review. The launcher ini
 .venv/bin/bible-music --database path/to/workspace.sqlite
 ```
 
-Enter a take ID and click **Open take** to select a recording for review. Enter a review ID and click **Open saved review** to see earlier evidence and play its exact WAV. If the recording has moved, click **Locate WAV…** and choose it at its new location. The screen checks that its bytes match the reviewed revision and remembers the location for the session. [Desktop review](docs/decisions/0013-offline-desktop-take-review.md)
+Enter a take ID and click **Open take** to select a recording for review. Enter a review ID and click **Open saved review** to see earlier evidence and play its exact WAV. If an external recording has moved, click **Locate WAV…** and choose it at its new location. The screen checks that its bytes match the reviewed revision and remembers the location for the session. [Desktop review](docs/decisions/0013-offline-desktop-take-review.md)
+
+To move or back up a workspace, close the workbench and keep the database and its sibling `audio/` folder together. Open the copied or moved database with `--database` as usual. Use **Export WAV…** from an open review to save a copy of its exact audio revision to a location you choose. [Workspace audio](docs/decisions/0013-offline-desktop-take-review.md#workspace-audio)
 
 ## Listen to one original WAV
 
@@ -75,7 +77,7 @@ Faster-whisper 1.2.1 uses an audio decoding argument that PyAV 19 removed. The p
 
 ## Offline use cases
 
-`GetTake` loads a registered take by ID. The desktop sends the returned audio revision in `ListenToTakeCommand`. `ListenToTake` loads the relevant take and arrangement, listens to verified audio, and saves a new review. The immutable `TakeReviewView` carries the exact revision identifiers, evidence, and findings, including an inferred audition window when neighboring words have usable timing. [Desktop review](docs/decisions/0013-offline-desktop-take-review.md)
+`GetTake` loads a registered take by ID. The desktop sends the returned audio revision in `ListenToTakeCommand`. `ListenToTake` loads the relevant take and arrangement, listens to verified audio, and saves a new review. The immutable `TakeReviewView` carries the exact revision identifiers, evidence, and findings, including an inferred audition window when neighboring words have usable timing. `ExportWav` uses the displayed review’s audio revision to export a verified copy. [Desktop review](docs/decisions/0013-offline-desktop-take-review.md)
 
 `PreviewPassage(scripture)` implements `PreviewPassagePort`. It accepts a `PreviewPassageQuery` with the edition, source reference, plan ID, song boundary policy, pins, and proposed cuts. Its immutable `PassagePlanPreviewView` provides the song passages or conflicts with word context and legal alternatives. Component tests supply an in-memory Scripture lookup. [Command and query conventions](docs/decisions/0007-command-query-separation.md)
 

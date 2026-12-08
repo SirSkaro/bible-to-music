@@ -48,6 +48,11 @@ class QtTakeReviewDriver:
         self.close()
         self._review_window()
 
+    def move_workspace(self, destination: Path) -> None:
+        self.close()
+        self._database.parent.rename(destination)
+        self._database = destination / self._database.name
+
     def _button(self, name: str) -> QPushButton:
         return self._review_window().findChild(QPushButton, name)
 
@@ -62,12 +67,12 @@ class QtTakeReviewDriver:
         assert self._wait_until(self._button("openTake").isEnabled), self._status()
         return self._status()
 
-    def _choose_file(self, action: str, path: Path) -> str:
+    def _choose_file(self, action: str, path: Path, dialog: str) -> str:
         def selected_file(*args: object) -> tuple[str, str]:
             return str(path), ""
 
         with self._monkeypatch.context() as chooser:
-            chooser.setattr(QFileDialog, "getOpenFileName", selected_file)
+            chooser.setattr(QFileDialog, dialog, selected_file)
             return self._click(action)
 
     def open_take(self, take_id: str) -> None:
@@ -90,7 +95,11 @@ class QtTakeReviewDriver:
         assert status.startswith("Saved review opened."), status
 
     def locate_wav(self, wav: Path) -> None:
-        self._choose_file("locateWav", wav)
+        self._choose_file("locateWav", wav, "getOpenFileName")
+
+    def export_wav(self, destination: Path) -> None:
+        status = self._choose_file("exportWav", destination, "getSaveFileName")
+        assert status.startswith("WAV exported."), status
 
     def review_evidence(self) -> str:
         evidence = self._review_window().findChild(QPlainTextEdit, "reviewEvidence")

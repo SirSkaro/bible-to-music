@@ -46,6 +46,9 @@
           class errors {
           }
           style errors fill:#99DDFF
+          class export_wav {
+          }
+          style export_wav fill:#99DDFF
           class get_saved_take_review {
           }
           style get_saved_take_review fill:#99DDFF
@@ -154,6 +157,9 @@
           queries --> passage_plan
           views --> view_validation
           commands --> take
+          export_wav --> commands
+          export_wav --> outbound
+          export_wav --> views
           get_saved_take_review --> take_review_view
           get_saved_take_review --> outbound
           get_saved_take_review --> queries
@@ -192,6 +198,7 @@
           take_review --> take
           runtime --> whisper
           whisper --> take_review
+          desktop --> export_wav
           desktop --> get_saved_take_review
           desktop --> get_take
           desktop --> listen_to_take

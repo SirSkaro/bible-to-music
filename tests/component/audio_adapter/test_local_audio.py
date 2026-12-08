@@ -89,3 +89,77 @@ def test_unknown_audio_revision_has_no_registered_location() -> None:
     assert files.find(unknown) is None
     with pytest.raises(ValueError, match="WAV unavailable"):
         files.read_audio(unknown)
+
+
+def test_stored_wav_is_available_by_exact_revision_in_a_fresh_session(
+    tmp_path: Path,
+) -> None:
+    original = (SAMPLE / "take.wav").read_bytes()
+    files = LocalAudioFiles(workspace=tmp_path)
+
+    assert files.store_wav(original) == ORIGINAL.revision
+    assert files.store_wav(original) == ORIGINAL.revision
+    assert LocalAudioFiles(workspace=tmp_path).read_audio(ORIGINAL) == original
+
+
+def test_storing_a_wav_preserves_an_existing_conflicting_file(
+    tmp_path: Path,
+) -> None:
+    original = (SAMPLE / "take.wav").read_bytes()
+    directory = tmp_path / "audio"
+    directory.mkdir()
+    conflict = directory / f"{ORIGINAL.revision}.wav"
+    conflict.write_bytes(b"conflicting bytes")
+    files = LocalAudioFiles(workspace=tmp_path)
+
+    with pytest.raises(ValueError, match="conflicts with this revision"):
+        files.store_wav(original)
+
+    assert conflict.read_bytes() == b"conflicting bytes"
+    assert files.find(ORIGINAL) is None
+
+
+def test_export_rechecks_the_source_before_replacing_the_destination(
+    tmp_path: Path,
+) -> None:
+    source = tmp_path / "source.wav"
+    copyfile(SAMPLE / "take.wav", source)
+    files = LocalAudioFiles()
+    files.attach(ORIGINAL, source)
+    destination = tmp_path / "export.wav"
+    destination.write_bytes(b"existing file")
+    source.write_bytes(b"replaced source")
+
+    with pytest.raises(ValueError, match="WAV unavailable"):
+        files.export_wav(ORIGINAL, str(destination))
+
+    assert destination.read_bytes() == b"existing file"
+
+
+def test_export_replaces_the_chosen_copy_with_the_exact_workspace_wav(
+    tmp_path: Path,
+) -> None:
+    original = (SAMPLE / "take.wav").read_bytes()
+    files = LocalAudioFiles(workspace=tmp_path)
+    files.store_wav(original)
+    destination = tmp_path / "export.wav"
+    destination.write_bytes(b"older export")
+
+    files.export_wav(ORIGINAL, str(destination))
+
+    assert destination.read_bytes() == original
+    assert files.read_audio(ORIGINAL) == original
+
+
+def test_export_cannot_replace_a_workspace_wav(tmp_path: Path) -> None:
+    original = (SAMPLE / "take.wav").read_bytes()
+    terminal = (SAMPLE.parent / "terminal-chorus" / "take.wav").read_bytes()
+    files = LocalAudioFiles(workspace=tmp_path)
+    files.store_wav(original)
+    terminal_revision = files.store_wav(terminal)
+    destination = tmp_path / "audio" / f"{terminal_revision}.wav"
+
+    with pytest.raises(ValueError, match="outside the workspace audio folder"):
+        files.export_wav(ORIGINAL, str(destination))
+
+    assert destination.read_bytes() == terminal

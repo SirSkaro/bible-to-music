@@ -1,8 +1,8 @@
 from typing import Protocol
 
-from ..commands import ListenToTakeCommand
+from ..commands import ExportWavCommand, ListenToTakeCommand
 from ..queries import GetSavedTakeReviewQuery, GetTakeQuery
-from ..views import TakeReviewView, TakeView
+from ..views import ExportWavView, TakeReviewView, TakeView
 
 
 class GetTakePort(Protocol):
@@ -20,4 +20,10 @@ class ListenToTakePort(Protocol):
 class GetSavedTakeReviewPort(Protocol):
     def __call__(self, query: GetSavedTakeReviewQuery) -> TakeReviewView:
         """Read the recorded assessment by review ID."""
+        ...
+
+
+class ExportWavPort(Protocol):
+    def __call__(self, command: ExportWavCommand) -> ExportWavView:
+        """Export an exact audio revision to the producer's chosen path."""
         ...

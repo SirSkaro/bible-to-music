@@ -58,6 +58,23 @@ def test_composition_supplies_the_review_command_when_a_listener_is_configured(
         assert configured_review is None
 
 
+def test_composition_uses_the_database_folder_as_the_audio_workspace() -> None:
+    database = Path("production/workspace.sqlite")
+    with (
+        patch.object(desktop, "connect"),
+        patch.object(desktop, "initialize_schema"),
+        patch.object(desktop, "QAudioOutput"),
+        patch.object(desktop, "QMediaPlayer"),
+        patch.object(desktop, "QtAudioPlayback"),
+        patch.object(desktop, "LocalAudioFiles") as files,
+        patch.object(desktop, "TakeReviewWindow") as window,
+    ):
+        desktop.create_review_window(database)
+
+    assert files.call_args.kwargs["workspace"] == database.parent
+    assert window.call_args.args[2] is files.return_value
+
+
 @pytest.mark.parametrize(
     ("collaborator", "error"),
     [

@@ -12,10 +12,12 @@ from bible_music.app.passage_planning.views import (
     SongBoundaryView,
     WordEndingView,
 )
+from bible_music.app.take_review.commands import ExportWavCommand
 from bible_music.app.take_review.queries import GetSavedTakeReviewQuery, GetTakeQuery
 from bible_music.app.take_review.views import (
     AuditionWindowView,
     EvidenceSourceView,
+    ExportWavView,
     FindingView,
     ObservedWordView,
     ReviewOutcomeView,
@@ -24,6 +26,7 @@ from bible_music.app.take_review.views import (
     TimingPrecisionView,
 )
 from bible_music.domain.passage_plan import PermittedEnding, SongBoundaryPolicy
+from bible_music.domain.take import AudioRevisionRef
 
 pytestmark = [pytest.mark.unit, pytest.mark.q1]
 
@@ -53,6 +56,11 @@ TIMING = TimingPrecisionView.INFERRED
         (GetTakeQuery("take"), "take_id"),
         (TakeView("take", "audio", "arrangement", "v1"), "audio_revision"),
         (GetSavedTakeReviewQuery("review"), "review_id"),
+        (
+            ExportWavCommand(AudioRevisionRef("take", "audio"), "copy.wav"),
+            "destination",
+        ),
+        (ExportWavView("take", "audio", "copy.wav"), "destination"),
         (AuditionWindowView(0, 10, TIMING), "start_ms"),
         (FindingView("sing", 0, 0, None), "omitted_word"),
         (ObservedWordView("sing", None, None, TIMING), "text"),
@@ -82,6 +90,8 @@ TIMING = TimingPrecisionView.INFERRED
         "get-take-query",
         "take-view",
         "get-saved-query",
+        "export-command",
+        "export-view",
         "window-view",
         "finding-view",
         "observed-word-view",

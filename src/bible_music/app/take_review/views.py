@@ -14,6 +14,13 @@ class TakeView(View):
     arrangement_revision: str
 
 
+@dataclass(frozen=True)
+class ExportWavView(View):
+    take_id: str
+    audio_revision: str
+    destination: str
+
+
 class ReviewOutcomeView(StrEnum):
     MATCH = "match"
     OMISSION = "omission"

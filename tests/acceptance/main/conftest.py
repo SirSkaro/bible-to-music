@@ -48,7 +48,24 @@ def relocated_wav(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def review_database(tmp_path: Path) -> Path:
-    return tmp_path / "reviews.sqlite"
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    return workspace / "reviews.sqlite"
+
+
+@pytest.fixture
+def managed_wav(review_database: Path) -> None:
+    audio = review_database.parent / "audio"
+    audio.mkdir()
+    copyfile(
+        REPEATED_WAV,
+        audio / "7e050a083c9b5ba155d2826f084f0886ca7f80cb500fcb84aa2cf5b5fc483fc8.wav",
+    )
+
+
+@pytest.fixture
+def repeated_chorus_wav() -> bytes:
+    return REPEATED_WAV.read_bytes()
 
 
 @pytest.fixture

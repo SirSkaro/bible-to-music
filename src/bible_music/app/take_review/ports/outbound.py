@@ -17,6 +17,12 @@ class VerifiedTakeAudio(Protocol):
         ...
 
 
+class WavExporter(Protocol):
+    def export_wav(self, revision: AudioRevisionRef, destination: str) -> None:
+        """Write a verified copy of the revision at the specified path."""
+        ...
+
+
 class BlindListener(Protocol):
     def listen(
         self, audio: bytes, neutral_id: str

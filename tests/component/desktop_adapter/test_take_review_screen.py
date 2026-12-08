@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
 from bible_music.app.take_review.commands import ListenToTakeCommand
 from bible_music.app.take_review.errors import TakeReviewStorageError
 from bible_music.app.take_review.ports.inbound import (
+    ExportWavPort,
     GetSavedTakeReviewPort,
     GetTakePort,
     ListenToTakePort,
@@ -111,7 +112,9 @@ def screen(qt_wait: Callable[[Callable[[], bool]], bool]) -> Iterator[Screen]:
     files = Mock(spec_set=AuditionFiles)
     files.find.return_value = WAV
     playback = Mock(spec_set=AudioPlayback)
-    window = TakeReviewWindow(get_take, get_saved, files, playback, listen)
+    window = TakeReviewWindow(
+        get_take, get_saved, files, playback, Mock(spec_set=ExportWavPort), listen
+    )
     try:
         yield Screen(window, get_take, get_saved, listen, files, playback, qt_wait)
     finally:

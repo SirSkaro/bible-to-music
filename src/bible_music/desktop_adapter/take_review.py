@@ -20,9 +20,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from bible_music.app.take_review.commands import ListenToTakeCommand
+from bible_music.app.take_review.commands import ExportWavCommand, ListenToTakeCommand
 from bible_music.app.take_review.errors import TakeReviewStorageError
 from bible_music.app.take_review.ports.inbound import (
+    ExportWavPort,
     GetSavedTakeReviewPort,
     GetTakePort,
     ListenToTakePort,
@@ -30,6 +31,7 @@ from bible_music.app.take_review.ports.inbound import (
 from bible_music.app.take_review.queries import GetSavedTakeReviewQuery, GetTakeQuery
 from bible_music.app.take_review.views import (
     AuditionWindowView,
+    ExportWavView,
     ReviewOutcomeView,
     TakeReviewView,
     TakeView,
@@ -80,12 +82,14 @@ class TakeReviewWindow(QWidget):
         get_saved: GetSavedTakeReviewPort,
         audio_files: AuditionFiles,
         playback: AudioPlayback,
+        export_wav: ExportWavPort,
         listen_to_take: Optional[ListenToTakePort] = None,
     ) -> None:
         super().__init__()
         self._get_take = get_take
         self._listen_to_take = listen_to_take
         self._get_saved = get_saved
+        self._export_wav = export_wav
         self._audio_files = audio_files
         self._playback = playback
         self._selected_take: Optional[TakeView] = None
@@ -140,7 +144,14 @@ class TakeReviewWindow(QWidget):
         self._play_finding.clicked.connect(partial(self._play, finding=True))
         self._stop = _button("Stop", "stopPlayback")
         self._stop.clicked.connect(playback.stop)
-        for button in (self._play_take, self._play_finding, self._stop):
+        self._export_button = _button("Export WAV…", "exportWav")
+        self._export_button.clicked.connect(self._choose_export)
+        for button in (
+            self._play_take,
+            self._play_finding,
+            self._stop,
+            self._export_button,
+        ):
             player.addWidget(button)
         self._status = QLabel()
         self._status.setObjectName("reviewStatus")
@@ -216,6 +227,24 @@ class TakeReviewWindow(QWidget):
         if self._display is not None:
             self._display = replace(self._display, audio_available=True)
         self._status.setText("WAV located.")
+
+    def _choose_export(self) -> None:
+        display = self._display
+        if display is None:
+            return
+        filename, _ = QFileDialog.getSaveFileName(
+            self, "Export the reviewed WAV", "take.wav", "WAV files (*.wav)"
+        )
+        if filename:
+            command = ExportWavCommand(_audio_ref(display.view), filename)
+            self._perform(
+                "Exporting WAV…",
+                partial(self._export_wav, command),
+                self._wav_exported,
+            )
+
+    def _wav_exported(self, result: ExportWavView) -> None:
+        self._status.setText(f"WAV exported. {result.destination}")
 
     def _perform[Result](
         self,
@@ -301,6 +330,7 @@ class TakeReviewWindow(QWidget):
         self._play_take.setEnabled(can_play)
         self._play_finding.setEnabled(can_play and self._audition_window() is not None)
         self._stop.setEnabled(can_play)
+        self._export_button.setEnabled(can_play)
 
     def _audition_window(self) -> Optional[AuditionWindowView]:
         display = self._display

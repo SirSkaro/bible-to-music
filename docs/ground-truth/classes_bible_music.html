@@ -52,6 +52,18 @@
           class ExpectedWord {
           }
           style ExpectedWord fill:#AAAA00
+          class ExportWav {
+          }
+          style ExportWav fill:#99DDFF
+          class ExportWavCommand {
+          }
+          style ExportWavCommand fill:#99DDFF
+          class ExportWavPort {
+          }
+          style ExportWavPort fill:#99DDFF
+          class ExportWavView {
+          }
+          style ExportWavView fill:#99DDFF
           class Finding {
           }
           style Finding fill:#AAAA00
@@ -232,6 +244,9 @@
           class View {
           }
           style View fill:#99DDFF
+          class WavExporter {
+          }
+          style WavExporter fill:#99DDFF
           class WhisperListener {
           }
           style WhisperListener fill:#EEDD88
@@ -257,6 +272,7 @@
           SongBoundaryView --|> View
           TakeReviewStore --|> SavedTakeReviewLookup
           AuditionWindowView --|> View
+          ExportWavView --|> View
           FindingView --|> View
           ObservedWordView --|> View
           TakeReviewView --|> View
@@ -286,6 +302,7 @@
           PassagePlanPreview --> ScriptureRange : source
           SongPassage --> ScriptureRange : scripture
           Arrangement --> SongPassage : song_passage
+          ExportWavCommand --> AudioRevisionRef : audio_revision
           ListenToTakeCommand --> AudioRevisionRef : audio_revision
           Take --> AudioRevisionRef : original_audio
           ListenerObservation --> AudioRevisionRef : audio_revision
