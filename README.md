@@ -52,7 +52,7 @@ Use a SQLite database with a registered take or a saved review. The launcher ini
 .venv/bin/bible-music --database path/to/workspace.sqlite
 ```
 
-Enter a take ID and click **Open take** to select a recording for review. Enter a review ID and click **Open saved review** to see earlier evidence and play its exact WAV. If an external recording has moved, click **Locate WAV…** and choose it at its new location. The screen checks that its bytes match the reviewed revision and remembers the location for the session. [Desktop review](docs/decisions/0013-offline-desktop-take-review.md)
+Click **Browse takes** to find registered takes by song passage. Open a take from the list to see its arrangement and saved review summaries for the selected audio revision. Open a review from that history to read its evidence and audition the finding. You can also open a take or saved review directly by ID. If an external recording has moved, click **Locate WAV…** and choose it at its new location. The screen checks that its bytes match the reviewed revision and remembers the location for the session. [Desktop review](docs/decisions/0013-offline-desktop-take-review.md)
 
 To move or back up a workspace, close the workbench and keep the database and its sibling `audio/` folder together. Open the copied or moved database with `--database` as usual. Use **Export WAV…** from an open review to save a copy of its exact audio revision to a location you choose. [Workspace audio](docs/decisions/0013-offline-desktop-take-review.md#workspace-audio)
 
@@ -77,11 +77,11 @@ Faster-whisper 1.2.1 uses an audio decoding argument that PyAV 19 removed. The p
 
 ## Offline use cases
 
-`GetTake` loads a registered take by ID. The desktop sends the returned audio revision in `ListenToTakeCommand`. `ListenToTake` loads the relevant take and arrangement, listens to verified audio, and saves a new review. The immutable `TakeReviewView` carries the exact revision identifiers, evidence, and findings, including an inferred audition window when neighboring words have usable timing. `ExportWav` uses the displayed review’s audio revision to export a verified copy. [Desktop review](docs/decisions/0013-offline-desktop-take-review.md)
+`BrowseTakes` lists registered takes by song passage. `GetTake` loads a registered take and its arrangement by ID. The desktop sends the returned audio revision in `ListenToTakeCommand`. `ListenToTake` loads the relevant take and arrangement, listens to verified audio, and saves a new review. The immutable `TakeReviewView` carries the exact revision identifiers, evidence, and findings, including an inferred audition window when neighboring words have usable timing. `ExportWav` uses the displayed review’s audio revision to export a verified copy. [Desktop review](docs/decisions/0013-offline-desktop-take-review.md)
 
 `PreviewPassage(scripture)` implements `PreviewPassagePort`. It accepts a `PreviewPassageQuery` with the edition, source reference, plan ID, song boundary policy, pins, and proposed cuts. Its immutable `PassagePlanPreviewView` provides the song passages or conflicts with word context and legal alternatives. Component tests supply an in-memory Scripture lookup. [Command and query conventions](docs/decisions/0007-command-query-separation.md)
 
-`GetSavedTakeReview(store)` retrieves the stored evidence by ID. The SQLite review store preserves the exact revisions and audition window. Use `storage_adapter.sqlite.initialize_schema(connection)` to apply the packaged migrations. [Persistence decision](docs/decisions/0010-local-sqlite-persistence.md)
+`ListSavedTakeReviews` reads the summaries for an exact audio revision. `GetSavedTakeReview` retrieves the stored evidence by ID. The SQLite review store preserves the exact revisions and audition window. Use `storage_adapter.sqlite.initialize_schema(connection)` to apply the packaged migrations. [Persistence decision](docs/decisions/0010-local-sqlite-persistence.md)
 
 ## Offline verification
 

@@ -1,13 +1,25 @@
 from typing import Optional, Protocol
 
 from bible_music.domain.arrangement import Arrangement
+from bible_music.domain.scripture import SongPassage
 from bible_music.domain.take import AudioRevisionRef, Take
-from bible_music.domain.take_review import ObservedWord, TakeReview
+from bible_music.domain.take_review import (
+    EvidenceSource,
+    ObservedWord,
+    ReviewOutcome,
+    TakeReview,
+)
+
+
+class RegisteredTakeCatalog(Protocol):
+    def list_registered_takes(self) -> tuple[tuple[SongPassage, Take], ...]:
+        """List registered takes and their song passages in display order."""
+        ...
 
 
 class TakeLookup(Protocol):
-    def find_take(self, take_id: str) -> Take:
-        """Read a registered take or raise KeyError."""
+    def find_take_with_arrangement(self, take_id: str) -> tuple[Take, Arrangement]:
+        """Read a registered take and its exact arrangement or raise KeyError."""
         ...
 
 
@@ -40,6 +52,14 @@ class TakeReviewLookup(Protocol):
 class SavedTakeReviewLookup(Protocol):
     def find(self, review_id: str) -> Optional[TakeReview]:
         """Read a review, return None for an unknown ID, or raise TakeReviewStorageError."""
+        ...
+
+
+class SavedTakeReviewHistory(Protocol):
+    def list_for_revision(
+        self, audio_revision: AudioRevisionRef
+    ) -> tuple[tuple[str, str, EvidenceSource, ReviewOutcome], ...]:
+        """Read review IDs, listeners, evidence sources and outcomes in review-ID order."""
         ...
 
 

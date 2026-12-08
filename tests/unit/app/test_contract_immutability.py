@@ -13,14 +13,25 @@ from bible_music.app.passage_planning.views import (
     WordEndingView,
 )
 from bible_music.app.take_review.commands import ExportWavCommand
-from bible_music.app.take_review.queries import GetSavedTakeReviewQuery, GetTakeQuery
+from bible_music.app.take_review.queries import (
+    BrowseTakesQuery,
+    GetSavedTakeReviewQuery,
+    GetTakeQuery,
+    ListSavedTakeReviewsQuery,
+)
 from bible_music.app.take_review.views import (
+    ArrangementPlacementView,
+    ArrangementView,
     AuditionWindowView,
+    BrowseTakesView,
     EvidenceSourceView,
     ExportWavView,
     FindingView,
     ObservedWordView,
     ReviewOutcomeView,
+    SavedTakeReviewSummaryView,
+    SavedTakeReviewsView,
+    SongPassageTakesView,
     TakeReviewView,
     TakeView,
     TimingPrecisionView,
@@ -34,6 +45,10 @@ SOURCE = ScriptureRangeView("synthetic", 0, 1)
 WORD = ScriptureWordView("sing", "1:1", WordEndingView.SENTENCE, True)
 BOUNDARY = SongBoundaryView(1, WORD, None)
 TIMING = TimingPrecisionView.INFERRED
+PASSAGE_WITH_TAKES = SongPassageTakesView("plan", "v1", "synthetic", 0, 1, ("take",))
+SUMMARY = SavedTakeReviewSummaryView(
+    "review", "listener", EvidenceSourceView.FULL_MIX, ReviewOutcomeView.MATCH
+)
 
 
 @pytest.mark.parametrize(
@@ -53,9 +68,23 @@ TIMING = TimingPrecisionView.INFERRED
             PassagePlanPreviewView(SOURCE, frozenset(), (BOUNDARY,), (SOURCE,), ()),
             "source",
         ),
+        (BrowseTakesQuery(), "passage"),
+        (BrowseTakesView((PASSAGE_WITH_TAKES,)), "passages"),
+        (PASSAGE_WITH_TAKES, "take_ids"),
         (GetTakeQuery("take"), "take_id"),
-        (TakeView("take", "audio", "arrangement", "v1"), "audio_revision"),
+        (
+            TakeView("take", "audio", "arrangement", "v1", ArrangementView(())),
+            "audio_revision",
+        ),
+        (ArrangementView(()), "placements"),
+        (ArrangementPlacementView("chorus", "lead", ("sing",), True), "repeat"),
         (GetSavedTakeReviewQuery("review"), "review_id"),
+        (
+            ListSavedTakeReviewsQuery(AudioRevisionRef("take", "audio")),
+            "audio_revision",
+        ),
+        (SavedTakeReviewsView((SUMMARY,)), "reviews"),
+        (SUMMARY, "review_id"),
         (
             ExportWavCommand(AudioRevisionRef("take", "audio"), "copy.wav"),
             "destination",
@@ -87,9 +116,17 @@ TIMING = TimingPrecisionView.INFERRED
         "boundary-view",
         "conflict-view",
         "preview-view",
+        "browse-query",
+        "browse-view",
+        "song-passage-takes-view",
         "get-take-query",
         "take-view",
+        "arrangement-view",
+        "placement-view",
         "get-saved-query",
+        "history-query",
+        "history-view",
+        "review-summary-view",
         "export-command",
         "export-view",
         "window-view",
@@ -98,8 +135,6 @@ TIMING = TimingPrecisionView.INFERRED
         "review-view",
     ],
 )
-def test_a_caller_cannot_assign_to_a_request_or_view_field(
-    value: object, field: str
-) -> None:
+def test_a_caller_cannot_modify_a_request_or_view(value: object, field: str) -> None:
     with pytest.raises(FrozenInstanceError):
-        setattr(value, field, getattr(value, field))
+        setattr(value, field, getattr(value, field, None))

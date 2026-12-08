@@ -1,12 +1,26 @@
+from bible_music.domain.arrangement import Arrangement
 from bible_music.domain.take import Take
 
-from ..views import TakeView
+from ..views import ArrangementPlacementView, ArrangementView, TakeView
 
 
-def to_take_view(take: Take) -> TakeView:
+def to_take_view(take: Take, arrangement: Arrangement) -> TakeView:
+    start = arrangement.song_passage.scripture.start
+    placements = tuple(
+        ArrangementPlacementView(
+            placement.section,
+            placement.voice,
+            arrangement.scripture_words[
+                placement.source.start - start : placement.source.stop - start
+            ],
+            placement.repeat,
+        )
+        for placement in arrangement.placements
+    )
     return TakeView(
         take.original_audio.take_id,
         take.original_audio.revision,
         take.arrangement_revision.arrangement_id,
         take.arrangement_revision.revision,
+        ArrangementView(placements),
     )

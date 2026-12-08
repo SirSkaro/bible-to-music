@@ -2,10 +2,22 @@
 
 from dataclasses import dataclass
 
+from bible_music.domain.take import AudioRevisionRef
+
+
+@dataclass(frozen=True)
+class BrowseTakesQuery:
+    """List registered takes grouped by song passage."""
+
 
 @dataclass(frozen=True)
 class GetSavedTakeReviewQuery:
     review_id: str
+
+
+@dataclass(frozen=True)
+class ListSavedTakeReviewsQuery:
+    audio_revision: AudioRevisionRef
 
 
 @dataclass(frozen=True)

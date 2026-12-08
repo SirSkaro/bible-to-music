@@ -7,9 +7,15 @@
           class Arrangement {
           }
           style Arrangement fill:#AAAA00
+          class ArrangementPlacementView {
+          }
+          style ArrangementPlacementView fill:#99DDFF
           class ArrangementRevision {
           }
           style ArrangementRevision fill:#AAAA00
+          class ArrangementView {
+          }
+          style ArrangementView fill:#99DDFF
           class AudioPlayback {
           }
           style AudioPlayback fill:#BBCC33
@@ -43,6 +49,18 @@
           class BoundaryConflictView {
           }
           style BoundaryConflictView fill:#99DDFF
+          class BrowseTakes {
+          }
+          style BrowseTakes fill:#99DDFF
+          class BrowseTakesPort {
+          }
+          style BrowseTakesPort fill:#99DDFF
+          class BrowseTakesQuery {
+          }
+          style BrowseTakesQuery fill:#99DDFF
+          class BrowseTakesView {
+          }
+          style BrowseTakesView fill:#99DDFF
           class EvidenceSource {
           }
           style EvidenceSource fill:#AAAA00
@@ -88,6 +106,15 @@
           class GetTakeQuery {
           }
           style GetTakeQuery fill:#99DDFF
+          class ListSavedTakeReviews {
+          }
+          style ListSavedTakeReviews fill:#99DDFF
+          class ListSavedTakeReviewsPort {
+          }
+          style ListSavedTakeReviewsPort fill:#99DDFF
+          class ListSavedTakeReviewsQuery {
+          }
+          style ListSavedTakeReviewsQuery fill:#99DDFF
           class ListenToTake {
           }
           style ListenToTake fill:#99DDFF
@@ -145,18 +172,30 @@
           class QtAudioPlayback {
           }
           style QtAudioPlayback fill:#BBCC33
+          class RegisteredTakeCatalog {
+          }
+          style RegisteredTakeCatalog fill:#99DDFF
           class ReviewOutcome {
           }
           style ReviewOutcome fill:#AAAA00
           class ReviewOutcomeView {
           }
           style ReviewOutcomeView fill:#99DDFF
+          class SavedTakeReviewHistory {
+          }
+          style SavedTakeReviewHistory fill:#99DDFF
           class SavedTakeReviewLookup {
           }
           style SavedTakeReviewLookup fill:#99DDFF
           class SavedTakeReviewNotFound {
           }
           style SavedTakeReviewNotFound fill:#99DDFF
+          class SavedTakeReviewSummaryView {
+          }
+          style SavedTakeReviewSummaryView fill:#99DDFF
+          class SavedTakeReviewsView {
+          }
+          style SavedTakeReviewsView fill:#99DDFF
           class ScriptureLookup {
           }
           style ScriptureLookup fill:#99DDFF
@@ -184,6 +223,9 @@
           class SongPassage {
           }
           style SongPassage fill:#AAAA00
+          class SongPassageTakesView {
+          }
+          style SongPassageTakesView fill:#99DDFF
           class SqliteTakeReviewStore {
           }
           style SqliteTakeReviewStore fill:#FFAABB
@@ -265,25 +307,38 @@
           class _ReviewDisplay {
           }
           style _ReviewDisplay fill:#BBCC33
+          class _TakeDisplay {
+          }
+          style _TakeDisplay fill:#BBCC33
           BoundaryConflictView --|> View
           PassagePlanPreviewView --|> View
           ScriptureRangeView --|> View
           ScriptureWordView --|> View
           SongBoundaryView --|> View
           TakeReviewStore --|> SavedTakeReviewLookup
+          ArrangementPlacementView --|> View
+          ArrangementView --|> View
           AuditionWindowView --|> View
+          BrowseTakesView --|> View
           ExportWavView --|> View
           FindingView --|> View
           ObservedWordView --|> View
+          SavedTakeReviewSummaryView --|> View
+          SavedTakeReviewsView --|> View
+          SongPassageTakesView --|> View
           TakeReviewView --|> View
           TakeView --|> View
           BoundaryConflictView --> BoundaryConflictKindView : kind
           PassagePlanPreviewView --> ScriptureRangeView : source
           SongBoundaryView --> ScriptureWordView : before
           ScriptureWordView --> WordEndingView : ending
+          TakeView --> ArrangementView : arrangement
+          SavedTakeReviewSummaryView --> EvidenceSourceView : evidence_source
           TakeReviewView --> EvidenceSourceView : evidence_source
+          SavedTakeReviewSummaryView --> ReviewOutcomeView : outcome
           TakeReviewView --> ReviewOutcomeView : outcome
           _ReviewDisplay --> TakeReviewView : view
+          _TakeDisplay --> TakeView : take
           AuditionWindowView --> TimingPrecisionView : precision
           ObservedWordView --> TimingPrecisionView : precision
           Arrangement --> ArrangementRevision : revision
@@ -304,6 +359,7 @@
           Arrangement --> SongPassage : song_passage
           ExportWavCommand --> AudioRevisionRef : audio_revision
           ListenToTakeCommand --> AudioRevisionRef : audio_revision
+          ListSavedTakeReviewsQuery --> AudioRevisionRef : audio_revision
           Take --> AudioRevisionRef : original_audio
           ListenerObservation --> AudioRevisionRef : audio_revision
           ListenerObservation --> EvidenceSource : source

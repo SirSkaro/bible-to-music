@@ -11,9 +11,9 @@ class GetTake:
 
     def __call__(self, query: GetTakeQuery) -> TakeView:
         try:
-            take = self._lookup.find_take(query.take_id)
+            take, arrangement = self._lookup.find_take_with_arrangement(query.take_id)
         except KeyError:
             raise TakeReviewInputNotFound(
                 f"Take {query.take_id!r} was not found."
             ) from None
-        return to_take_view(take)
+        return to_take_view(take, arrangement)

@@ -37,6 +37,34 @@ class SqliteTakeReviewStore:
                 f"Could not read take review {review_id!r}."
             ) from error
 
+    def list_for_revision(
+        self, audio_revision: AudioRevisionRef
+    ) -> tuple[tuple[str, str, EvidenceSource, ReviewOutcome], ...]:
+        try:
+            with self._connect() as connection:
+                rows = connection.execute(
+                    """
+                    SELECT review_id, listener, evidence_source, outcome
+                    FROM take_reviews
+                    WHERE take_id = ? AND audio_revision = ?
+                    ORDER BY review_id
+                    """,
+                    (audio_revision.take_id, audio_revision.revision),
+                )
+                return tuple(
+                    (
+                        row["review_id"],
+                        row["listener"],
+                        EvidenceSource[row["evidence_source"]],
+                        ReviewOutcome[row["outcome"]],
+                    )
+                    for row in rows
+                )
+        except Error as error:
+            raise TakeReviewStorageError(
+                f"Could not list reviews for take {audio_revision.take_id!r}."
+            ) from error
+
     def save_if_absent(self, review: TakeReview) -> TakeReview:
         try:
             with self._connect() as connection, write_transaction(connection):

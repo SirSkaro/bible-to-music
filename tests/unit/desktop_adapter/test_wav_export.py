@@ -53,7 +53,15 @@ def review_window(exporter: Mock) -> Iterator[TakeReviewWindow]:
     get_saved = Mock(spec_set=GetSavedTakeReviewPort, side_effect=reviews.__getitem__)
     files = Mock()
     files.find.return_value = Path("/recordings/reviewed.wav")
-    window = TakeReviewWindow(Mock(), get_saved, files, Mock(), exporter)
+    window = TakeReviewWindow(
+        Mock(),
+        get_saved,
+        files,
+        Mock(),
+        exporter,
+        browse_takes=Mock(),
+        list_saved_reviews=Mock(),
+    )
     try:
         yield window
     finally:

@@ -2,7 +2,7 @@
 
 The producer can enter at planning with a source passage or at review with an existing recording and its arrangement. Each generated performance has its own take identity. A repair changes the audio revision that needs review.
 
-The desktop opens registered takes by ID from SQLite. Reviewing one stores the findings against the exact audio revision for playback. [Review a registered take](../decisions/0013-offline-desktop-take-review.md#review-a-registered-take)
+The desktop browses registered takes by song passage or opens a take by ID. It shows the take's arrangement and saved reviews for its exact audio revision. Reviewing it saves another assessment for later audition. [Review a registered take](../decisions/0013-offline-desktop-take-review.md#review-a-registered-take)
 
 ```mermaid
 flowchart TD

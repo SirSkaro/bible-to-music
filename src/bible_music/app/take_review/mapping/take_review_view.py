@@ -13,6 +13,7 @@ from ..views import (
     FindingView,
     ObservedWordView,
     ReviewOutcomeView,
+    SavedTakeReviewSummaryView,
     TakeReviewView,
     TimingPrecisionView,
 )
@@ -31,6 +32,17 @@ _PRECISIONS = {
     TimingPrecision.APPROXIMATE: TimingPrecisionView.APPROXIMATE,
     TimingPrecision.INFERRED: TimingPrecisionView.INFERRED,
 }
+
+
+def to_saved_take_review_summary_view(
+    review_id: str,
+    listener: str,
+    evidence_source: EvidenceSource,
+    outcome: ReviewOutcome,
+) -> SavedTakeReviewSummaryView:
+    return SavedTakeReviewSummaryView(
+        review_id, listener, _EVIDENCE_SOURCES[evidence_source], _OUTCOMES[outcome]
+    )
 
 
 def to_take_review_view(review: TakeReview) -> TakeReviewView:

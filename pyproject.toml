@@ -132,8 +132,10 @@ name = "The desktop driver calls take review through inbound contracts"
 type = "forbidden"
 source_modules = ["bible_music.desktop_adapter"]
 forbidden_modules = [
+    "bible_music.app.take_review.browse_takes",
     "bible_music.app.take_review.export_wav",
     "bible_music.app.take_review.get_saved_take_review",
+    "bible_music.app.take_review.list_saved_take_reviews",
     "bible_music.app.take_review.listen_to_take",
     "bible_music.app.take_review.get_take",
 ]

@@ -1,13 +1,30 @@
 from typing import Protocol
 
 from ..commands import ExportWavCommand, ListenToTakeCommand
-from ..queries import GetSavedTakeReviewQuery, GetTakeQuery
-from ..views import ExportWavView, TakeReviewView, TakeView
+from ..queries import (
+    BrowseTakesQuery,
+    GetSavedTakeReviewQuery,
+    GetTakeQuery,
+    ListSavedTakeReviewsQuery,
+)
+from ..views import (
+    BrowseTakesView,
+    ExportWavView,
+    SavedTakeReviewsView,
+    TakeReviewView,
+    TakeView,
+)
+
+
+class BrowseTakesPort(Protocol):
+    def __call__(self, query: BrowseTakesQuery) -> BrowseTakesView:
+        """List registered takes grouped by song passage."""
+        ...
 
 
 class GetTakePort(Protocol):
     def __call__(self, query: GetTakeQuery) -> TakeView:
-        """Read a registered take and its original revision references."""
+        """Read a registered take with its original audio and exact arrangement."""
         ...
 
 
@@ -20,6 +37,12 @@ class ListenToTakePort(Protocol):
 class GetSavedTakeReviewPort(Protocol):
     def __call__(self, query: GetSavedTakeReviewQuery) -> TakeReviewView:
         """Read the recorded assessment by review ID."""
+        ...
+
+
+class ListSavedTakeReviewsPort(Protocol):
+    def __call__(self, query: ListSavedTakeReviewsQuery) -> SavedTakeReviewsView:
+        """Read review summaries for one exact audio revision."""
         ...
 
 

@@ -10,9 +10,11 @@ from typing import Optional
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
 from PySide6.QtWidgets import QApplication
 
+from bible_music.app.take_review.browse_takes import BrowseTakes
 from bible_music.app.take_review.export_wav import ExportWav
 from bible_music.app.take_review.get_saved_take_review import GetSavedTakeReview
 from bible_music.app.take_review.get_take import GetTake
+from bible_music.app.take_review.list_saved_take_reviews import ListSavedTakeReviews
 from bible_music.app.take_review.listen_to_take import ListenToTake
 from bible_music.app.take_review.ports.outbound import BlindListener
 from bible_music.audio_adapter.audio_files import LocalAudioFiles
@@ -48,6 +50,8 @@ def create_review_window(
         QtAudioPlayback(QMediaPlayer(), QAudioOutput()),
         ExportWav(audio_files),
         listen,
+        browse_takes=BrowseTakes(takes),
+        list_saved_reviews=ListSavedTakeReviews(store),
     )
 
 

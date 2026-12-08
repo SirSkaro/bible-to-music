@@ -40,6 +40,9 @@
           class take_review {
           }
           style take_review fill:#99DDFF
+          class browse_takes {
+          }
+          style browse_takes fill:#99DDFF
           class commands {
           }
           style commands fill:#99DDFF
@@ -55,12 +58,18 @@
           class get_take {
           }
           style get_take fill:#99DDFF
+          class list_saved_take_reviews {
+          }
+          style list_saved_take_reviews fill:#99DDFF
           class listen_to_take {
           }
           style listen_to_take fill:#99DDFF
           class mapping {
           }
           style mapping fill:#99DDFF
+          class browse_takes_view {
+          }
+          style browse_takes_view fill:#99DDFF
           class take_review_view {
           }
           style take_review_view fill:#99DDFF
@@ -156,6 +165,10 @@
           preview_passage --> passage_plan
           queries --> passage_plan
           views --> view_validation
+          browse_takes --> browse_takes_view
+          browse_takes --> outbound
+          browse_takes --> queries
+          browse_takes --> views
           commands --> take
           export_wav --> commands
           export_wav --> outbound
@@ -169,17 +182,26 @@
           get_take --> outbound
           get_take --> queries
           get_take --> views
+          list_saved_take_reviews --> take_review_view
+          list_saved_take_reviews --> outbound
+          list_saved_take_reviews --> queries
+          list_saved_take_reviews --> views
           listen_to_take --> commands
           listen_to_take --> errors
           listen_to_take --> take_review_view
           listen_to_take --> outbound
           listen_to_take --> views
           listen_to_take --> take_review
+          browse_takes_view --> scripture
+          browse_takes_view --> take
           take_review_view --> take_review
+          take_view --> arrangement
           take_view --> take
           outbound --> arrangement
+          outbound --> scripture
           outbound --> take
           outbound --> take_review
+          queries --> take
           views --> view_validation
           audio_files --> take
           playback --> views
@@ -198,9 +220,11 @@
           take_review --> take
           runtime --> whisper
           whisper --> take_review
+          desktop --> browse_takes
           desktop --> export_wav
           desktop --> get_saved_take_review
           desktop --> get_take
+          desktop --> list_saved_take_reviews
           desktop --> listen_to_take
           desktop --> outbound
           desktop --> audio_files

@@ -7,8 +7,10 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QLabel,
     QLineEdit,
+    QListWidget,
     QPlainTextEdit,
     QPushButton,
+    QTreeWidget,
     QWidget,
 )
 from pytest import MonkeyPatch
@@ -23,7 +25,7 @@ class QtTakeReviewDriver:
         database: Path,
         wait_until: Callable[[Callable[[], bool]], bool],
         monkeypatch: MonkeyPatch,
-        listener: BlindListener,
+        listener: BlindListener | None,
     ) -> None:
         self._database = database
         self._wait_until = wait_until
@@ -81,6 +83,45 @@ class QtTakeReviewDriver:
         QTest.keyClicks(field, take_id)
         status = self._click("openTake")
         assert status.startswith("Take opened."), status
+
+    def browse_song_passage(self, *, takes: tuple[str, ...]) -> None:
+        status = self._click("browseTakes")
+        assert status == "Takes listed.", status
+        browser = self._review_window().findChild(QTreeWidget, "takeBrowser")
+        assert browser.topLevelItemCount() == 1
+        passage = browser.topLevelItem(0)
+        assert passage.isExpanded()
+        browser.setCurrentItem(passage)
+        assert not self._button("openBrowsedTake").isEnabled()
+        listed = tuple(
+            passage.child(index).text(0) for index in range(passage.childCount())
+        )
+        assert listed == takes
+
+    def open_browsed_take(self, take_id: str) -> None:
+        browser = self._review_window().findChild(QTreeWidget, "takeBrowser")
+        matches = browser.findItems(
+            take_id, Qt.MatchFlag.MatchExactly | Qt.MatchFlag.MatchRecursive
+        )
+        (take,) = matches
+        browser.setCurrentItem(take)
+        status = self._click("openBrowsedTake")
+        assert status.startswith("Take opened."), status
+
+    def expect_repeated_lyrics(self, lyrics: str) -> None:
+        arrangement = self._review_window().findChild(QPlainTextEdit, "takeArrangement")
+        lines = arrangement.toPlainText().splitlines()
+        occurrences = [line for line in lines if lyrics in line]
+        assert len(occurrences) == 2, lines
+        assert "repeat" in occurrences[1].casefold(), occurrences
+
+    def open_review_from_history(self, *, outcome: str) -> None:
+        history = self._review_window().findChild(QListWidget, "reviewHistory")
+        assert history.count() == 1
+        assert outcome in history.item(0).text()
+        history.setCurrentRow(0)
+        status = self._click("openHistoryReview")
+        assert status.startswith("Saved review opened."), status
 
     def review_selected_take(self) -> str:
         status = self._click("reviewSelectedTake")

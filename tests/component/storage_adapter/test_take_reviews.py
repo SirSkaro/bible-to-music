@@ -105,6 +105,33 @@ def test_storage_reads_a_review_seeded_with_its_recorded_evidence(
     )
 
 
+def test_history_lists_only_reviews_of_the_exact_audio_revision(
+    connection: Connection, store: SqliteTakeReviewStore
+) -> None:
+    connection.executescript("""
+        INSERT INTO take_reviews VALUES
+            ('review-z', 'take', 'original', 'arrangement', '1',
+             'vocal listener', 'ISOLATED_VOCAL', 'INCONCLUSIVE'),
+            ('different-revision', 'take', 'repaired', 'arrangement', '1',
+             'full-mix listener', 'FULL_MIX', 'MATCH'),
+            ('different-take', 'other', 'original', 'arrangement', '1',
+             'full-mix listener', 'FULL_MIX', 'MATCH'),
+            ('review-a', 'take', 'original', 'arrangement', '1',
+             'full-mix listener', 'FULL_MIX', 'MATCH');
+        PRAGMA query_only = ON;
+        """)
+
+    assert store.list_for_revision(AudioRevisionRef("take", "original")) == (
+        ("review-a", "full-mix listener", EvidenceSource.FULL_MIX, ReviewOutcome.MATCH),
+        (
+            "review-z",
+            "vocal listener",
+            EvidenceSource.ISOLATED_VOCAL,
+            ReviewOutcome.INCONCLUSIVE,
+        ),
+    )
+
+
 def test_a_second_write_leaves_the_first_assessment_intact(
     store: SqliteTakeReviewStore, review: TakeReview
 ) -> None:

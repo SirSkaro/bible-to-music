@@ -25,15 +25,38 @@ class SqliteTakeStore:
     ) -> None:
         self._connect = connect
 
-    def find_take(self, take_id: str) -> Take:
+    def find_take_with_arrangement(self, take_id: str) -> tuple[Take, Arrangement]:
         try:
             with self._connect() as connection:
                 row = _find_take_row(connection, take_id)
                 if row is None:
                     raise KeyError(take_id)
-                return _take(row)
+                take = _take(row)
+                return take, _load_arrangement(connection, take.arrangement_revision)
         except Error as error:
             raise TakeReviewStorageError(f"Could not read take {take_id!r}.") from error
+
+    def list_registered_takes(self) -> tuple[tuple[SongPassage, Take], ...]:
+        try:
+            with self._connect() as connection:
+                rows = connection.execute(
+                    """
+                    SELECT take.take_id, take.audio_revision, take.arrangement_id,
+                           take.arrangement_revision, arrangement.plan_id,
+                           arrangement.plan_revision, arrangement.edition,
+                           arrangement.source_start, arrangement.source_stop
+                    FROM registered_takes AS take
+                    JOIN arrangement_revisions AS arrangement
+                      ON arrangement.arrangement_id = take.arrangement_id
+                     AND arrangement.revision = take.arrangement_revision
+                    ORDER BY arrangement.plan_id, arrangement.plan_revision,
+                             arrangement.edition, arrangement.source_start,
+                             arrangement.source_stop, take.take_id
+                    """
+                )
+                return tuple((_song_passage(row), _take(row)) for row in rows)
+        except Error as error:
+            raise TakeReviewStorageError("Could not list registered takes.") from error
 
     def load(self, audio_revision: AudioRevisionRef) -> tuple[Take, Arrangement]:
         take_id = audio_revision.take_id
@@ -45,10 +68,7 @@ class SqliteTakeStore:
                 take = _take(row)
                 if take.original_audio != audio_revision:
                     raise KeyError(audio_revision)
-                arrangement = _find_arrangement(connection, take.arrangement_revision)
-                if arrangement is None:
-                    raise KeyError(take.arrangement_revision)
-                return take, arrangement
+                return take, _load_arrangement(connection, take.arrangement_revision)
         except Error as error:
             raise TakeReviewStorageError(f"Could not load take {take_id!r}.") from error
 
@@ -83,16 +103,23 @@ def _take(row: Row) -> Take:
     )
 
 
-def _find_arrangement(
+def _song_passage(row: Row) -> SongPassage:
+    return SongPassage(
+        PassagePlanRevision(row["plan_id"], row["plan_revision"]),
+        ScriptureRange(row["edition"], row["source_start"], row["source_stop"]),
+    )
+
+
+def _load_arrangement(
     connection: Connection, revision: ArrangementRevision
-) -> Arrangement | None:
+) -> Arrangement:
     parameters = (revision.arrangement_id, revision.revision)
     row = connection.execute(
         "SELECT * FROM arrangement_revisions WHERE arrangement_id = ? AND revision = ?",
         parameters,
     ).fetchone()
     if row is None:
-        return None
+        raise KeyError(revision)
 
     edition = row["edition"]
     placements = connection.execute(
@@ -105,10 +132,7 @@ def _find_arrangement(
     return Arrangement.reconstitute(
         revision.arrangement_id,
         revision.revision,
-        SongPassage(
-            PassagePlanRevision(row["plan_id"], row["plan_revision"]),
-            ScriptureRange(edition, row["source_start"], row["source_stop"]),
-        ),
+        _song_passage(row),
         tuple(json.loads(row["scripture_words"])),
         tuple(_placement(placement, edition) for placement in placements),
     )

@@ -7,11 +7,40 @@ from bible_music.app.view_validation import View
 
 
 @dataclass(frozen=True)
+class SongPassageTakesView(View):
+    plan_id: str
+    plan_revision: str
+    edition: str
+    source_start: int
+    source_stop: int
+    take_ids: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class BrowseTakesView(View):
+    passages: tuple[SongPassageTakesView, ...]
+
+
+@dataclass(frozen=True)
+class ArrangementPlacementView(View):
+    section: str
+    voice: str
+    words: tuple[str, ...]
+    repeat: bool
+
+
+@dataclass(frozen=True)
+class ArrangementView(View):
+    placements: tuple[ArrangementPlacementView, ...]
+
+
+@dataclass(frozen=True)
 class TakeView(View):
     take_id: str
     audio_revision: str
     arrangement_id: str
     arrangement_revision: str
+    arrangement: ArrangementView
 
 
 @dataclass(frozen=True)
@@ -30,6 +59,19 @@ class ReviewOutcomeView(StrEnum):
 class EvidenceSourceView(StrEnum):
     FULL_MIX = "full_mix"
     ISOLATED_VOCAL = "isolated_vocal"
+
+
+@dataclass(frozen=True)
+class SavedTakeReviewSummaryView(View):
+    review_id: str
+    listener: str
+    evidence_source: EvidenceSourceView
+    outcome: ReviewOutcomeView
+
+
+@dataclass(frozen=True)
+class SavedTakeReviewsView(View):
+    reviews: tuple[SavedTakeReviewSummaryView, ...]
 
 
 class TimingPrecisionView(StrEnum):

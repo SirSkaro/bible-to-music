@@ -139,7 +139,7 @@
         <mxCell id="dip-audio-detail" value="LocalAudioFiles implements VerifiedTakeAudio and WavExporter. The listener adapter implements BlindListener." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
           <mxGeometry x="1108" y="630" width="358" height="77" as="geometry" />
         </mxCell>
-        <mxCell id="dip-storage-detail" value="SqliteTakeStore loads takes and arrangements. SqliteTakeReviewStore saves and opens reviews." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
+        <mxCell id="dip-storage-detail" value="SqliteTakeStore satisfies RegisteredTakeCatalog and TakeLookup. SqliteTakeReviewStore also satisfies SavedTakeReviewHistory." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
           <mxGeometry x="1108" y="711" width="358" height="77" as="geometry" />
         </mxCell>
         <mxCell id="dip-main" value="main wires the implementations" style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=1;" parent="1" vertex="1">
@@ -155,7 +155,7 @@
     </mxGraphModel>
   </diagram>
   <diagram id="review-flow" name="Offline take review (runtime)">
-    <mxGraphModel dx="952" dy="675" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="0" page="1" pageScale="1" pageWidth="1300" pageHeight="990" background="#FFFFFF" math="0" shadow="0">
+    <mxGraphModel dx="952" dy="675" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="0" page="1" pageScale="1" pageWidth="1300" pageHeight="1210" background="#FFFFFF" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -177,17 +177,38 @@
         <mxCell id="resource-title" value="Local resources" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#173746;connectable=0;fontSize=19;fontStyle=1;" parent="1" vertex="1">
           <mxGeometry x="984" y="121" width="260" height="29" as="geometry" />
         </mxCell>
-        <mxCell id="open-take" value="&lt;b&gt;Open take&lt;/b&gt;&lt;br&gt;Enter the take ID." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
+        <mxCell id="browse-open-take" value="&lt;b&gt;Browse takes&lt;/b&gt;&lt;br&gt;Find registered takes by song passage." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
           <mxGeometry x="40" y="156" width="230" height="82" as="geometry" />
         </mxCell>
-        <mxCell id="get-take" value="&lt;b&gt;GetTake&lt;/b&gt;&lt;br&gt;Look up the registered take by ID." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#8474AA;fillColor=#EDE9F7;" parent="1" vertex="1">
+        <mxCell id="browse-get-take" value="&lt;b&gt;BrowseTakes&lt;/b&gt;&lt;br&gt;Group the take IDs by song passage." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#8474AA;fillColor=#EDE9F7;" parent="1" vertex="1">
           <mxGeometry x="334" y="156" width="235" height="82" as="geometry" />
         </mxCell>
-        <mxCell id="take-lookup" value="&lt;b&gt;SqliteTakeStore&lt;/b&gt;&lt;br&gt;Reconstitute a take with its audio and arrangement references." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#519481;fillColor=#E2F2ED;" parent="1" vertex="1">
+        <mxCell id="browse-take-lookup" value="&lt;b&gt;SqliteTakeStore&lt;/b&gt;&lt;br&gt;Join takes to their exact arrangement revisions." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#519481;fillColor=#E2F2ED;" parent="1" vertex="1">
           <mxGeometry x="635" y="156" width="275" height="82" as="geometry" />
         </mxCell>
-        <mxCell id="take-records" value="&lt;b&gt;SQLite&lt;/b&gt;&lt;br&gt;Registered take and its revision references." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#86999C;fillColor=#F1F4F4;" parent="1" vertex="1">
+        <mxCell id="browse-take-records" value="&lt;b&gt;SQLite&lt;/b&gt;&lt;br&gt;Take IDs and song passage metadata." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#86999C;fillColor=#F1F4F4;" parent="1" vertex="1">
           <mxGeometry x="984" y="156" width="260" height="82" as="geometry" />
+        </mxCell>
+        <mxCell id="browse-open-get-take" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" source="browse-open-take" target="browse-get-take" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="browse-get-take-lookup" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" source="browse-get-take" target="browse-take-lookup" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="browse-lookup-take-records" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" source="browse-take-lookup" target="browse-take-records" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="open-take" value="&lt;b&gt;Open take&lt;/b&gt;&lt;br&gt;Select a take from the browser or enter its ID." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
+          <mxGeometry x="40" y="260" width="230" height="82" as="geometry" />
+        </mxCell>
+        <mxCell id="get-take" value="&lt;b&gt;GetTake&lt;/b&gt;&lt;br&gt;Read the selected take and its exact arrangement." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#8474AA;fillColor=#EDE9F7;" parent="1" vertex="1">
+          <mxGeometry x="334" y="260" width="235" height="82" as="geometry" />
+        </mxCell>
+        <mxCell id="take-lookup" value="&lt;b&gt;SqliteTakeStore&lt;/b&gt;&lt;br&gt;Reconstitute the take and its arrangement." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#519481;fillColor=#E2F2ED;" parent="1" vertex="1">
+          <mxGeometry x="635" y="260" width="275" height="82" as="geometry" />
+        </mxCell>
+        <mxCell id="take-records" value="&lt;b&gt;SQLite&lt;/b&gt;&lt;br&gt;Registered take, arrangement revision, and lyric placements." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#86999C;fillColor=#F1F4F4;" parent="1" vertex="1">
+          <mxGeometry x="984" y="260" width="260" height="82" as="geometry" />
         </mxCell>
         <mxCell id="open-get-take" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" source="open-take" target="get-take" edge="1">
           <mxGeometry relative="1" as="geometry" />
@@ -198,29 +219,50 @@
         <mxCell id="lookup-take-records" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" source="take-lookup" target="take-records" edge="1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
+        <mxCell id="history-open-take" value="&lt;b&gt;Show review history&lt;/b&gt;&lt;br&gt;Use the opened take’s audio revision reference." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
+          <mxGeometry x="40" y="364" width="230" height="82" as="geometry" />
+        </mxCell>
+        <mxCell id="history-get-take" value="&lt;b&gt;ListSavedTakeReviews&lt;/b&gt;&lt;br&gt;Project saved review summaries." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#8474AA;fillColor=#EDE9F7;" parent="1" vertex="1">
+          <mxGeometry x="334" y="364" width="235" height="82" as="geometry" />
+        </mxCell>
+        <mxCell id="history-take-lookup" value="&lt;b&gt;SqliteTakeReviewStore&lt;/b&gt;&lt;br&gt;Read headers by take ID and audio revision." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#519481;fillColor=#E2F2ED;" parent="1" vertex="1">
+          <mxGeometry x="635" y="364" width="275" height="82" as="geometry" />
+        </mxCell>
+        <mxCell id="history-take-records" value="&lt;b&gt;SQLite&lt;/b&gt;&lt;br&gt;Review IDs, outcomes, and listener provenance." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#86999C;fillColor=#F1F4F4;" parent="1" vertex="1">
+          <mxGeometry x="984" y="364" width="260" height="82" as="geometry" />
+        </mxCell>
+        <mxCell id="history-open-get-take" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" source="history-open-take" target="history-get-take" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="history-get-take-lookup" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" source="history-get-take" target="history-take-lookup" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="history-lookup-take-records" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" source="history-take-lookup" target="history-take-records" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
         <mxCell id="review-take" value="&lt;b&gt;Review selected take&lt;/b&gt;&lt;br&gt;Send the exact audio revision." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
-          <mxGeometry x="40" y="379" width="230" height="82" as="geometry" />
+          <mxGeometry x="40" y="599" width="230" height="82" as="geometry" />
         </mxCell>
         <mxCell id="listen-to-take" value="&lt;b&gt;ListenToTake&lt;/b&gt;&lt;br&gt;Load the take and arrangement. Assess the observed words and save the review." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#8474AA;fillColor=#EDE9F7;" parent="1" vertex="1">
-          <mxGeometry x="334" y="366" width="235" height="108" as="geometry" />
+          <mxGeometry x="334" y="586" width="235" height="108" as="geometry" />
         </mxCell>
         <mxCell id="review-storage" value="&lt;b&gt;SQLite stores&lt;/b&gt;&lt;br&gt;Load the take and arrangement. Save the new review." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#519481;fillColor=#E2F2ED;" parent="1" vertex="1">
-          <mxGeometry x="635" y="275" width="275" height="82" as="geometry" />
+          <mxGeometry x="635" y="495" width="275" height="82" as="geometry" />
         </mxCell>
         <mxCell id="review-records" value="&lt;b&gt;SQLite&lt;/b&gt;&lt;br&gt;Take, arrangement revision, and new review evidence." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#86999C;fillColor=#F1F4F4;" parent="1" vertex="1">
-          <mxGeometry x="984" y="275" width="260" height="82" as="geometry" />
+          <mxGeometry x="984" y="495" width="260" height="82" as="geometry" />
         </mxCell>
         <mxCell id="verified-audio" value="&lt;b&gt;LocalAudioFiles&lt;/b&gt;&lt;br&gt;Find a workspace, registered or session WAV and verify its digest." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#519481;fillColor=#E2F2ED;" parent="1" vertex="1">
-          <mxGeometry x="635" y="379" width="275" height="82" as="geometry" />
+          <mxGeometry x="635" y="599" width="275" height="82" as="geometry" />
         </mxCell>
         <mxCell id="review-wav" value="&lt;b&gt;Exact WAV&lt;/b&gt;&lt;br&gt;Verified audio bytes." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#86999C;fillColor=#F1F4F4;" parent="1" vertex="1">
-          <mxGeometry x="984" y="379" width="260" height="82" as="geometry" />
+          <mxGeometry x="984" y="599" width="260" height="82" as="geometry" />
         </mxCell>
         <mxCell id="listener" value="&lt;b&gt;WhisperListener&lt;/b&gt;&lt;br&gt;Receives the audio and a neutral ID." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#519481;fillColor=#E2F2ED;" parent="1" vertex="1">
-          <mxGeometry x="635" y="483" width="275" height="82" as="geometry" />
+          <mxGeometry x="635" y="703" width="275" height="82" as="geometry" />
         </mxCell>
         <mxCell id="whisper" value="&lt;b&gt;Local Whisper&lt;/b&gt;&lt;br&gt;Return ordered words, timings, and provenance." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#86999C;fillColor=#F1F4F4;" parent="1" vertex="1">
-          <mxGeometry x="984" y="483" width="260" height="82" as="geometry" />
+          <mxGeometry x="984" y="703" width="260" height="82" as="geometry" />
         </mxCell>
         <mxCell id="review-listen" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" source="review-take" target="listen-to-take" edge="1">
           <mxGeometry relative="1" as="geometry" />
@@ -243,17 +285,17 @@
         <mxCell id="listener-whisper" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" source="listener" target="whisper" edge="1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="open-review" value="&lt;b&gt;Open saved review&lt;/b&gt;&lt;br&gt;Enter the review ID." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
-          <mxGeometry x="40" y="604" width="230" height="82" as="geometry" />
+        <mxCell id="open-review" value="&lt;b&gt;Open saved review&lt;/b&gt;&lt;br&gt;Select a history entry or enter the review ID." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
+          <mxGeometry x="40" y="824" width="230" height="82" as="geometry" />
         </mxCell>
         <mxCell id="get-review" value="&lt;b&gt;GetSavedTakeReview&lt;/b&gt;&lt;br&gt;Find and project the recorded evidence." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#8474AA;fillColor=#EDE9F7;" parent="1" vertex="1">
-          <mxGeometry x="334" y="604" width="235" height="82" as="geometry" />
+          <mxGeometry x="334" y="824" width="235" height="82" as="geometry" />
         </mxCell>
         <mxCell id="review-lookup" value="&lt;b&gt;SqliteTakeReviewStore&lt;/b&gt;&lt;br&gt;Reconstitute the recorded review." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#519481;fillColor=#E2F2ED;" parent="1" vertex="1">
-          <mxGeometry x="635" y="604" width="275" height="82" as="geometry" />
+          <mxGeometry x="635" y="824" width="275" height="82" as="geometry" />
         </mxCell>
         <mxCell id="saved-review" value="&lt;b&gt;SQLite&lt;/b&gt;&lt;br&gt;Recorded observation, findings, and exact revisions." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#86999C;fillColor=#F1F4F4;" parent="1" vertex="1">
-          <mxGeometry x="984" y="604" width="260" height="82" as="geometry" />
+          <mxGeometry x="984" y="824" width="260" height="82" as="geometry" />
         </mxCell>
         <mxCell id="open-get-review" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" source="open-review" target="get-review" edge="1">
           <mxGeometry relative="1" as="geometry" />
@@ -265,13 +307,13 @@
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="audition" value="&lt;b&gt;Play or locate a WAV&lt;/b&gt;&lt;br&gt;Play the take or seek to the finding’s audition window." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
-          <mxGeometry x="40" y="726" width="230" height="82" as="geometry" />
+          <mxGeometry x="40" y="946" width="230" height="82" as="geometry" />
         </mxCell>
         <mxCell id="audition-files" value="&lt;b&gt;LocalAudioFiles&lt;/b&gt;&lt;br&gt;Verify the workspace, registered or session WAV against the reviewed revision." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#519481;fillColor=#E2F2ED;" parent="1" vertex="1">
-          <mxGeometry x="635" y="726" width="275" height="82" as="geometry" />
+          <mxGeometry x="635" y="946" width="275" height="82" as="geometry" />
         </mxCell>
         <mxCell id="audition-wav" value="&lt;b&gt;Exact WAV&lt;/b&gt;&lt;br&gt;Qt Multimedia plays the verified recording." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#86999C;fillColor=#F1F4F4;" parent="1" vertex="1">
-          <mxGeometry x="984" y="726" width="260" height="82" as="geometry" />
+          <mxGeometry x="984" y="946" width="260" height="82" as="geometry" />
         </mxCell>
         <mxCell id="audition-locate" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" source="audition" target="audition-files" edge="1">
           <mxGeometry relative="1" as="geometry" />
@@ -280,16 +322,16 @@
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="export" value="&lt;b&gt;Export WAV…&lt;/b&gt;&lt;br&gt;Choose a destination for the reviewed revision." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
-          <mxGeometry x="40" y="848" width="230" height="82" as="geometry" />
+          <mxGeometry x="40" y="1068" width="230" height="82" as="geometry" />
         </mxCell>
         <mxCell id="export-command" value="&lt;b&gt;ExportWav&lt;/b&gt;&lt;br&gt;Request export of the exact audio revision." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#8474AA;fillColor=#EDE9F7;" parent="1" vertex="1">
-          <mxGeometry x="334" y="848" width="235" height="82" as="geometry" />
+          <mxGeometry x="334" y="1068" width="235" height="82" as="geometry" />
         </mxCell>
         <mxCell id="export-files" value="&lt;b&gt;LocalAudioFiles&lt;/b&gt;&lt;br&gt;Verify the reviewed WAV again and write an exact copy." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#519481;fillColor=#E2F2ED;" parent="1" vertex="1">
-          <mxGeometry x="635" y="848" width="275" height="82" as="geometry" />
+          <mxGeometry x="635" y="1068" width="275" height="82" as="geometry" />
         </mxCell>
         <mxCell id="export-wav" value="&lt;b&gt;Exported WAV&lt;/b&gt;&lt;br&gt;An exact copy at the selected path." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#86999C;fillColor=#F1F4F4;" parent="1" vertex="1">
-          <mxGeometry x="984" y="848" width="260" height="82" as="geometry" />
+          <mxGeometry x="984" y="1068" width="260" height="82" as="geometry" />
         </mxCell>
         <mxCell id="export-to-command" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" source="export" target="export-command" edge="1">
           <mxGeometry relative="1" as="geometry" />

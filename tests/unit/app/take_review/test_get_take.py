@@ -4,31 +4,34 @@ import pytest
 
 from bible_music.app.take_review.errors import TakeReviewInputNotFound
 from bible_music.app.take_review.get_take import GetTake
-from bible_music.app.take_review.ports.outbound import TakeLookup
+from bible_music.app.take_review.ports.outbound import TakeLookup, TakeReviewLookup
 from bible_music.app.take_review.queries import GetTakeQuery
-from bible_music.app.take_review.views import TakeView
-from bible_music.domain.arrangement import ArrangementRevision
-from bible_music.domain.take import AudioRevisionRef, Take
+from bible_music.domain.take_review import ListenerObservation
 
 pytestmark = [pytest.mark.unit, pytest.mark.q2]
 
 
-def test_open_returns_the_exact_registered_take() -> None:
-    take = Take(
-        ArrangementRevision("arrangement", "1"), AudioRevisionRef("take-8", "digest")
-    )
+def test_open_returns_the_exact_registered_take_with_an_arrangement(
+    registered_take: tuple[TakeReviewLookup, ListenerObservation],
+) -> None:
+    take_lookup, observation = registered_take
+    take, arrangement = take_lookup.load(observation.audio_revision)
     lookup = create_autospec(TakeLookup, instance=True)
-    lookup.find_take.return_value = take
+    lookup.find_take_with_arrangement.return_value = (take, arrangement)
 
-    opened = GetTake(lookup)(GetTakeQuery("take-8"))
+    opened = GetTake(lookup)(GetTakeQuery("registered-take"))
 
-    assert opened == TakeView("take-8", "digest", "arrangement", "1")
-    lookup.find_take.assert_called_once_with("take-8")
+    lookup.find_take_with_arrangement.assert_called_once_with("registered-take")
+    assert opened.take_id == "registered-take"
+    assert opened.audio_revision == "original"
+    assert opened.arrangement_id == "arrangement"
+    assert opened.arrangement_revision == "1"
+    assert opened.arrangement.placements[0].words == ("we", "sing", "with", "joy")
 
 
 def test_open_identifies_the_missing_take() -> None:
     lookup = create_autospec(TakeLookup, instance=True)
-    lookup.find_take.side_effect = KeyError("unknown")
+    lookup.find_take_with_arrangement.side_effect = KeyError("unknown")
 
     with pytest.raises(TakeReviewInputNotFound, match="Take 'unknown' was not found"):
         GetTake(lookup)(GetTakeQuery("unknown"))

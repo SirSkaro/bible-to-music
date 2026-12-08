@@ -5,29 +5,43 @@ from threading import Event
 from unittest.mock import Mock
 
 import pytest
-from PySide6.QtCore import QThread, QTimer
+from PySide6.QtCore import Qt, QThread, QTimer
 from PySide6.QtWidgets import (
     QFileDialog,
     QLabel,
     QLineEdit,
+    QListWidget,
     QPlainTextEdit,
     QPushButton,
+    QTreeWidget,
 )
 
 from bible_music.app.take_review.commands import ListenToTakeCommand
 from bible_music.app.take_review.errors import TakeReviewStorageError
 from bible_music.app.take_review.ports.inbound import (
+    BrowseTakesPort,
     ExportWavPort,
     GetSavedTakeReviewPort,
     GetTakePort,
     ListenToTakePort,
+    ListSavedTakeReviewsPort,
 )
-from bible_music.app.take_review.queries import GetSavedTakeReviewQuery, GetTakeQuery
+from bible_music.app.take_review.queries import (
+    GetSavedTakeReviewQuery,
+    GetTakeQuery,
+    ListSavedTakeReviewsQuery,
+)
 from bible_music.app.take_review.views import (
+    ArrangementPlacementView,
+    ArrangementView,
     AuditionWindowView,
+    BrowseTakesView,
     EvidenceSourceView,
     FindingView,
     ReviewOutcomeView,
+    SavedTakeReviewSummaryView,
+    SavedTakeReviewsView,
+    SongPassageTakesView,
     TakeReviewView,
     TakeView,
     TimingPrecisionView,
@@ -57,6 +71,15 @@ TAKE = TakeView(
     REVIEW.audio_revision,
     REVIEW.arrangement_id,
     REVIEW.arrangement_revision,
+    ArrangementView(
+        (ArrangementPlacementView("Verse", "lead", ("with", "joy"), False),)
+    ),
+)
+SAVED_SUMMARY = SavedTakeReviewSummaryView(
+    "earlier-review",
+    "Earlier listener",
+    EvidenceSourceView.FULL_MIX,
+    ReviewOutcomeView.MATCH,
 )
 
 
@@ -70,8 +93,10 @@ def choose_file(monkeypatch: pytest.MonkeyPatch, path: str) -> None:
 @dataclass(frozen=True)
 class Screen:
     window: TakeReviewWindow
+    browse_takes: Mock
     get_take: Mock
     get_saved: Mock
+    list_saved_reviews: Mock
     listen: Mock
     files: Mock
     playback: Mock
@@ -88,6 +113,25 @@ class Screen:
 
     def evidence(self) -> QPlainTextEdit:
         return self.window.findChild(QPlainTextEdit, "reviewEvidence")
+
+    def arrangement(self) -> QPlainTextEdit:
+        return self.window.findChild(QPlainTextEdit, "takeArrangement")
+
+    def catalog(self) -> QTreeWidget:
+        return self.window.findChild(QTreeWidget, "takeBrowser")
+
+    def history(self) -> QListWidget:
+        return self.window.findChild(QListWidget, "reviewHistory")
+
+    def history_hint(self) -> QLabel:
+        return self.window.findChild(QLabel, "reviewHistoryHint")
+
+    def history_ids(self) -> list[str]:
+        history = self.history()
+        return [
+            history.item(row).data(Qt.ItemDataRole.UserRole)
+            for row in range(history.count())
+        ]
 
     def status(self) -> str:
         return self.window.findChild(QLabel, "reviewStatus").text()
@@ -106,17 +150,39 @@ class Screen:
 
 @pytest.fixture
 def screen(qt_wait: Callable[[Callable[[], bool]], bool]) -> Iterator[Screen]:
+    browse_takes = Mock(spec_set=BrowseTakesPort, return_value=BrowseTakesView(()))
     get_take = Mock(spec_set=GetTakePort, return_value=TAKE)
     get_saved = Mock(spec_set=GetSavedTakeReviewPort, return_value=REVIEW)
+    list_saved_reviews = Mock(
+        spec_set=ListSavedTakeReviewsPort,
+        return_value=SavedTakeReviewsView((SAVED_SUMMARY,)),
+    )
     listen = Mock(spec_set=ListenToTakePort, return_value=REVIEW)
     files = Mock(spec_set=AuditionFiles)
     files.find.return_value = WAV
     playback = Mock(spec_set=AudioPlayback)
     window = TakeReviewWindow(
-        get_take, get_saved, files, playback, Mock(spec_set=ExportWavPort), listen
+        get_take,
+        get_saved,
+        files,
+        playback,
+        Mock(spec_set=ExportWavPort),
+        listen,
+        browse_takes=browse_takes,
+        list_saved_reviews=list_saved_reviews,
     )
     try:
-        yield Screen(window, get_take, get_saved, listen, files, playback, qt_wait)
+        yield Screen(
+            window,
+            browse_takes,
+            get_take,
+            get_saved,
+            list_saved_reviews,
+            listen,
+            files,
+            playback,
+            qt_wait,
+        )
     finally:
         window.close()
 
@@ -141,6 +207,39 @@ def test_the_workspace_opens_registered_takes_and_saved_reviews(screen: Screen) 
         assert screen.window.findChild(QPushButton, action) is None
 
 
+def test_the_producer_opens_a_registered_take_from_its_song_passage(
+    screen: Screen,
+) -> None:
+    screen.click_and_wait("browseTakes", "No registered takes.")
+    screen.browse_takes.return_value = BrowseTakesView(
+        (SongPassageTakesView("plan", "2", "edition", 9, 16, (TAKE.take_id,)),)
+    )
+    screen.list_saved_reviews.return_value = SavedTakeReviewsView(())
+    screen.click_and_wait("browseTakes", "Takes listed.")
+
+    group = screen.catalog().topLevelItem(0)
+    label = "edition · words 10–16 · plan (revision 2)"
+    assert group.text(0) == label
+    assert group.toolTip(0) == label
+    assert group.isExpanded()
+    screen.catalog().setCurrentItem(group)
+    assert not screen.button("openBrowsedTake").isEnabled()
+
+    take_item = group.child(0)
+    assert take_item.toolTip(0) == TAKE.take_id
+    screen.catalog().setCurrentItem(take_item)
+    assert screen.button("openBrowsedTake").isEnabled()
+    screen.click_and_wait("openBrowsedTake", "Take opened.")
+
+    assert screen.take_id().text() == TAKE.take_id
+    assert screen.arrangement().toPlainText() == "Verse · lead: with joy"
+    assert screen.arrangement().isReadOnly()
+    assert screen.history_hint().text() == "No saved reviews for this audio revision."
+    assert not screen.history_hint().isHidden()
+    assert not screen.button("openHistoryReview").isEnabled()
+    screen.listen.assert_not_called()
+
+
 @pytest.mark.parametrize(
     "unopened_id",
     [
@@ -158,13 +257,18 @@ def test_review_requires_opening_the_entered_take(
     assert open_take.button("reviewSelectedTake").isEnabled()
 
 
-def test_producer_reviews_and_auditions_the_exact_revision_of_a_take(
+def test_producer_reviews_and_auditions_the_exact_revision_from_history(
     open_take: Screen,
 ) -> None:
     open_take.click_and_wait("reviewSelectedTake", "Review saved.")
+    assert open_take.history_ids() == ["earlier-review", "review-id"]
+    open_take.history().setCurrentRow(1)
+    assert open_take.button("openHistoryReview").isEnabled()
+    open_take.click_and_wait("openHistoryReview", "Saved review opened.")
     open_take.click_and_wait("playFinding", "Playing audition window.")
 
     open_take.listen.assert_called_once_with(ListenToTakeCommand(REVISION))
+    open_take.get_saved.assert_called_once_with(GetSavedTakeReviewQuery("review-id"))
     open_take.files.find.assert_called_with(REVISION)
     open_take.playback.play.assert_called_once_with(WAV, WINDOW)
     assert open_take.button("reviewSelectedTake").isEnabled()
@@ -178,11 +282,24 @@ def test_opening_a_take_leaves_reviewing_an_explicit_action(screen: Screen) -> N
     take_id = " take-id "
     screen.get_take.return_value = replace(TAKE, take_id=take_id)
     screen.open_saved_review()
+    screen.get_saved.reset_mock()
+    screen.files.find.reset_mock()
     screen.take_id().setText(take_id)
 
     screen.click_and_wait("openTake", "Take opened.")
 
     screen.get_take.assert_called_once_with(GetTakeQuery(take_id))
+    screen.list_saved_reviews.assert_called_once_with(
+        ListSavedTakeReviewsQuery(AudioRevisionRef(take_id, "audio-revision"))
+    )
+    assert screen.history_ids() == ["earlier-review"]
+    assert "Matches arrangement · Earlier listener · full mix" in (
+        screen.history().item(0).text()
+    )
+    assert "Earlier listener" in screen.history().item(0).toolTip()
+    assert screen.history_hint().isHidden()
+    screen.get_saved.assert_not_called()
+    screen.files.find.assert_not_called()
     screen.listen.assert_not_called()
     assert screen.evidence().toPlainText().splitlines() == [
         f"Take: {take_id}",
@@ -228,6 +345,17 @@ def test_a_saved_review_keeps_the_selection_only_for_its_exact_revisions(
     open_take.open_saved_review()
 
     assert open_take.button("reviewSelectedTake").isEnabled() == can_review_selected
+    assert open_take.history_ids() == (
+        ["earlier-review"] if can_review_selected else []
+    )
+    assert open_take.history_hint().isHidden() == can_review_selected
+    if not can_review_selected:
+        assert (
+            open_take.history_hint().text() == "Open a take to see its saved reviews."
+        )
+    assert open_take.arrangement().toPlainText() == (
+        "Verse · lead: with joy" if can_review_selected else ""
+    )
     assert open_take.button("playFinding").isEnabled()
     open_take.listen.assert_not_called()
 
@@ -363,11 +491,16 @@ def test_review_allows_the_window_to_process_events_while_sqlite_is_waiting(
         return REVIEW
 
     open_take.listen.side_effect = listen_and_save
+    open_take.history().setCurrentRow(0)
+    assert open_take.button("openHistoryReview").isEnabled()
     try:
         open_take.button("reviewSelectedTake").click()
         assert entered.wait(timeout=1)
         assert open_take.status() == "Listening to take…"
         for action in (
+            "browseTakes",
+            "openBrowsedTake",
+            "openHistoryReview",
             "openTake",
             "reviewSelectedTake",
             "openSavedReview",

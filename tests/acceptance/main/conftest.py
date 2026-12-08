@@ -112,6 +112,28 @@ def saved_omission(review_database: Path) -> str:
 
 
 @pytest.fixture
+def producer_with_review_history(
+    review_database: Path,
+    registered_choruses: None,
+    managed_wav: None,
+    qt_wait: Callable[[Callable[[], bool]], bool],
+    monkeypatch: pytest.MonkeyPatch,
+) -> Iterator[TakeReviewScenario]:
+    seed = FIXTURES / "saved_omission_v1.sql"
+    with connect(review_database) as connection:
+        connection.executescript(seed.read_text(encoding="utf-8"))
+        connection.execute(
+            "UPDATE registered_takes SET wav_location = ? WHERE take_id = ?",
+            (str(review_database.parent / "unavailable.wav"), "repeated-chorus"),
+        )
+    driver = QtTakeReviewDriver(review_database, qt_wait, monkeypatch, None)
+    try:
+        yield driver
+    finally:
+        driver.close()
+
+
+@pytest.fixture
 def producer(
     review_database: Path,
     qt_wait: Callable[[Callable[[], bool]], bool],

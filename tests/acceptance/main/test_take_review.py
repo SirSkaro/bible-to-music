@@ -7,6 +7,18 @@ from .take_review_scenario import TakeReviewScenario
 pytestmark = [pytest.mark.acceptance, pytest.mark.functional, pytest.mark.q2]
 
 
+def test_producer_browses_a_song_passage_and_auditions_a_saved_review(
+    producer_with_review_history: TakeReviewScenario,
+) -> None:
+    producer = producer_with_review_history
+    producer.browse_song_passage(takes=("repeated-chorus", "terminal-chorus"))
+    producer.open_browsed_take("repeated-chorus")
+    producer.expect_repeated_lyrics("give thanks")
+    producer.open_review_from_history(outcome="Omitted word")
+    producer.expect_single_omission("with", inferred_window_ms=(220, 1100))
+    producer.play_audition_window()
+
+
 @pytest.mark.usefixtures("registered_choruses")
 def test_producer_returns_to_an_audition_on_the_same_wav(
     producer: TakeReviewScenario,

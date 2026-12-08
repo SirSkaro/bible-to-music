@@ -13,7 +13,8 @@ pytestmark = [pytest.mark.unit, pytest.mark.q1]
 @pytest.mark.parametrize(
     ("operation", "arguments", "message"),
     [
-        ("find_take", ("take",), "Could not read take 'take'"),
+        ("find_take_with_arrangement", ("take",), "Could not read take 'take'"),
+        ("list_registered_takes", (), "Could not list registered takes"),
         ("load", (AudioRevisionRef("take", "audio"),), "Could not load take 'take'"),
         (
             "wav_location",
