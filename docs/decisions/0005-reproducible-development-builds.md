@@ -6,6 +6,8 @@
 
 **Build setup.** Install the hashed build lock first, then install the hashed development lock with build isolation disabled. Yattag 1.16.1 is distributed as a source archive and builds using the locked setuptools version. Install the project in editable mode with build isolation disabled and index access turned off so the installed versions must satisfy the project's exact requirements. The same setup can use a local directory of locked artifacts with pip's `--no-index --find-links` options. [Setup commands](../../README.md#offline-verification)
 
+**WavPack setup.** Pin the native command-line pair by release version and source archive SHA-256 in the installer. Build the same checked archive with the host C toolchain on each supported architecture. Link `libwavpack` statically into both programs and install them next to the virtual environment's Python executable. Update the version and digest together and verify lossless restoration with the offline gate. [Installer](../../scripts/install-wavpack.sh) · [Setup commands](../../README.md#wavpack-setup) · [ADR 0017](0017-lossless-wavpack-storage.md)
+
 **Update procedure.**
 
 1. Update the direct pins in `pyproject.toml` as needed. In a fresh CPython 3.13 environment, install the proposed build backend and resolve the `dev` and `desktop` extras. Use `pip download` with `--no-build-isolation --only-binary=:all: --no-binary=yattag` to gather the resolved project dependencies. Include the exact build backend package in the download.

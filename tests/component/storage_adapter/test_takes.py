@@ -1,10 +1,16 @@
+import sys
 from contextlib import nullcontext
+from hashlib import sha256
 from pathlib import Path
 from sqlite3 import Connection
+from subprocess import run
 
 import pytest
 
-from bible_music.app.take_review.errors import TakeAudioUnavailable
+from bible_music.app.take_review.errors import (
+    TakeAudioUnavailable,
+    TakeReviewStorageError,
+)
 from bible_music.domain.arrangement import ArrangementRevision, LyricPlacement
 from bible_music.domain.scripture import (
     PassagePlanRevision,
@@ -40,7 +46,7 @@ def register_take(
             (take_id, audio_revision, arrangement_revision),
         )
         connection.execute(
-            "INSERT INTO take_audio_revisions VALUES (?, ?, ?, ?)",
+            "INSERT INTO take_audio_revisions (take_id, revision, sha256, wav) VALUES (?, ?, ?, ?)",
             (take_id, audio_revision, WAV_DIGEST, wav),
         )
 
@@ -85,6 +91,64 @@ def test_registered_take_reopens_with_its_exact_arrangement_and_wav(
         LyricPlacement("chorus", "harmony", chorus, repeat=True),
     )
     assert store.read_audio(audio) == recorded_wav
+
+
+def test_new_registration_stores_a_smaller_payload_and_restores_the_exact_wav(
+    connection: Connection, store: SqliteTakeStore, recorded_wav: bytes
+) -> None:
+    metadata = b"JUNK\x04\x00\x00\x00note"
+    trailer = b"JUNK\x04\x00\x00\x00tail"
+    riff_size = (len(recorded_wav) - 8 + len(metadata) + len(trailer)).to_bytes(
+        4, "little"
+    )
+    wav = b"RIFF" + riff_size + b"WAVE" + metadata + recorded_wav[12:] + trailer
+    take = Take.create(ArrangementRevision("joy", "2"), sha256(wav).hexdigest())
+    audio = take.original_audio.ref
+
+    store.register_take(take, wav)
+
+    reopened, _ = store.load(audio)
+    assert reopened == take
+    assert store.read_audio(audio) == wav
+    encoding, payload = connection.execute(
+        "SELECT encoding, wav FROM take_audio_revisions WHERE take_id = ? AND revision = ?",
+        (audio.take_id, audio.revision),
+    ).fetchone()
+    assert encoding == "WAVPACK"
+    assert payload.startswith(b"wvpk")
+    assert len(payload) < len(wav)
+    venv_decoder = Path(sys.executable).with_name("wvunpack")
+    decoder = str(venv_decoder) if venv_decoder.is_file() else "wvunpack"
+    summary = run([decoder, "-s", "-"], input=payload, capture_output=True, check=True)
+    assert b"lossless, very high, extra-1" in summary.stdout
+
+
+def test_registration_does_not_replace_an_existing_take(
+    store: SqliteTakeStore, recorded_wav: bytes
+) -> None:
+    take, _ = store.find_take_with_arrangement("first")
+
+    with pytest.raises(TakeReviewStorageError, match="Could not register take 'first'"):
+        store.register_take(take, recorded_wav)
+
+    assert store.read_audio(take.original_audio.ref) == recorded_wav
+
+
+def test_failed_audio_insert_rolls_back_the_take_and_allows_retry(
+    connection: Connection, store: SqliteTakeStore, recorded_wav: bytes
+) -> None:
+    take = Take.create(ArrangementRevision("joy", "2"), WAV_DIGEST)
+    connection.executescript("""
+        CREATE TRIGGER reject_audio BEFORE INSERT ON take_audio_revisions
+        BEGIN SELECT RAISE(ABORT, 'cannot store audio'); END;
+        """)
+
+    with pytest.raises(TakeReviewStorageError, match="Could not register take"):
+        store.register_take(take, recorded_wav)
+
+    connection.execute("DROP TRIGGER reject_audio")
+    store.register_take(take, recorded_wav)
+    assert store.read_audio(take.original_audio.ref) == recorded_wav
 
 
 def test_take_lookup_reports_an_unknown_id(store: SqliteTakeStore) -> None:
@@ -153,6 +217,17 @@ def test_audio_read_rejects_wav_bytes_that_no_longer_match_the_digest(
 ) -> None:
     damaged = recorded_wav[:-1]
     connection.execute("UPDATE take_audio_revisions SET wav = ?", (damaged,))
+
+    with pytest.raises(TakeAudioUnavailable, match="WAV unavailable"):
+        store.read_audio(AudioRevisionRef("first", "audio-one"))
+
+
+def test_audio_read_rejects_a_corrupt_compressed_payload(
+    connection: Connection, store: SqliteTakeStore
+) -> None:
+    connection.execute(
+        "UPDATE take_audio_revisions SET encoding = 'WAVPACK', wav = ?", (b"corrupt",)
+    )
 
     with pytest.raises(TakeAudioUnavailable, match="WAV unavailable"):
         store.read_audio(AudioRevisionRef("first", "audio-one"))

@@ -55,7 +55,7 @@ def test_failed_migration_leaves_the_prior_version_and_data_intact(
     assert version == 2
 
 
-@pytest.mark.parametrize("version", [-1, 4])
+@pytest.mark.parametrize("version", [-1, 5])
 def test_an_incompatible_version_is_rejected_before_startup_writes(
     connection: sqlite3.Connection, version: int
 ) -> None:
@@ -98,6 +98,44 @@ def test_upgrade_preserves_an_external_wav_database_when_it_cannot_migrate(
     assert location == "/recordings/old.wav"
 
 
+def test_upgrade_preserves_existing_raw_wav_bytes(
+    connection: sqlite3.Connection,
+) -> None:
+    directory = files("bible_music.storage_adapter").joinpath("migrations")
+    migrate(
+        connection,
+        tuple(
+            directory.joinpath(name).read_text(encoding="utf-8")
+            for name in (
+                "0001_create_take_reviews.sql",
+                "0002_register_takes.sql",
+                "0003_store_audio_revisions.sql",
+            )
+        ),
+    )
+    connection.execute("""
+        INSERT INTO arrangement_revisions VALUES
+            ('arrangement', '1', 'plan', '1', 'edition', 0, 1, '["sing"]')
+        """)
+    wav = (
+        Path(__file__).parents[2] / "fixtures/replays/repeated-chorus/take.wav"
+    ).read_bytes()
+    with write_transaction(connection):
+        connection.execute(
+            "INSERT INTO registered_takes VALUES ('take', 'original', 'arrangement', '1')"
+        )
+        connection.execute(
+            "INSERT INTO take_audio_revisions VALUES ('take', 'original', ?, ?)",
+            (sha256(wav).hexdigest(), wav),
+        )
+
+    initialize_schema(connection)
+
+    assert tuple(connection.execute("PRAGMA user_version").fetchone()) == (4,)
+    store = SqliteTakeStore(lambda: nullcontext(connection))
+    assert store.read_audio(AudioRevisionRef("take", "original")) == wav
+
+
 def test_take_without_original_wav_rolls_back_and_can_be_registered_again(
     connection: sqlite3.Connection,
 ) -> None:
@@ -122,7 +160,10 @@ def test_take_without_original_wav_rolls_back_and_can_be_registered_again(
     with write_transaction(connection):
         connection.execute(insert_take)
         connection.execute(
-            "INSERT INTO take_audio_revisions VALUES ('take', 'original', ?, ?)",
+            """
+            INSERT INTO take_audio_revisions (take_id, revision, sha256, wav)
+            VALUES ('take', 'original', ?, ?)
+            """,
             (sha256(wav).hexdigest(), wav),
         )
 

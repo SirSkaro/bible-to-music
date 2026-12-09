@@ -39,10 +39,10 @@ The workbench is a Python modular monolith using Clean Architecture and ports an
 | --- | --- |
 | Domain | Validates a passage plan, preserves an arrangement’s permitted lyrics, accounts for reservations and selects eligible finalists. Plain Python expresses these rules. |
 | Application | Coordinates review, repair, generation and audition. Defines narrow ports for reading Scripture, generating audio, listening, rendering and persistence. Chooses when to use each one. |
-| Adapters | `desktop_adapter` provides the PySide6 review screen, `listener_adapter` translates local Whisper results, and `storage_adapter` owns SQLite persistence, verified WAV reads, and export writes. |
+| Adapters | `desktop_adapter` provides the PySide6 review screen, `listener_adapter` translates local Whisper results, and `storage_adapter` owns SQLite persistence, audio compression, verified WAV reads, and export writes. |
 | Composition root | `bible_music.main.desktop` wires the desktop, review use cases, the local listener, and workspace storage. Durable execution can use LangGraph when paid-job recovery or a paused audition gives it a concrete job. |
 
-The storage adapter reconstitutes aggregates from SQLite by identity or exact revision reference. It verifies WAV bytes from the database against the recording's checksum. The desktop reads audition audio through an application query and plays it from memory. [Review inputs and playback](docs/decisions/0013-offline-desktop-take-review.md) · [Aggregate lifecycle](docs/decisions/0016-explicit-aggregate-lifecycle.md)
+The storage adapter reconstitutes aggregates from SQLite by identity or exact revision reference. It restores compressed recordings and verifies the original WAV bytes against the recording's checksum. The desktop reads audition audio through an application query and plays it from memory. [Review inputs and playback](docs/decisions/0013-offline-desktop-take-review.md) · [Aggregate lifecycle](docs/decisions/0016-explicit-aggregate-lifecycle.md) · [Audio compression](docs/decisions/0017-lossless-wavpack-storage.md)
 
 ## Try the offline take-review screen
 
@@ -54,7 +54,7 @@ Use a SQLite database with a registered take or a saved review. The launcher ini
 
 Click **Browse takes** to find registered takes by song passage. Open a take from the list to see its arrangement and saved review summaries for the selected audio revision. Open a review from that history to read its evidence and audition the finding. You can also open a take or saved review directly by ID. The workbench loads the exact recording and enables playback when it is ready. [Desktop review](docs/decisions/0013-offline-desktop-take-review.md)
 
-To move or back up a workspace, close the workbench and move or copy its SQLite file. Open the copied or moved database with `--database` as usual. Use **Export WAV…** from an open review to save a copy of its exact audio revision to a location you choose. For an older test workspace with external WAV registrations, start with a fresh database. [Workspace audio](docs/decisions/0013-offline-desktop-take-review.md#workspace-audio)
+To move or back up a workspace, close the workbench and move or copy its SQLite file. Open the copied or moved database with `--database` as usual. Use **Export WAV…** from an open review to save a copy of its exact audio revision to a location you choose. Set up [WavPack](#wavpack-setup) to open compressed recordings. For an older test workspace with external WAV registrations, start with a fresh database. [Workspace audio](docs/decisions/0013-offline-desktop-take-review.md#workspace-audio)
 
 ## Listen to one original WAV
 
@@ -98,7 +98,7 @@ python -m pip install --no-index --no-build-isolation --check-build-dependencies
 python -m pip check
 ```
 
-Run `bash scripts/verify.sh` with no arguments for the full offline gate. It runs all pytest cases and checks the test portfolio, lint, architecture, and mutation scores. Any failed step exits nonzero. Use `--help` for the available selectors. [Lint policy](docs/decisions/0009-python-lint-rules.md) · [Test scopes and quadrants](docs/decisions/0012-test-scope-and-quadrants.md)
+Complete the [WavPack setup](#wavpack-setup), then run `bash scripts/verify.sh` with no arguments for the full offline gate. It runs all pytest cases and checks the test portfolio, lint, architecture, and mutation scores. Any failed step exits nonzero. Use `--help` for the available selectors. [Lint policy](docs/decisions/0009-python-lint-rules.md) · [Test scopes and quadrants](docs/decisions/0012-test-scope-and-quadrants.md)
 
 The portfolio check collects the full suite even when the gate selects only some groups to execute. Every case needs one execution-group marker and one quadrant marker. The balance uses the total unit, component, and functional cases, with a 70% unit floor, a 25% component ceiling, and a 5% functional ceiling. Configure these limits under `tool.bible-music.verification.test-portfolio` in `pyproject.toml`.
 
@@ -127,3 +127,13 @@ The current package mutation floors are 98% for `domain`, 97% for `app`, and 95%
 [tool.bible-music.verification.complexity-overrides]
 "src/bible_music/app/take_review/listen_to_take.py" = 8
 ```
+
+### WavPack setup
+
+With the virtual environment active, build the pinned WavPack 5.9.0 command-line tools. This requires a C compiler, `make`, and the platform's `iconv` development files. On macOS, the Xcode Command Line Tools supply these dependencies. The script verifies the source archive's SHA-256 and installs `wavpack` and `wvunpack` into the virtual environment. [WavPack build instructions](https://github.com/dbry/WavPack/tree/5.9.0#building) · [Published source checksum](https://github.com/dbry/WavPack/releases/expanded_assets/5.9.0)
+
+```sh
+bash scripts/install-wavpack.sh
+```
+
+For an offline setup, pass a local copy of the pinned release archive to `bash scripts/install-wavpack.sh /path/to/wavpack-5.9.0.tar.xz`. The storage adapter looks next to the Python interpreter first and then on `PATH`. Compression, playback and export run offline after setup.

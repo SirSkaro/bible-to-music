@@ -12,15 +12,15 @@
 
 **Open selected review** retrieves the recorded evidence for the selected history entry. **Open saved review** retrieves the same evidence by ID. The desktop keeps the selected take only if both its audio and arrangement revisions match the displayed review. When opening a take or review, the desktop uses `GetAuditionAudio` to load the exact recording automatically. It can reuse the loaded bytes for the same revision when a review opens or is saved. An audio read failure leaves the evidence visible with playback and export unavailable.
 
-**Desktop I/O.** The window runs one background operation at a time for lookups, review, and export. The storage adapter opens a fresh SQLite connection for database access and verifies WAV bytes on read. Qt delivers completion to the window thread, where widgets and playback are updated. The screen gives progress feedback and disables conflicting actions while a task is running. A close request waits for the active operation. [Qt QThread](https://doc.qt.io/qtforpython-6/PySide6/QtCore/QThread.html)
+**Desktop I/O.** The window runs one background operation at a time for lookups, review, and export. The storage adapter opens a fresh SQLite connection for database access, restores WavPack recordings to WAV, and verifies the WAV bytes on read. Qt delivers completion to the window thread, where widgets and playback are updated. The screen gives progress feedback and disables conflicting actions while a task is running. A close request waits for the active operation. [Qt QThread](https://doc.qt.io/qtforpython-6/PySide6/QtCore/QThread.html)
 
 **Playback.** Qt plays the returned bytes from a seekable `QBuffer` that stays alive while the player uses it. For an audition window, wait for loaded, seekable media with a known duration. Seek to the start and pause on the first position notification at or after the end. The notification cadence can move the audible endpoint slightly past the requested time. The screen shows the recorded timing precision and offers whole-take playback. [Qt QMediaPlayer](https://doc.qt.io/qtforpython-6/PySide6/QtMultimedia/QMediaPlayer.html)
 
 ## Workspace audio
 
-The producer chooses the workspace database location. SQLite stores one raw WAV per audio revision. Close the workbench before moving or copying the database. Test workspaces and evaluation sets can be seeded with takes, recordings, arrangements, and optional saved reviews. A populated legacy workspace with external WAV registrations requires a fresh database for this schema. [ADR 0010](0010-local-sqlite-persistence.md)
+The producer chooses the workspace database location. The storage adapter keeps new recordings as lossless WavPack in SQLite and reads existing raw WAVs in the same workspace. Close the workbench before moving or copying the database. Test workspaces and evaluation sets can be seeded with takes, recordings, arrangements, and optional saved reviews. A populated legacy workspace with external WAV registrations requires a fresh database. [ADR 0010](0010-local-sqlite-persistence.md) · [ADR 0017](0017-lossless-wavpack-storage.md)
 
-The take ID and revision key identify the recording. The checksum verifies its content. Distinct revisions each store their own bytes, including when the recordings are identical.
+The take ID and revision key identify the recording. The checksum verifies the complete original WAV. Distinct revisions each store their own bytes, including when the recordings are identical.
 
 **Export WAV…** reads the displayed review’s verified audio revision and writes an exact copy to the producer’s chosen path. The exporter stages the copy before replacing the destination and protects the workspace database files.
 

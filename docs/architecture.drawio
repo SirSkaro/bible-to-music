@@ -40,7 +40,7 @@
         <mxCell id="desktop" value="&lt;b&gt;desktop_adapter&lt;/b&gt;&lt;br&gt;Qt desktop driver" style="rounded=1;arcSize=16;html=1;whiteSpace=wrap;verticalAlign=middle;spacing=0;strokeWidth=1.5;fillColor=#FFFFFF;fontSize=16;fontFamily=Helvetica;fontColor=#193746;strokeColor=#6987AA;" parent="1" vertex="1">
           <mxGeometry x="166" y="581" width="155" height="58" as="geometry" />
         </mxCell>
-        <mxCell id="storage" value="&lt;b&gt;storage_adapter&lt;/b&gt;&lt;br&gt;SQLite and WAV export" style="rounded=1;arcSize=16;html=1;whiteSpace=wrap;verticalAlign=middle;spacing=0;strokeWidth=1.5;fillColor=#FFFFFF;fontSize=16;fontFamily=Helvetica;fontColor=#193746;strokeColor=#6987AA;" parent="1" vertex="1">
+        <mxCell id="storage" value="&lt;b&gt;storage_adapter&lt;/b&gt;&lt;br&gt;SQLite and WavPack" style="rounded=1;arcSize=16;html=1;whiteSpace=wrap;verticalAlign=middle;spacing=0;strokeWidth=1.5;fillColor=#FFFFFF;fontSize=16;fontFamily=Helvetica;fontColor=#193746;strokeColor=#6987AA;" parent="1" vertex="1">
           <mxGeometry x="819" y="581" width="155" height="58" as="geometry" />
         </mxCell>
         <mxCell id="listener" value="&lt;b&gt;listener_adapter&lt;/b&gt;&lt;br&gt;Local Whisper" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;strokeColor=#6987AA;fillColor=#FFFFFF;" parent="1" vertex="1">
@@ -127,7 +127,7 @@
         <mxCell id="dip-adapters" value="Adapters conform by method signature" style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=1;" parent="1" vertex="1">
           <mxGeometry x="1108" y="601" width="352" height="26" as="geometry" />
         </mxCell>
-        <mxCell id="dip-audio-detail" value="SqliteTakeStore implements VerifiedTakeAudio. LocalWavExporter implements WavExporter. WhisperListener implements BlindListener." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
+        <mxCell id="dip-audio-detail" value="SqliteTakeStore restores WAVs for VerifiedTakeAudio. LocalWavExporter implements WavExporter. WhisperListener implements BlindListener." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
           <mxGeometry x="1108" y="630" width="358" height="77" as="geometry" />
         </mxCell>
         <mxCell id="dip-storage-detail" value="SqliteTakeStore satisfies RegisteredTakeCatalog and TakeLookup. SqliteTakeReviewStore also satisfies SavedTakeReviewHistory." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
@@ -243,10 +243,10 @@
         <mxCell id="review-records" value="&lt;b&gt;SQLite&lt;/b&gt;&lt;br&gt;Take, arrangement revision, and new review evidence." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#86999C;fillColor=#F1F4F4;" parent="1" vertex="1">
           <mxGeometry x="984" y="495" width="260" height="82" as="geometry" />
         </mxCell>
-        <mxCell id="verified-audio" value="&lt;b&gt;SqliteTakeStore&lt;/b&gt;&lt;br&gt;Read the exact WAV and verify its checksum." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#519481;fillColor=#E2F2ED;" parent="1" vertex="1">
+        <mxCell id="verified-audio" value="&lt;b&gt;SqliteTakeStore&lt;/b&gt;&lt;br&gt;Decode WavPack when needed and verify the full WAV." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#519481;fillColor=#E2F2ED;" parent="1" vertex="1">
           <mxGeometry x="635" y="599" width="275" height="82" as="geometry" />
         </mxCell>
-        <mxCell id="review-wav" value="&lt;b&gt;SQLite&lt;/b&gt;&lt;br&gt;Recording BLOB and checksum for the exact revision." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#86999C;fillColor=#F1F4F4;" parent="1" vertex="1">
+        <mxCell id="review-wav" value="&lt;b&gt;SQLite&lt;/b&gt;&lt;br&gt;Recording BLOB, encoding, and WAV checksum." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#86999C;fillColor=#F1F4F4;" parent="1" vertex="1">
           <mxGeometry x="984" y="599" width="260" height="82" as="geometry" />
         </mxCell>
         <mxCell id="listener" value="&lt;b&gt;WhisperListener&lt;/b&gt;&lt;br&gt;Receives the audio and a neutral ID." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#519481;fillColor=#E2F2ED;" parent="1" vertex="1">
@@ -300,10 +300,10 @@
         <mxCell id="audition" value="&lt;b&gt;Open a take or review&lt;/b&gt;&lt;br&gt;Prepare its WAV for playback in a seekable Qt buffer." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
           <mxGeometry x="40" y="946" width="230" height="82" as="geometry" />
         </mxCell>
-        <mxCell id="audition-files" value="&lt;b&gt;SqliteTakeStore&lt;/b&gt;&lt;br&gt;Read and verify the WAV for this audio revision." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#519481;fillColor=#E2F2ED;" parent="1" vertex="1">
+        <mxCell id="audition-files" value="&lt;b&gt;SqliteTakeStore&lt;/b&gt;&lt;br&gt;Decode WavPack when needed and verify the full WAV." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#519481;fillColor=#E2F2ED;" parent="1" vertex="1">
           <mxGeometry x="635" y="946" width="275" height="82" as="geometry" />
         </mxCell>
-        <mxCell id="audition-wav" value="&lt;b&gt;SQLite&lt;/b&gt;&lt;br&gt;Recording BLOB and checksum." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#86999C;fillColor=#F1F4F4;" parent="1" vertex="1">
+        <mxCell id="audition-wav" value="&lt;b&gt;SQLite&lt;/b&gt;&lt;br&gt;Recording BLOB, encoding, and WAV checksum." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#86999C;fillColor=#F1F4F4;" parent="1" vertex="1">
           <mxGeometry x="984" y="946" width="260" height="82" as="geometry" />
         </mxCell>
         <mxCell id="audition-query" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" source="audition" target="get-audition-audio" edge="1">
@@ -339,10 +339,10 @@
         <mxCell id="query-audition-store" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" source="get-audition-audio" target="audition-files" edge="1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="export-audio-lookup" value="&lt;b&gt;SqliteTakeStore&lt;/b&gt;&lt;br&gt;Read and verify the WAV for the reviewed revision." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#519481;fillColor=#E2F2ED;" parent="1" vertex="1">
+        <mxCell id="export-audio-lookup" value="&lt;b&gt;SqliteTakeStore&lt;/b&gt;&lt;br&gt;Decode WavPack when needed and verify the full WAV." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#519481;fillColor=#E2F2ED;" parent="1" vertex="1">
           <mxGeometry x="635" y="1172" width="275" height="82" as="geometry" />
         </mxCell>
-        <mxCell id="export-audio-blob" value="&lt;b&gt;SQLite&lt;/b&gt;&lt;br&gt;Recording BLOB and checksum." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#86999C;fillColor=#F1F4F4;" parent="1" vertex="1">
+        <mxCell id="export-audio-blob" value="&lt;b&gt;SQLite&lt;/b&gt;&lt;br&gt;Recording BLOB, encoding, and WAV checksum." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#86999C;fillColor=#F1F4F4;" parent="1" vertex="1">
           <mxGeometry x="984" y="1172" width="260" height="82" as="geometry" />
         </mxCell>
         <mxCell id="export-read-audio" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;exitX=0.5;exitY=1;entryX=0;entryY=0.5;" parent="1" source="export-command" target="export-audio-lookup" edge="1">

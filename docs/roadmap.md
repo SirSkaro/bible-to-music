@@ -6,7 +6,7 @@ The desktop workbench opens a registered take by ID from SQLite. A deliberate re
 
 Passage-boundary preview is also available through the application layer. It validates proposed and pinned cuts, including the final endpoint. [Passage planning decision and examples](decisions/0004-song-passages-and-creative-authority.md)
 
-The workspace database holds recordings with their takes and reviews. The workbench can reopen and audition an exact WAV after the closed database moves and export it from a saved review. [Workspace audio](decisions/0013-offline-desktop-take-review.md#workspace-audio)
+The workspace database holds recordings with their takes and reviews. New recordings use lossless WavPack in SQLite. The workbench can reopen and audition an exact WAV after the closed database moves and export it from a saved review. [Workspace audio](decisions/0013-offline-desktop-take-review.md#workspace-audio) · [Lossless storage](decisions/0017-lossless-wavpack-storage.md)
 
 The workbench browses registered takes by song passage and shows the arrangement and saved review history for the selected take's audio revision. Opening a review loads its recorded evidence for audition on the exact WAV. [Desktop review](decisions/0013-offline-desktop-take-review.md#review-a-registered-take)
 

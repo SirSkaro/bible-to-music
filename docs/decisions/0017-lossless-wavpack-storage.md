@@ -1,0 +1,13 @@
+# ADR 0017 · Store new recordings with lossless WavPack
+
+**Decision.** Encode each newly registered WAV with `wavpack -hhx` in lossless mode. Retain the original WAV wrapper, including headers and trailing chunks, so `wvunpack` can restore the file byte for byte. The storage adapter pipes bytes through the WavPack command-line pair, pinned to 5.9.0 in the development setup. [Toolchain setup](../../README.md#wavpack-setup) · [WavPack command-line documentation](https://www.wavpack.com/wavpack_doc.html) · [WavPack 5.9.0 release](https://github.com/dbry/WavPack/releases/tag/5.9.0)
+
+**Reason.** Compressing new audio revisions reduces workspace growth while keeping the database self-contained. The very high compression setting adds work on encode and decode. The extra processing flag spends additional time on the encoder. Keeping that work inside the storage adapter lets listening, audition, and export share the same verified WAV contract. [ADR 0010](0010-local-sqlite-persistence.md) · [ADR 0011](0011-port-contracts.md)
+
+**Register.** `SqliteTakeStore.register_take` verifies that the input WAV matches the original audio revision's SHA-256. It encodes the file, decodes the result, and compares the reconstructed WAV byte for byte with the input. These checks finish before it opens the write transaction. It then inserts the take and the encoded recording together. A codec error or a verification failure reports `TakeReviewStorageError`.
+
+**Read.** Look up the recording by take ID and revision key. Use the stored encoding to return a raw WAV directly or restore it from WavPack. Verify the complete WAV's SHA-256 before returning bytes. Missing audio, codec failures, and checksum mismatches are reported through `TakeAudioUnavailable`, so the workbench can still show saved review evidence when the recording cannot be played. [ADR 0013](0013-offline-desktop-take-review.md)
+
+**Migration.** Schema 4 adds `encoding` to `take_audio_revisions`. Existing payloads are marked `WAV` and retain their bytes and checksums. New registrations write `WAVPACK`. Both encodings can coexist in the same workspace, with the checksum always describing the original WAV.
+
+**Verification.** Exercise lossless restoration with original WAV bytes that include extra chunks. Storage tests cover registration, exact-revision reads, and rollback or rejection when a write fails. Migration tests check that existing raw WAVs remain readable. The desktop acceptance scenarios exercise audition and exact WAV export through the same application ports. [ADR 0012](0012-test-scope-and-quadrants.md) · [Acceptance scenarios](../../tests/acceptance/main/test_take_review.py)

@@ -1,10 +1,13 @@
+from hashlib import sha256
 from sqlite3 import OperationalError
+from subprocess import CompletedProcess
 from unittest.mock import Mock
 
 import pytest
 
 from bible_music.app.take_review.errors import TakeReviewStorageError
-from bible_music.domain.take import AudioRevisionRef
+from bible_music.domain.arrangement import ArrangementRevision
+from bible_music.domain.take import AudioRevisionRef, Take
 from bible_music.storage_adapter.takes import SqliteTakeStore
 
 pytestmark = [pytest.mark.unit, pytest.mark.q1]
@@ -33,3 +36,45 @@ def test_unavailable_database_is_reported_as_a_take_read_failure(
         getattr(store, operation)(*arguments)
 
     assert error.value.__cause__ is failure
+
+
+@pytest.mark.parametrize(
+    ("digest", "message"),
+    [
+        ("0" * 64, "The supplied WAV does not match"),
+        ("f" * 64, "The supplied WAV does not match"),
+        (sha256(b"not a WAV").hexdigest(), "Could not compress and verify the WAV"),
+    ],
+)
+def test_registration_rejects_unverifiable_input_before_opening_a_transaction(
+    digest: str, message: str
+) -> None:
+    store = SqliteTakeStore(
+        Mock(side_effect=AssertionError("Unexpected database access"))
+    )
+    take = Take.create(ArrangementRevision("arrangement", "1"), digest)
+
+    with pytest.raises(TakeReviewStorageError, match=message):
+        store.register_take(take, b"not a WAV")
+
+
+def test_registration_rejects_an_inexact_codec_round_trip(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    wav = b"RIFF\x00\x00\x00\x00WAVE"
+    take = Take.create(ArrangementRevision("arrangement", "1"), sha256(wav).hexdigest())
+    store = SqliteTakeStore(
+        Mock(side_effect=AssertionError("Unexpected database access"))
+    )
+    monkeypatch.setattr(
+        "subprocess.run",
+        Mock(
+            side_effect=[
+                CompletedProcess([], 0, b"encoded"),
+                CompletedProcess([], 0, b"different"),
+            ]
+        ),
+    )
+
+    with pytest.raises(TakeReviewStorageError, match="The restored WAV differs"):
+        store.register_take(take, wav)
