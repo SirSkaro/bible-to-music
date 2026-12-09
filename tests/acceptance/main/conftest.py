@@ -1,14 +1,14 @@
-import sqlite3
 from collections.abc import Callable, Iterator
-from contextlib import closing
-from importlib.resources import files
 from pathlib import Path
-from shutil import copyfile
 
 import pytest
 
 from bible_music.domain.take_review import ObservedWord, TimeSpan, TimingPrecision
-from bible_music.storage_adapter.sqlite import connect, initialize_schema
+from bible_music.storage_adapter.sqlite import (
+    connect,
+    initialize_schema,
+    write_transaction,
+)
 
 from .qt_driver import QtTakeReviewDriver
 from .take_review_scenario import TakeReviewScenario
@@ -40,27 +40,10 @@ class RecordedListener:
 
 
 @pytest.fixture
-def relocated_wav(tmp_path: Path) -> Path:
-    target = tmp_path / "relocated.wav"
-    copyfile(REPEATED_WAV, target)
-    return target
-
-
-@pytest.fixture
 def review_database(tmp_path: Path) -> Path:
     workspace = tmp_path / "workspace"
     workspace.mkdir()
     return workspace / "reviews.sqlite"
-
-
-@pytest.fixture
-def managed_wav(review_database: Path) -> None:
-    audio = review_database.parent / "audio"
-    audio.mkdir()
-    copyfile(
-        REPEATED_WAV,
-        audio / "7e050a083c9b5ba155d2826f084f0886ca7f80cb500fcb84aa2cf5b5fc483fc8.wav",
-    )
 
 
 @pytest.fixture
@@ -73,59 +56,58 @@ def registered_choruses(review_database: Path) -> None:
     arrangements = FIXTURES / "registered_chorus_arrangements.sql"
     with connect(review_database) as connection:
         initialize_schema(connection)
-        connection.executescript(arrangements.read_text(encoding="utf-8"))
-        connection.executemany(
-            """
-            INSERT INTO registered_takes (
-                take_id, audio_revision, arrangement_id, arrangement_revision, wav_location
-            ) VALUES (?, ?, ?, '1', ?)
-            """,
-            (
+        with write_transaction(connection):
+            connection.executescript(arrangements.read_text(encoding="utf-8"))
+            connection.execute("""
+                INSERT INTO registered_takes (
+                    take_id, audio_revision, arrangement_id, arrangement_revision
+                ) VALUES ('repeated-chorus', 'original', 'repeated-chorus', '1'),
+                         ('terminal-chorus', 'original', 'terminal-chorus', '1')
+                """)
+            connection.executemany(
+                """
+                INSERT INTO take_audio_revisions (take_id, revision, sha256, wav)
+                VALUES (?, 'original', ?, ?)
+                """,
                 (
-                    "repeated-chorus",
-                    "7e050a083c9b5ba155d2826f084f0886ca7f80cb500fcb84aa2cf5b5fc483fc8",
-                    "repeated-chorus",
-                    str(REPEATED_WAV),
+                    (
+                        "repeated-chorus",
+                        "7e050a083c9b5ba155d2826f084f0886ca7f80cb500fcb84aa2cf5b5fc483fc8",
+                        REPEATED_WAV.read_bytes(),
+                    ),
+                    (
+                        "terminal-chorus",
+                        "dc45c7612f2ffb970dfee63025dead92c8ca53a24a4e3255d9f8fcab62697fa0",
+                        TERMINAL_WAV.read_bytes(),
+                    ),
                 ),
-                (
-                    "terminal-chorus",
-                    "dc45c7612f2ffb970dfee63025dead92c8ca53a24a4e3255d9f8fcab62697fa0",
-                    "terminal-chorus",
-                    str(TERMINAL_WAV),
-                ),
-            ),
-        )
+            )
 
 
 @pytest.fixture
-def saved_omission(review_database: Path) -> str:
-    schema = files("bible_music.storage_adapter").joinpath(
-        "migrations", "0001_create_take_reviews.sql"
-    )
+def saved_omission(review_database: Path, registered_choruses: None) -> str:
     seed = FIXTURES / "saved_omission_v1.sql"
-    with closing(sqlite3.connect(review_database)) as connection:
-        connection.execute("PRAGMA foreign_keys = ON")
-        connection.executescript(schema.read_text(encoding="utf-8"))
+    with connect(review_database) as connection:
         connection.executescript(seed.read_text(encoding="utf-8"))
-        connection.execute("PRAGMA user_version = 1")
     return "review-repeat"
+
+
+@pytest.fixture
+def damaged_audio(review_database: Path, saved_omission: str) -> None:
+    with connect(review_database) as connection:
+        connection.execute(
+            "UPDATE take_audio_revisions SET wav = ? WHERE take_id = ?",
+            (b"damaged", "repeated-chorus"),
+        )
 
 
 @pytest.fixture
 def producer_with_review_history(
     review_database: Path,
-    registered_choruses: None,
-    managed_wav: None,
+    saved_omission: str,
     qt_wait: Callable[[Callable[[], bool]], bool],
     monkeypatch: pytest.MonkeyPatch,
 ) -> Iterator[TakeReviewScenario]:
-    seed = FIXTURES / "saved_omission_v1.sql"
-    with connect(review_database) as connection:
-        connection.executescript(seed.read_text(encoding="utf-8"))
-        connection.execute(
-            "UPDATE registered_takes SET wav_location = ? WHERE take_id = ?",
-            (str(review_database.parent / "unavailable.wav"), "repeated-chorus"),
-        )
     driver = QtTakeReviewDriver(review_database, qt_wait, monkeypatch, None)
     try:
         yield driver

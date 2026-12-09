@@ -52,8 +52,8 @@ class QtTakeReviewDriver:
 
     def move_workspace(self, destination: Path) -> None:
         self.close()
-        self._database.parent.rename(destination)
-        self._database = destination / self._database.name
+        destination.mkdir()
+        self._database = self._database.rename(destination / self._database.name)
 
     def _button(self, name: str) -> QPushButton:
         return self._review_window().findChild(QPushButton, name)
@@ -134,9 +134,6 @@ class QtTakeReviewDriver:
         QTest.keyClicks(field, review_id)
         status = self._click("openSavedReview")
         assert status.startswith("Saved review opened."), status
-
-    def locate_wav(self, wav: Path) -> None:
-        self._choose_file("locateWav", wav, "getOpenFileName")
 
     def export_wav(self, destination: Path) -> None:
         status = self._choose_file("exportWav", destination, "getSaveFileName")

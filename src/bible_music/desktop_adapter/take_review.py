@@ -2,11 +2,9 @@
 
 import logging
 from collections.abc import Callable
-from copy import replace
 from functools import partial
 from operator import attrgetter
-from pathlib import Path
-from typing import NamedTuple, Optional, Protocol
+from typing import NamedTuple, Optional
 
 from PySide6.QtCore import QObject, Qt, QThread, Slot
 from PySide6.QtGui import QCloseEvent
@@ -27,10 +25,14 @@ from PySide6.QtWidgets import (
 )
 
 from bible_music.app.take_review.commands import ExportWavCommand, ListenToTakeCommand
-from bible_music.app.take_review.errors import TakeReviewStorageError
+from bible_music.app.take_review.errors import (
+    TakeAudioUnavailable,
+    TakeReviewStorageError,
+)
 from bible_music.app.take_review.ports.inbound import (
     BrowseTakesPort,
     ExportWavPort,
+    GetAuditionAudioPort,
     GetSavedTakeReviewPort,
     GetTakePort,
     ListenToTakePort,
@@ -38,12 +40,14 @@ from bible_music.app.take_review.ports.inbound import (
 )
 from bible_music.app.take_review.queries import (
     BrowseTakesQuery,
+    GetAuditionAudioQuery,
     GetSavedTakeReviewQuery,
     GetTakeQuery,
     ListSavedTakeReviewsQuery,
 )
 from bible_music.app.take_review.views import (
     ArrangementView,
+    AuditionAudioView,
     AuditionWindowView,
     BrowseTakesView,
     ExportWavView,
@@ -63,23 +67,22 @@ _OUTCOME_TEXT = {
     ReviewOutcomeView.OMISSION: "Omitted word",
     ReviewOutcomeView.INCONCLUSIVE: "Inconclusive",
 }
-_WAV_UNAVAILABLE = "WAV unavailable for this audio revision."
 
 
-class AuditionFiles(Protocol):
-    def find(self, revision: AudioRevisionRef) -> Optional[Path]: ...
-
-    def attach(self, revision: AudioRevisionRef, path: Path) -> None: ...
+class _AudioLoad(NamedTuple):
+    view: Optional[AuditionAudioView]
+    error: str = ""
 
 
 class _ReviewDisplay(NamedTuple):
     view: TakeReviewView
-    audio_available: bool
+    audio: _AudioLoad
 
 
 class _TakeDisplay(NamedTuple):
     take: TakeView
     history: tuple[SavedTakeReviewSummaryView, ...]
+    audio: _AudioLoad
 
 
 class _BackgroundTask(QThread):
@@ -101,7 +104,7 @@ class TakeReviewWindow(QWidget):
         self,
         get_take: GetTakePort,
         get_saved: GetSavedTakeReviewPort,
-        audio_files: AuditionFiles,
+        get_audition_audio: GetAuditionAudioPort,
         playback: AudioPlayback,
         export_wav: ExportWavPort,
         listen_to_take: Optional[ListenToTakePort] = None,
@@ -116,11 +119,12 @@ class TakeReviewWindow(QWidget):
         self._export_wav = export_wav
         self._browse_takes = browse_takes
         self._list_saved_reviews = list_saved_reviews
-        self._audio_files = audio_files
+        self._get_audition_audio = get_audition_audio
         self._playback = playback
         self._selected_take: Optional[TakeView] = None
         self._review_summaries: tuple[SavedTakeReviewSummaryView, ...] = ()
-        self._display: Optional[_ReviewDisplay] = None
+        self._review: Optional[TakeReviewView] = None
+        self._audition_audio: Optional[AuditionAudioView] = None
         self._task: Optional[_BackgroundTask] = None
         self._close_after_task = False
 
@@ -164,9 +168,6 @@ class TakeReviewWindow(QWidget):
         layout.addWidget(self._evidence)
         player = QHBoxLayout()
         layout.addLayout(player)
-        self._locate_wav = _button("Locate WAV…", "locateWav")
-        self._locate_wav.clicked.connect(self._choose_wav)
-        player.addWidget(self._locate_wav)
         self._play_take = _button("Play take", "playTake")
         self._play_take.clicked.connect(partial(self._play, finding=False))
         self._play_finding = _button("Play audition window", "playFinding")
@@ -291,13 +292,14 @@ class TakeReviewWindow(QWidget):
 
     def _load_take_display(self, take_id: str) -> _TakeDisplay:
         take = self._get_take(GetTakeQuery(take_id))
-        history = self._list_saved_reviews(ListSavedTakeReviewsQuery(_audio_ref(take)))
-        return _TakeDisplay(take, history.reviews)
+        revision = _audio_ref(take)
+        history = self._list_saved_reviews(ListSavedTakeReviewsQuery(revision))
+        return _TakeDisplay(take, history.reviews, self._load_audio(revision))
 
     def _show_selected_take(self, display: _TakeDisplay) -> None:
         take = display.take
         self._selected_take = take
-        self._display = None
+        self._review = None
         self._take_id.setText(take.take_id)
         self._arrangement.setPlainText(_arrangement_text(take.arrangement))
         self._show_history(display.history)
@@ -306,7 +308,7 @@ class TakeReviewWindow(QWidget):
             f"Audio revision: {take.audio_revision}\n"
             f"Arrangement: {take.arrangement_id} (revision {take.arrangement_revision})"
         )
-        self._status.setText("Take opened.")
+        self._show_audio_status(display.audio, "Take opened.")
 
     def _show_history(self, summaries: tuple[SavedTakeReviewSummaryView, ...]) -> None:
         self._review_summaries = summaries
@@ -377,35 +379,15 @@ class TakeReviewWindow(QWidget):
             partial(self._show_review, status="Saved review opened."),
         )
 
-    def _choose_wav(self) -> None:
-        display = self._display
-        take = display.view if display is not None else self._selected_take
-        if take is None:
-            return
-        filename, _ = QFileDialog.getOpenFileName(
-            self, "Locate the WAV for this audio revision", "", "WAV files (*.wav)"
-        )
-        if filename:
-            self._perform(
-                "Checking selected WAV…",
-                partial(self._audio_files.attach, _audio_ref(take), Path(filename)),
-                self._wav_located,
-            )
-
-    def _wav_located(self, result: None) -> None:
-        if self._display is not None:
-            self._display = replace(self._display, audio_available=True)
-        self._status.setText("WAV located.")
-
     def _choose_export(self) -> None:
-        display = self._display
-        if display is None:
+        review = self._review
+        if review is None:
             return
         filename, _ = QFileDialog.getSaveFileName(
             self, "Export the reviewed WAV", "take.wav", "WAV files (*.wav)"
         )
         if filename:
-            command = ExportWavCommand(_audio_ref(display.view), filename)
+            command = ExportWavCommand(_audio_ref(review), filename)
             self._perform(
                 "Exporting WAV…",
                 partial(self._export_wav, command),
@@ -461,9 +443,20 @@ class TakeReviewWindow(QWidget):
         _LOG.error("The desktop review operation failed.", exc_info=error)
         self._status.setText("The review operation failed. See the log for details.")
 
+    def _load_audio(self, revision: AudioRevisionRef) -> _AudioLoad:
+        cached = self._audition_audio
+        if cached is not None and _audio_ref(cached) == revision:
+            return _AudioLoad(cached)
+        try:
+            return _AudioLoad(self._get_audition_audio(GetAuditionAudioQuery(revision)))
+        except (TakeAudioUnavailable, TakeReviewStorageError) as error:
+            return _AudioLoad(None, str(error))
+        except Exception:
+            _LOG.exception("The audition audio could not be loaded.")
+            return _AudioLoad(None, "The audition audio could not be loaded.")
+
     def _review_display(self, review: TakeReviewView) -> _ReviewDisplay:
-        path = self._audio_files.find(_audio_ref(review))
-        return _ReviewDisplay(review, path is not None)
+        return _ReviewDisplay(review, self._load_audio(_audio_ref(review)))
 
     def _show_review(self, display: _ReviewDisplay, status: str) -> None:
         review = display.view
@@ -475,17 +468,18 @@ class TakeReviewWindow(QWidget):
             self._selected_take = None
             self._arrangement.clear()
             self._show_history(())
-        self._display = display
+        self._review = review
         self._saved_id.setText(review.review_id)
         self._evidence.setPlainText(_evidence_text(review))
-        self._status.setText(
-            status if display.audio_available else f"{status} {_WAV_UNAVAILABLE}"
-        )
+        self._show_audio_status(display.audio, status)
+
+    def _show_audio_status(self, audio: _AudioLoad, status: str) -> None:
+        self._audition_audio = audio.view
+        self._status.setText(f"{status} {audio.error}" if audio.error else status)
 
     def _update_controls(self) -> None:
         idle = self._task is None
-        display = self._display
-        can_play = idle and display is not None and display.audio_available
+        can_play = idle and self._audition_audio is not None
         take = self._selected_take
         self._open_take_button.setEnabled(idle)
         self._take_id.setEnabled(idle)
@@ -498,11 +492,10 @@ class TakeReviewWindow(QWidget):
         self._open_saved_button.setEnabled(idle)
         self._saved_id.setEnabled(idle)
         self._update_browser_controls(idle)
-        self._locate_wav.setEnabled(idle and (display is not None or take is not None))
         self._play_take.setEnabled(can_play)
         self._play_finding.setEnabled(can_play and self._audition_window() is not None)
         self._stop.setEnabled(can_play)
-        self._export_button.setEnabled(can_play)
+        self._export_button.setEnabled(can_play and self._review is not None)
 
     def _update_browser_controls(self, idle: bool) -> None:
         self._browse_button.setEnabled(idle)
@@ -516,37 +509,21 @@ class TakeReviewWindow(QWidget):
         )
 
     def _audition_window(self) -> Optional[AuditionWindowView]:
-        display = self._display
-        if display is None:
+        review = self._review
+        if review is None:
             return None
-        finding = next(iter(display.view.findings), None)
+        finding = next(iter(review.findings), None)
         return None if finding is None else finding.audition_window
 
     def _play(self, finding: bool) -> None:
-        display = self._display
-        if display is None:
+        audio = self._audition_audio
+        if audio is None:
             return
         window = self._audition_window() if finding else None
-        self._perform(
-            "Checking WAV…",
-            partial(self._audio_files.find, _audio_ref(display.view)),
-            partial(self._start_playback, display=display, window=window),
-        )
-
-    def _start_playback(
-        self,
-        path: Optional[Path],
-        display: _ReviewDisplay,
-        window: Optional[AuditionWindowView],
-    ) -> None:
-        if path is None:
-            self._display = replace(display, audio_available=False)
-            self._status.setText(_WAV_UNAVAILABLE)
-            return
         self._status.setText(
             "Playing take." if window is None else "Playing audition window."
         )
-        self._playback.play(path, window)
+        self._playback.play(audio.wav, window)
 
     def closeEvent(self, event: QCloseEvent) -> None:
         self._playback.stop()
@@ -564,7 +541,9 @@ def _button(text: str, name: str) -> QPushButton:
     return button
 
 
-def _audio_ref(take: "TakeReviewView | TakeView") -> AudioRevisionRef:
+def _audio_ref(
+    take: "TakeReviewView | TakeView | AuditionAudioView",
+) -> AudioRevisionRef:
     return AudioRevisionRef(take.take_id, take.audio_revision)
 
 

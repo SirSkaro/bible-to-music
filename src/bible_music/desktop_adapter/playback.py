@@ -1,17 +1,16 @@
 """Play a WAV or seek to a review's audition window with Qt Multimedia."""
 
 from collections.abc import Callable
-from pathlib import Path
 from typing import Optional, Protocol
 
-from PySide6.QtCore import QObject, QUrl, Signal
+from PySide6.QtCore import QBuffer, QIODevice, QObject, QUrl, Signal
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
 
 from bible_music.app.take_review.views import AuditionWindowView
 
 
 class AudioPlayback(Protocol):
-    def play(self, path: Path, window: Optional[AuditionWindowView]) -> None: ...
+    def play(self, wav: bytes, window: Optional[AuditionWindowView]) -> None: ...
 
     def stop(self) -> None: ...
 
@@ -25,6 +24,7 @@ class QtAudioPlayback(QObject):
         super().__init__()
         self._media = media
         self._output = output
+        self._buffer: Optional[QBuffer] = None
         self._pending: Optional[AuditionWindowView] = None
         self._end_ms: Optional[int] = None
         media.setAudioOutput(output)
@@ -34,10 +34,14 @@ class QtAudioPlayback(QObject):
         media.positionChanged.connect(self._pause_at_end)
         media.errorOccurred.connect(self._report_error)
 
-    def play(self, path: Path, window: Optional[AuditionWindowView]) -> None:
+    def play(self, wav: bytes, window: Optional[AuditionWindowView]) -> None:
         self.stop()
+        buffer = QBuffer()
+        buffer.setData(wav)
+        buffer.open(QIODevice.OpenModeFlag.ReadOnly)
+        self._buffer = buffer
         self._pending = window
-        self._media.setSource(QUrl.fromLocalFile(str(path)))
+        self._media.setSourceDevice(buffer, QUrl("take.wav"))
         if window is None:
             self._media.play()
         else:
@@ -47,6 +51,9 @@ class QtAudioPlayback(QObject):
         self._pending = None
         self._end_ms = None
         self._media.stop()
+        if self._buffer is not None:
+            self._media.setSource(QUrl())
+            self._buffer = None
 
     def on_error(self, report: Callable[[str], None]) -> None:
         self.failed.connect(report)

@@ -1,13 +1,11 @@
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
-from pathlib import Path
 from threading import Event
 from unittest.mock import Mock
 
 import pytest
 from PySide6.QtCore import Qt, QThread, QTimer
 from PySide6.QtWidgets import (
-    QFileDialog,
     QLabel,
     QLineEdit,
     QListWidget,
@@ -17,16 +15,21 @@ from PySide6.QtWidgets import (
 )
 
 from bible_music.app.take_review.commands import ListenToTakeCommand
-from bible_music.app.take_review.errors import TakeReviewStorageError
+from bible_music.app.take_review.errors import (
+    TakeAudioUnavailable,
+    TakeReviewStorageError,
+)
 from bible_music.app.take_review.ports.inbound import (
     BrowseTakesPort,
     ExportWavPort,
+    GetAuditionAudioPort,
     GetSavedTakeReviewPort,
     GetTakePort,
     ListenToTakePort,
     ListSavedTakeReviewsPort,
 )
 from bible_music.app.take_review.queries import (
+    GetAuditionAudioQuery,
     GetSavedTakeReviewQuery,
     GetTakeQuery,
     ListSavedTakeReviewsQuery,
@@ -34,6 +37,7 @@ from bible_music.app.take_review.queries import (
 from bible_music.app.take_review.views import (
     ArrangementPlacementView,
     ArrangementView,
+    AuditionAudioView,
     AuditionWindowView,
     BrowseTakesView,
     EvidenceSourceView,
@@ -47,11 +51,11 @@ from bible_music.app.take_review.views import (
     TimingPrecisionView,
 )
 from bible_music.desktop_adapter.playback import AudioPlayback
-from bible_music.desktop_adapter.take_review import AuditionFiles, TakeReviewWindow
+from bible_music.desktop_adapter.take_review import TakeReviewWindow
 from bible_music.domain.take import AudioRevisionRef
 
 pytestmark = [pytest.mark.component, pytest.mark.q2]
-WAV = Path("/recordings/take.wav")
+WAV = b"verified WAV bytes"
 WINDOW = AuditionWindowView(220, 1100, TimingPrecisionView.INFERRED)
 REVISION = AudioRevisionRef("take-id", "audio-revision")
 REVIEW = TakeReviewView(
@@ -83,11 +87,9 @@ SAVED_SUMMARY = SavedTakeReviewSummaryView(
 )
 
 
-def choose_file(monkeypatch: pytest.MonkeyPatch, path: str) -> None:
-    def open_file(*args: object) -> tuple[str, str]:
-        return path, ""
-
-    monkeypatch.setattr(QFileDialog, "getOpenFileName", open_file)
+def _audition_audio(query: GetAuditionAudioQuery) -> AuditionAudioView:
+    revision = query.audio_revision
+    return AuditionAudioView(revision.take_id, revision.revision, WAV)
 
 
 @dataclass(frozen=True)
@@ -98,7 +100,7 @@ class Screen:
     get_saved: Mock
     list_saved_reviews: Mock
     listen: Mock
-    files: Mock
+    get_audio: Mock
     playback: Mock
     wait_until: Callable[[Callable[[], bool]], bool]
 
@@ -158,13 +160,12 @@ def screen(qt_wait: Callable[[Callable[[], bool]], bool]) -> Iterator[Screen]:
         return_value=SavedTakeReviewsView((SAVED_SUMMARY,)),
     )
     listen = Mock(spec_set=ListenToTakePort, return_value=REVIEW)
-    files = Mock(spec_set=AuditionFiles)
-    files.find.return_value = WAV
+    get_audio = Mock(spec_set=GetAuditionAudioPort, side_effect=_audition_audio)
     playback = Mock(spec_set=AudioPlayback)
     window = TakeReviewWindow(
         get_take,
         get_saved,
-        files,
+        get_audio,
         playback,
         Mock(spec_set=ExportWavPort),
         listen,
@@ -179,7 +180,7 @@ def screen(qt_wait: Callable[[Callable[[], bool]], bool]) -> Iterator[Screen]:
             get_saved,
             list_saved_reviews,
             listen,
-            files,
+            get_audio,
             playback,
             qt_wait,
         )
@@ -203,6 +204,7 @@ def test_the_workspace_opens_registered_takes_and_saved_reviews(screen: Screen) 
         "listenToTake",
         "importTake",
         "saveReview",
+        "locateWav",
     ):
         assert screen.window.findChild(QPushButton, action) is None
 
@@ -257,6 +259,14 @@ def test_review_requires_opening_the_entered_take(
     assert open_take.button("reviewSelectedTake").isEnabled()
 
 
+def test_producer_can_play_the_opened_take_before_reviewing(open_take: Screen) -> None:
+    open_take.click_and_wait("playTake", "Playing take.")
+
+    open_take.playback.play.assert_called_once_with(WAV, None)
+    open_take.listen.assert_not_called()
+    assert not open_take.button("exportWav").isEnabled()
+
+
 def test_producer_reviews_and_auditions_the_exact_revision_from_history(
     open_take: Screen,
 ) -> None:
@@ -269,7 +279,7 @@ def test_producer_reviews_and_auditions_the_exact_revision_from_history(
 
     open_take.listen.assert_called_once_with(ListenToTakeCommand(REVISION))
     open_take.get_saved.assert_called_once_with(GetSavedTakeReviewQuery("review-id"))
-    open_take.files.find.assert_called_with(REVISION)
+    open_take.get_audio.assert_called_once_with(GetAuditionAudioQuery(REVISION))
     open_take.playback.play.assert_called_once_with(WAV, WINDOW)
     assert open_take.button("reviewSelectedTake").isEnabled()
     evidence = open_take.evidence().toPlainText()
@@ -283,7 +293,7 @@ def test_opening_a_take_leaves_reviewing_an_explicit_action(screen: Screen) -> N
     screen.get_take.return_value = replace(TAKE, take_id=take_id)
     screen.open_saved_review()
     screen.get_saved.reset_mock()
-    screen.files.find.reset_mock()
+    screen.get_audio.reset_mock()
     screen.take_id().setText(take_id)
 
     screen.click_and_wait("openTake", "Take opened.")
@@ -299,7 +309,9 @@ def test_opening_a_take_leaves_reviewing_an_explicit_action(screen: Screen) -> N
     assert "Earlier listener" in screen.history().item(0).toolTip()
     assert screen.history_hint().isHidden()
     screen.get_saved.assert_not_called()
-    screen.files.find.assert_not_called()
+    screen.get_audio.assert_called_once_with(
+        GetAuditionAudioQuery(AudioRevisionRef(take_id, "audio-revision"))
+    )
     screen.listen.assert_not_called()
     assert screen.evidence().toPlainText().splitlines() == [
         f"Take: {take_id}",
@@ -307,7 +319,7 @@ def test_opening_a_take_leaves_reviewing_an_explicit_action(screen: Screen) -> N
         "Arrangement: arrangement-id (revision arrangement-revision)",
     ]
     assert screen.button("reviewSelectedTake").isEnabled()
-    assert not screen.button("playTake").isEnabled()
+    assert screen.button("playTake").isEnabled()
     assert not screen.button("playFinding").isEnabled()
 
 
@@ -334,6 +346,13 @@ def test_opening_a_take_leaves_reviewing_an_explicit_action(screen: Screen) -> N
 def test_a_saved_review_keeps_the_selection_only_for_its_exact_revisions(
     open_take: Screen, reviewed_take: TakeView, can_review_selected: bool
 ) -> None:
+    different_wav = b"a different verified WAV"
+    audio_ref = AudioRevisionRef(reviewed_take.take_id, reviewed_take.audio_revision)
+    open_take.get_audio.reset_mock()
+    open_take.get_audio.side_effect = None
+    open_take.get_audio.return_value = AuditionAudioView(
+        audio_ref.take_id, audio_ref.revision, different_wav
+    )
     open_take.get_saved.return_value = replace(
         REVIEW,
         take_id=reviewed_take.take_id,
@@ -344,6 +363,10 @@ def test_a_saved_review_keeps_the_selection_only_for_its_exact_revisions(
 
     open_take.open_saved_review()
 
+    if audio_ref == REVISION:
+        open_take.get_audio.assert_not_called()
+    else:
+        open_take.get_audio.assert_called_once_with(GetAuditionAudioQuery(audio_ref))
     assert open_take.button("reviewSelectedTake").isEnabled() == can_review_selected
     assert open_take.history_ids() == (
         ["earlier-review"] if can_review_selected else []
@@ -357,20 +380,11 @@ def test_a_saved_review_keeps_the_selection_only_for_its_exact_revisions(
         "Verse · lead: with joy" if can_review_selected else ""
     )
     assert open_take.button("playFinding").isEnabled()
+    open_take.click_and_wait("playFinding", "Playing audition window.")
+    open_take.playback.play.assert_called_once_with(
+        WAV if audio_ref == REVISION else different_wav, WINDOW
+    )
     open_take.listen.assert_not_called()
-
-
-def test_producer_reconnects_the_wav_before_reviewing_the_take(
-    open_take: Screen, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    moved_wav = Path("/relocated/take.wav")
-    choose_file(monkeypatch, str(moved_wav))
-
-    open_take.click_and_wait("locateWav", "WAV located.")
-
-    open_take.files.attach.assert_called_once_with(REVISION, moved_wav)
-    assert open_take.button("reviewSelectedTake").isEnabled()
-    assert not open_take.button("playTake").isEnabled()
 
 
 def test_empty_take_id_prompts_for_an_identity(screen: Screen) -> None:
@@ -387,14 +401,14 @@ def test_producer_can_play_full_take_even_with_an_audition_window(
     lookup_threads: list[bool] = []
     playback_threads: list[bool] = []
 
-    def find_wav(revision: AudioRevisionRef) -> Path:
+    def load_audio(query: GetAuditionAudioQuery) -> AuditionAudioView:
         lookup_threads.append(QThread.isMainThread())
-        return WAV
+        return _audition_audio(query)
 
-    def play_wav(path: Path, window: AuditionWindowView | None) -> None:
+    def play_wav(wav: bytes, window: AuditionWindowView | None) -> None:
         playback_threads.append(QThread.isMainThread())
 
-    screen.files.find.side_effect = find_wav
+    screen.get_audio.side_effect = load_audio
     screen.playback.play.side_effect = play_wav
     screen.open_saved_review()
     screen.click_and_wait("playTake", "Playing take.")
@@ -442,40 +456,6 @@ def test_blank_saved_review_id_prompts_for_an_identity(screen: Screen) -> None:
     screen.get_saved.assert_not_called()
 
 
-def test_locating_a_wav_restores_audition_for_the_displayed_audio_revision(
-    screen: Screen,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    assert not screen.button("locateWav").isEnabled()
-    screen.files.find.return_value = None
-    screen.open_saved_review()
-    assert not screen.button("playFinding").isEnabled()
-    choose_file(monkeypatch, "/relocated/take.wav")
-
-    screen.click_and_wait("locateWav", "WAV located.")
-
-    screen.files.attach.assert_called_once_with(REVISION, Path("/relocated/take.wav"))
-    assert screen.button("playFinding").isEnabled()
-    assert "Missing word: with" in screen.evidence().toPlainText()
-
-
-def test_producer_cannot_attach_a_wav_from_a_different_revision(
-    screen: Screen, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    wrong_wav = Path("/other/take.wav")
-    mismatch = "The selected WAV is unavailable or does not match this audio revision."
-    screen.files.find.return_value = None
-    screen.files.attach.side_effect = ValueError(mismatch)
-    screen.open_saved_review()
-    choose_file(monkeypatch, str(wrong_wav))
-
-    screen.click_and_wait("locateWav", mismatch)
-
-    screen.files.attach.assert_called_once_with(REVISION, wrong_wav)
-    assert not screen.button("playTake").isEnabled()
-    assert not screen.button("playFinding").isEnabled()
-
-
 def test_review_allows_the_window_to_process_events_while_sqlite_is_waiting(
     open_take: Screen,
 ) -> None:
@@ -504,7 +484,6 @@ def test_review_allows_the_window_to_process_events_while_sqlite_is_waiting(
             "openTake",
             "reviewSelectedTake",
             "openSavedReview",
-            "locateWav",
             "playTake",
             "playFinding",
             "stopPlayback",
@@ -581,15 +560,31 @@ def test_unexpected_operation_failure_returns_control_to_the_producer(
     assert "unexpected failure" in caplog.text
 
 
-def test_audition_is_disabled_if_the_exact_wav_disappears(screen: Screen) -> None:
-    screen.open_saved_review()
-    screen.files.find.return_value = None
-    screen.click_and_wait("playFinding", "WAV unavailable for this audio revision.")
+@pytest.mark.parametrize(
+    ("error", "message"),
+    (
+        (TakeAudioUnavailable("WAV unavailable."), "WAV unavailable."),
+        (TakeReviewStorageError("Could not read the WAV."), "Could not read the WAV."),
+        (RuntimeError("unexpected"), "The audition audio could not be loaded."),
+    ),
+)
+def test_audition_failure_keeps_the_new_review_evidence_and_clears_old_audio(
+    open_take: Screen,
+    error: Exception,
+    message: str,
+) -> None:
+    open_take.get_saved.return_value = replace(REVIEW, audio_revision="another-audio")
+    open_take.get_audio.side_effect = error
 
-    screen.playback.play.assert_not_called()
-    assert not screen.button("playTake").isEnabled()
-    assert not screen.button("playFinding").isEnabled()
-    assert "Missing word: with" in screen.evidence().toPlainText()
+    open_take.open_saved_review()
+
+    assert open_take.status() == f"Saved review opened. {message}"
+    assert not open_take.button("playTake").isEnabled()
+    assert not open_take.button("playFinding").isEnabled()
+    assert not open_take.button("exportWav").isEnabled()
+    evidence = open_take.evidence().toPlainText()
+    assert "Audio revision: another-audio" in evidence
+    assert "Missing word: with" in evidence
 
 
 def test_screen_reports_media_failure(screen: Screen) -> None:

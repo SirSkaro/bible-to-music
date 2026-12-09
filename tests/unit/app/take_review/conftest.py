@@ -1,4 +1,5 @@
 from collections.abc import Mapping
+from hashlib import sha256
 
 import pytest
 
@@ -13,7 +14,7 @@ from bible_music.domain.scripture import (
     ScriptureRange,
     SongPassage,
 )
-from bible_music.domain.take import AudioRevisionRef, Take
+from bible_music.domain.take import AudioRevision, AudioRevisionRef, Take
 from bible_music.domain.take_review import (
     EvidenceSource,
     ListenerObservation,
@@ -55,9 +56,12 @@ def registered_take() -> tuple[TakeReviewLookup, ListenerObservation]:
             LyricPlacement("final chorus", "lead", chorus.source, repeat=True),
         ),
     )
-    take = Take(arrangement.revision, AudioRevisionRef("registered-take", "original"))
+    revision = AudioRevisionRef("registered-take", "original")
+    take = Take(
+        arrangement.revision, AudioRevision(revision, sha256(b"full mix").hexdigest())
+    )
     observation = ListenerObservation(
-        take.original_audio,
+        revision,
         "recorded listener",
         EvidenceSource.FULL_MIX,
         (
@@ -71,7 +75,5 @@ def registered_take() -> tuple[TakeReviewLookup, ListenerObservation]:
         ),
     )
 
-    lookup = InMemoryTakeReview(
-        {take.original_audio: take}, {arrangement.revision: arrangement}
-    )
+    lookup = InMemoryTakeReview({revision: take}, {arrangement.revision: arrangement})
     return lookup, observation

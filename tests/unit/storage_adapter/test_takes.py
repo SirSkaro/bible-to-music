@@ -17,9 +17,9 @@ pytestmark = [pytest.mark.unit, pytest.mark.q1]
         ("list_registered_takes", (), "Could not list registered takes"),
         ("load", (AudioRevisionRef("take", "audio"),), "Could not load take 'take'"),
         (
-            "wav_location",
+            "read_audio",
             (AudioRevisionRef("take", "audio"),),
-            "Could not locate the WAV for take 'take'",
+            "Could not read the WAV for take 'take'",
         ),
     ],
 )

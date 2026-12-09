@@ -25,9 +25,10 @@ from bible_music.domain.passage_plan import PermittedEnding, SongBoundaryPolicy
 from bible_music.domain.take import AudioRevisionRef, Take
 
 APPLICATIONS = (passage_planning_app, take_review_app)
-VALUE_TYPES = (bool, int, str, NoneType, Ellipsis)
+REQUEST_SCALARS = (bool, int, str, NoneType, Ellipsis)
+VIEW_SCALARS = (*REQUEST_SCALARS, bytes)
 VALUE_CONTAINERS = (tuple, frozenset, Union, UnionType)
-OUTBOUND_SCALARS = (*VALUE_TYPES, bytes, float, complex)
+OUTBOUND_SCALARS = (*VIEW_SCALARS, float, complex)
 REQUEST_DOMAIN_VALUES = frozenset(
     {AudioRevisionRef, PermittedEnding, SongBoundaryPolicy}
 )
@@ -90,13 +91,16 @@ def public_signature(entry: FunctionType) -> Signature:
 
 
 def assert_value_fields(
-    annotation: object, field_path: str, allowed: Callable[[type], bool]
+    annotation: object,
+    field_path: str,
+    allowed: Callable[[type], bool],
+    scalars: tuple[object, ...],
 ) -> None:
-    if annotation in VALUE_TYPES:
+    if annotation in scalars:
         return
     if get_origin(annotation) in VALUE_CONTAINERS:
         for argument in get_args(annotation):
-            assert_value_fields(argument, field_path, allowed)
+            assert_value_fields(argument, field_path, allowed, scalars)
         return
     assert isinstance(annotation, type) and allowed(annotation), (
         f"{field_path} exposes an unapproved type {annotation!r}"
@@ -109,7 +113,7 @@ def assert_value_fields(
     field_types = get_type_hints(annotation)
     for field in fields(annotation):
         assert_value_fields(
-            field_types[field.name], f"{field_path}.{field.name}", allowed
+            field_types[field.name], f"{field_path}.{field.name}", allowed, scalars
         )
 
 
@@ -129,7 +133,7 @@ def assert_request_type(annotation: object, path: str, application: ModuleType) 
     def request_value(value: type) -> bool:
         return value.__module__ in request_suffixes or value in REQUEST_DOMAIN_VALUES
 
-    assert_value_fields(annotation, path, request_value)
+    assert_value_fields(annotation, path, request_value, REQUEST_SCALARS)
 
 
 def assert_outbound_type(annotation: object, path: str) -> None:
@@ -182,7 +186,7 @@ def test_public_use_case_returns_an_app_owned_immutable_view(
     def view_value(value: type) -> bool:
         return value.__module__ == f"{application.__name__}.views"
 
-    assert_value_fields(result_type, use_case.__qualname__, view_value)
+    assert_value_fields(result_type, use_case.__qualname__, view_value, VIEW_SCALARS)
 
 
 @pytest.mark.parametrize("application", APPLICATIONS, ids=lambda app: app.__name__)

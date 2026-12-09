@@ -15,6 +15,7 @@ from bible_music.app.passage_planning.views import (
 from bible_music.app.take_review.commands import ExportWavCommand
 from bible_music.app.take_review.queries import (
     BrowseTakesQuery,
+    GetAuditionAudioQuery,
     GetSavedTakeReviewQuery,
     GetTakeQuery,
     ListSavedTakeReviewsQuery,
@@ -22,6 +23,7 @@ from bible_music.app.take_review.queries import (
 from bible_music.app.take_review.views import (
     ArrangementPlacementView,
     ArrangementView,
+    AuditionAudioView,
     AuditionWindowView,
     BrowseTakesView,
     EvidenceSourceView,
@@ -79,6 +81,8 @@ SUMMARY = SavedTakeReviewSummaryView(
         (ArrangementView(()), "placements"),
         (ArrangementPlacementView("chorus", "lead", ("sing",), True), "repeat"),
         (GetSavedTakeReviewQuery("review"), "review_id"),
+        (GetAuditionAudioQuery(AudioRevisionRef("take", "audio")), "audio_revision"),
+        (AuditionAudioView("take", "audio", b"WAV"), "wav"),
         (
             ListSavedTakeReviewsQuery(AudioRevisionRef("take", "audio")),
             "audio_revision",
@@ -124,6 +128,8 @@ SUMMARY = SavedTakeReviewSummaryView(
         "arrangement-view",
         "placement-view",
         "get-saved-query",
+        "audition-audio-query",
+        "audition-audio-view",
         "history-query",
         "history-view",
         "review-summary-view",

@@ -18,8 +18,8 @@ def to_take_view(take: Take, arrangement: Arrangement) -> TakeView:
         for placement in arrangement.placements
     )
     return TakeView(
-        take.original_audio.take_id,
-        take.original_audio.revision,
+        take.original_audio.ref.take_id,
+        take.original_audio.ref.revision,
         take.arrangement_revision.arrangement_id,
         take.arrangement_revision.revision,
         ArrangementView(placements),

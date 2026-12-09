@@ -1,13 +1,19 @@
 import sqlite3
+from contextlib import nullcontext
+from hashlib import sha256
+from importlib.resources import files
+from pathlib import Path
 
 import pytest
 
+from bible_music.domain.take import AudioRevisionRef
 from bible_music.storage_adapter.sqlite import (
     UnsupportedSchemaVersion,
     initialize_schema,
     migrate,
     write_transaction,
 )
+from bible_music.storage_adapter.takes import SqliteTakeStore
 
 pytestmark = [pytest.mark.component, pytest.mark.q1]
 
@@ -49,7 +55,7 @@ def test_failed_migration_leaves_the_prior_version_and_data_intact(
     assert version == 2
 
 
-@pytest.mark.parametrize("version", [-1, 3])
+@pytest.mark.parametrize("version", [-1, 4])
 def test_an_incompatible_version_is_rejected_before_startup_writes(
     connection: sqlite3.Connection, version: int
 ) -> None:
@@ -64,24 +70,61 @@ def test_an_incompatible_version_is_rejected_before_startup_writes(
     assert connection.execute("SELECT name FROM sqlite_master").fetchall() == []
 
 
-def test_constraint_failure_rolls_back_an_open_connection_and_allows_retry(
+def test_upgrade_preserves_an_external_wav_database_when_it_cannot_migrate(
     connection: sqlite3.Connection,
 ) -> None:
+    directory = files("bible_music.storage_adapter").joinpath("migrations")
+    migrate(
+        connection,
+        tuple(
+            directory.joinpath(name).read_text(encoding="utf-8")
+            for name in ("0001_create_take_reviews.sql", "0002_register_takes.sql")
+        ),
+    )
     connection.executescript("""
-        CREATE TABLE reviews (id TEXT PRIMARY KEY);
-        INSERT INTO reviews VALUES ('first');
-        CREATE TABLE findings (review_id TEXT REFERENCES reviews(id));
+        INSERT INTO arrangement_revisions VALUES
+            ('arrangement', '1', 'plan', '1', 'edition', 0, 1, '["sing"]');
+        INSERT INTO registered_takes VALUES
+            ('take', 'revision', 'arrangement', '1', '/recordings/old.wav');
         """)
+
+    with pytest.raises(sqlite3.IntegrityError, match="external WAV paths"):
+        initialize_schema(connection)
+
+    assert tuple(connection.execute("PRAGMA user_version").fetchone()) == (2,)
+    (location,) = connection.execute(
+        "SELECT wav_location FROM registered_takes"
+    ).fetchone()
+    assert location == "/recordings/old.wav"
+
+
+def test_take_without_original_wav_rolls_back_and_can_be_registered_again(
+    connection: sqlite3.Connection,
+) -> None:
+    initialize_schema(connection)
+    connection.execute("""
+        INSERT INTO arrangement_revisions VALUES
+            ('arrangement', '1', 'plan', '1', 'edition', 0, 1, '["sing"]')
+        """)
+    insert_take = (
+        "INSERT INTO registered_takes VALUES ('take', 'original', 'arrangement', '1')"
+    )
 
     with (
         pytest.raises(sqlite3.IntegrityError, match="FOREIGN KEY constraint failed"),
         write_transaction(connection),
     ):
-        connection.executemany(
-            "INSERT INTO findings VALUES (?)", (("first",), ("missing",))
+        connection.execute(insert_take)
+
+    wav = (
+        Path(__file__).parents[2] / "fixtures/replays/repeated-chorus/take.wav"
+    ).read_bytes()
+    with write_transaction(connection):
+        connection.execute(insert_take)
+        connection.execute(
+            "INSERT INTO take_audio_revisions VALUES ('take', 'original', ?, ?)",
+            (sha256(wav).hexdigest(), wav),
         )
 
-    with write_transaction(connection):
-        connection.execute("INSERT INTO findings VALUES ('first')")
-
-    assert connection.execute("SELECT count(*) FROM findings").fetchone()[0] == 1
+    store = SqliteTakeStore(lambda: nullcontext(connection))
+    assert store.read_audio(AudioRevisionRef("take", "original")) == wav

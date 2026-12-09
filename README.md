@@ -23,7 +23,7 @@ One main run workspace should show the current passage, artist controls, selecte
 
 ![Bible Music aggregates, their contents and the rules each root protects](docs/domain/domain-model.png)
 
-The model treats Scripture music production as one bounded context. Each outlined group has a root responsible for a consistency rule. A **take** keeps its identity when repaired. An **audio revision** has identity within that take. An **audition window** is a value whose meaning comes from its endpoints and timing precision. A review names the exact revision it assessed. That distinction prevents a corrected recording from inheriting an obsolete verdict.
+The model treats Scripture music production as one bounded context. Each outlined group has a root responsible for a consistency rule. A **take** keeps its identity when repaired. An **audio revision** has its own identity within that take and a checksum for verifying the exact recording. An **audition window** is a value whose meaning comes from its endpoints and timing precision. A review names the exact revision it assessed. That distinction prevents a corrected recording from inheriting an obsolete verdict.
 
 The diagram and the glossary use the same words as a producer auditioning a recording. A change to what *take* means belongs in that conversation, in the model and in the acceptance examples. Open the single-canvas model in diagrams.net or a compatible diagrams.net integration in PyCharm. [Editable domain model](docs/domain/domain-model.drawio) · [Ubiquitous language](docs/domain/ubiquitous-language.md) · [PyCharm diagram plugin](https://plugins.jetbrains.com/plugin/15635-diagrams-net-integration) · [Eric Evans, Domain-Driven Design Reference, mirrored copy](https://studylib.net/doc/26315235/ddd-reference-2015-03)
 
@@ -39,10 +39,10 @@ The workbench is a Python modular monolith using Clean Architecture and ports an
 | --- | --- |
 | Domain | Validates a passage plan, preserves an arrangement’s permitted lyrics, accounts for reservations and selects eligible finalists. Plain Python expresses these rules. |
 | Application | Coordinates review, repair, generation and audition. Defines narrow ports for reading Scripture, generating audio, listening, rendering and persistence. Chooses when to use each one. |
-| Adapters | `desktop_adapter` provides the PySide6 review screen, `audio_adapter` resolves and verifies local WAVs, `listener_adapter` translates local Whisper results, and `storage_adapter` loads takes, arrangements, and reviews from SQLite and saves new reviews. |
-| Composition root | `bible_music.main.desktop` wires the desktop, review use cases, local audio files, the local listener, and SQLite. Durable execution can use LangGraph when paid-job recovery or a paused audition gives it a concrete job. |
+| Adapters | `desktop_adapter` provides the PySide6 review screen, `listener_adapter` translates local Whisper results, and `storage_adapter` owns SQLite persistence, verified WAV reads, and export writes. |
+| Composition root | `bible_music.main.desktop` wires the desktop, review use cases, the local listener, and workspace storage. Durable execution can use LangGraph when paid-job recovery or a paused audition gives it a concrete job. |
 
-The storage adapter reconstitutes aggregates from SQLite by identity or exact revision reference. `LocalAudioFiles` matches WAVs to their audio revision by SHA-256. It can resolve a workspace WAV, a take's registered location, or a file the producer located during the session. [Review inputs and playback](docs/decisions/0013-offline-desktop-take-review.md) · [Aggregate lifecycle](docs/decisions/0016-explicit-aggregate-lifecycle.md)
+The storage adapter reconstitutes aggregates from SQLite by identity or exact revision reference. It verifies WAV bytes from the database against the recording's checksum. The desktop reads audition audio through an application query and plays it from memory. [Review inputs and playback](docs/decisions/0013-offline-desktop-take-review.md) · [Aggregate lifecycle](docs/decisions/0016-explicit-aggregate-lifecycle.md)
 
 ## Try the offline take-review screen
 
@@ -52,9 +52,9 @@ Use a SQLite database with a registered take or a saved review. The launcher ini
 .venv/bin/bible-music --database path/to/workspace.sqlite
 ```
 
-Click **Browse takes** to find registered takes by song passage. Open a take from the list to see its arrangement and saved review summaries for the selected audio revision. Open a review from that history to read its evidence and audition the finding. You can also open a take or saved review directly by ID. If an external recording has moved, click **Locate WAV…** and choose it at its new location. The screen checks that its bytes match the reviewed revision and remembers the location for the session. [Desktop review](docs/decisions/0013-offline-desktop-take-review.md)
+Click **Browse takes** to find registered takes by song passage. Open a take from the list to see its arrangement and saved review summaries for the selected audio revision. Open a review from that history to read its evidence and audition the finding. You can also open a take or saved review directly by ID. The workbench loads the exact recording and enables playback when it is ready. [Desktop review](docs/decisions/0013-offline-desktop-take-review.md)
 
-To move or back up a workspace, close the workbench and keep the database and its sibling `audio/` folder together. Open the copied or moved database with `--database` as usual. Use **Export WAV…** from an open review to save a copy of its exact audio revision to a location you choose. [Workspace audio](docs/decisions/0013-offline-desktop-take-review.md#workspace-audio)
+To move or back up a workspace, close the workbench and move or copy its SQLite file. Open the copied or moved database with `--database` as usual. Use **Export WAV…** from an open review to save a copy of its exact audio revision to a location you choose. For an older test workspace with external WAV registrations, start with a fresh database. [Workspace audio](docs/decisions/0013-offline-desktop-take-review.md#workspace-audio)
 
 ## Listen to one original WAV
 
@@ -77,7 +77,7 @@ Faster-whisper 1.2.1 uses an audio decoding argument that PyAV 19 removed. The p
 
 ## Offline use cases
 
-`BrowseTakes` lists registered takes by song passage. `GetTake` loads a registered take and its arrangement by ID. The desktop sends the returned audio revision in `ListenToTakeCommand`. `ListenToTake` loads the relevant take and arrangement, listens to verified audio, and saves a new review. The immutable `TakeReviewView` carries the exact revision identifiers, evidence, and findings, including an inferred audition window when neighboring words have usable timing. `ExportWav` uses the displayed review’s audio revision to export a verified copy. [Desktop review](docs/decisions/0013-offline-desktop-take-review.md)
+`BrowseTakes` lists registered takes by song passage. `GetTake` loads a registered take and its arrangement by ID. The desktop sends the returned audio revision in `ListenToTakeCommand`. `ListenToTake` loads the relevant take and arrangement, listens to verified audio, and saves a new review. The immutable `TakeReviewView` carries the exact revision identifiers, evidence, and findings, including an inferred audition window when neighboring words have usable timing. `GetAuditionAudio` supplies the exact WAV separately from the review view. `ExportWav` uses the displayed review’s audio revision to export a verified copy. [Desktop review](docs/decisions/0013-offline-desktop-take-review.md)
 
 `PreviewPassage(scripture)` implements `PreviewPassagePort`. It accepts a `PreviewPassageQuery` with the edition, source reference, plan ID, song boundary policy, pins, and proposed cuts. Its immutable `PassagePlanPreviewView` provides the song passages or conflicts with word context and legal alternatives. Component tests supply an in-memory Scripture lookup. [Command and query conventions](docs/decisions/0007-command-query-separation.md)
 

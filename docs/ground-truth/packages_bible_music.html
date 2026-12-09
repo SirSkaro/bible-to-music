@@ -52,6 +52,9 @@
           class export_wav {
           }
           style export_wav fill:#99DDFF
+          class get_audition_audio {
+          }
+          style get_audition_audio fill:#99DDFF
           class get_saved_take_review {
           }
           style get_saved_take_review fill:#99DDFF
@@ -94,66 +97,63 @@
           class view_validation {
           }
           style view_validation fill:#99DDFF
-          class audio_adapter {
-          }
-          style audio_adapter fill:#44BB99
-          class audio_files {
-          }
-          style audio_files fill:#44BB99
           class desktop_adapter {
           }
-          style desktop_adapter fill:#BBCC33
+          style desktop_adapter fill:#44BB99
           class playback {
           }
-          style playback fill:#BBCC33
+          style playback fill:#44BB99
+          class take_review {
+          }
+          style take_review fill:#44BB99
+          class domain {
+          }
+          style domain fill:#BBCC33
+          class arrangement {
+          }
+          style arrangement fill:#BBCC33
+          class passage_plan {
+          }
+          style passage_plan fill:#BBCC33
+          class scripture {
+          }
+          style scripture fill:#BBCC33
+          class take {
+          }
+          style take fill:#BBCC33
           class take_review {
           }
           style take_review fill:#BBCC33
-          class domain {
-          }
-          style domain fill:#AAAA00
-          class arrangement {
-          }
-          style arrangement fill:#AAAA00
-          class passage_plan {
-          }
-          style passage_plan fill:#AAAA00
-          class scripture {
-          }
-          style scripture fill:#AAAA00
-          class take {
-          }
-          style take fill:#AAAA00
-          class take_review {
-          }
-          style take_review fill:#AAAA00
           class listener_adapter {
           }
-          style listener_adapter fill:#EEDD88
+          style listener_adapter fill:#AAAA00
           class runtime {
           }
-          style runtime fill:#EEDD88
+          style runtime fill:#AAAA00
           class whisper {
           }
-          style whisper fill:#EEDD88
+          style whisper fill:#AAAA00
           class main {
           }
-          style main fill:#EE8866
+          style main fill:#EEDD88
           class desktop {
           }
-          style desktop fill:#EE8866
+          style desktop fill:#EEDD88
           class storage_adapter {
           }
-          style storage_adapter fill:#FFAABB
+          style storage_adapter fill:#EE8866
           class sqlite {
           }
-          style sqlite fill:#FFAABB
+          style sqlite fill:#EE8866
           class take_reviews {
           }
-          style take_reviews fill:#FFAABB
+          style take_reviews fill:#EE8866
           class takes {
           }
-          style takes fill:#FFAABB
+          style takes fill:#EE8866
+          class wav_export {
+          }
+          style wav_export fill:#EE8866
           passage_preview --> passage_plan
           passage_preview --> scripture
           outbound --> passage_plan
@@ -173,6 +173,9 @@
           export_wav --> commands
           export_wav --> outbound
           export_wav --> views
+          get_audition_audio --> outbound
+          get_audition_audio --> queries
+          get_audition_audio --> views
           get_saved_take_review --> take_review_view
           get_saved_take_review --> outbound
           get_saved_take_review --> queries
@@ -203,7 +206,6 @@
           outbound --> take_review
           queries --> take
           views --> view_validation
-          audio_files --> take
           playback --> views
           take_review --> commands
           take_review --> errors
@@ -222,12 +224,12 @@
           whisper --> take_review
           desktop --> browse_takes
           desktop --> export_wav
+          desktop --> get_audition_audio
           desktop --> get_saved_take_review
           desktop --> get_take
           desktop --> list_saved_take_reviews
           desktop --> listen_to_take
           desktop --> outbound
-          desktop --> audio_files
           desktop --> playback
           desktop --> take_review
           desktop --> runtime
@@ -235,6 +237,7 @@
           desktop --> sqlite
           desktop --> take_reviews
           desktop --> takes
+          desktop --> wav_export
           take_reviews --> errors
           take_reviews --> arrangement
           take_reviews --> take

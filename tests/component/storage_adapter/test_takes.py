@@ -1,23 +1,52 @@
 from contextlib import nullcontext
+from pathlib import Path
 from sqlite3 import Connection
 
 import pytest
 
+from bible_music.app.take_review.errors import TakeAudioUnavailable
 from bible_music.domain.arrangement import ArrangementRevision, LyricPlacement
 from bible_music.domain.scripture import (
     PassagePlanRevision,
     ScriptureRange,
     SongPassage,
 )
-from bible_music.domain.take import AudioRevisionRef, Take
-from bible_music.storage_adapter.sqlite import initialize_schema
+from bible_music.domain.take import AudioRevision, AudioRevisionRef, Take
+from bible_music.storage_adapter.sqlite import initialize_schema, write_transaction
 from bible_music.storage_adapter.takes import SqliteTakeStore
 
 pytestmark = [pytest.mark.component, pytest.mark.q1]
 
+WAV_DIGEST = "7e050a083c9b5ba155d2826f084f0886ca7f80cb500fcb84aa2cf5b5fc483fc8"
+
 
 @pytest.fixture
-def store(connection: Connection) -> SqliteTakeStore:
+def recorded_wav() -> bytes:
+    return (
+        Path(__file__).parents[2] / "fixtures/replays/repeated-chorus/take.wav"
+    ).read_bytes()
+
+
+def register_take(
+    connection: Connection,
+    take_id: str,
+    audio_revision: str,
+    arrangement_revision: str,
+    wav: bytes,
+) -> None:
+    with write_transaction(connection):
+        connection.execute(
+            "INSERT INTO registered_takes VALUES (?, ?, 'joy', ?)",
+            (take_id, audio_revision, arrangement_revision),
+        )
+        connection.execute(
+            "INSERT INTO take_audio_revisions VALUES (?, ?, ?, ?)",
+            (take_id, audio_revision, WAV_DIGEST, wav),
+        )
+
+
+@pytest.fixture
+def store(connection: Connection, recorded_wav: bytes) -> SqliteTakeStore:
     initialize_schema(connection)
     connection.executescript(
         """
@@ -28,21 +57,21 @@ def store(connection: Connection) -> SqliteTakeStore:
             ('joy', '2', 2, 'chorus', 'harmony', 7, 8, 1),
             ('joy', '2', 0, 'verse', 'lead', 5, 7, 0),
             ('joy', '2', 1, 'chorus', 'lead', 7, 8, 0);
-        INSERT INTO registered_takes VALUES
-            ('first', 'audio-one', 'joy', '2', '/recordings/original.wav');
         """
     )
+    register_take(connection, "first", "audio-one", "2", recorded_wav)
     return SqliteTakeStore(lambda: nullcontext(connection))
 
 
-def test_registered_take_reopens_with_its_exact_arrangement_and_wav_location(
+def test_registered_take_reopens_with_its_exact_arrangement_and_wav(
     store: SqliteTakeStore,
+    recorded_wav: bytes,
 ) -> None:
     audio = AudioRevisionRef("first", "audio-one")
     take, arrangement = store.load(audio)
 
     assert store.find_take_with_arrangement("first") == (take, arrangement)
-    assert take.original_audio == audio
+    assert take.original_audio == AudioRevision(audio, WAV_DIGEST)
     assert take.arrangement_revision == ArrangementRevision("joy", "2")
     assert arrangement.revision == take.arrangement_revision
     assert arrangement.song_passage == SongPassage(
@@ -55,7 +84,7 @@ def test_registered_take_reopens_with_its_exact_arrangement_and_wav_location(
         LyricPlacement("chorus", "lead", chorus),
         LyricPlacement("chorus", "harmony", chorus, repeat=True),
     )
-    assert store.wav_location(audio) == "/recordings/original.wav"
+    assert store.read_audio(audio) == recorded_wav
 
 
 def test_take_lookup_reports_an_unknown_id(store: SqliteTakeStore) -> None:
@@ -64,14 +93,11 @@ def test_take_lookup_reports_an_unknown_id(store: SqliteTakeStore) -> None:
 
 
 def test_browsing_lists_takes_by_the_passage_of_their_exact_arrangement_revision(
-    connection: Connection, store: SqliteTakeStore
+    connection: Connection, store: SqliteTakeStore, recorded_wav: bytes
 ) -> None:
-    connection.executescript("""
-        INSERT INTO registered_takes VALUES
-            ('second', 'audio-two', 'joy', '2', '/recordings/second.wav'),
-            ('earlier-plan', 'audio-old', 'joy', '1', '/recordings/old.wav');
-        PRAGMA query_only = ON;
-        """)
+    register_take(connection, "second", "audio-two", "2", recorded_wav)
+    register_take(connection, "earlier-plan", "audio-old", "1", recorded_wav)
+    connection.execute("PRAGMA query_only = ON")
 
     earlier = SongPassage(
         PassagePlanRevision("source", "2"), ScriptureRange("synthetic-1", 5, 8)
@@ -84,10 +110,27 @@ def test_browsing_lists_takes_by_the_passage_of_their_exact_arrangement_revision
     assert store.list_registered_takes() == (
         (
             earlier,
-            Take(previous_arrangement, AudioRevisionRef("earlier-plan", "audio-old")),
+            Take(
+                previous_arrangement,
+                AudioRevision(
+                    AudioRevisionRef("earlier-plan", "audio-old"), WAV_DIGEST
+                ),
+            ),
         ),
-        (current, Take(current_arrangement, AudioRevisionRef("first", "audio-one"))),
-        (current, Take(current_arrangement, AudioRevisionRef("second", "audio-two"))),
+        (
+            current,
+            Take(
+                current_arrangement,
+                AudioRevision(AudioRevisionRef("first", "audio-one"), WAV_DIGEST),
+            ),
+        ),
+        (
+            current,
+            Take(
+                current_arrangement,
+                AudioRevision(AudioRevisionRef("second", "audio-two"), WAV_DIGEST),
+            ),
+        ),
     )
 
 
@@ -101,7 +144,18 @@ def test_take_lookup_requires_both_take_identity_and_original_audio_revision(
     with pytest.raises(KeyError):
         store.load(audio)
 
-    assert store.wav_location(audio) is None
+    with pytest.raises(TakeAudioUnavailable, match="WAV unavailable"):
+        store.read_audio(audio)
+
+
+def test_audio_read_rejects_wav_bytes_that_no_longer_match_the_digest(
+    connection: Connection, store: SqliteTakeStore, recorded_wav: bytes
+) -> None:
+    damaged = recorded_wav[:-1]
+    connection.execute("UPDATE take_audio_revisions SET wav = ?", (damaged,))
+
+    with pytest.raises(TakeAudioUnavailable, match="WAV unavailable"):
+        store.read_audio(AudioRevisionRef("first", "audio-one"))
 
 
 def test_take_lookup_reports_a_missing_arrangement_revision(

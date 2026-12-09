@@ -4,8 +4,7 @@ INSERT INTO take_reviews (
     review_id, take_id, audio_revision, arrangement_id, arrangement_revision,
     listener, evidence_source, outcome
 ) VALUES (
-    'review-repeat', 'repeated-chorus',
-    '7e050a083c9b5ba155d2826f084f0886ca7f80cb500fcb84aa2cf5b5fc483fc8',
+    'review-repeat', 'repeated-chorus', 'original',
     'repeated-chorus', '1', 'Synthetic replay', 'FULL_MIX', 'OMISSION'
 );
 

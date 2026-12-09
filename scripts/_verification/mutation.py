@@ -39,6 +39,7 @@ MAY_HAVE_NO_MUTANTS = frozenset(
         SOURCE_PACKAGE / "app/take_review/browse_takes.py",
         SOURCE_PACKAGE / "app/take_review/errors.py",
         SOURCE_PACKAGE / "app/take_review/export_wav.py",
+        SOURCE_PACKAGE / "app/take_review/get_audition_audio.py",
         SOURCE_PACKAGE / "app/take_review/list_saved_take_reviews.py",
         SOURCE_PACKAGE / "app/take_review/listen_to_take.py",
         SOURCE_PACKAGE / "app/take_review/ports/inbound.py",

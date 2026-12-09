@@ -82,10 +82,7 @@ def test_storage_reads_a_review_seeded_with_its_recorded_evidence(
     restored = store.find("review-repeat")
 
     assert restored is not None
-    assert restored.audio_revision == AudioRevisionRef(
-        "repeated-chorus",
-        "7e050a083c9b5ba155d2826f084f0886ca7f80cb500fcb84aa2cf5b5fc483fc8",
-    )
+    assert restored.audio_revision == AudioRevisionRef("repeated-chorus", "original")
     assert restored.arrangement_revision == ArrangementRevision("repeated-chorus", "1")
     assert restored.outcome == ReviewOutcome.OMISSION
     assert tuple(word.text for word in restored.observation.words) == (

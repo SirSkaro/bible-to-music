@@ -14,7 +14,7 @@ from bible_music.domain.scripture import (
     ScriptureRange,
     SongPassage,
 )
-from bible_music.domain.take import AudioRevisionRef, Take
+from bible_music.domain.take import AudioRevision, AudioRevisionRef, Take
 from bible_music.domain.take_review import (
     AuditionWindow,
     EvidenceSource,
@@ -50,9 +50,9 @@ def test_take_review_locates_a_missing_lead_word_and_accepts_the_repeated_chorus
     repeated_chorus_arrangement: Arrangement,
 ) -> None:
     arrangement = repeated_chorus_arrangement
-    take = Take(arrangement.revision, AudioRevisionRef("take", "original"))
+    take = Take.create(arrangement.revision, "f" * 64)
     observation = ListenerObservation(
-        take.original_audio,
+        take.original_audio.ref,
         "synthetic listener",
         EvidenceSource.FULL_MIX,
         (
@@ -68,7 +68,7 @@ def test_take_review_locates_a_missing_lead_word_and_accepts_the_repeated_chorus
 
     review = TakeReview.create(take, arrangement, observation)
 
-    assert review.audio_revision == take.original_audio
+    assert review.audio_revision == take.original_audio.ref
     assert review.arrangement_revision == arrangement.revision
     assert review.observation == observation
     assert review.outcome is ReviewOutcome.OMISSION
@@ -124,9 +124,9 @@ def arrangement() -> Arrangement:
 def assess_words(
     arrangement: Arrangement, words: tuple[ObservedWord, ...]
 ) -> TakeReview:
-    take = Take(arrangement.revision, AudioRevisionRef("take", "original"))
+    take = Take.create(arrangement.revision, "f" * 64)
     observation = ListenerObservation(
-        take.original_audio, "listener", EvidenceSource.FULL_MIX, words
+        take.original_audio.ref, "listener", EvidenceSource.FULL_MIX, words
     )
     return TakeReview.create(take, arrangement, observation)
 
@@ -147,9 +147,9 @@ def test_review_accepts_both_placements_of_a_repeated_chorus(
 def test_new_reviews_receive_distinct_identities_for_the_same_evidence(
     arrangement: Arrangement,
 ) -> None:
-    take = Take(arrangement.revision, AudioRevisionRef("take", "original"))
+    take = Take.create(arrangement.revision, "f" * 64)
     observation = ListenerObservation(
-        take.original_audio, "listener", EvidenceSource.FULL_MIX, ()
+        take.original_audio.ref, "listener", EvidenceSource.FULL_MIX, ()
     )
 
     first = TakeReview.create(take, arrangement, observation)
@@ -264,9 +264,9 @@ def test_word_timing_requires_a_positive_interval_from_a_nonnegative_start(
 def test_review_rejects_an_observation_for_a_different_audio_revision(
     arrangement: Arrangement,
 ) -> None:
-    take = Take(arrangement.revision, AudioRevisionRef("take", "original"))
+    take = Take.create(arrangement.revision, "f" * 64)
     observation = ListenerObservation(
-        AudioRevisionRef("take", "repair"),
+        replace(take.original_audio.ref, revision="repair"),
         "listener",
         EvidenceSource.ISOLATED_VOCAL,
         (),
@@ -280,10 +280,10 @@ def test_review_rejects_a_different_arrangement_revision(
 ) -> None:
     take = Take(
         ArrangementRevision(arrangement.revision.arrangement_id, "2"),
-        AudioRevisionRef("take", "original"),
+        AudioRevision(AudioRevisionRef("take", "original"), "f" * 64),
     )
     observation = ListenerObservation(
-        take.original_audio, "listener", EvidenceSource.FULL_MIX, ()
+        take.original_audio.ref, "listener", EvidenceSource.FULL_MIX, ()
     )
     with pytest.raises(ValueError, match="arrangement revision"):
         TakeReview.create(take, arrangement, observation)
@@ -293,7 +293,7 @@ def test_review_uses_value_equality_for_evidence_and_revision_references(
     arrangement: Arrangement,
 ) -> None:
     audio = AudioRevisionRef("take", "original")
-    take = Take(replace(arrangement.revision), audio)
+    take = Take(replace(arrangement.revision), AudioRevision(audio, "f" * 64))
     observation = ListenerObservation(
         replace(audio),
         "listener",
@@ -328,13 +328,13 @@ def test_review_finds_the_neighbors_of_a_word_late_in_a_long_take() -> None:
 def test_the_review_keeps_immutable_evidence(
     arrangement: Arrangement,
 ) -> None:
-    take = Take(arrangement.revision, AudioRevisionRef("take", "original"))
+    take = Take.create(arrangement.revision, "f" * 64)
     words = (
         ObservedWord("we", TimeSpan(0, 10)),
         ObservedWord("softly", TimeSpan(20, 30)),
     )
     observation = ListenerObservation(
-        take.original_audio, "listener", EvidenceSource.FULL_MIX, words
+        take.original_audio.ref, "listener", EvidenceSource.FULL_MIX, words
     )
     review = TakeReview.create(take, arrangement, observation)
     (finding,) = review.findings

@@ -1,3 +1,5 @@
+from hashlib import sha256
+
 import pytest
 
 from bible_music.app.take_review.mapping.take_view import to_take_view
@@ -12,7 +14,7 @@ from bible_music.domain.scripture import (
     ScriptureRange,
     SongPassage,
 )
-from bible_music.domain.take import AudioRevisionRef, Take
+from bible_music.domain.take import AudioRevision, AudioRevisionRef, Take
 
 pytestmark = [pytest.mark.unit, pytest.mark.q1]
 
@@ -31,7 +33,10 @@ def test_arrangement_lyrics_resolve_word_offsets_relative_to_the_song_passage() 
             LyricPlacement("chorus", "choir", chorus, repeat=True),
         ),
     )
-    take = Take(revision, AudioRevisionRef("take", "original"))
+    take = Take(
+        revision,
+        AudioRevision(AudioRevisionRef("take", "original"), sha256(b"WAV").hexdigest()),
+    )
 
     view = to_take_view(take, arrangement)
 

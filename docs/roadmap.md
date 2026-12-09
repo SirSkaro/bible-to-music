@@ -6,7 +6,7 @@ The desktop workbench opens a registered take by ID from SQLite. A deliberate re
 
 Passage-boundary preview is also available through the application layer. It validates proposed and pinned cuts, including the final endpoint. [Passage planning decision and examples](decisions/0004-song-passages-and-creative-authority.md)
 
-The workbench can reopen and audition an exact WAV after a workspace move or backup and export it from a saved review. The audio adapter can store WAVs for new audio revisions. Older external recordings can be recovered with **Locate WAV…**. [Workspace audio](decisions/0013-offline-desktop-take-review.md#workspace-audio)
+The workspace database holds recordings with their takes and reviews. The workbench can reopen and audition an exact WAV after the closed database moves and export it from a saved review. [Workspace audio](decisions/0013-offline-desktop-take-review.md#workspace-audio)
 
 The workbench browses registered takes by song passage and shows the arrangement and saved review history for the selected take's audio revision. Opening a review loads its recorded evidence for audition on the exact WAV. [Desktop review](decisions/0013-offline-desktop-take-review.md#review-a-registered-take)
 
@@ -26,9 +26,9 @@ Live listener calls are reserved for deliberately initiated evaluation or produc
 | Repair and re-review | Let the take record the repaired WAV as a new audio revision linked to its parent. Review the full mix and audition the edit joins. Reopen the earlier review and audition the original WAV after repair. Add targeted listening when there are labeled pronunciation or other rubric examples to judge it against. |
 | Choose and export a keeper | Compare eligible revisions for the same song passage, audition finalists, and export the exact chosen WAV. |
 | Track and limit storage | Show workspace storage used, remaining capacity under the producer’s limit, and usage by passage plan. Estimate the space needed for generation and repairs, including temporary files. Check the workspace limit and available disk space before starting work, and explain when storage prevents it. |
-| Delete production data | Preview the arrangements, takes, audio revisions, reviews, and keeper selections affected by deleting a passage plan or selected take. Show how much space the deletion would reclaim, preserve audio still referenced elsewhere in the workspace, and require the producer to confirm the deletion. |
+| Delete production data | Preview the arrangements, takes, audio revisions, reviews, and keeper selections affected by deleting a passage plan or selected take. Show how much space the deletion would reclaim, preserve audio revisions still needed by other retained records, and require the producer to confirm the deletion. |
 
-Passage planning, arrangement, and generation are a parallel track for producing new songs. The first live review can use a song the producer has already recorded. [Production workflow](workflows/production.md)
+Passage planning, arrangement, and generation are a parallel track for producing new songs. Evaluation can use a workspace seeded with a producer-labeled take. [Production workflow](workflows/production.md)
 
 ## Produce songs from a brief
 

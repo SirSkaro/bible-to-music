@@ -16,6 +16,11 @@ class GetSavedTakeReviewQuery:
 
 
 @dataclass(frozen=True)
+class GetAuditionAudioQuery:
+    audio_revision: AudioRevisionRef
+
+
+@dataclass(frozen=True)
 class ListSavedTakeReviewsQuery:
     audio_revision: AudioRevisionRef
 

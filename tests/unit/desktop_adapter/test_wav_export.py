@@ -1,6 +1,5 @@
 from collections.abc import Callable, Iterator
 from dataclasses import replace
-from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
@@ -9,10 +8,15 @@ from PySide6.QtWidgets import QFileDialog, QLabel, QLineEdit, QPushButton
 from bible_music.app.take_review.commands import ExportWavCommand
 from bible_music.app.take_review.ports.inbound import (
     ExportWavPort,
+    GetAuditionAudioPort,
     GetSavedTakeReviewPort,
 )
-from bible_music.app.take_review.queries import GetSavedTakeReviewQuery
+from bible_music.app.take_review.queries import (
+    GetAuditionAudioQuery,
+    GetSavedTakeReviewQuery,
+)
 from bible_music.app.take_review.views import (
+    AuditionAudioView,
     EvidenceSourceView,
     ExportWavView,
     ReviewOutcomeView,
@@ -51,12 +55,17 @@ def review_window(exporter: Mock) -> Iterator[TakeReviewWindow]:
         for review in (original, revised)
     }
     get_saved = Mock(spec_set=GetSavedTakeReviewPort, side_effect=reviews.__getitem__)
-    files = Mock()
-    files.find.return_value = Path("/recordings/reviewed.wav")
+
+    def get_audio(query: GetAuditionAudioQuery) -> AuditionAudioView:
+        revision = query.audio_revision
+        return AuditionAudioView(
+            revision.take_id, revision.revision, b"verified WAV bytes"
+        )
+
     window = TakeReviewWindow(
         Mock(),
         get_saved,
-        files,
+        Mock(spec_set=GetAuditionAudioPort, side_effect=get_audio),
         Mock(),
         exporter,
         browse_takes=Mock(),

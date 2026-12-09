@@ -28,7 +28,7 @@ def test_producer_returns_to_an_audition_on_the_same_wav(
 
     producer.expect_revisions(
         take_id="repeated-chorus",
-        audio_revision="7e050a083c9b5ba155d2826f084f0886ca7f80cb500fcb84aa2cf5b5fc483fc8",
+        audio_revision="original",
         arrangement_id="repeated-chorus",
         arrangement_revision="1",
     )
@@ -44,25 +44,22 @@ def test_producer_returns_to_an_audition_on_the_same_wav(
     producer.play_audition_window()
 
 
-def test_producer_can_audition_a_review_after_its_wav_moves(
-    producer: TakeReviewScenario, saved_omission: str, relocated_wav: Path
+@pytest.mark.usefixtures("damaged_audio")
+def test_producer_can_read_saved_evidence_when_audio_is_unavailable(
+    producer: TakeReviewScenario, saved_omission: str
 ) -> None:
     producer.open_saved_review(saved_omission)
     producer.expect_observed_words("we sing joy give thanks give thanks")
     producer.expect_single_omission("with", inferred_window_ms=(220, 1100))
     producer.expect_wav_unavailable()
     producer.expect_audition_window(available=False)
-    original_evidence = producer.review_evidence()
-
-    producer.locate_wav(relocated_wav)
-
-    producer.expect_audition_window(available=True)
-    assert producer.review_evidence() == original_evidence
 
 
-@pytest.mark.usefixtures("managed_wav")
-def test_producer_can_audition_a_saved_review_after_moving_the_workspace(
-    producer: TakeReviewScenario, saved_omission: str, tmp_path: Path
+def test_producer_can_audition_and_export_a_saved_review_from_the_workspace_database(
+    producer: TakeReviewScenario,
+    saved_omission: str,
+    repeated_chorus_wav: bytes,
+    tmp_path: Path,
 ) -> None:
     producer.open_saved_review(saved_omission)
     evidence = producer.review_evidence()
@@ -73,20 +70,8 @@ def test_producer_can_audition_a_saved_review_after_moving_the_workspace(
     assert producer.review_evidence() == evidence
     producer.expect_single_omission("with", inferred_window_ms=(220, 1100))
     producer.play_audition_window()
-
-
-@pytest.mark.usefixtures("managed_wav")
-def test_producer_exports_the_exact_wav_from_a_saved_review(
-    producer: TakeReviewScenario,
-    saved_omission: str,
-    repeated_chorus_wav: bytes,
-    tmp_path: Path,
-) -> None:
-    producer.open_saved_review(saved_omission)
     destination = tmp_path / "reviewed-take.wav"
-
     producer.export_wav(destination)
-
     assert destination.read_bytes() == repeated_chorus_wav
 
 

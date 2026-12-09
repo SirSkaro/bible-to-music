@@ -50,6 +50,13 @@ class ExportWavView(View):
     destination: str
 
 
+@dataclass(frozen=True)
+class AuditionAudioView(View):
+    take_id: str
+    audio_revision: str
+    wav: bytes
+
+
 class ReviewOutcomeView(StrEnum):
     MATCH = "match"
     OMISSION = "omission"

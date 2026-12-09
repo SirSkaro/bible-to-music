@@ -3,11 +3,13 @@ from typing import Protocol
 from ..commands import ExportWavCommand, ListenToTakeCommand
 from ..queries import (
     BrowseTakesQuery,
+    GetAuditionAudioQuery,
     GetSavedTakeReviewQuery,
     GetTakeQuery,
     ListSavedTakeReviewsQuery,
 )
 from ..views import (
+    AuditionAudioView,
     BrowseTakesView,
     ExportWavView,
     SavedTakeReviewsView,
@@ -37,6 +39,12 @@ class ListenToTakePort(Protocol):
 class GetSavedTakeReviewPort(Protocol):
     def __call__(self, query: GetSavedTakeReviewQuery) -> TakeReviewView:
         """Read the recorded assessment by review ID."""
+        ...
+
+
+class GetAuditionAudioPort(Protocol):
+    def __call__(self, query: GetAuditionAudioQuery) -> AuditionAudioView:
+        """Load verified WAV bytes for the exact audio revision."""
         ...
 
 

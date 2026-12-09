@@ -1,5 +1,5 @@
-from pathlib import Path
 from unittest.mock import Mock
+from weakref import ref
 
 import pytest
 from PySide6.QtCore import QUrl
@@ -9,7 +9,7 @@ from bible_music.app.take_review.views import AuditionWindowView, TimingPrecisio
 from bible_music.desktop_adapter.playback import QtAudioPlayback
 
 pytestmark = [pytest.mark.unit, pytest.mark.q1]
-WAV = Path("/replay/take.wav")
+WAV = b"verified WAV bytes"
 WINDOW = AuditionWindowView(220, 1100, TimingPrecisionView.INFERRED)
 
 
@@ -32,7 +32,11 @@ def test_full_take_plays_without_waiting_for_a_seekable_source(media: Mock) -> N
 
     playback.play(WAV, None)
 
-    media.setSource.assert_called_once_with(QUrl.fromLocalFile(str(WAV)))
+    media.setSourceDevice.assert_called_once()
+    source = media.setSourceDevice.call_args.args[0]
+    assert source.isReadable()
+    assert not source.isSequential()
+    assert bytes(source.peek(source.size())) == WAV
     media.play.assert_called_once_with()
     media.setPosition.assert_not_called()
 
@@ -92,12 +96,31 @@ def test_stopping_pending_audition_prevents_a_late_play(media: Mock) -> None:
     playback = playback_for(media)
     playback.play(WAV, WINDOW)
     playback.stop()
+    media.setSource.assert_called_once_with(QUrl())
 
     media.isSeekable.return_value = True
     media.seekableChanged.connect.call_args.args[0]()
 
     media.play.assert_not_called()
     media.setPosition.assert_not_called()
+
+
+def test_media_can_read_the_buffer_until_playback_detaches_it(media: Mock) -> None:
+    playback = playback_for(media)
+    playback.play(WAV, None)
+    buffer = ref(media.setSourceDevice.call_args.args[0])
+    media.reset_mock()
+    assert buffer() is not None
+
+    def detach(url: QUrl) -> None:
+        source = buffer()
+        assert source is not None
+        assert bytes(source.peek(source.size())) == WAV
+
+    media.setSource.side_effect = detach
+    playback.stop()
+
+    assert buffer() is None
 
 
 def test_audition_reports_a_window_beyond_the_wav(media: Mock) -> None:

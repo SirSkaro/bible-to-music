@@ -1,4 +1,4 @@
-"""Launch the offline desktop workbench with local files and SQLite."""
+"""Launch the offline desktop workbench with a local SQLite workspace."""
 
 import argparse
 from collections.abc import Sequence
@@ -12,12 +12,12 @@ from PySide6.QtWidgets import QApplication
 
 from bible_music.app.take_review.browse_takes import BrowseTakes
 from bible_music.app.take_review.export_wav import ExportWav
+from bible_music.app.take_review.get_audition_audio import GetAuditionAudio
 from bible_music.app.take_review.get_saved_take_review import GetSavedTakeReview
 from bible_music.app.take_review.get_take import GetTake
 from bible_music.app.take_review.list_saved_take_reviews import ListSavedTakeReviews
 from bible_music.app.take_review.listen_to_take import ListenToTake
 from bible_music.app.take_review.ports.outbound import BlindListener
-from bible_music.audio_adapter.audio_files import LocalAudioFiles
 from bible_music.desktop_adapter.playback import QtAudioPlayback
 from bible_music.desktop_adapter.take_review import TakeReviewWindow
 from bible_music.listener_adapter.runtime import MODEL_DIRECTORY, load_whisper
@@ -29,6 +29,7 @@ from bible_music.storage_adapter.sqlite import (
 )
 from bible_music.storage_adapter.take_reviews import SqliteTakeReviewStore
 from bible_music.storage_adapter.takes import SqliteTakeStore
+from bible_music.storage_adapter.wav_export import LocalWavExporter
 
 
 def create_review_window(
@@ -37,18 +38,17 @@ def create_review_window(
     connection = partial(connect, database)
     store = SqliteTakeReviewStore(connection)
     takes = SqliteTakeStore(connection)
-    audio_files = LocalAudioFiles(takes.wav_location, workspace=database.parent)
     listen = None
     if listener is not None:
-        listen = ListenToTake(takes, audio_files, listener, store)
+        listen = ListenToTake(takes, takes, listener, store)
     with connection() as opened:
         initialize_schema(opened)
     return TakeReviewWindow(
         GetTake(takes),
         GetSavedTakeReview(store),
-        audio_files,
+        GetAuditionAudio(takes),
         QtAudioPlayback(QMediaPlayer(), QAudioOutput()),
-        ExportWav(audio_files),
+        ExportWav(takes, LocalWavExporter(database)),
         listen,
         browse_takes=BrowseTakes(takes),
         list_saved_reviews=ListSavedTakeReviews(store),

@@ -11,7 +11,7 @@ def to_browse_takes_view(
 ) -> BrowseTakesView:
     grouped: defaultdict[SongPassage, list[str]] = defaultdict(list)
     for passage, take in registered_takes:
-        grouped[passage].append(take.original_audio.take_id)
+        grouped[passage].append(take.original_audio.ref.take_id)
 
     return BrowseTakesView(
         tuple(

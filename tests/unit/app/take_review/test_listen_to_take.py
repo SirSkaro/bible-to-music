@@ -4,7 +4,10 @@ from unittest.mock import create_autospec
 import pytest
 
 from bible_music.app.take_review.commands import ListenToTakeCommand
-from bible_music.app.take_review.errors import TakeReviewInputNotFound
+from bible_music.app.take_review.errors import (
+    TakeAudioUnavailable,
+    TakeReviewInputNotFound,
+)
 from bible_music.app.take_review.listen_to_take import ListenToTake
 from bible_music.app.take_review.ports.outbound import (
     BlindListener,
@@ -87,16 +90,19 @@ def test_an_unavailable_audio_revision_is_rejected_before_listening(
 ) -> None:
     lookup, observation = registered_take
     audio = create_autospec(VerifiedTakeAudio, instance=True, spec_set=True)
-    audio.read_audio.side_effect = ValueError("WAV differs from the requested revision")
+    audio.read_audio.side_effect = TakeAudioUnavailable(
+        "WAV differs from the requested revision"
+    )
     listener = create_autospec(BlindListener, instance=True, spec_set=True)
     store = create_autospec(TakeReviewStore, instance=True, spec_set=True)
 
-    with pytest.raises(ValueError, match="WAV differs"):
+    with pytest.raises(TakeAudioUnavailable, match="WAV differs"):
         ListenToTake(lookup, audio, listener, store)(
             ListenToTakeCommand(observation.audio_revision)
         )
 
     listener.listen.assert_not_called()
+    store.save_if_absent.assert_not_called()
 
 
 def test_a_take_with_an_unavailable_arrangement_cannot_start_listening(
@@ -142,7 +148,10 @@ def test_live_review_rejects_unrelated_revisions_before_listening(
         arrangement_revision=replace(
             take.arrangement_revision, revision=arrangement_revision
         ),
-        original_audio=replace(take.original_audio, revision=audio_revision),
+        original_audio=replace(
+            take.original_audio,
+            ref=replace(take.original_audio.ref, revision=audio_revision),
+        ),
     )
     lookup = create_autospec(TakeReviewLookup, instance=True, spec_set=True)
     lookup.load.return_value = unrelated_take, arrangement

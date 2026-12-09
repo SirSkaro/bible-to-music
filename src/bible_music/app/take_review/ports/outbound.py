@@ -25,13 +25,13 @@ class TakeLookup(Protocol):
 
 class VerifiedTakeAudio(Protocol):
     def read_audio(self, audio_revision: AudioRevisionRef) -> bytes:
-        """Read the bytes of this exact audio revision."""
+        """Read the exact audio revision or raise TakeAudioUnavailable."""
         ...
 
 
 class WavExporter(Protocol):
-    def export_wav(self, revision: AudioRevisionRef, destination: str) -> None:
-        """Write a verified copy of the revision at the specified path."""
+    def export_wav(self, audio: bytes, destination: str) -> None:
+        """Write the supplied verified WAV bytes at the specified path."""
         ...
 
 

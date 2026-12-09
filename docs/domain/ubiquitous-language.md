@@ -26,9 +26,9 @@ These are the words the producer and the software use in the **Scripture music p
 | **Arrangement** · aggregate root | A versioned specification of the expected performance for one song passage. It owns the section and voice placements and checks the origin of every intended sung word. |
 | **Lyric placement** | Words assigned to a musical section and voice, with their source span or authorized additional text. It can identify repeats and overlapping parts. A **musical verse** is a section of the arrangement. A **Scripture verse** is an edition’s reference unit. |
 | **Chorus / refrain** | A musical role and its placement. A **repeated Scripture chorus** reuses a declared span. A **single terminal chorus** occurs once at the end. A **shared custom refrain** adds explicitly approved words that can recur across songs. Origin, permission and placement are separate facts. |
-| **Take** · aggregate root | One distinct full performance, generated or imported, linked to the arrangement revision it performed. It owns the recording lineage. |
-| **Audio revision** · entity within a take | One identifiable version of that performance. The original has no parent. A local render or regenerated region has a parent in the same take. Address it through the take identity and revision key. |
-| **Audio revision reference** · value object | The take identity and revision key together identify one exact audio revision. The listening command selects that revision, and the recorded observation keeps its reference so the review can check that the evidence belongs to it. |
+| **Take** · aggregate root | One distinct generated performance, linked to the arrangement revision it performed. It owns the recording lineage. |
+| **Audio revision** · entity within a take | One immutable recording of that performance, with a revision identity and a checksum that verifies its bytes. The original has no parent. A local render or regenerated region has a parent in the same take. |
+| **Audio revision reference** · value object | The take identity and revision key together identify one exact audio revision. Listening, audition, and export select by this reference. A review keeps the reference to bind its evidence to that recording. |
 
 **In conversation.** “Use my prompt verbatim. Let the artist explore genres. Keep the chorus as written.” A wide creative latitude still leaves two of these decisions fixed. “This repair improved take two” identifies a new revision of the same performance.
 
@@ -55,7 +55,7 @@ These are the words the producer and the software use in the **Scripture music p
 | **Run budget** | The run’s cap, settled spend and outstanding reservations. Available budget equals the cap less spend and reservations. |
 | **Paid operation** · entity within a run | A potentially billable action with an identity that survives a timeout or restart. Planning, generation, listening and region repair can all incur costs. |
 | **Cost reservation** | The conservative maximum held for an operation before submission. Settlement records the actual charge and releases unused funds. Unknown submission status keeps the reservation outstanding. |
-| **Generation attempt** | One requested full performance for a song passage. A request for two full performances needs two slots. An accepted attempt can yield no usable take. Importing a take uses no slot. |
+| **Generation attempt** | One requested full performance for a song passage. A request for two full performances needs two slots. An accepted attempt can yield no usable take. |
 | **Repair allowance** | A bound on repair iterations for a take. A region regeneration uses this allowance and any applicable budget. A fresh full performance uses another generation attempt. |
 
 The six aggregate boundaries are a starting model for the producer’s invariants. The editable drawing shows structural references between them. Workflow branches live separately. [Editable domain model](domain-model.drawio) · [Production workflow](../workflows/production.md) · [Eric Evans, Domain-Driven Design Reference, mirrored copy](https://studylib.net/doc/26315235/ddd-reference-2015-03)
