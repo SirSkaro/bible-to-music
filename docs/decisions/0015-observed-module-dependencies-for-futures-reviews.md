@@ -12,4 +12,4 @@
 .venv/bin/python scripts/refresh_module_map.py
 ```
 
-Open the generated HTML in a browser. Review its diff alongside source changes. Grimp is already pinned and hashed in the [development lock](../../requirements-dev.lock). The development lock also pins Pylint and its dependencies for Pyreverse. [Codex hooks](https://developers.openai.com/codex/hooks)
+Open the generated HTML in a browser. Review its diff alongside source changes. The [development extras](../../pyproject.toml) pin Grimp and Pylint, which provides Pyreverse. [Codex hooks](https://developers.openai.com/codex/hooks)

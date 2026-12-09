@@ -49,7 +49,7 @@ Use these principles to explain a consequential design choice in terms of the be
 
 Skip tests and verification gates for documentation-only changes. Review the diff and check affected links or examples as appropriate.
 
-For code changes, use the locked Python 3.13 environment described in the [README](README.md#offline-verification). Focused gates are sufficient during development and for code changes that do not complete a feature. Select checks that cover the changed components and affected downstream behavior or contracts. When building a feature from the domain up, run focused domain checks after changing the domain, then run focused application and affected downstream checks as you wire in each layer.
+For code changes, use the Python 3.13 environment described in the [README](README.md#offline-verification). Focused gates are sufficient during development and for code changes that do not complete a feature. Select checks that cover the changed components and affected downstream behavior or contracts. When building a feature from the domain up, run focused domain checks after changing the domain, then run focused application and affected downstream checks as you wire in each layer.
 
 Run the full offline gate before declaring a feature done.
 
@@ -88,7 +88,7 @@ Consult the [architecture diagram](docs/architecture.drawio) when planning or re
 | A module, port, adapter, cross-layer import or new dependency | [ADR 0001](docs/decisions/0001-python-modular-monolith.md) for dependency direction and the cost of introducing a boundary. |
 | Billable work, retry, repair, resumption, persistence or a new workflow branch | [ADR 0002](docs/decisions/0002-replaceable-workflow-steps.md) and [production workflow](docs/workflows/production.md) for operation identity, limits and routing. |
 | A change in a test gate, listener inputs, rubric or evaluation method | [ADR 0003](docs/decisions/0003-replay-and-live-evaluation.md) for the boundary between software evidence and listening evidence. |
-| Dependency pins, lock files or verification platforms | [ADR 0005](docs/decisions/0005-reproducible-development-builds.md) for the locked environment and update procedure. |
+| Dependency pins or verification platforms | [ADR 0005](docs/decisions/0005-reproducible-development-builds.md) for the dependency policy and update procedure. |
 | Python annotations or type-checking policy | [ADR 0006](docs/decisions/0006-python-type-hints.md) for coverage and verification. |
 | A use case's effects or request type | [ADR 0007](docs/decisions/0007-command-query-separation.md) for command and query conventions. |
 | Mapping a domain result to an application view | [ADR 0008](docs/decisions/0008-application-view-mapping.md) for projection ownership and tests. |

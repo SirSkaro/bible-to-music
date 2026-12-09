@@ -1,6 +1,6 @@
 # ADR 0009 · Enforce Python lint rules
 
-**Decision.** Run pinned Ruff against Python 3.13 source, tests, and verification scripts in the offline gate. Select rules that protect public contracts, expose runtime mistakes, or make test evidence more reliable. Use Ruff's formatter for layout. [Rule configuration](../../pyproject.toml) · [Dependency lock policy](0005-reproducible-development-builds.md) · [Offline software gate](0003-replay-and-live-evaluation.md)
+**Decision.** Run pinned Ruff against Python 3.13 source, tests, and verification scripts in the offline gate. Select rules that protect public contracts, expose runtime mistakes, or make test evidence more reliable. Use Ruff's formatter for layout. [Rule configuration](../../pyproject.toml) · [Dependency policy](0005-reproducible-development-builds.md) · [Offline software gate](0003-replay-and-live-evaluation.md)
 
 **Reason.** The next aggregate, adapter, or verification script should be safe to change in isolation. Private member checks protect implementation details. Specific exception tests make it harder for setup failures to hide a broken rule. Explicit timezone and decimal inputs preserve the meaning of timestamps and amounts across machines and runs.
 

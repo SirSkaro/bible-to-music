@@ -87,15 +87,21 @@ Faster-whisper 1.2.1 uses an audio decoding argument that PyAV 19 removed. The p
 
 `PassagePlan.preview` uses edition-marked words. `TakeReview.create` compares the ordered lyric placements and the listener’s words for a match or a uniquely located single-word omission. It applies the same Unicode, case and apostrophe normalization to expected and observed words. More complex or ambiguous observations yield an inconclusive review.
 
-Create a fresh CPython 3.13 environment and install the locked build, development, and desktop dependencies. The Qt wheels support macOS 13 or later on ARM64 and x86-64. On Linux they require glibc 2.34 or later on x86-64 and glibc 2.39 or later on ARM64. [Dependency lock policy](docs/decisions/0005-reproducible-development-builds.md)
+Create a fresh CPython 3.13 environment and install the development and desktop extras. The direct Python dependencies are pinned in `pyproject.toml`. Pip resolves indirect dependencies and selects distributions compatible with your platform. The Qt wheels support macOS 13 or later on ARM64 and x86-64. On Linux they require glibc 2.34 or later on x86-64 and glibc 2.39 or later on ARM64. [Dependency policy](docs/decisions/0005-reproducible-development-builds.md)
 
 ```sh
 python3.13 -m venv .venv
 source .venv/bin/activate
-python -m pip install --require-hashes -r requirements-build.lock
-python -m pip install --no-build-isolation --require-hashes -r requirements-dev.lock
-python -m pip install --no-index --no-build-isolation --check-build-dependencies -e '.[dev,desktop]'
+python -m pip install -e '.[dev,desktop]'
 python -m pip check
+```
+
+For the Python installation step on Windows PowerShell, use the virtual environment's interpreter directly.
+
+```powershell
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e '.[dev,desktop]'
+.\.venv\Scripts\python.exe -m pip check
 ```
 
 Complete the [WavPack setup](#wavpack-setup), then run `bash scripts/verify.sh` with no arguments for the full offline gate. It runs all pytest cases and checks the test portfolio, lint, architecture, and mutation scores. Any failed step exits nonzero. Use `--help` for the available selectors. [Lint policy](docs/decisions/0009-python-lint-rules.md) · [Test scopes and quadrants](docs/decisions/0012-test-scope-and-quadrants.md)
