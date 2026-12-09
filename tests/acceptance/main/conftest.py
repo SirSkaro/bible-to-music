@@ -9,6 +9,7 @@ from bible_music.storage_adapter.sqlite import (
     initialize_schema,
     write_transaction,
 )
+from bible_music.storage_adapter.wavpack import WavPackCodec
 
 from .qt_driver import QtTakeReviewDriver
 from .take_review_scenario import TakeReviewScenario
@@ -54,6 +55,7 @@ def repeated_chorus_wav() -> bytes:
 @pytest.fixture
 def registered_choruses(review_database: Path) -> None:
     arrangements = FIXTURES / "registered_chorus_arrangements.sql"
+    codec = WavPackCodec()
     with connect(review_database) as connection:
         initialize_schema(connection)
         with write_transaction(connection):
@@ -66,19 +68,19 @@ def registered_choruses(review_database: Path) -> None:
                 """)
             connection.executemany(
                 """
-                INSERT INTO take_audio_revisions (take_id, revision, sha256, wav)
+                INSERT INTO take_audio_revisions (take_id, revision, sha256, payload)
                 VALUES (?, 'original', ?, ?)
                 """,
                 (
                     (
                         "repeated-chorus",
                         "7e050a083c9b5ba155d2826f084f0886ca7f80cb500fcb84aa2cf5b5fc483fc8",
-                        REPEATED_WAV.read_bytes(),
+                        codec.encode(REPEATED_WAV.read_bytes()),
                     ),
                     (
                         "terminal-chorus",
                         "dc45c7612f2ffb970dfee63025dead92c8ca53a24a4e3255d9f8fcab62697fa0",
-                        TERMINAL_WAV.read_bytes(),
+                        codec.encode(TERMINAL_WAV.read_bytes()),
                     ),
                 ),
             )
@@ -96,7 +98,7 @@ def saved_omission(review_database: Path, registered_choruses: None) -> str:
 def damaged_audio(review_database: Path, saved_omission: str) -> None:
     with connect(review_database) as connection:
         connection.execute(
-            "UPDATE take_audio_revisions SET wav = ? WHERE take_id = ?",
+            "UPDATE take_audio_revisions SET payload = ? WHERE take_id = ?",
             (b"damaged", "repeated-chorus"),
         )
 

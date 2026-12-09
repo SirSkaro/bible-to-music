@@ -30,6 +30,7 @@ from bible_music.storage_adapter.sqlite import (
 from bible_music.storage_adapter.take_reviews import SqliteTakeReviewStore
 from bible_music.storage_adapter.takes import SqliteTakeStore
 from bible_music.storage_adapter.wav_export import LocalWavExporter
+from bible_music.storage_adapter.wavpack import WavPackCodec
 
 
 def create_review_window(
@@ -37,7 +38,7 @@ def create_review_window(
 ) -> TakeReviewWindow:
     connection = partial(connect, database)
     store = SqliteTakeReviewStore(connection)
-    takes = SqliteTakeStore(connection)
+    takes = SqliteTakeStore(connection, WavPackCodec())
     listen = None
     if listener is not None:
         listen = ListenToTake(takes, takes, listener, store)

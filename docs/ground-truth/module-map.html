@@ -87,6 +87,7 @@ a { color: #174686 }
     ["bible_music.main", "src/bible_music/main/__init__.py"],
     ["bible_music.main.desktop", "src/bible_music/main/desktop.py"],
     ["bible_music.storage_adapter", "src/bible_music/storage_adapter/__init__.py"],
+    ["bible_music.storage_adapter.audio_codec", "src/bible_music/storage_adapter/audio_codec.py"],
     ["bible_music.storage_adapter.sqlite", "src/bible_music/storage_adapter/sqlite.py"],
     ["bible_music.storage_adapter.take_reviews", "src/bible_music/storage_adapter/take_reviews.py"],
     ["bible_music.storage_adapter.takes", "src/bible_music/storage_adapter/takes.py"],
@@ -187,6 +188,7 @@ a { color: #174686 }
     ["bible_music.main.desktop", "bible_music.storage_adapter.take_reviews", [30]],
     ["bible_music.main.desktop", "bible_music.storage_adapter.takes", [31]],
     ["bible_music.main.desktop", "bible_music.storage_adapter.wav_export", [32]],
+    ["bible_music.main.desktop", "bible_music.storage_adapter.wavpack", [33]],
     ["bible_music.storage_adapter.take_reviews", "bible_music.app.take_review.errors", [7]],
     ["bible_music.storage_adapter.take_reviews", "bible_music.domain.arrangement", [8]],
     ["bible_music.storage_adapter.take_reviews", "bible_music.domain.take", [9]],
@@ -196,8 +198,9 @@ a { color: #174686 }
     ["bible_music.storage_adapter.takes", "bible_music.domain.arrangement", [13]],
     ["bible_music.storage_adapter.takes", "bible_music.domain.scripture", [18]],
     ["bible_music.storage_adapter.takes", "bible_music.domain.take", [23]],
-    ["bible_music.storage_adapter.takes", "bible_music.storage_adapter.sqlite", [25]],
-    ["bible_music.storage_adapter.takes", "bible_music.storage_adapter.wavpack", [26]]
+    ["bible_music.storage_adapter.takes", "bible_music.storage_adapter.audio_codec", [25]],
+    ["bible_music.storage_adapter.takes", "bible_music.storage_adapter.sqlite", [26]],
+    ["bible_music.storage_adapter.wavpack", "bible_music.storage_adapter.audio_codec", [8]]
   ]
 }
 </script>

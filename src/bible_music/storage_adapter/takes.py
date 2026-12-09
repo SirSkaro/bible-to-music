@@ -22,17 +22,20 @@ from bible_music.domain.scripture import (
 )
 from bible_music.domain.take import AudioRevisionRef, Take
 
+from .audio_codec import AudioCodec, AudioCodecError
 from .sqlite import write_transaction
-from .wavpack import WavPackError, compress_wav, restore_wav
 
 _WAV_UNAVAILABLE = "WAV unavailable for this audio revision."
 
 
 class SqliteTakeStore:
     def __init__(
-        self, connect: Callable[[], AbstractContextManager[Connection]]
+        self,
+        connect: Callable[[], AbstractContextManager[Connection]],
+        codec: AudioCodec,
     ) -> None:
         self._connect = connect
+        self._codec = codec
 
     def register_take(self, take: Take, wav: bytes) -> None:
         """Store a take and its original WAV against an existing arrangement."""
@@ -43,11 +46,11 @@ class SqliteTakeStore:
                 "The supplied WAV does not match the take's checksum."
             )
         try:
-            payload = compress_wav(wav)
-            restored = restore_wav(payload)
-        except WavPackError as error:
+            payload = self._codec.encode(wav)
+            restored = self._codec.decode(payload)
+        except AudioCodecError as error:
             raise TakeReviewStorageError(
-                f"Could not compress and verify the WAV for take {reference.take_id!r}."
+                f"Could not encode and verify the WAV for take {reference.take_id!r}."
             ) from error
         if restored != wav:
             raise TakeReviewStorageError(
@@ -72,8 +75,8 @@ class SqliteTakeStore:
                 )
                 connection.execute(
                     """
-                    INSERT INTO take_audio_revisions (take_id, revision, sha256, wav, encoding)
-                    VALUES (?, ?, ?, ?, 'WAVPACK')
+                    INSERT INTO take_audio_revisions (take_id, revision, sha256, payload)
+                    VALUES (?, ?, ?, ?)
                     """,
                     (reference.take_id, reference.revision, original.sha256, payload),
                 )
@@ -136,7 +139,7 @@ class SqliteTakeStore:
             with self._connect() as connection:
                 row = connection.execute(
                     """
-                    SELECT encoding, sha256, wav FROM take_audio_revisions
+                    SELECT sha256, payload FROM take_audio_revisions
                     WHERE take_id = ? AND revision = ?
                     """,
                     (audio_revision.take_id, audio_revision.revision),
@@ -147,12 +150,10 @@ class SqliteTakeStore:
             ) from error
         if row is None:
             raise TakeAudioUnavailable(_WAV_UNAVAILABLE)
-        wav = row["wav"]
-        if row["encoding"] == "WAVPACK":
-            try:
-                wav = restore_wav(wav)
-            except WavPackError as error:
-                raise TakeAudioUnavailable(_WAV_UNAVAILABLE) from error
+        try:
+            wav = self._codec.decode(row["payload"])
+        except AudioCodecError as error:
+            raise TakeAudioUnavailable(_WAV_UNAVAILABLE) from error
         if sha256(wav).hexdigest() != row["sha256"]:
             raise TakeAudioUnavailable(_WAV_UNAVAILABLE)
         return wav

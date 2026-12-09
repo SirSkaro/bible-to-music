@@ -4,6 +4,7 @@ from hashlib import sha256
 from pathlib import Path
 from sqlite3 import Connection
 from subprocess import run
+from zlib import compress, decompress
 
 import pytest
 
@@ -20,6 +21,7 @@ from bible_music.domain.scripture import (
 from bible_music.domain.take import AudioRevision, AudioRevisionRef, Take
 from bible_music.storage_adapter.sqlite import initialize_schema, write_transaction
 from bible_music.storage_adapter.takes import SqliteTakeStore
+from bible_music.storage_adapter.wavpack import WavPackCodec
 
 pytestmark = [pytest.mark.component, pytest.mark.q1]
 
@@ -46,13 +48,16 @@ def register_take(
             (take_id, audio_revision, arrangement_revision),
         )
         connection.execute(
-            "INSERT INTO take_audio_revisions (take_id, revision, sha256, wav) VALUES (?, ?, ?, ?)",
-            (take_id, audio_revision, WAV_DIGEST, wav),
+            """
+            INSERT INTO take_audio_revisions (take_id, revision, sha256, payload)
+            VALUES (?, ?, ?, ?)
+            """,
+            (take_id, audio_revision, WAV_DIGEST, WavPackCodec().encode(wav)),
         )
 
 
 @pytest.fixture
-def store(connection: Connection, recorded_wav: bytes) -> SqliteTakeStore:
+def arranged_connection(connection: Connection) -> Connection:
     initialize_schema(connection)
     connection.executescript(
         """
@@ -65,8 +70,13 @@ def store(connection: Connection, recorded_wav: bytes) -> SqliteTakeStore:
             ('joy', '2', 1, 'chorus', 'lead', 7, 8, 0);
         """
     )
-    register_take(connection, "first", "audio-one", "2", recorded_wav)
-    return SqliteTakeStore(lambda: nullcontext(connection))
+    return connection
+
+
+@pytest.fixture
+def store(arranged_connection: Connection, recorded_wav: bytes) -> SqliteTakeStore:
+    register_take(arranged_connection, "first", "audio-one", "2", recorded_wav)
+    return SqliteTakeStore(lambda: nullcontext(arranged_connection), WavPackCodec())
 
 
 def test_registered_take_reopens_with_its_exact_arrangement_and_wav(
@@ -110,17 +120,36 @@ def test_new_registration_stores_a_smaller_payload_and_restores_the_exact_wav(
     reopened, _ = store.load(audio)
     assert reopened == take
     assert store.read_audio(audio) == wav
-    encoding, payload = connection.execute(
-        "SELECT encoding, wav FROM take_audio_revisions WHERE take_id = ? AND revision = ?",
+    (payload,) = connection.execute(
+        "SELECT payload FROM take_audio_revisions WHERE take_id = ? AND revision = ?",
         (audio.take_id, audio.revision),
     ).fetchone()
-    assert encoding == "WAVPACK"
     assert payload.startswith(b"wvpk")
     assert len(payload) < len(wav)
     venv_decoder = Path(sys.executable).with_name("wvunpack")
     decoder = str(venv_decoder) if venv_decoder.is_file() else "wvunpack"
     summary = run([decoder, "-s", "-"], input=payload, capture_output=True, check=True)
     assert b"lossless, very high, extra-1" in summary.stdout
+
+
+def test_another_codec_can_store_and_reopen_an_exact_audio_revision(
+    arranged_connection: Connection, recorded_wav: bytes
+) -> None:
+    class TestCodec:
+        def encode(self, wav: bytes) -> bytes:
+            return compress(wav)
+
+        def decode(self, payload: bytes) -> bytes:
+            return decompress(payload)
+
+    take = Take.create(ArrangementRevision("joy", "2"), WAV_DIGEST)
+    audio = take.original_audio.ref
+    writer = SqliteTakeStore(lambda: nullcontext(arranged_connection), TestCodec())
+    reader = SqliteTakeStore(lambda: nullcontext(arranged_connection), TestCodec())
+
+    writer.register_take(take, recorded_wav)
+
+    assert reader.read_audio(audio) == recorded_wav
 
 
 def test_registration_does_not_replace_an_existing_take(
@@ -213,10 +242,15 @@ def test_take_lookup_requires_both_take_identity_and_original_audio_revision(
 
 
 def test_audio_read_rejects_wav_bytes_that_no_longer_match_the_digest(
-    connection: Connection, store: SqliteTakeStore, recorded_wav: bytes
+    connection: Connection, store: SqliteTakeStore
 ) -> None:
-    damaged = recorded_wav[:-1]
-    connection.execute("UPDATE take_audio_revisions SET wav = ?", (damaged,))
+    different_wav = (
+        Path(__file__).parents[2] / "fixtures/replays/terminal-chorus/take.wav"
+    ).read_bytes()
+    connection.execute(
+        "UPDATE take_audio_revisions SET payload = ?",
+        (WavPackCodec().encode(different_wav),),
+    )
 
     with pytest.raises(TakeAudioUnavailable, match="WAV unavailable"):
         store.read_audio(AudioRevisionRef("first", "audio-one"))
@@ -225,9 +259,7 @@ def test_audio_read_rejects_wav_bytes_that_no_longer_match_the_digest(
 def test_audio_read_rejects_a_corrupt_compressed_payload(
     connection: Connection, store: SqliteTakeStore
 ) -> None:
-    connection.execute(
-        "UPDATE take_audio_revisions SET encoding = 'WAVPACK', wav = ?", (b"corrupt",)
-    )
+    connection.execute("UPDATE take_audio_revisions SET payload = ?", (b"corrupt",))
 
     with pytest.raises(TakeAudioUnavailable, match="WAV unavailable"):
         store.read_audio(AudioRevisionRef("first", "audio-one"))

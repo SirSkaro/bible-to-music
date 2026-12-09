@@ -14,6 +14,7 @@ from bible_music.storage_adapter.sqlite import (
     write_transaction,
 )
 from bible_music.storage_adapter.takes import SqliteTakeStore
+from bible_music.storage_adapter.wavpack import WavPackCodec
 
 pytestmark = [pytest.mark.component, pytest.mark.q1]
 
@@ -55,7 +56,7 @@ def test_failed_migration_leaves_the_prior_version_and_data_intact(
     assert version == 2
 
 
-@pytest.mark.parametrize("version", [-1, 5])
+@pytest.mark.parametrize("version", [-1, 6])
 def test_an_incompatible_version_is_rejected_before_startup_writes(
     connection: sqlite3.Connection, version: int
 ) -> None:
@@ -98,7 +99,7 @@ def test_upgrade_preserves_an_external_wav_database_when_it_cannot_migrate(
     assert location == "/recordings/old.wav"
 
 
-def test_upgrade_preserves_existing_raw_wav_bytes(
+def test_opening_a_workspace_with_legacy_recordings_requires_a_fresh_database(
     connection: sqlite3.Connection,
 ) -> None:
     directory = files("bible_music.storage_adapter").joinpath("migrations")
@@ -110,6 +111,7 @@ def test_upgrade_preserves_existing_raw_wav_bytes(
                 "0001_create_take_reviews.sql",
                 "0002_register_takes.sql",
                 "0003_store_audio_revisions.sql",
+                "0004_store_wavpack.sql",
             )
         ),
     )
@@ -125,15 +127,19 @@ def test_upgrade_preserves_existing_raw_wav_bytes(
             "INSERT INTO registered_takes VALUES ('take', 'original', 'arrangement', '1')"
         )
         connection.execute(
-            "INSERT INTO take_audio_revisions VALUES ('take', 'original', ?, ?)",
+            "INSERT INTO take_audio_revisions (take_id, revision, sha256, wav) "
+            "VALUES ('take', 'original', ?, ?)",
             (sha256(wav).hexdigest(), wav),
         )
 
-    initialize_schema(connection)
+    with pytest.raises(sqlite3.IntegrityError, match="Open a new workspace database"):
+        initialize_schema(connection)
 
     assert tuple(connection.execute("PRAGMA user_version").fetchone()) == (4,)
-    store = SqliteTakeStore(lambda: nullcontext(connection))
-    assert store.read_audio(AudioRevisionRef("take", "original")) == wav
+    (payload, encoding) = connection.execute(
+        "SELECT wav, encoding FROM take_audio_revisions"
+    ).fetchone()
+    assert (payload, encoding) == (wav, "WAV")
 
 
 def test_take_without_original_wav_rolls_back_and_can_be_registered_again(
@@ -161,11 +167,11 @@ def test_take_without_original_wav_rolls_back_and_can_be_registered_again(
         connection.execute(insert_take)
         connection.execute(
             """
-            INSERT INTO take_audio_revisions (take_id, revision, sha256, wav)
+            INSERT INTO take_audio_revisions (take_id, revision, sha256, payload)
             VALUES ('take', 'original', ?, ?)
             """,
-            (sha256(wav).hexdigest(), wav),
+            (sha256(wav).hexdigest(), WavPackCodec().encode(wav)),
         )
 
-    store = SqliteTakeStore(lambda: nullcontext(connection))
+    store = SqliteTakeStore(lambda: nullcontext(connection), WavPackCodec())
     assert store.read_audio(AudioRevisionRef("take", "original")) == wav

@@ -1,6 +1,5 @@
 from hashlib import sha256
 from sqlite3 import OperationalError
-from subprocess import CompletedProcess
 from unittest.mock import Mock
 
 import pytest
@@ -8,6 +7,7 @@ import pytest
 from bible_music.app.take_review.errors import TakeReviewStorageError
 from bible_music.domain.arrangement import ArrangementRevision
 from bible_music.domain.take import AudioRevisionRef, Take
+from bible_music.storage_adapter.audio_codec import AudioCodec, AudioCodecError
 from bible_music.storage_adapter.takes import SqliteTakeStore
 
 pytestmark = [pytest.mark.unit, pytest.mark.q1]
@@ -30,7 +30,7 @@ def test_unavailable_database_is_reported_as_a_take_read_failure(
     operation: str, arguments: tuple[object, ...], message: str
 ) -> None:
     failure = OperationalError("database unavailable")
-    store = SqliteTakeStore(Mock(side_effect=failure))
+    store = SqliteTakeStore(Mock(side_effect=failure), Mock(spec=AudioCodec))
 
     with pytest.raises(TakeReviewStorageError, match=message) as error:
         getattr(store, operation)(*arguments)
@@ -43,14 +43,16 @@ def test_unavailable_database_is_reported_as_a_take_read_failure(
     [
         ("0" * 64, "The supplied WAV does not match"),
         ("f" * 64, "The supplied WAV does not match"),
-        (sha256(b"not a WAV").hexdigest(), "Could not compress and verify the WAV"),
+        (sha256(b"not a WAV").hexdigest(), "Could not encode and verify the WAV"),
     ],
 )
 def test_registration_rejects_unverifiable_input_before_opening_a_transaction(
     digest: str, message: str
 ) -> None:
+    codec = Mock(spec=AudioCodec)
+    codec.encode.side_effect = AudioCodecError("Invalid WAV")
     store = SqliteTakeStore(
-        Mock(side_effect=AssertionError("Unexpected database access"))
+        Mock(side_effect=AssertionError("Unexpected database access")), codec
     )
     take = Take.create(ArrangementRevision("arrangement", "1"), digest)
 
@@ -58,22 +60,14 @@ def test_registration_rejects_unverifiable_input_before_opening_a_transaction(
         store.register_take(take, b"not a WAV")
 
 
-def test_registration_rejects_an_inexact_codec_round_trip(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_registration_rejects_an_inexact_codec_round_trip() -> None:
     wav = b"RIFF\x00\x00\x00\x00WAVE"
     take = Take.create(ArrangementRevision("arrangement", "1"), sha256(wav).hexdigest())
+    codec = Mock(spec=AudioCodec)
+    codec.encode.return_value = b"encoded"
+    codec.decode.return_value = b"different"
     store = SqliteTakeStore(
-        Mock(side_effect=AssertionError("Unexpected database access"))
-    )
-    monkeypatch.setattr(
-        "subprocess.run",
-        Mock(
-            side_effect=[
-                CompletedProcess([], 0, b"encoded"),
-                CompletedProcess([], 0, b"different"),
-            ]
-        ),
+        Mock(side_effect=AssertionError("Unexpected database access")), codec
     )
 
     with pytest.raises(TakeReviewStorageError, match="The restored WAV differs"):

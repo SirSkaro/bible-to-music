@@ -12,6 +12,7 @@ _MIGRATIONS = (
     "0002_register_takes.sql",
     "0003_store_audio_revisions.sql",
     "0004_store_wavpack.sql",
+    "0005_store_opaque_audio_payloads.sql",
 )
 
 

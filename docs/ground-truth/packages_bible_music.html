@@ -142,6 +142,9 @@
           class storage_adapter {
           }
           style storage_adapter fill:#EE8866
+          class audio_codec {
+          }
+          style audio_codec fill:#EE8866
           class sqlite {
           }
           style sqlite fill:#EE8866
@@ -241,6 +244,7 @@
           desktop --> take_reviews
           desktop --> takes
           desktop --> wav_export
+          desktop --> wavpack
           take_reviews --> errors
           take_reviews --> arrangement
           take_reviews --> take
@@ -250,8 +254,9 @@
           takes --> arrangement
           takes --> scripture
           takes --> take
+          takes --> audio_codec
           takes --> sqlite
-          takes --> wavpack
+          wavpack --> audio_codec
   
        </div>
   </body>
