@@ -36,6 +36,8 @@ class TakeReviewScenario(Protocol):
 
     def expect_observed_words(self, words: str) -> None: ...
 
+    def expect_review_outcome(self, outcome: str) -> None: ...
+
     def expect_single_omission(
         self, word: str, *, inferred_window_ms: tuple[int, int]
     ) -> None: ...
@@ -53,7 +55,7 @@ class TakeReviewScenario(Protocol):
         kind: str,
         expected_lyrics: str,
         heard_lyrics: str,
-        approximate_window_ms: tuple[int, int],
+        approximate_window_ms: tuple[int, int] | None,
     ) -> None: ...
 
     def expect_inferred_audition_window(self, start_ms: int, end_ms: int) -> None: ...

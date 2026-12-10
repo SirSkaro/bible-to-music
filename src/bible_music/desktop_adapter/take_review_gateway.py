@@ -306,6 +306,7 @@ def _saved_review(review: TakeReviewView) -> SavedReview:
                 ),
                 _audition_window(finding.audition_window),
                 tuple(word.text for word in finding.observed_words),
+                unresolved=finding.unresolved,
             )
             for finding in review.findings
         ),

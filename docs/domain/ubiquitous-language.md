@@ -37,10 +37,11 @@ These are the words the producer and the software use in the **Scripture music p
 | Term | Meaning in this project |
 | --- | --- |
 | **Listener observation** | What a listener reports hearing in the specified audio. A blind observation uses audio and a neutral identifier. Record the model or human source, audio revision and timing precision. |
-| **Finding** | A reviewable concern, its evidence and uncertainty. A lyric finding accounts for a uniquely located difference between the arrangement and the listener observation. It records each expected word's source position and lyric placement, and identifies the heard words in the observation. Say whether the evidence came from the full mix or an isolated vocal. |
+| **Finding** | A reviewable concern, its evidence and uncertainty. A lyric finding accounts for a located difference between the arrangement and the listener observation. It records each expected word's source position and lyric placement, and identifies the heard words in the observation. Say whether the evidence came from the full mix or an isolated vocal. |
 | **Omission** | An arranged word or phrase that the listener observation leaves out. |
 | **Substitution** | Heard words in place of a different arranged word or phrase. |
 | **Extra lyrics** | Words the listener heard at a point where the arrangement had no words. |
+| **Unresolved lyric difference** | A located region where several equally plausible alignments disagree about which words match. The finding preserves the arranged and heard words for whole-take audition and the review is inconclusive. |
 | **Audition window** | The interval to play to check a finding. Specify its bounds and precision when supported. With unknown timing, the finding remains available for a whole-take audition. |
 | **Producer rubric** | Producer-authored, versioned listening criteria. It distinguishes eligibility rules from ranking preferences and records cues and acceptable counterexamples. Teaching examples and held-out answers have different uses. |
 | **Take review** · aggregate root | An assessment of one exact audio revision against the expected arrangement. It owns the observation and findings, orders findings as they occur in the performance, and records the rubric revision, eligibility and ranking evidence when scored. |

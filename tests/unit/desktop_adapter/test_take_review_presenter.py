@@ -270,6 +270,34 @@ def test_untimed_extra_lyrics_remain_visible_during_audition() -> None:
     assert views[-1].play_take_enabled
 
 
+def test_unresolved_lyrics_show_the_region_without_selecting_an_occurrence() -> None:
+    gateway = Mock(spec_set=TakeReviewGateway)
+    presenter = TakeReviewPresenter(gateway, Mock(spec_set=AudioPlayback))
+    views: list[TakeReviewVm] = []
+    presenter.vm.subscribe(views.append)
+    presenter.saved_id_edited("review-1")
+    presenter.open_saved_review()
+
+    unresolved = Finding(("joy", "joy"), (4, 5), None, ("joy",), unresolved=True)
+    gateway.open_saved_review.call_args.args[2](
+        OpenedReview(
+            replace(_saved_review((unresolved,)), outcome="inconclusive"),
+            AudioLoad(AuditionAudio("take-1", "audio-2", b"verified WAV")),
+        )
+    )
+
+    assert views[-1].findings == ("Unresolved lyric difference · joy joy",)
+    assert views[-1].evidence.splitlines()[:5] == [
+        "Outcome: Inconclusive",
+        "Unresolved lyric difference",
+        "Expected lyrics: joy joy",
+        "Heard lyrics: joy",
+        "Audition window: timing unavailable",
+    ]
+    assert not views[-1].play_finding_enabled
+    assert views[-1].play_take_enabled
+
+
 def test_audition_ignores_stale_selection_and_has_no_window_for_an_untimed_finding() -> (
     None
 ):

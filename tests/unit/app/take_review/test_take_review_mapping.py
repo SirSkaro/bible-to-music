@@ -125,3 +125,34 @@ def test_review_projection_keeps_only_the_heard_words_for_each_finding() -> None
             (ObservedWordView("amen", None, None, TimingPrecisionView.PRECISE),),
         ),
     )
+
+
+def test_review_projection_preserves_an_unresolved_region() -> None:
+    review = TakeReview(
+        "review-3",
+        ArrangementRevision("arrangement-a", "v3"),
+        ListenerObservation(
+            AudioRevisionRef("take-b", "v2"),
+            "replayed listener",
+            EvidenceSource.FULL_MIX,
+            (ObservedWord("joy"),),
+        ),
+        ReviewOutcome.INCONCLUSIVE,
+        (
+            Finding(
+                (ExpectedWord("joy", 15, 2), ExpectedWord("joy", 16, 2)),
+                None,
+                (0,),
+                unresolved=True,
+            ),
+        ),
+    )
+
+    assert to_take_review_view(review).findings == (
+        FindingView(
+            (ExpectedWordView("joy", 15, 2), ExpectedWordView("joy", 16, 2)),
+            None,
+            (ObservedWordView("joy", None, None, TimingPrecisionView.PRECISE),),
+            unresolved=True,
+        ),
+    )

@@ -30,6 +30,7 @@ _OUTCOME_TEXT = {
     "inconclusive": "Inconclusive",
     "lyric_differences": "Lyric differences",
 }
+_UNRESOLVED_LYRIC_DIFFERENCE = "Unresolved lyric difference"
 
 
 @dataclass(frozen=True)
@@ -466,6 +467,8 @@ def _finding_evidence(finding: Finding) -> tuple[str, ...]:
         f"Expected lyrics: {expected or 'None'}",
         f"Heard lyrics: {' '.join(finding.observed_words)}",
     )
+    if finding.unresolved:
+        return (_UNRESOLVED_LYRIC_DIFFERENCE, *lyrics)
     if finding.expected_words:
         return (
             "Substituted lyrics",
@@ -477,6 +480,8 @@ def _finding_evidence(finding: Finding) -> tuple[str, ...]:
 
 def _finding_label(finding: Finding) -> str:
     expected = " ".join(finding.expected_words)
+    if finding.unresolved:
+        return f"{_UNRESOLVED_LYRIC_DIFFERENCE} · {expected}"
     if not finding.observed_words:
         return f"{expected} · {_placement_label(finding, ' ')}"
     heard = " ".join(finding.observed_words)

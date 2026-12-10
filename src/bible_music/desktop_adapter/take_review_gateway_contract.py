@@ -48,6 +48,7 @@ class Finding(NamedTuple):
     placement_indexes: tuple[int, ...]
     audition_window: Optional[AuditionWindow]
     observed_words: tuple[str, ...] = ()
+    unresolved: bool = False
 
 
 class SavedReview(NamedTuple):

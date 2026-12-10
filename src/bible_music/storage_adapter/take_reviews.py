@@ -160,7 +160,7 @@ def _finding(
         if timing is not None
         else None
     )
-    return Finding(words, window, observed_word_indexes)
+    return Finding(words, window, observed_word_indexes, bool(row["unresolved"]))
 
 
 def _timing(row: Row) -> TimeSpan | None:
@@ -211,11 +211,17 @@ def _insert_findings(
 ) -> None:
     connection.executemany(
         """
-        INSERT INTO take_review_findings (review_id, position, start_ms, end_ms, precision)
-        VALUES (?, ?, ?, ?, ?)
+        INSERT INTO take_review_findings (
+            review_id, position, start_ms, end_ms, precision, unresolved
+        ) VALUES (?, ?, ?, ?, ?, ?)
         """,
         (
-            (review_id, position, *_window_values(finding.audition_window))
+            (
+                review_id,
+                position,
+                *_window_values(finding.audition_window),
+                finding.unresolved,
+            )
             for position, finding in enumerate(findings)
         ),
     )

@@ -129,6 +129,49 @@ def test_producer_auditions_wrong_and_extra_lyrics_and_reopens_the_review(
     assert destination.read_bytes() == repeated_chorus_wav
 
 
+def test_producer_auditions_a_substitution_beside_an_unresolved_lyric_difference(
+    producer_reviewing_ambiguous_lyrics: TakeReviewScenario,
+) -> None:
+    producer = producer_reviewing_ambiguous_lyrics
+    producer.open_take("repeated-chorus")
+    review_id = producer.review_selected_take()
+
+    producer.expect_review_outcome("Inconclusive")
+    producer.expect_finding_count(2)
+    producer.select_lyric_finding(
+        1,
+        kind="Substituted lyrics",
+        expected_lyrics="with",
+        heard_lyrics="in",
+        approximate_window_ms=(570, 760),
+    )
+    substitution = producer.review_evidence()
+    producer.play_audition_window()
+    producer.select_lyric_finding(
+        2,
+        kind="Unresolved lyric difference",
+        expected_lyrics="joy joy",
+        heard_lyrics="joy",
+        approximate_window_ms=None,
+    )
+    unresolved = producer.review_evidence()
+    producer.expect_audition_window(available=False)
+
+    producer.restart()
+    producer.open_saved_review(review_id)
+    producer.expect_finding_count(2)
+    assert producer.review_evidence() == substitution
+    producer.select_lyric_finding(
+        2,
+        kind="Unresolved lyric difference",
+        expected_lyrics="joy joy",
+        heard_lyrics="joy",
+        approximate_window_ms=None,
+    )
+    assert producer.review_evidence() == unresolved
+    producer.expect_audition_window(available=False)
+
+
 @pytest.mark.usefixtures("registered_choruses")
 def test_producer_can_switch_from_an_omission_to_a_matching_terminal_chorus(
     producer: TakeReviewScenario,

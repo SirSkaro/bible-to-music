@@ -49,6 +49,8 @@ def test_saved_review_gateway_returns_evidence_and_exact_audio_on_the_gui_thread
     def get_saved(query: GetSavedTakeReviewQuery) -> TakeReviewView:
         assert query == GetSavedTakeReviewQuery("review-id")
         lookup_on_gui.append(QThread.isMainThread())
+        joy = ObservedWordView("joy", 720, 820, TimingPrecisionView.PRECISE)
+        again = ObservedWordView("again", 1000, 1300, TimingPrecisionView.PRECISE)
         return TakeReviewView(
             "review-id",
             "take-id",
@@ -57,8 +59,8 @@ def test_saved_review_gateway_returns_evidence_and_exact_audio_on_the_gui_thread
             "arrangement-revision",
             "recorded listener",
             EvidenceSourceView.ISOLATED_VOCAL,
-            (ObservedWordView("joy", 720, 820, TimingPrecisionView.PRECISE),),
-            ReviewOutcomeView.LYRIC_DIFFERENCES,
+            (joy, again),
+            ReviewOutcomeView.INCONCLUSIVE,
             (
                 FindingView(
                     (ExpectedWordView("with", 7, 1),),
@@ -67,7 +69,16 @@ def test_saved_review_gateway_returns_evidence_and_exact_audio_on_the_gui_thread
                 FindingView(
                     (ExpectedWordView("peace", 10, 2),),
                     AuditionWindowView(720, 820, TimingPrecisionView.PRECISE),
-                    (ObservedWordView("joy", 720, 820, TimingPrecisionView.PRECISE),),
+                    (joy,),
+                ),
+                FindingView(
+                    (
+                        ExpectedWordView("again", 11, 2),
+                        ExpectedWordView("again", 12, 3),
+                    ),
+                    None,
+                    (again,),
+                    unresolved=True,
                 ),
             ),
         )
@@ -114,10 +125,11 @@ def test_saved_review_gateway_returns_evidence_and_exact_audio_on_the_gui_thread
         "arrangement-revision",
         "recorded listener",
         "isolated_vocal",
-        "lyric_differences",
+        "inconclusive",
         (
             Finding(("with",), (1,), AuditionWindow(100, 650, "inferred")),
             Finding(("peace",), (2,), AuditionWindow(720, 820, "precise"), ("joy",)),
+            Finding(("again", "again"), (2, 3), None, ("again",), unresolved=True),
         ),
-        ("joy",),
+        ("joy", "again"),
     )

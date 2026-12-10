@@ -15,6 +15,7 @@ _MIGRATIONS = (
     "0005_store_opaque_audio_payloads.sql",
     "0006_store_omitted_phrases.sql",
     "0007_store_lyric_differences.sql",
+    "0008_store_unresolved_lyric_findings.sql",
 )
 
 

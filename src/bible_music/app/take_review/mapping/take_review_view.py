@@ -91,4 +91,5 @@ def _finding_view(
         if window
         else None,
         tuple(observed_words[index] for index in finding.observed_word_indexes),
+        finding.unresolved,
     )

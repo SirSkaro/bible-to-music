@@ -236,18 +236,64 @@ def test_a_stored_review_requires_findings_consistent_with_its_outcome(
 @pytest.mark.parametrize(
     ("heard", "expected"),
     [
-        (("we", "sing"), ("we", "sing", b"sing".decode())),
         (("they", "speak", "loudly"), ("we", "sing", "softly")),
-        (("we", "sing", "sing", "softly"), ("we", "sing", "softly")),
+        (("sing",), ("sing", "sing")),
         ((), ("we", "sing", "softly")),
     ],
 )
-def test_review_leaves_an_ambiguous_or_more_complex_difference_inconclusive(
+def test_review_is_inconclusive_without_an_unambiguous_match(
     heard: tuple[str, ...], expected: tuple[str, ...]
 ) -> None:
     arrangement = arrangement_with(expected)
     review = assess_words(arrangement, tuple(ObservedWord(word) for word in heard))
     assert (review.outcome, review.findings) == (ReviewOutcome.INCONCLUSIVE, ())
+
+
+def test_review_retains_a_certain_substitution_beside_an_unresolved_region() -> None:
+    arrangement = arrangement_with(("we", "sing", "with", "joy", "joy", "today"))
+    heard = (
+        ObservedWord("we"),
+        ObservedWord("speak", TimeSpan(20, 35)),
+        ObservedWord("with"),
+        ObservedWord("joy"),
+        ObservedWord("today"),
+    )
+
+    review = assess_words(arrangement, heard)
+
+    assert review.outcome is ReviewOutcome.INCONCLUSIVE
+    assert len(review.findings) == 2
+    certain, unresolved = review.findings
+    assert certain == Finding(
+        (ExpectedWord("sing", 301, 0),),
+        AuditionWindow(TimeSpan(20, 35), TimingPrecision.PRECISE),
+        (1,),
+    )
+    assert unresolved.unresolved
+    assert unresolved.expected_words == (
+        ExpectedWord("joy", 303, 0),
+        ExpectedWord("joy", 304, 0),
+    )
+    assert unresolved.observed_word_indexes == (3,)
+    assert unresolved.audition_window is None
+
+
+def test_review_keeps_an_unresolved_region_at_the_start_of_the_take() -> None:
+    arrangement = arrangement_with(("joy", "joy", "today", "we", "sing"))
+    heard = tuple(ObservedWord(word) for word in ("joy", "today", "we", "speak"))
+
+    review = assess_words(arrangement, heard)
+
+    assert review.outcome is ReviewOutcome.INCONCLUSIVE
+    assert review.findings == (
+        Finding(
+            (ExpectedWord("joy", 300, 0), ExpectedWord("joy", 301, 0)),
+            None,
+            (0,),
+            unresolved=True,
+        ),
+        Finding((ExpectedWord("sing", 304, 0),), None, (3,)),
+    )
 
 
 def test_review_cannot_locate_an_omission_between_identical_words_late_in_a_take() -> (
@@ -264,7 +310,15 @@ def test_review_cannot_locate_an_omission_between_identical_words_late_in_a_take
 
     review = assess_words(arrangement, heard)
 
-    assert (review.outcome, review.findings) == (ReviewOutcome.INCONCLUSIVE, ())
+    assert review.outcome is ReviewOutcome.INCONCLUSIVE
+    assert review.findings == (
+        Finding(
+            (ExpectedWord("joy", 13, 0), ExpectedWord("joy", 14, 0)),
+            None,
+            (3,),
+            unresolved=True,
+        ),
+    )
 
 
 @pytest.mark.parametrize(
@@ -359,7 +413,21 @@ def test_review_is_inconclusive_if_it_cannot_locate_a_missing_chorus(
 
     review = assess_words(repeated_chorus_arrangement, heard)
 
-    assert (review.outcome, review.findings) == (ReviewOutcome.INCONCLUSIVE, ())
+    assert review.outcome is ReviewOutcome.INCONCLUSIVE
+    assert review.findings == (
+        Finding((ExpectedWord("with", 12, 0),), None),
+        Finding(
+            (
+                ExpectedWord("give", 14, 1),
+                ExpectedWord("thanks", 15, 1),
+                ExpectedWord("give", 14, 2),
+                ExpectedWord("thanks", 15, 2),
+            ),
+            None,
+            (3, 4),
+            unresolved=True,
+        ),
+    )
 
 
 def test_review_cannot_locate_an_extra_copy_of_an_identical_chorus(
@@ -383,7 +451,20 @@ def test_review_cannot_locate_an_extra_copy_of_an_identical_chorus(
 
     review = assess_words(repeated_chorus_arrangement, heard)
 
-    assert (review.outcome, review.findings) == (ReviewOutcome.INCONCLUSIVE, ())
+    assert review.outcome is ReviewOutcome.INCONCLUSIVE
+    assert review.findings == (
+        Finding(
+            (
+                ExpectedWord("give", 14, 1),
+                ExpectedWord("thanks", 15, 1),
+                ExpectedWord("give", 14, 2),
+                ExpectedWord("thanks", 15, 2),
+            ),
+            None,
+            (4, 5, 6, 7, 8, 9),
+            unresolved=True,
+        ),
+    )
 
 
 @pytest.mark.parametrize("second_timing", [None, TimeSpan(9, 20)])
@@ -440,6 +521,20 @@ def test_review_reports_omitted_and_substituted_lyrics_together() -> None:
 def test_a_finding_requires_arranged_or_observed_words() -> None:
     with pytest.raises(ValueError, match="needs arranged or observed words"):
         Finding((), None)
+
+
+@pytest.mark.parametrize(
+    ("expected", "heard"),
+    [
+        ((), (0,)),
+        ((ExpectedWord("joy", 301, 0),), ()),
+    ],
+)
+def test_an_unresolved_region_requires_both_arranged_and_heard_words(
+    expected: tuple[ExpectedWord, ...], heard: tuple[int, ...]
+) -> None:
+    with pytest.raises(ValueError, match="needs arranged and observed words"):
+        Finding(expected, None, heard, unresolved=True)
 
 
 @pytest.mark.parametrize("indexes", [(0, 0), (1, 0), (0, 2)])
@@ -539,6 +634,18 @@ def test_review_finds_the_neighbors_of_a_word_late_in_a_long_take() -> None:
             AuditionWindow(TimeSpan(500, 680), TimingPrecision.INFERRED),
         ),
     )
+
+
+def test_review_preserves_an_extra_phrase_late_in_a_long_take() -> None:
+    prelude = ("sing",) * 260
+    arrangement = arrangement_with((*prelude, "with", "joy"))
+    heard = tuple(
+        ObservedWord(word) for word in (*prelude, "with", "all", "our", "joy")
+    )
+
+    review = assess_words(arrangement, heard)
+
+    assert review.findings == (Finding((), None, (261, 262)),)
 
 
 def test_the_review_keeps_immutable_evidence(

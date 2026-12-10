@@ -115,6 +115,7 @@ class FindingView(View):
     expected_words: tuple[ExpectedWordView, ...]
     audition_window: AuditionWindowView | None
     observed_words: tuple[ObservedWordView, ...] = ()
+    unresolved: bool = False
 
 
 @dataclass(frozen=True)

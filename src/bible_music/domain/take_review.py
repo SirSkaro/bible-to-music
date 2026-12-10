@@ -65,10 +65,13 @@ class Finding:
     expected_words: tuple[ExpectedWord, ...]
     audition_window: AuditionWindow | None
     observed_word_indexes: tuple[int, ...] = ()
+    unresolved: bool = False
 
     def __post_init__(self) -> None:
         if not (self.expected_words or self.observed_word_indexes):
             raise ValueError("A finding needs arranged or observed words.")
+        if self.unresolved and not (self.expected_words and self.observed_word_indexes):
+            raise ValueError("An unresolved finding needs arranged and observed words.")
         if any(
             after != before + 1
             for before, after in pairwise(self.observed_word_indexes)
@@ -152,7 +155,7 @@ def assess_lyrics(
     if expected == observed:
         return ReviewOutcome.MATCH, ()
 
-    matches = _unique_matches(expected, observed)
+    matches = _unambiguous_matches(expected, observed)
     findings = _lyric_findings(expected_words, observed_words, matches)
     return _findings_outcome(findings), findings
 
@@ -181,15 +184,24 @@ def _match_lengths(
     return lengths
 
 
-def _unique_matches(
+@dataclass(frozen=True)
+class _MatchedWord:
+    rank: int
+    expected_index: int
+    observed_index: int
+
+
+def _unambiguous_matches(
     expected: tuple[str, ...], observed: tuple[str, ...]
-) -> tuple[tuple[int, int], ...]:
+) -> tuple[_MatchedWord, ...]:
+    """Keep the word pairs appearing in every longest ordered match."""
     prefixes = _match_lengths(expected, observed)
     longest = prefixes[-1][-1]
     if not longest:
         return ()
     suffixes = _match_lengths(expected[::-1], observed[::-1])
-    matches: list[tuple[int, int]] = []
+    candidates: dict[int, _MatchedWord] = {}
+    ambiguous_ranks: set[int] = set()
     for position, word in enumerate(expected):
         for index, heard in enumerate(observed):
             if word != heard:
@@ -199,13 +211,24 @@ def _unique_matches(
             # Every pair in an optimal alignment has enough unchanged words
             # on either side to attain that alignment's full length.
             if before + 1 + after == longest:
-                matches.append((position, index))
-                if len(matches) > longest:
-                    return ()
-    return tuple(matches)
+                if before in candidates:
+                    ambiguous_ranks.add(before)
+                candidates[before] = _MatchedWord(before, position, index)
+    matches = tuple(
+        candidates[rank] for rank in range(longest) if rank not in ambiguous_ranks
+    )
+    if not matches:
+        return ()
+    return (
+        _MatchedWord(-1, -1, -1),
+        *matches,
+        _MatchedWord(longest, len(expected), len(observed)),
+    )
 
 
 def _findings_outcome(findings: tuple[Finding, ...]) -> ReviewOutcome:
+    if any(finding.unresolved for finding in findings):
+        return ReviewOutcome.INCONCLUSIVE
     if any(finding.observed_word_indexes for finding in findings):
         return ReviewOutcome.LYRIC_DIFFERENCES
     return ReviewOutcome.OMISSION if findings else ReviewOutcome.INCONCLUSIVE
@@ -214,24 +237,18 @@ def _findings_outcome(findings: tuple[Finding, ...]) -> ReviewOutcome:
 def _lyric_findings(
     expected: tuple[ExpectedWord, ...],
     observed: tuple[ObservedWord, ...],
-    matches: tuple[tuple[int, int], ...],
+    matches: tuple[_MatchedWord, ...],
 ) -> tuple[Finding, ...]:
-    if not matches:
-        return ()
     findings: list[Finding] = []
-    boundaries = pairwise(((-1, -1), *matches, (len(expected), len(observed))))
-    for (expected_before, heard_before), (expected_after, heard_after) in boundaries:
-        arranged = expected[expected_before + 1 : expected_after]
-        first_heard = heard_before + 1
-        heard = observed[first_heard:heard_after]
-        if heard:
-            findings.append(
-                Finding(
-                    arranged,
-                    _heard_window(heard),
-                    tuple(range(first_heard, heard_after)),
-                )
-            )
+    for before, after in pairwise(matches):
+        arranged = expected[before.expected_index + 1 : after.expected_index]
+        first_heard = before.observed_index + 1
+        heard = observed[first_heard : after.observed_index]
+        heard_indexes = tuple(range(first_heard, after.observed_index))
+        if after.rank > before.rank + 1:
+            findings.append(Finding(arranged, None, heard_indexes, unresolved=True))
+        elif heard:
+            findings.append(Finding(arranged, _heard_window(heard), heard_indexes))
         elif arranged:
             findings.append(Finding(arranged, _omission_window(observed, first_heard)))
     return tuple(findings)

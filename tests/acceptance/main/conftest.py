@@ -203,3 +203,44 @@ def producer_reviewing_wrong_and_extra_lyrics(
         yield driver
     finally:
         driver.close()
+
+
+@pytest.fixture
+def producer_reviewing_ambiguous_lyrics(
+    review_database: Path,
+    registered_choruses: None,
+    qt_wait: Callable[[Callable[[], bool]], bool],
+    monkeypatch: pytest.MonkeyPatch,
+) -> Iterator[TakeReviewScenario]:
+    with connect(review_database) as connection, write_transaction(connection):
+        connection.execute("""
+            UPDATE arrangement_revisions
+            SET source_stop = 18,
+                scripture_words = '["we", "sing", "with", "hope", "joy", "joy", "give", "thanks"]'
+            WHERE arrangement_id = 'repeated-chorus'
+            """)
+        connection.execute("""
+            UPDATE arrangement_placements
+            SET source_start = CASE position WHEN 0 THEN 10 ELSE 16 END,
+                source_stop = CASE position WHEN 0 THEN 16 ELSE 18 END
+            WHERE arrangement_id = 'repeated-chorus'
+            """)
+
+    observation = (
+        ObservedWord("we"),
+        ObservedWord("sing", TimeSpan(220, 560), TimingPrecision.APPROXIMATE),
+        ObservedWord("in", TimeSpan(570, 760), TimingPrecision.APPROXIMATE),
+        ObservedWord("hope", TimeSpan(790, 900), TimingPrecision.APPROXIMATE),
+        ObservedWord("joy", TimeSpan(940, 1100), TimingPrecision.APPROXIMATE),
+        ObservedWord("give", TimeSpan(1140, 1440), TimingPrecision.APPROXIMATE),
+        ObservedWord("thanks"),
+        ObservedWord("give"),
+        ObservedWord("thanks"),
+    )
+    driver = QtTakeReviewDriver(
+        review_database, qt_wait, monkeypatch, RecordedListener(observation)
+    )
+    try:
+        yield driver
+    finally:
+        driver.close()

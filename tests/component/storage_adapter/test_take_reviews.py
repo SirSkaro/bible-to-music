@@ -81,13 +81,13 @@ def test_storage_round_trips_ordered_omissions_with_and_without_an_audition_wind
     assert store.find(review.review_id) == review
 
 
-def test_saved_substitution_and_extra_lyrics_reopen_with_their_observed_words(
+def test_saved_exact_and_unresolved_lyric_findings_reopen_with_their_observed_words(
     connection: Connection, store: SqliteTakeReviewStore
 ) -> None:
     connection.executescript("""
         INSERT INTO take_reviews VALUES (
             'differences', 'take', 'original', 'arrangement', '1',
-            'replay listener', 'FULL_MIX', 'LYRIC_DIFFERENCES'
+            'replay listener', 'FULL_MIX', 'INCONCLUSIVE'
         );
         INSERT INTO take_review_words VALUES
             ('differences', 0, 'sing', 0, 100, 'PRECISE'),
@@ -96,15 +96,22 @@ def test_saved_substitution_and_extra_lyrics_reopen_with_their_observed_words(
             ('differences', 3, 'sing', 400, 500, 'PRECISE'),
             ('differences', 4, 'once', NULL, NULL, 'APPROXIMATE'),
             ('differences', 5, 'more', NULL, NULL, 'APPROXIMATE');
-        INSERT INTO take_review_findings VALUES
-            ('differences', 1, NULL, NULL, NULL),
-            ('differences', 0, 110, 230, 'APPROXIMATE');
+        INSERT INTO take_review_findings (
+            review_id, position, start_ms, end_ms, precision, unresolved
+        ) VALUES
+            ('differences', 2, NULL, NULL, NULL, 0),
+            ('differences', 0, 110, 230, 'APPROXIMATE', 0),
+            ('differences', 1, NULL, NULL, NULL, 1);
         INSERT INTO take_review_finding_words VALUES
-            ('differences', 0, 0, 'softly', 11, 0);
+            ('differences', 0, 0, 'softly', 11, 0),
+            ('differences', 1, 0, 'sing', 12, 0),
+            ('differences', 1, 1, 'sing', 13, 0);
         INSERT INTO take_review_finding_observed_words VALUES
-            ('differences', 1, 5),
+            ('differences', 2, 5),
             ('differences', 0, 1),
-            ('differences', 1, 4);
+            ('differences', 1, 2),
+            ('differences', 1, 3),
+            ('differences', 2, 4);
         PRAGMA query_only = ON;
         """)
 
@@ -113,12 +120,18 @@ def test_saved_substitution_and_extra_lyrics_reopen_with_their_observed_words(
     assert restored is not None
     assert restored.audio_revision == AudioRevisionRef("take", "original")
     assert restored.arrangement_revision == ArrangementRevision("arrangement", "1")
-    assert restored.outcome is ReviewOutcome.LYRIC_DIFFERENCES
+    assert restored.outcome is ReviewOutcome.INCONCLUSIVE
     assert restored.findings == (
         Finding(
             (ExpectedWord("softly", 11, 0),),
             AuditionWindow(TimeSpan(110, 230), TimingPrecision.APPROXIMATE),
             (1,),
+        ),
+        Finding(
+            (ExpectedWord("sing", 12, 0), ExpectedWord("sing", 13, 0)),
+            None,
+            (2, 3),
+            unresolved=True,
         ),
         Finding((), None, (4, 5)),
     )
@@ -130,7 +143,7 @@ def test_storage_saves_heard_word_references_under_the_correct_review_and_findin
     differences = replace(
         review,
         review_id="differences",
-        outcome=ReviewOutcome.LYRIC_DIFFERENCES,
+        outcome=ReviewOutcome.INCONCLUSIVE,
         findings=(
             Finding((ExpectedWord("softly", 10, 0),), None, (0,)),
             Finding(
@@ -138,7 +151,7 @@ def test_storage_saves_heard_word_references_under_the_correct_review_and_findin
                 AuditionWindow(TimeSpan(200, 300), TimingPrecision.PRECISE),
                 (1,),
             ),
-            review.findings[1],
+            Finding((ExpectedWord("today", 15, 1),), None, (2,), unresolved=True),
         ),
     )
 
@@ -208,6 +221,7 @@ def test_a_saved_review_and_its_wav_reopen_after_the_workspace_is_upgraded(
             AuditionWindow(TimeSpan(220, 1100), TimingPrecision.INFERRED),
         ),
     )
+    assert restored.findings[0].unresolved is False
     assert takes.read_audio(restored.audio_revision) == wav
 
 
