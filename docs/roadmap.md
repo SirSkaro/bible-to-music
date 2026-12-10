@@ -8,7 +8,7 @@ Passage-boundary preview is also available through the application layer. It val
 
 The workspace database holds recordings with their takes and reviews. New recordings use lossless WavPack in SQLite. The workbench can reopen and audition an exact WAV after the closed database moves and export it from a saved review. [Workspace audio](decisions/0013-offline-desktop-take-review.md#workspace-audio) · [Lossless storage](decisions/0017-lossless-wavpack-storage.md)
 
-The workbench browses registered takes by song passage and shows the arrangement and saved review history for the selected take's audio revision. Opening a review restores its findings in performance order. The producer can select a finding and play its audition window on the exact WAV when the evidence supports a time interval. Findings with unavailable timing remain visible. [Desktop review](decisions/0013-offline-desktop-take-review.md#review-a-registered-take)
+The workbench browses registered takes by song passage and shows the arrangement and dated review history for the selected take's audio revision. Newer reviews appear first and reviews of unknown date appear last. Opening a review restores its findings in performance order. The producer can select a finding and play its audition window on the exact WAV when the evidence supports a time interval. Findings with unavailable timing remain visible. [Desktop review](decisions/0013-offline-desktop-take-review.md#review-a-registered-take)
 
 ## First evaluation on producer-labeled music
 

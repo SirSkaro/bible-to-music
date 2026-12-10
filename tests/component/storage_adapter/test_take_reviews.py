@@ -1,5 +1,6 @@
 from contextlib import nullcontext
 from dataclasses import replace
+from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from importlib.resources import files
 from pathlib import Path
@@ -62,6 +63,7 @@ def review() -> TakeReview:
             ),
             Finding((ExpectedWord("today", 15, 1),), None),
         ),
+        created_at=datetime(2026, 12, 10, 15, 30, tzinfo=UTC),
     )
 
 
@@ -73,21 +75,41 @@ def test_storage_round_trips_ordered_omissions_with_and_without_an_audition_wind
         review_id="other-review",
         observation=replace(review.observation, source=EvidenceSource.ISOLATED_VOCAL),
         findings=(review.findings[1],),
+        created_at=None,
     )
 
     assert store.save_if_absent(review) == review
     assert store.save_if_absent(untimed) == untimed
     assert store.find(untimed.review_id) == untimed
     assert store.find(review.review_id) == review
+    assert store.list_for_revision(review.audio_revision) == (
+        (
+            "review",
+            "replay listener",
+            EvidenceSource.FULL_MIX,
+            ReviewOutcome.OMISSION,
+            "2026-12-10T15:30:00.000000+00:00",
+        ),
+        (
+            "other-review",
+            "replay listener",
+            EvidenceSource.ISOLATED_VOCAL,
+            ReviewOutcome.OMISSION,
+            None,
+        ),
+    )
 
 
 def test_saved_exact_and_unresolved_lyric_findings_reopen_with_their_observed_words(
     connection: Connection, store: SqliteTakeReviewStore
 ) -> None:
     connection.executescript("""
-        INSERT INTO take_reviews VALUES (
+        INSERT INTO take_reviews (
+            review_id, take_id, audio_revision, arrangement_id, arrangement_revision,
+            listener, evidence_source, outcome, created_at
+        ) VALUES (
             'differences', 'take', 'original', 'arrangement', '1',
-            'replay listener', 'FULL_MIX', 'INCONCLUSIVE'
+            'replay listener', 'FULL_MIX', 'INCONCLUSIVE', '2026-12-09T15:30:00.222333+00:00'
         );
         INSERT INTO take_review_words VALUES
             ('differences', 0, 'sing', 0, 100, 'PRECISE'),
@@ -121,6 +143,7 @@ def test_saved_exact_and_unresolved_lyric_findings_reopen_with_their_observed_wo
     assert restored.audio_revision == AudioRevisionRef("take", "original")
     assert restored.arrangement_revision == ArrangementRevision("arrangement", "1")
     assert restored.outcome is ReviewOutcome.INCONCLUSIVE
+    assert restored.created_at == datetime(2026, 12, 9, 15, 30, 0, 222333, tzinfo=UTC)
     assert restored.findings == (
         Finding(
             (ExpectedWord("softly", 11, 0),),
@@ -206,6 +229,7 @@ def test_a_saved_review_and_its_wav_reopen_after_the_workspace_is_upgraded(
     assert restored.audio_revision == AudioRevisionRef("repeated-chorus", "original")
     assert restored.arrangement_revision == ArrangementRevision("repeated-chorus", "1")
     assert restored.outcome == ReviewOutcome.OMISSION
+    assert restored.created_at is None
     assert tuple(word.text for word in restored.observation.words) == (
         "we",
         "sing",
@@ -225,29 +249,57 @@ def test_a_saved_review_and_its_wav_reopen_after_the_workspace_is_upgraded(
     assert takes.read_audio(restored.audio_revision) == wav
 
 
-def test_history_lists_only_reviews_of_the_exact_audio_revision(
+def test_history_lists_the_exact_audio_revision_newest_first_with_unknown_dates_last(
     connection: Connection, store: SqliteTakeReviewStore
 ) -> None:
     connection.executescript("""
-        INSERT INTO take_reviews VALUES
+        INSERT INTO take_reviews (
+            review_id, take_id, audio_revision, arrangement_id, arrangement_revision,
+            listener, evidence_source, outcome, created_at
+        ) VALUES
             ('review-z', 'take', 'original', 'arrangement', '1',
-             'vocal listener', 'ISOLATED_VOCAL', 'INCONCLUSIVE'),
+             'vocal listener', 'ISOLATED_VOCAL', 'INCONCLUSIVE', '2026-12-10T19:30:00.000001+00:00'),
             ('different-revision', 'take', 'repaired', 'arrangement', '1',
-             'full-mix listener', 'FULL_MIX', 'MATCH'),
+             'full-mix listener', 'FULL_MIX', 'MATCH', '2026-12-11T19:30:00.000000+00:00'),
             ('different-take', 'other', 'original', 'arrangement', '1',
-             'full-mix listener', 'FULL_MIX', 'MATCH'),
+             'full-mix listener', 'FULL_MIX', 'MATCH', '2026-12-11T19:30:00.000000+00:00'),
             ('review-a', 'take', 'original', 'arrangement', '1',
-             'full-mix listener', 'FULL_MIX', 'MATCH');
+             'full-mix listener', 'FULL_MIX', 'MATCH', '2026-12-10T19:30:00.000000+00:00'),
+            ('review-b', 'take', 'original', 'arrangement', '1',
+             'full-mix listener', 'FULL_MIX', 'MATCH', '2026-12-10T19:30:00.000001+00:00'),
+            ('legacy', 'take', 'original', 'arrangement', '1',
+             'full-mix listener', 'FULL_MIX', 'MATCH', NULL);
         PRAGMA query_only = ON;
         """)
 
     assert store.list_for_revision(AudioRevisionRef("take", "original")) == (
-        ("review-a", "full-mix listener", EvidenceSource.FULL_MIX, ReviewOutcome.MATCH),
+        (
+            "review-b",
+            "full-mix listener",
+            EvidenceSource.FULL_MIX,
+            ReviewOutcome.MATCH,
+            "2026-12-10T19:30:00.000001+00:00",
+        ),
         (
             "review-z",
             "vocal listener",
             EvidenceSource.ISOLATED_VOCAL,
             ReviewOutcome.INCONCLUSIVE,
+            "2026-12-10T19:30:00.000001+00:00",
+        ),
+        (
+            "review-a",
+            "full-mix listener",
+            EvidenceSource.FULL_MIX,
+            ReviewOutcome.MATCH,
+            "2026-12-10T19:30:00.000000+00:00",
+        ),
+        (
+            "legacy",
+            "full-mix listener",
+            EvidenceSource.FULL_MIX,
+            ReviewOutcome.MATCH,
+            None,
         ),
     )
 
@@ -255,9 +307,12 @@ def test_history_lists_only_reviews_of_the_exact_audio_revision(
 def test_a_second_write_leaves_the_first_assessment_intact(
     store: SqliteTakeReviewStore, review: TakeReview
 ) -> None:
+    assert review.created_at is not None
     store.save_if_absent(review)
     conflicting = replace(
-        review, observation=replace(review.observation, listener="second")
+        review,
+        observation=replace(review.observation, listener="second"),
+        created_at=review.created_at + timedelta(seconds=1),
     )
 
     assert store.save_if_absent(conflicting) == review

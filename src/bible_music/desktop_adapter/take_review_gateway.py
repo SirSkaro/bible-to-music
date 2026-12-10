@@ -50,6 +50,7 @@ from .take_review_gateway_contract import (
     RegisteredTake,
     ReviewSummary,
     SavedReview,
+    SavedReviewResult,
     SongPassageTakes,
 )
 
@@ -117,10 +118,9 @@ class QtTakeReviewGateway(QObject):
         def load() -> OpenedTake:
             take = self._get_take(GetTakeQuery(take_id))
             revision = AudioRevisionRef(take.take_id, take.audio_revision)
-            history = self._list_saved_reviews(ListSavedTakeReviewsQuery(revision))
             return OpenedTake(
                 _registered_take(take),
-                tuple(_review_summary(review) for review in history.reviews),
+                self._review_history(revision),
                 self._load_audio(revision, cached_audio),
             )
 
@@ -146,21 +146,26 @@ class QtTakeReviewGateway(QObject):
         take_id: str,
         audio_revision: str,
         cached_audio: Optional[AuditionAudio],
-        on_success: Callable[[OpenedReview], None],
+        on_success: Callable[[SavedReviewResult], None],
         on_error: Callable[[str], None],
     ) -> None:
         listen = self._listen_to_take
         if listen is None:
             on_error("A listener is unavailable.")
             return
-        self._perform(
-            lambda: self._opened_review(
-                listen(ListenToTakeCommand(AudioRevisionRef(take_id, audio_revision))),
-                cached_audio,
-            ),
-            on_success,
-            on_error,
-        )
+
+        def save_and_refresh() -> SavedReviewResult:
+            revision = AudioRevisionRef(take_id, audio_revision)
+            review = listen(ListenToTakeCommand(revision))
+            opened = self._opened_review(review, cached_audio)
+            try:
+                history = self._review_history(revision)
+            except Exception:
+                _LOG.exception("The saved review history could not be refreshed.")
+                history = None
+            return SavedReviewResult(opened, history)
+
+        self._perform(save_and_refresh, on_success, on_error)
 
     def export_wav(
         self,
@@ -243,6 +248,10 @@ class QtTakeReviewGateway(QObject):
             _saved_review(review), self._load_audio(revision, cached_audio)
         )
 
+    def _review_history(self, revision: AudioRevisionRef) -> tuple[ReviewSummary, ...]:
+        history = self._list_saved_reviews(ListSavedTakeReviewsQuery(revision))
+        return tuple(_review_summary(review) for review in history.reviews)
+
 
 def _song_passage_takes(browse: BrowseTakesView) -> tuple[SongPassageTakes, ...]:
     return tuple(
@@ -277,6 +286,7 @@ def _review_summary(review: SavedTakeReviewSummaryView) -> ReviewSummary:
         review.listener,
         str(review.evidence_source),
         str(review.outcome),
+        review.created_at,
     )
 
 

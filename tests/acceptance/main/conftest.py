@@ -139,6 +139,21 @@ def saved_omission(review_database: Path, registered_choruses: None) -> str:
 
 
 @pytest.fixture
+def legacy_take_review(review_database: Path, registered_choruses: None) -> str:
+    with connect(review_database) as connection, write_transaction(connection):
+        connection.execute("""
+            INSERT INTO take_reviews (
+                review_id, take_id, audio_revision, arrangement_id, arrangement_revision,
+                listener, evidence_source, outcome
+            ) VALUES (
+                '-legacy', 'repeated-chorus', 'original', 'repeated-chorus', '1',
+                'Earlier listener', 'FULL_MIX', 'INCONCLUSIVE'
+            )
+            """)
+    return "-legacy"
+
+
+@pytest.fixture
 def damaged_audio(review_database: Path, saved_omission: str) -> None:
     with connect(review_database) as connection:
         connection.execute(

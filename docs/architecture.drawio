@@ -279,16 +279,16 @@
         <mxCell id="lookup-take-records" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" source="take-lookup" target="take-records" edge="1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="history-open-take" value="&lt;b&gt;Show review history&lt;/b&gt;&lt;br&gt;Use the opened take’s audio revision reference." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
+        <mxCell id="history-open-take" value="&lt;b&gt;Show dated review history&lt;/b&gt;&lt;br&gt;Refresh when a take opens or a review is saved." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
           <mxGeometry x="40" y="514" width="230" height="82" as="geometry" />
         </mxCell>
         <mxCell id="history-get-take" value="&lt;b&gt;ListSavedTakeReviews&lt;/b&gt;&lt;br&gt;Project saved review summaries." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#8474AA;fillColor=#EDE9F7;" parent="1" vertex="1">
           <mxGeometry x="334" y="514" width="235" height="82" as="geometry" />
         </mxCell>
-        <mxCell id="history-take-lookup" value="&lt;b&gt;SqliteTakeReviewStore&lt;/b&gt;&lt;br&gt;Read headers by take ID and audio revision." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#519481;fillColor=#E2F2ED;" parent="1" vertex="1">
+        <mxCell id="history-take-lookup" value="&lt;b&gt;SqliteTakeReviewStore&lt;/b&gt;&lt;br&gt;Read headers for the audio revision, newest first." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#519481;fillColor=#E2F2ED;" parent="1" vertex="1">
           <mxGeometry x="635" y="514" width="275" height="82" as="geometry" />
         </mxCell>
-        <mxCell id="history-take-records" value="&lt;b&gt;SQLite&lt;/b&gt;&lt;br&gt;Review IDs, outcomes, and listener provenance." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#86999C;fillColor=#F1F4F4;" parent="1" vertex="1">
+        <mxCell id="history-take-records" value="&lt;b&gt;SQLite&lt;/b&gt;&lt;br&gt;Creation time, review ID, outcome and listener." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#86999C;fillColor=#F1F4F4;" parent="1" vertex="1">
           <mxGeometry x="984" y="514" width="260" height="82" as="geometry" />
         </mxCell>
         <mxCell id="history-open-get-take" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" source="history-open-take" target="history-get-take" edge="1">

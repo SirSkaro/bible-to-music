@@ -52,7 +52,7 @@ Use a SQLite database with a registered take or a saved review. The launcher ini
 .venv/bin/bible-music --database path/to/workspace.sqlite
 ```
 
-Click **Browse takes** to find registered takes by song passage. Open a take from the list to see its arrangement and saved review summaries for the selected audio revision. Open a review from that history to read its findings in performance order. You can also open a take or saved review directly by ID. The workbench loads the exact recording and enables playback when it is ready. [Desktop review](docs/decisions/0013-offline-desktop-take-review.md)
+Click **Browse takes** to find registered takes by song passage. Open a take from the list to see its arrangement and review history for the selected audio revision. The newest reviews appear first with dates and times in UTC. Reviews labeled **Date unknown** appear last. Open a review from that history to read its findings in performance order. You can also open a take or saved review directly by ID. The workbench loads the exact recording and enables playback when it is ready. [Desktop review](docs/decisions/0013-offline-desktop-take-review.md)
 
 To move or back up a workspace, close the workbench and move or copy its SQLite file. Open the copied or moved database with `--database` as usual. Use **Export WAV…** from an open review to save a copy of its exact audio revision to a location you choose. Set up [WavPack](#wavpack-setup) to open recordings. If your test workspace contains recordings in the prototype storage format, start with a fresh database. [Workspace audio](docs/decisions/0013-offline-desktop-take-review.md#workspace-audio)
 
@@ -81,7 +81,7 @@ Faster-whisper 1.2.1 uses an audio decoding argument that PyAV 19 removed. The p
 
 `PreviewPassage(scripture)` implements `PreviewPassagePort`. It accepts a `PreviewPassageQuery` with the edition, source reference, plan ID, song boundary policy, pins, and proposed cuts. Its immutable `PassagePlanPreviewView` provides the song passages or conflicts with word context and legal alternatives. Component tests supply an in-memory Scripture lookup. [Command and query conventions](docs/decisions/0007-command-query-separation.md)
 
-`ListSavedTakeReviews` reads the summaries for an exact audio revision. `GetSavedTakeReview` retrieves the stored evidence by ID. The SQLite review store preserves the exact revisions, findings, and audition windows. Use `storage_adapter.sqlite.initialize_schema(connection)` to apply the packaged migrations. [Persistence decision](docs/decisions/0010-local-sqlite-persistence.md)
+`ListSavedTakeReviews` reads the summaries for an exact audio revision, newest first. `GetSavedTakeReview` retrieves the stored evidence by ID. The SQLite review store preserves creation times, exact revisions, findings, and audition windows. Use `storage_adapter.sqlite.initialize_schema(connection)` to apply the packaged migrations. [Persistence decision](docs/decisions/0010-local-sqlite-persistence.md)
 
 ## Offline verification
 

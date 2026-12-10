@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
 from enum import Enum, auto
 from itertools import pairwise
 from typing import Optional
@@ -86,8 +87,11 @@ class TakeReview:
     observation: ListenerObservation
     outcome: ReviewOutcome
     findings: tuple[Finding, ...]
+    created_at: datetime | None = None
 
     def __post_init__(self) -> None:
+        if self.created_at is not None and self.created_at.utcoffset() != timedelta(0):
+            raise ValueError("The review creation date must be in UTC.")
         if self.findings and self.outcome is not _findings_outcome(self.findings):
             raise ValueError("The review findings must agree with the outcome.")
         if not self.findings and self.outcome in (
@@ -118,7 +122,14 @@ class TakeReview:
         outcome, findings = assess_lyrics(
             arrangement.expected_words(), observation.words
         )
-        return cls(uuid4().hex, arrangement.revision, observation, outcome, findings)
+        return cls(
+            uuid4().hex,
+            arrangement.revision,
+            observation,
+            outcome,
+            findings,
+            created_at=datetime.now(UTC),
+        )
 
     @classmethod
     def reconstitute(
@@ -128,8 +139,12 @@ class TakeReview:
         observation: ListenerObservation,
         outcome: ReviewOutcome,
         findings: tuple[Finding, ...],
+        *,
+        created_at: datetime | None = None,
     ) -> "TakeReview":
-        return cls(review_id, arrangement_revision, observation, outcome, findings)
+        return cls(
+            review_id, arrangement_revision, observation, outcome, findings, created_at
+        )
 
 
 def require_review_revisions(

@@ -1,5 +1,6 @@
 from collections.abc import Callable
 from pathlib import Path
+from re import fullmatch
 
 from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
@@ -115,13 +116,34 @@ class QtTakeReviewDriver:
         assert len(occurrences) == 2, lines
         assert "repeat" in occurrences[1].casefold(), occurrences
 
-    def open_review_from_history(self, *, outcome: str) -> None:
+    def open_review_from_history(
+        self, *, outcome: str, review_id: str | None = None
+    ) -> None:
         history = self._review_window().findChild(QListWidget, "reviewHistory")
-        assert history.count() == 1
-        assert outcome in history.item(0).text()
-        history.setCurrentRow(0)
+        (item,) = tuple(
+            history.item(row)
+            for row in range(history.count())
+            if review_id is None
+            or history.item(row).data(Qt.ItemDataRole.UserRole) == review_id
+        )
+        assert outcome in item.text()
+        history.setCurrentItem(item)
         status = self._click("openHistoryReview")
         assert status.startswith("Saved review opened."), status
+
+    def expect_review_history(
+        self, *, dated: tuple[str, ...], undated: tuple[str, ...]
+    ) -> None:
+        history = self._review_window().findChild(QListWidget, "reviewHistory")
+        items = tuple(history.item(row) for row in range(history.count()))
+        assert tuple(item.data(Qt.ItemDataRole.UserRole) for item in items) == (
+            *dated,
+            *undated,
+        )
+        dates = tuple(item.text().partition(" · ")[0] for item in items)
+        for date in dates[: len(dated)]:
+            assert fullmatch(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} UTC", date), date
+        assert dates[len(dated) :] == ("Date unknown",) * len(undated)
 
     def review_selected_take(self) -> str:
         status = self._click("reviewSelectedTake")

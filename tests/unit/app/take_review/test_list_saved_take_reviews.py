@@ -17,12 +17,24 @@ from bible_music.domain.take_review import EvidenceSource, ReviewOutcome
 pytestmark = [pytest.mark.unit, pytest.mark.q2]
 
 
-def test_history_returns_the_summaries_for_the_requested_revision() -> None:
+def test_history_preserves_dates_and_order_for_the_requested_revision() -> None:
     revision = AudioRevisionRef("take", "original")
     history = create_autospec(SavedTakeReviewHistory, instance=True)
     history.list_for_revision.return_value = (
-        ("review-a", "recorded model", EvidenceSource.FULL_MIX, ReviewOutcome.OMISSION),
-        ("review-b", "producer", EvidenceSource.ISOLATED_VOCAL, ReviewOutcome.MATCH),
+        (
+            "review-z",
+            "recorded model",
+            EvidenceSource.FULL_MIX,
+            ReviewOutcome.OMISSION,
+            "2026-01-01T12:30:00.400000+00:00",
+        ),
+        (
+            "review-a",
+            "producer",
+            EvidenceSource.ISOLATED_VOCAL,
+            ReviewOutcome.MATCH,
+            None,
+        ),
     )
 
     result = ListSavedTakeReviews(history)(ListSavedTakeReviewsQuery(revision))
@@ -31,16 +43,18 @@ def test_history_returns_the_summaries_for_the_requested_revision() -> None:
     assert result == SavedTakeReviewsView(
         (
             SavedTakeReviewSummaryView(
-                "review-a",
+                "review-z",
                 "recorded model",
                 EvidenceSourceView.FULL_MIX,
                 ReviewOutcomeView.OMISSION,
+                "2026-01-01T12:30:00.400000+00:00",
             ),
             SavedTakeReviewSummaryView(
-                "review-b",
+                "review-a",
                 "producer",
                 EvidenceSourceView.ISOLATED_VOCAL,
                 ReviewOutcomeView.MATCH,
+                None,
             ),
         )
     )

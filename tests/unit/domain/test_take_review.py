@@ -1,4 +1,5 @@
 from dataclasses import FrozenInstanceError, replace
+from datetime import UTC, datetime, timedelta, timezone
 from uuid import UUID
 
 import pytest
@@ -206,6 +207,37 @@ def test_new_reviews_receive_distinct_identities_for_the_same_evidence(
 
     assert UUID(first.review_id).version == 4
     assert first.review_id != second.review_id
+
+
+def test_new_reviews_record_when_the_assessment_was_created(
+    arrangement: Arrangement,
+) -> None:
+    before = datetime.now(UTC)
+
+    review = assess_words(arrangement, (ObservedWord("we"),))
+
+    assert review.created_at is not None
+    assert before <= review.created_at <= datetime.now(UTC)
+    assert review.created_at.utcoffset() == timedelta(0)
+
+
+@pytest.mark.parametrize("zone", [None, timezone(timedelta(hours=-7))])
+def test_a_recorded_review_date_must_be_utc(
+    arrangement: Arrangement, zone: timezone | None
+) -> None:
+    observation = ListenerObservation(
+        AudioRevisionRef("take", "original"), "listener", EvidenceSource.FULL_MIX, ()
+    )
+
+    with pytest.raises(ValueError, match="creation date must be in UTC"):
+        TakeReview.reconstitute(
+            "review",
+            arrangement.revision,
+            observation,
+            ReviewOutcome.INCONCLUSIVE,
+            (),
+            created_at=datetime(2026, 1, 1, tzinfo=zone),
+        )
 
 
 @pytest.mark.parametrize(

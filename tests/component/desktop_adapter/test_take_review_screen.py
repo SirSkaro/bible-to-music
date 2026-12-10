@@ -1,7 +1,7 @@
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
 from threading import Event
-from unittest.mock import Mock
+from unittest.mock import Mock, call
 
 import pytest
 from PySide6.QtCore import Qt, QThread, QTimer
@@ -294,14 +294,34 @@ def test_producer_can_play_the_opened_take_before_reviewing(open_take: Screen) -
 def test_producer_reviews_and_auditions_the_exact_revision_from_history(
     open_take: Screen,
 ) -> None:
+    saved = SavedTakeReviewSummaryView(
+        REVIEW.review_id,
+        REVIEW.listener,
+        REVIEW.evidence_source,
+        REVIEW.outcome,
+        created_at="2026-12-10T14:15:16.012345+00:00",
+    )
+
+    def save_review(command: ListenToTakeCommand) -> TakeReviewView:
+        open_take.list_saved_reviews.return_value = SavedTakeReviewsView(
+            (saved, SAVED_SUMMARY)
+        )
+        return REVIEW
+
+    open_take.listen.side_effect = save_review
     open_take.click_and_wait("reviewSelectedTake", "Review saved.")
-    assert open_take.history_ids() == ["earlier-review", "review-id"]
-    open_take.history().setCurrentRow(1)
+    assert open_take.history_ids() == ["review-id", "earlier-review"]
+    assert open_take.history().item(0).text().startswith("2026-12-10 14:15:16 UTC · ")
+    open_take.history().setCurrentRow(0)
     assert open_take.button("openHistoryReview").isEnabled()
     open_take.click_and_wait("openHistoryReview", "Saved review opened.")
     open_take.click_and_wait("playFinding", "Playing audition window.")
 
     open_take.listen.assert_called_once_with(ListenToTakeCommand(REVISION))
+    assert open_take.list_saved_reviews.call_args_list == [
+        call(ListSavedTakeReviewsQuery(REVISION)),
+        call(ListSavedTakeReviewsQuery(REVISION)),
+    ]
     open_take.get_saved.assert_called_once_with(GetSavedTakeReviewQuery("review-id"))
     open_take.get_audio.assert_called_once_with(GetAuditionAudioQuery(REVISION))
     open_take.playback.play.assert_called_once_with(WAV, WINDOW)
@@ -310,6 +330,23 @@ def test_producer_reviews_and_auditions_the_exact_revision_from_history(
     assert "Arrangement placement: 4" in evidence.splitlines()
     assert evidence.index("220–1100 ms (inferred)") < evidence.index("Audio revision:")
     assert open_take.evidence().isReadOnly()
+
+
+def test_history_refresh_failure_keeps_the_saved_review_and_the_previous_history(
+    open_take: Screen,
+) -> None:
+    open_take.list_saved_reviews.side_effect = TakeReviewStorageError(
+        "Could not read saved reviews."
+    )
+
+    open_take.click_and_wait("reviewSelectedTake", "Review saved.")
+
+    assert open_take.status() == "Review saved. Could not refresh saved reviews."
+    assert open_take.history_ids() == ["earlier-review"]
+    assert open_take.saved_id().text() == "review-id"
+    assert "Missing word: with" in open_take.evidence().toPlainText()
+    open_take.click_and_wait("playFinding", "Playing audition window.")
+    open_take.playback.play.assert_called_once_with(WAV, WINDOW)
 
 
 def test_opening_a_take_leaves_reviewing_an_explicit_action(screen: Screen) -> None:
@@ -327,8 +364,11 @@ def test_opening_a_take_leaves_reviewing_an_explicit_action(screen: Screen) -> N
         ListSavedTakeReviewsQuery(AudioRevisionRef(take_id, "audio-revision"))
     )
     assert screen.history_ids() == ["earlier-review"]
-    assert "Matches arrangement · Earlier listener · full mix" in (
-        screen.history().item(0).text()
+    assert (
+        screen.history()
+        .item(0)
+        .text()
+        .startswith("Date unknown · Matches arrangement · Earlier listener · full mix")
     )
     assert "Earlier listener" in screen.history().item(0).toolTip()
     assert screen.history_hint().isHidden()

@@ -41,9 +41,14 @@ def to_saved_take_review_summary_view(
     listener: str,
     evidence_source: EvidenceSource,
     outcome: ReviewOutcome,
+    created_at: str | None,
 ) -> SavedTakeReviewSummaryView:
     return SavedTakeReviewSummaryView(
-        review_id, listener, _EVIDENCE_SOURCES[evidence_source], _OUTCOMES[outcome]
+        review_id,
+        listener,
+        _EVIDENCE_SOURCES[evidence_source],
+        _OUTCOMES[outcome],
+        created_at,
     )
 
 

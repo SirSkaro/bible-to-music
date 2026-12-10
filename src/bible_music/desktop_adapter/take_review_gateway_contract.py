@@ -35,6 +35,7 @@ class ReviewSummary(NamedTuple):
     listener: str
     evidence_source: str
     outcome: str
+    created_at: Optional[str] = None
 
 
 class AuditionWindow(NamedTuple):
@@ -86,6 +87,11 @@ class OpenedReview(NamedTuple):
     audio: AudioLoad
 
 
+class SavedReviewResult(NamedTuple):
+    opened_review: OpenedReview
+    history: Optional[tuple[ReviewSummary, ...]]
+
+
 class TakeReviewGateway(Protocol):
     """Run one operation at a time and complete it on the presentation thread."""
 
@@ -118,7 +124,7 @@ class TakeReviewGateway(Protocol):
         take_id: str,
         audio_revision: str,
         cached_audio: Optional[AuditionAudio],
-        on_success: Callable[[OpenedReview], None],
+        on_success: Callable[[SavedReviewResult], None],
         on_error: Callable[[str], None],
     ) -> None: ...
 

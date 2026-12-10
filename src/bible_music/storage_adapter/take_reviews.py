@@ -3,6 +3,7 @@
 from collections import defaultdict
 from collections.abc import Callable
 from contextlib import AbstractContextManager
+from datetime import datetime
 from sqlite3 import Connection, Error, Row
 
 from bible_music.app.take_review.errors import TakeReviewStorageError
@@ -40,15 +41,15 @@ class SqliteTakeReviewStore:
 
     def list_for_revision(
         self, audio_revision: AudioRevisionRef
-    ) -> tuple[tuple[str, str, EvidenceSource, ReviewOutcome], ...]:
+    ) -> tuple[tuple[str, str, EvidenceSource, ReviewOutcome, str | None], ...]:
         try:
             with self._connect() as connection:
                 rows = connection.execute(
                     """
-                    SELECT review_id, listener, evidence_source, outcome
+                    SELECT review_id, listener, evidence_source, outcome, created_at
                     FROM take_reviews
                     WHERE take_id = ? AND audio_revision = ?
-                    ORDER BY review_id
+                    ORDER BY created_at DESC, review_id
                     """,
                     (audio_revision.take_id, audio_revision.revision),
                 )
@@ -58,6 +59,7 @@ class SqliteTakeReviewStore:
                         row["listener"],
                         EvidenceSource[row["evidence_source"]],
                         ReviewOutcome[row["outcome"]],
+                        row["created_at"],
                     )
                     for row in rows
                 )
@@ -92,6 +94,7 @@ def _find_review(connection: Connection, review_id: str) -> TakeReview | None:
         "SELECT * FROM take_review_words WHERE review_id = ? ORDER BY position",
         parameters,
     )
+    created_at = review["created_at"]
     return TakeReview.reconstitute(
         review_id=review["review_id"],
         arrangement_revision=ArrangementRevision(
@@ -105,6 +108,9 @@ def _find_review(connection: Connection, review_id: str) -> TakeReview | None:
         ),
         outcome=ReviewOutcome[review["outcome"]],
         findings=_read_findings(connection, review_id),
+        created_at=datetime.fromisoformat(created_at)
+        if created_at is not None
+        else None,
     )
 
 
@@ -169,12 +175,13 @@ def _timing(row: Row) -> TimeSpan | None:
 
 
 def _insert_review(connection: Connection, review: TakeReview) -> None:
+    created_at = review.created_at
     connection.execute(
         """
         INSERT INTO take_reviews (
             review_id, take_id, audio_revision, arrangement_id, arrangement_revision,
-            listener, evidence_source, outcome
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            listener, evidence_source, outcome, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             review.review_id,
@@ -185,6 +192,9 @@ def _insert_review(connection: Connection, review: TakeReview) -> None:
             review.observation.listener,
             review.observation.source.name,
             review.outcome.name,
+            created_at.isoformat(timespec="microseconds")
+            if created_at is not None
+            else None,
         ),
     )
     connection.executemany(

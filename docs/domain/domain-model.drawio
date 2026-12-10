@@ -242,7 +242,7 @@
         <mxCell id="review-behavior" value="Assess audio revision" parent="review" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#135B57;fontSize=15;fontStyle=1;connectable=0;">
           <mxGeometry as="geometry" x="16" y="213" width="386" height="19" />
         </mxCell>
-        <mxCell id="review-invariant" value="Bind evidence to one revision and arrangement.&#10;Record the rubric revision for each score." parent="review" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#192E39;fontSize=15;fontStyle=0;connectable=0;">
+        <mxCell id="review-invariant" value="Bind evidence to one revision and arrangement.&#10;Keep creation time and any scoring rubric revision." parent="review" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#192E39;fontSize=15;fontStyle=0;connectable=0;">
           <mxGeometry as="geometry" x="16" y="236" width="386" height="39" />
         </mxCell>
         <mxCell id="arrangement-plan" parent="1" edge="1" source="arrangement" target="plan" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;endArrow=open;endFill=0;endSize=9;strokeWidth=1.6;strokeColor=#476B71;orthogonalLoop=1;exitX=0;exitY=0.53;exitPerimeter=0;entryX=1;entryY=0.53;entryPerimeter=0;">

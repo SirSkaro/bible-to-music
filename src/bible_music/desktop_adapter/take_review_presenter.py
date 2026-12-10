@@ -2,9 +2,9 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass, replace
+from datetime import datetime
 from enum import Enum, auto
 from functools import partial
-from operator import attrgetter
 from typing import Optional, Union
 
 from reactivex import Observable, operators
@@ -20,6 +20,7 @@ from .take_review_gateway_contract import (
     RegisteredTake,
     ReviewSummary,
     SavedReview,
+    SavedReviewResult,
     SongPassageTakes,
     TakeReviewGateway,
 )
@@ -256,20 +257,16 @@ class TakeReviewPresenter:
             status=_audio_status(status, result.audio.error),
         )
 
-    def _saved_review(self, result: OpenedReview) -> _State:
-        state = self._opened_review(result, status="Review saved.")
-        if state.take is None:
+    def _saved_review(self, result: SavedReviewResult) -> _State:
+        status = (
+            "Review saved. Could not refresh saved reviews."
+            if result.history is None
+            else "Review saved."
+        )
+        state = self._opened_review(result.opened_review, status=status)
+        if state.take is None or result.history is None:
             return state
-        review = result.review
-        summaries = {summary.review_id: summary for summary in state.history}
-        summaries[review.review_id] = ReviewSummary(
-            review.review_id, review.listener, review.evidence_source, review.outcome
-        )
-        return replace(
-            state,
-            history=tuple(sorted(summaries.values(), key=attrgetter("review_id"))),
-            history_review_id=None,
-        )
+        return replace(state, history=result.history, history_review_id=None)
 
     def export_wav(self, choose_destination: Callable[[], str]) -> None:
         state = self._state.value
@@ -412,9 +409,16 @@ def _audio_status(status: str, error: str) -> str:
 
 def _review_row(summary: ReviewSummary) -> ReviewRow:
     source = summary.evidence_source.replace("_", " ")
+    date = (
+        "Date unknown"
+        if summary.created_at is None
+        else datetime.fromisoformat(summary.created_at).strftime(
+            "%Y-%m-%d %H:%M:%S UTC"
+        )
+    )
     return ReviewRow(
         summary.review_id,
-        f"{_OUTCOME_TEXT[summary.outcome]} · {summary.listener} · "
+        f"{date} · {_OUTCOME_TEXT[summary.outcome]} · {summary.listener} · "
         f"{source} · {summary.review_id}",
     )
 
