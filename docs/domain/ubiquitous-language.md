@@ -37,10 +37,10 @@ These are the words the producer and the software use in the **Scripture music p
 | Term | Meaning in this project |
 | --- | --- |
 | **Listener observation** | What a listener reports hearing in the specified audio. A blind observation uses audio and a neutral identifier. Record the model or human source, audio revision and timing precision. |
-| **Finding** | A reviewable concern, its evidence and uncertainty. A dropped word can be inferred from its neighbors. Say whether the evidence came from the full mix or an isolated vocal. |
+| **Finding** | A reviewable concern, its evidence and uncertainty. An omission finding covers one or more consecutive missing words at a unique location in the arrangement. It keeps each word's source position and lyric placement. Say whether the evidence came from the full mix or an isolated vocal. |
 | **Audition window** | The interval to play to check a finding. Specify its bounds and precision when supported. With unknown timing, the finding remains available for a whole-take audition. |
 | **Producer rubric** | Producer-authored, versioned listening criteria. It distinguishes eligibility rules from ranking preferences and records cues and acceptable counterexamples. Teaching examples and held-out answers have different uses. |
-| **Take review** · aggregate root | An assessment of one exact audio revision against the expected arrangement. It owns observations and findings, and records the rubric revision, eligibility and ranking evidence when scored. |
+| **Take review** · aggregate root | An assessment of one exact audio revision against the expected arrangement. It owns observations and findings, orders omission findings by their lyric placements and word positions, and records the rubric revision, eligibility and ranking evidence when scored. |
 | **Finalist list** · aggregate root | The ranked eligible revisions for one song passage under one rubric revision. It owns the shortlist and the producer’s keeper choice. The list can contain fewer than the requested N. |
 | **Finalist** | A role earned by an eligible audio revision. Across all treatments, at most one revision from each distinct take may occupy a slot. |
 | **Keeper** | The role of the exact finalist revision the producer selected for export. Keep the producer’s choice even when it differs from the first-ranked recording. |

@@ -44,8 +44,8 @@ class AuditionWindow(NamedTuple):
 
 
 class Finding(NamedTuple):
-    omitted_word: str
-    placement_index: int
+    omitted_words: tuple[str, ...]
+    placement_indexes: tuple[int, ...]
     audition_window: Optional[AuditionWindow]
 
 

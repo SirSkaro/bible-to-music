@@ -14,7 +14,7 @@ def test_producer_browses_a_song_passage_and_auditions_a_saved_review(
     producer.browse_song_passage(takes=("repeated-chorus", "terminal-chorus"))
     producer.open_browsed_take("repeated-chorus")
     producer.expect_repeated_lyrics("give thanks")
-    producer.open_review_from_history(outcome="Omitted word")
+    producer.open_review_from_history(outcome="Omitted lyrics")
     producer.expect_single_omission("with", inferred_window_ms=(220, 1100))
     producer.play_audition_window()
 
@@ -90,3 +90,39 @@ def test_producer_can_switch_from_an_omission_to_a_matching_terminal_chorus(
     producer.expect_review_matches_arrangement()
     producer.expect_whole_take_playback_available()
     producer.expect_audition_window(available=False)
+
+
+@pytest.mark.usefixtures("registered_take_with_multiple_omissions")
+def test_producer_auditions_each_omission_and_reopens_the_review(
+    producer: TakeReviewScenario,
+    repeated_chorus_wav: bytes,
+    tmp_path: Path,
+) -> None:
+    producer.open_take("multiple-omissions")
+    producer.expect_repeated_lyrics("give thanks")
+    review_id = producer.review_selected_take()
+
+    producer.expect_omissions_in_order("will", "with great")
+    producer.select_omission("with great")
+    producer.expect_inferred_audition_window(220, 1100)
+    producer.play_audition_window()
+    producer.select_omission("will")
+    producer.expect_inferred_audition_window(20, 560)
+    producer.play_audition_window()
+
+    producer.restart()
+    producer.open_saved_review(review_id)
+    producer.expect_revisions(
+        take_id="multiple-omissions",
+        audio_revision="original",
+        arrangement_id="multiple-omissions",
+        arrangement_revision="1",
+    )
+    producer.expect_omissions_in_order("will", "with great")
+    producer.expect_inferred_audition_window(20, 560)
+    producer.select_omission("with great")
+    producer.expect_inferred_audition_window(220, 1100)
+    producer.play_audition_window()
+    destination = tmp_path / "auditioned.wav"
+    producer.export_wav(destination)
+    assert destination.read_bytes() == repeated_chorus_wav

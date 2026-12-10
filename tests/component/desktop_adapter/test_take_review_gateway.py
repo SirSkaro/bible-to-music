@@ -21,6 +21,7 @@ from bible_music.app.take_review.views import (
     EvidenceSourceView,
     FindingView,
     ObservedWordView,
+    OmittedWordView,
     ReviewOutcomeView,
     TakeReviewView,
     TimingPrecisionView,
@@ -60,9 +61,7 @@ def test_saved_review_gateway_returns_evidence_and_exact_audio_on_the_gui_thread
             ReviewOutcomeView.OMISSION,
             (
                 FindingView(
-                    "with",
-                    7,
-                    1,
+                    (OmittedWordView("with", 7, 1),),
                     AuditionWindowView(100, 650, TimingPrecisionView.INFERRED),
                 ),
             ),
@@ -111,6 +110,6 @@ def test_saved_review_gateway_returns_evidence_and_exact_audio_on_the_gui_thread
         "recorded listener",
         "isolated_vocal",
         "omission",
-        (Finding("with", 1, AuditionWindow(100, 650, "inferred")),),
+        (Finding(("with",), (1,), AuditionWindow(100, 650, "inferred")),),
         ("joy",),
     )

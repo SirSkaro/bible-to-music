@@ -6,6 +6,7 @@ from bible_music.app.take_review.views import (
     EvidenceSourceView,
     FindingView,
     ObservedWordView,
+    OmittedWordView,
     ReviewOutcomeView,
     TakeReviewView,
     TimingPrecisionView,
@@ -53,7 +54,12 @@ def test_review_projection_preserves_revision_and_observation_evidence(
             ),
         ),
         ReviewOutcome.OMISSION,
-        (Finding(ExpectedWord("sing", 15, 2), window),),
+        (
+            Finding(
+                (ExpectedWord("sing", 15, 2), ExpectedWord("again", 16, 3)), window
+            ),
+            Finding((ExpectedWord("softly", 18, 3),), None),
+        ),
     )
 
     assert to_take_review_view(review) == TakeReviewView(
@@ -69,5 +75,11 @@ def test_review_projection_preserves_revision_and_observation_evidence(
             ObservedWordView("today", None, None, TimingPrecisionView.PRECISE),
         ),
         outcome=ReviewOutcomeView.OMISSION,
-        findings=(FindingView("sing", 15, 2, expected_window),),
+        findings=(
+            FindingView(
+                (OmittedWordView("sing", 15, 2), OmittedWordView("again", 16, 3)),
+                expected_window,
+            ),
+            FindingView((OmittedWordView("softly", 18, 3),), None),
+        ),
     )

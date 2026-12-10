@@ -14,6 +14,7 @@ from bible_music.app.take_review.queries import GetSavedTakeReviewQuery
 from bible_music.app.take_review.views import (
     AuditionWindowView,
     FindingView,
+    OmittedWordView,
     TimingPrecisionView,
 )
 from bible_music.domain.take_review import ListenerObservation, TakeReview
@@ -37,7 +38,8 @@ def test_a_producer_can_retrieve_a_saved_omission_and_its_audition_window(
     assert result.audio_revision == observation.audio_revision.revision
     assert result.findings == (
         FindingView(
-            "with", 12, 0, AuditionWindowView(220, 1100, TimingPrecisionView.INFERRED)
+            (OmittedWordView("with", 12, 0),),
+            AuditionWindowView(220, 1100, TimingPrecisionView.INFERRED),
         ),
     )
 

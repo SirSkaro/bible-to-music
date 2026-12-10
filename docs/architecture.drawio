@@ -198,10 +198,10 @@
         <mxCell id="subtitle" value="Bible Music · Arrows show requests and desktop updates." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#173746;connectable=0;fontSize=18;" parent="1" vertex="1">
           <mxGeometry x="40" y="72" width="1204" height="30" as="geometry" />
         </mxCell>
-        <mxCell id="runtime-window" value="&lt;b&gt;TakeReviewWindow&lt;/b&gt;&lt;br&gt;Forward producer actions and render view-model snapshots." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
+        <mxCell id="runtime-window" value="&lt;b&gt;TakeReviewWindow&lt;/b&gt;&lt;br&gt;Show ordered findings and forward selection and playback actions." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
           <mxGeometry x="40" y="126" width="230" height="94" as="geometry" />
         </mxCell>
-        <mxCell id="runtime-presenter" value="&lt;b&gt;TakeReviewPresenter&lt;/b&gt;&lt;br&gt;Own screen state and publish snapshots on the GUI thread." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
+        <mxCell id="runtime-presenter" value="&lt;b&gt;TakeReviewPresenter&lt;/b&gt;&lt;br&gt;Track the selected finding and play its window on the verified WAV." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
           <mxGeometry x="334" y="126" width="235" height="94" as="geometry" />
         </mxCell>
         <mxCell id="runtime-gateway" value="&lt;b&gt;QtTakeReviewGateway&lt;/b&gt;&lt;br&gt;Run blocking calls on a worker and deliver results on the GUI thread." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
@@ -303,7 +303,7 @@
         <mxCell id="review-take" value="&lt;b&gt;Review selected take&lt;/b&gt;&lt;br&gt;Send the exact audio revision." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
           <mxGeometry x="40" y="749" width="230" height="82" as="geometry" />
         </mxCell>
-        <mxCell id="listen-to-take" value="&lt;b&gt;ListenToTake&lt;/b&gt;&lt;br&gt;Load the take and arrangement. Assess the observed words and save the review." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#8474AA;fillColor=#EDE9F7;" parent="1" vertex="1">
+        <mxCell id="listen-to-take" value="&lt;b&gt;ListenToTake&lt;/b&gt;&lt;br&gt;Assess the observation against the arrangement and save the ordered findings." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#8474AA;fillColor=#EDE9F7;" parent="1" vertex="1">
           <mxGeometry x="334" y="736" width="235" height="108" as="geometry" />
         </mxCell>
         <mxCell id="review-storage" value="&lt;b&gt;SQLite stores&lt;/b&gt;&lt;br&gt;Load the take and arrangement. Save the new review." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#519481;fillColor=#E2F2ED;" parent="1" vertex="1">
@@ -348,7 +348,7 @@
         <mxCell id="open-review" value="&lt;b&gt;Open saved review&lt;/b&gt;&lt;br&gt;Select a history entry or enter the review ID." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
           <mxGeometry x="40" y="974" width="230" height="82" as="geometry" />
         </mxCell>
-        <mxCell id="get-review" value="&lt;b&gt;GetSavedTakeReview&lt;/b&gt;&lt;br&gt;Find and project the recorded evidence." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#8474AA;fillColor=#EDE9F7;" parent="1" vertex="1">
+        <mxCell id="get-review" value="&lt;b&gt;GetSavedTakeReview&lt;/b&gt;&lt;br&gt;Return recorded evidence and ordered findings." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#8474AA;fillColor=#EDE9F7;" parent="1" vertex="1">
           <mxGeometry x="334" y="974" width="235" height="82" as="geometry" />
         </mxCell>
         <mxCell id="review-lookup" value="&lt;b&gt;SqliteTakeReviewStore&lt;/b&gt;&lt;br&gt;Reconstitute the recorded review." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#519481;fillColor=#E2F2ED;" parent="1" vertex="1">

@@ -95,10 +95,15 @@ class AuditionWindowView(View):
 
 
 @dataclass(frozen=True)
-class FindingView(View):
-    omitted_word: str
+class OmittedWordView(View):
+    text: str
     source_word_index: int
     placement_index: int
+
+
+@dataclass(frozen=True)
+class FindingView(View):
+    omitted_words: tuple[OmittedWordView, ...]
     audition_window: AuditionWindowView | None
 
 

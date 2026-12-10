@@ -165,7 +165,7 @@ class QtTakeReviewDriver:
         self, word: str, *, inferred_window_ms: tuple[int, int]
     ) -> None:
         evidence = self.review_evidence().splitlines()
-        assert "Outcome: Omitted word" in evidence, evidence
+        assert "Outcome: Omitted lyrics" in evidence, evidence
         findings = [
             line
             for line in evidence
@@ -181,6 +181,32 @@ class QtTakeReviewDriver:
         evidence = self.review_evidence().splitlines()
         assert "Outcome: Matches arrangement" in evidence, evidence
         assert not any(line.startswith("Missing word:") for line in evidence), evidence
+
+    def _findings(self) -> QListWidget:
+        findings = self._review_window().findChild(QListWidget, "reviewFindings")
+        assert findings is not None, "The review has no selectable findings."
+        return findings
+
+    def expect_omissions_in_order(self, *lyrics: str) -> None:
+        findings = self._findings()
+        shown = tuple(
+            findings.item(index).text().partition(" · ")[0]
+            for index in range(findings.count())
+        )
+        assert shown == lyrics
+
+    def select_omission(self, lyrics: str) -> None:
+        findings = self._findings()
+        (index,) = [
+            index
+            for index in range(findings.count())
+            if findings.item(index).text().partition(" · ")[0] == lyrics
+        ]
+        findings.setCurrentRow(index)
+
+    def expect_inferred_audition_window(self, start_ms: int, end_ms: int) -> None:
+        evidence = self.review_evidence().splitlines()
+        assert f"Audition window: {start_ms}–{end_ms} ms (inferred)" in evidence
 
     def expect_wav_unavailable(self) -> None:
         assert "WAV unavailable" in self._status(), self._status()

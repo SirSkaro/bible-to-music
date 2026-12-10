@@ -1,5 +1,7 @@
 from contextlib import nullcontext
 from dataclasses import replace
+from hashlib import sha256
+from importlib.resources import files
 from pathlib import Path
 from sqlite3 import Connection
 
@@ -19,8 +21,14 @@ from bible_music.domain.take_review import (
     TimeSpan,
     TimingPrecision,
 )
-from bible_music.storage_adapter.sqlite import initialize_schema
+from bible_music.storage_adapter.sqlite import (
+    initialize_schema,
+    migrate,
+    write_transaction,
+)
 from bible_music.storage_adapter.take_reviews import SqliteTakeReviewStore
+from bible_music.storage_adapter.takes import SqliteTakeStore
+from bible_music.storage_adapter.wavpack import WavPackCodec
 
 pytestmark = [pytest.mark.component, pytest.mark.q1]
 
@@ -49,21 +57,22 @@ def review() -> TakeReview:
         ReviewOutcome.OMISSION,
         (
             Finding(
-                ExpectedWord("with", 11, 0),
+                (ExpectedWord("with", 11, 0), ExpectedWord("great", 12, 0)),
                 AuditionWindow(TimeSpan(0, 300), TimingPrecision.INFERRED),
             ),
+            Finding((ExpectedWord("today", 15, 1),), None),
         ),
     )
 
 
-def test_storage_round_trips_reviews_with_and_without_an_audition_window(
+def test_storage_round_trips_ordered_omissions_with_and_without_an_audition_window(
     store: SqliteTakeReviewStore, review: TakeReview
 ) -> None:
     untimed = replace(
         review,
         review_id="other-review",
         observation=replace(review.observation, source=EvidenceSource.ISOLATED_VOCAL),
-        findings=(replace(review.findings[0], audition_window=None),),
+        findings=(review.findings[1],),
     )
 
     assert store.save_if_absent(review) == review
@@ -72,12 +81,43 @@ def test_storage_round_trips_reviews_with_and_without_an_audition_window(
     assert store.find(review.review_id) == review
 
 
-def test_storage_reads_a_review_seeded_with_its_recorded_evidence(
-    connection: Connection, store: SqliteTakeReviewStore
+def test_a_saved_review_and_its_wav_reopen_after_the_workspace_is_upgraded(
+    connection: Connection,
 ) -> None:
-    seed = Path(__file__).parents[2] / "fixtures/saved_omission_v1.sql"
+    migrations = files("bible_music.storage_adapter").joinpath("migrations")
+    migrate(
+        connection,
+        tuple(
+            migrations.joinpath(name).read_text(encoding="utf-8")
+            for name in (
+                "0001_create_take_reviews.sql",
+                "0002_register_takes.sql",
+                "0003_store_audio_revisions.sql",
+                "0004_store_wavpack.sql",
+                "0005_store_opaque_audio_payloads.sql",
+            )
+        ),
+    )
+    fixtures = Path(__file__).parents[2] / "fixtures"
+    seed = fixtures / "saved_omission_v1.sql"
     connection.executescript(seed.read_text(encoding="utf-8"))
+    arrangements = fixtures / "registered_chorus_arrangements.sql"
+    connection.executescript(arrangements.read_text(encoding="utf-8"))
+    wav = (fixtures / "replays/repeated-chorus/take.wav").read_bytes()
+    codec = WavPackCodec()
+    with write_transaction(connection):
+        connection.execute("""
+            INSERT INTO registered_takes VALUES
+                ('repeated-chorus', 'original', 'repeated-chorus', '1')
+            """)
+        connection.execute(
+            "INSERT INTO take_audio_revisions VALUES ('repeated-chorus', 'original', ?, ?)",
+            (sha256(wav).hexdigest(), codec.encode(wav)),
+        )
+    initialize_schema(connection)
     connection.execute("PRAGMA query_only = ON")
+    store = SqliteTakeReviewStore(lambda: nullcontext(connection))
+    takes = SqliteTakeStore(lambda: nullcontext(connection), codec)
 
     restored = store.find("review-repeat")
 
@@ -96,10 +136,11 @@ def test_storage_reads_a_review_seeded_with_its_recorded_evidence(
     )
     assert restored.findings == (
         Finding(
-            ExpectedWord("with", 12, 0),
+            (ExpectedWord("with", 12, 0),),
             AuditionWindow(TimeSpan(220, 1100), TimingPrecision.INFERRED),
         ),
     )
+    assert takes.read_audio(restored.audio_revision) == wav
 
 
 def test_history_lists_only_reviews_of_the_exact_audio_revision(
@@ -145,8 +186,9 @@ def test_a_partial_write_can_be_retried_with_its_original_id(
     connection: Connection, store: SqliteTakeReviewStore, review: TakeReview
 ) -> None:
     connection.executescript("""
-        CREATE TRIGGER refuse_finding BEFORE INSERT ON take_review_findings
-        BEGIN SELECT RAISE(ABORT, 'cannot persist finding'); END;
+        CREATE TRIGGER refuse_finding BEFORE INSERT ON take_review_finding_words
+        WHEN NEW.finding_position = 1
+        BEGIN SELECT RAISE(ABORT, 'cannot persist omission word'); END;
         """)
 
     with pytest.raises(TakeReviewStorageError, match="Could not save take review"):

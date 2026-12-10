@@ -30,7 +30,7 @@ class RecordedListener:
             )
         assert audio == REPEATED_WAV.read_bytes()
         return "Recorded listener", (
-            ObservedWord("we"),
+            ObservedWord("we", TimeSpan(20, 180), TimingPrecision.APPROXIMATE),
             ObservedWord("sing", TimeSpan(220, 560), TimingPrecision.APPROXIMATE),
             ObservedWord("joy", TimeSpan(790, 1100), TimingPrecision.APPROXIMATE),
             ObservedWord("give"),
@@ -87,8 +87,45 @@ def registered_choruses(review_database: Path) -> None:
 
 
 @pytest.fixture
+def registered_take_with_multiple_omissions(
+    review_database: Path, registered_choruses: None
+) -> None:
+    with connect(review_database) as connection, write_transaction(connection):
+        connection.execute("""
+            INSERT INTO arrangement_revisions (
+                arrangement_id, revision, plan_id, plan_revision, edition,
+                source_start, source_stop, scripture_words
+            ) VALUES (
+                'multiple-omissions', '1', 'omissions-plan', '1',
+                'synthetic-edition-1', 10, 18,
+                '["we", "will", "sing", "with", "great", "joy", "give", "thanks"]'
+            )
+            """)
+        connection.execute("""
+            INSERT INTO arrangement_placements (
+                arrangement_id, arrangement_revision, position, section, voice,
+                source_start, source_stop, repeat
+            ) VALUES
+                ('multiple-omissions', '1', 0, 'Verse', 'lead', 10, 16, 0),
+                ('multiple-omissions', '1', 1, 'Chorus', 'lead', 16, 18, 0),
+                ('multiple-omissions', '1', 2, 'Chorus', 'lead', 16, 18, 1)
+            """)
+        connection.execute("""
+            INSERT INTO registered_takes (
+                take_id, audio_revision, arrangement_id, arrangement_revision
+            ) VALUES ('multiple-omissions', 'original', 'multiple-omissions', '1')
+            """)
+        connection.execute("""
+            INSERT INTO take_audio_revisions (take_id, revision, sha256, payload)
+            SELECT 'multiple-omissions', revision, sha256, payload
+            FROM take_audio_revisions
+            WHERE take_id = 'repeated-chorus' AND revision = 'original'
+            """)
+
+
+@pytest.fixture
 def saved_omission(review_database: Path, registered_choruses: None) -> str:
-    seed = FIXTURES / "saved_omission_v1.sql"
+    seed = FIXTURES / "saved_omission_v6.sql"
     with connect(review_database) as connection:
         connection.executescript(seed.read_text(encoding="utf-8"))
     return "review-repeat"

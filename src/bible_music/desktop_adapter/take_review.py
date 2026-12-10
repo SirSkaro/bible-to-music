@@ -35,6 +35,7 @@ class TakeReviewWindow(QWidget):
         self._presenter = presenter
         self._catalog_rows: tuple[SongPassageRow, ...] = ()
         self._history_rows: tuple[ReviewRow, ...] = ()
+        self._finding_labels: tuple[str, ...] = ()
         self._catalog_items: dict[str, QTreeWidgetItem] = {}
         self._history_items: dict[str, QListWidgetItem] = {}
 
@@ -78,6 +79,14 @@ class TakeReviewWindow(QWidget):
         self._evidence.setReadOnly(True)
         self._evidence.setPlaceholderText("Open a take or review to get started.")
         layout.addWidget(self._evidence)
+        self._findings_label = QLabel("Findings")
+        layout.addWidget(self._findings_label)
+        self._review_findings = QListWidget()
+        self._review_findings.setObjectName("reviewFindings")
+        self._review_findings.setAccessibleName("Findings")
+        self._review_findings.setWordWrap(True)
+        self._review_findings.currentRowChanged.connect(presenter.select_finding)
+        layout.addWidget(self._review_findings)
         player = QHBoxLayout()
         layout.addLayout(player)
         self._play_take = _button("Play take", "playTake")
@@ -164,6 +173,7 @@ class TakeReviewWindow(QWidget):
         self._history_hint.setVisible(view.history_hint_visible)
         self._render_catalog(view.catalog, view.browsed_take_id)
         self._render_history(view.history, view.history_review_id)
+        self._render_findings(view.findings, view.finding_index)
 
         for widget in (
             self._open_take_button,
@@ -173,6 +183,7 @@ class TakeReviewWindow(QWidget):
             self._browse_button,
             self._take_browser,
             self._review_history,
+            self._review_findings,
         ):
             widget.setEnabled(view.idle)
         self._review_selected_button.setEnabled(view.review_selected_enabled)
@@ -229,6 +240,24 @@ class TakeReviewWindow(QWidget):
                 else None
             )
             self._review_history.setCurrentItem(item)
+
+    def _render_findings(
+        self, labels: tuple[str, ...], selected_index: Optional[int]
+    ) -> None:
+        self._findings_label.setVisible(bool(labels))
+        self._review_findings.setVisible(bool(labels))
+        with QSignalBlocker(self._review_findings):
+            if labels != self._finding_labels:
+                self._finding_labels = labels
+                self._review_findings.clear()
+                self._review_findings.addItems(labels)
+
+            selected = (
+                None
+                if selected_index is None
+                else self._review_findings.item(selected_index)
+            )
+            self._review_findings.setCurrentItem(selected)
 
     def _browsed_take_id(self) -> Optional[str]:
         item = next(iter(self._take_browser.selectedItems()), None)

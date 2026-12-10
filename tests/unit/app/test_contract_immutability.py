@@ -30,6 +30,7 @@ from bible_music.app.take_review.views import (
     ExportWavView,
     FindingView,
     ObservedWordView,
+    OmittedWordView,
     ReviewOutcomeView,
     SavedTakeReviewSummaryView,
     SavedTakeReviewsView,
@@ -95,7 +96,8 @@ SUMMARY = SavedTakeReviewSummaryView(
         ),
         (ExportWavView("take", "audio", "copy.wav"), "destination"),
         (AuditionWindowView(0, 10, TIMING), "start_ms"),
-        (FindingView("sing", 0, 0, None), "omitted_word"),
+        (OmittedWordView("sing", 0, 0), "text"),
+        (FindingView((OmittedWordView("sing", 0, 0),), None), "omitted_words"),
         (ObservedWordView("sing", None, None, TIMING), "text"),
         (
             TakeReviewView(
@@ -136,6 +138,7 @@ SUMMARY = SavedTakeReviewSummaryView(
         "export-command",
         "export-view",
         "window-view",
+        "omitted-word-view",
         "finding-view",
         "observed-word-view",
         "review-view",

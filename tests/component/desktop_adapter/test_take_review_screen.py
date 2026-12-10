@@ -45,6 +45,7 @@ from bible_music.app.take_review.views import (
     BrowseTakesView,
     EvidenceSourceView,
     FindingView,
+    OmittedWordView,
     ReviewOutcomeView,
     SavedTakeReviewSummaryView,
     SavedTakeReviewsView,
@@ -83,7 +84,8 @@ REVIEW = TakeReviewView(
     ReviewOutcomeView.OMISSION,
     (
         FindingView(
-            "with", 12, 3, AuditionWindowView(220, 1100, TimingPrecisionView.INFERRED)
+            (OmittedWordView("with", 12, 3),),
+            AuditionWindowView(220, 1100, TimingPrecisionView.INFERRED),
         ),
     ),
 )
@@ -418,7 +420,7 @@ def test_producer_plays_and_stops_the_whole_take_without_finding_timing(
     screen: Screen,
 ) -> None:
     screen.get_saved.return_value = replace(
-        REVIEW, findings=(FindingView("with", 12, 0, None),)
+        REVIEW, findings=(FindingView((OmittedWordView("with", 12, 0),), None),)
     )
     assert not screen.button("playTake").isEnabled()
     assert not screen.button("stopPlayback").isEnabled()
@@ -442,6 +444,48 @@ def test_producer_can_audition_a_saved_review_with_its_wav(screen: Screen) -> No
 
     screen.get_saved.assert_called_once_with(GetSavedTakeReviewQuery("review-id"))
     screen.playback.play.assert_called_once_with(WAV, WINDOW)
+
+
+def test_producer_auditions_the_selected_omission(screen: Screen) -> None:
+    screen.get_saved.return_value = replace(
+        REVIEW,
+        findings=(
+            *REVIEW.findings,
+            FindingView(
+                (
+                    OmittedWordView("today", 16, 4),
+                    OmittedWordView("and", 17, 4),
+                    OmittedWordView("forever", 18, 5),
+                ),
+                AuditionWindowView(1400, 1800, TimingPrecisionView.INFERRED),
+            ),
+            FindingView((OmittedWordView("again", 19, 5),), None),
+        ),
+    )
+    screen.open_saved_review()
+    findings = screen.window.findChild(QListWidget, "reviewFindings")
+
+    assert findings.currentRow() == 0
+    screen.click_and_wait("playFinding", "Playing audition window.")
+    screen.playback.play.assert_called_once_with(WAV, WINDOW)
+
+    findings.setCurrentRow(1)
+    assert findings.item(1).text() == "today and forever · placements 5, 6"
+    assert "Missing phrase: today and forever" in screen.evidence().toPlainText()
+    screen.playback.play.reset_mock()
+    screen.click_and_wait("playFinding", "Playing audition window.")
+    screen.playback.play.assert_called_once_with(
+        WAV, AuditionWindow(1400, 1800, "inferred")
+    )
+
+    findings.setCurrentRow(2)
+    assert findings.item(2).text() == "again · placement 6"
+    assert "timing unavailable" in screen.evidence().toPlainText()
+    assert not screen.button("playFinding").isEnabled()
+    assert screen.button("playTake").isEnabled()
+
+    screen.open_saved_review()
+    assert findings.currentRow() == 0
 
 
 def test_review_allows_the_window_to_process_events_while_sqlite_is_waiting(
@@ -486,6 +530,24 @@ def test_review_allows_the_window_to_process_events_while_sqlite_is_waiting(
 
     assert on_main_thread == [False]
     assert open_take.button("reviewSelectedTake").isEnabled()
+
+
+def test_window_stays_subscribed_when_closure_is_deferred(qt_app: QApplication) -> None:
+    initial = _initial_view()
+    views = BehaviorSubject(initial)
+    presenter = _window_presenter(views)
+    presenter.request_close.return_value = False
+    window = TakeReviewWindow(presenter)
+    status = window.findChild(QLabel, "reviewStatus")
+    window.show()
+    try:
+        assert not window.close()
+        views.on_next(replace(initial, status="Still listening."))
+        assert window.isVisible()
+        assert status.text() == "Still listening."
+    finally:
+        presenter.request_close.return_value = True
+        window.close()
 
 
 def test_closing_the_window_lets_a_pending_review_finish(open_take: Screen) -> None:
@@ -591,6 +653,8 @@ def _initial_view() -> TakeReviewVm:
         arrangement="",
         catalog=(),
         history=(),
+        findings=(),
+        finding_index=None,
         history_hint="Open a take to see its saved reviews.",
         history_hint_visible=True,
         browsed_take_id=None,
@@ -675,6 +739,8 @@ def test_window_replays_current_browser_and_history_selections(
         _initial_view(),
         catalog=(SongPassageRow("Song passage", ("earlier-take", "selected-take")),),
         history=(ReviewRow("earlier", "Earlier review"), ReviewRow("latest", "Latest")),
+        findings=("With joy", "With hope"),
+        finding_index=1,
         browsed_take_id="selected-take",
         history_review_id="latest",
     )
@@ -683,16 +749,30 @@ def test_window_replays_current_browser_and_history_selections(
     window = TakeReviewWindow(presenter)
     catalog = window.findChild(QTreeWidget, "takeBrowser")
     history = window.findChild(QListWidget, "reviewHistory")
+    findings = window.findChild(QListWidget, "reviewFindings")
     try:
         assert catalog.currentItem().text(0) == "selected-take"
         assert history.currentItem().text() == "Latest"
+        assert findings.currentItem().text() == "With hope"
+        assert findings.wordWrap()
         presenter.select_browsed_take.assert_not_called()
         presenter.select_history_review.assert_not_called()
 
-        views.on_next(replace(initial, browsed_take_id=None, history_review_id=None))
+        views.on_next(
+            replace(
+                initial,
+                browsed_take_id=None,
+                history_review_id=None,
+                findings=("Give thanks",),
+                finding_index=0,
+            )
+        )
 
         assert not catalog.selectedItems()
         assert not history.selectedItems()
+        assert findings.count() == 1
+        assert findings.currentItem().text() == "Give thanks"
+        presenter.select_finding.assert_not_called()
         presenter.select_browsed_take.assert_not_called()
         presenter.select_history_review.assert_not_called()
     finally:
@@ -708,6 +788,8 @@ def test_window_keeps_lists_scrolled_when_only_the_status_changes(
             SongPassageRow("Song passage", tuple(f"take-{i}" for i in range(80))),
         ),
         history=tuple(ReviewRow(f"review-{i}", f"Saved review {i}") for i in range(80)),
+        findings=tuple(f"Missing phrase {i}" for i in range(80)),
+        finding_index=0,
         browsed_take_id="take-0",
         history_review_id="review-0",
     )
@@ -715,23 +797,29 @@ def test_window_keeps_lists_scrolled_when_only_the_status_changes(
     window = TakeReviewWindow(_window_presenter(views))
     catalog = window.findChild(QTreeWidget, "takeBrowser")
     history = window.findChild(QListWidget, "reviewHistory")
+    findings = window.findChild(QListWidget, "reviewFindings")
     try:
         window.show()
         qt_app.processEvents()
         catalog_scroll = catalog.verticalScrollBar()
         history_scroll = history.verticalScrollBar()
+        findings_scroll = findings.verticalScrollBar()
         catalog_scroll.setValue(catalog_scroll.maximum())
         history_scroll.setValue(history_scroll.maximum())
+        findings_scroll.setValue(findings_scroll.maximum())
         catalog_position = catalog_scroll.value()
         history_position = history_scroll.value()
+        findings_position = findings_scroll.value()
         assert catalog_position > 0
         assert history_position > 0
+        assert findings_position > 0
 
         views.on_next(
             replace(
                 initial,
                 catalog=(*initial.catalog,),
                 history=(*initial.history,),
+                findings=(*initial.findings,),
                 status="Playing take.",
             )
         )
@@ -739,5 +827,6 @@ def test_window_keeps_lists_scrolled_when_only_the_status_changes(
         qt_app.processEvents()
         assert catalog_scroll.value() == catalog_position
         assert history_scroll.value() == history_position
+        assert findings_scroll.value() == findings_position
     finally:
         window.close()

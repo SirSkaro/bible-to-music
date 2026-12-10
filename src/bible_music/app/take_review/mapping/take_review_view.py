@@ -12,6 +12,7 @@ from ..views import (
     EvidenceSourceView,
     FindingView,
     ObservedWordView,
+    OmittedWordView,
     ReviewOutcomeView,
     SavedTakeReviewSummaryView,
     TakeReviewView,
@@ -72,9 +73,10 @@ def _observed_word_view(word: ObservedWord) -> ObservedWordView:
 def _finding_view(finding: Finding) -> FindingView:
     window = finding.audition_window
     return FindingView(
-        finding.omitted_word.text,
-        finding.omitted_word.source_word_index,
-        finding.omitted_word.placement_index,
+        tuple(
+            OmittedWordView(word.text, word.source_word_index, word.placement_index)
+            for word in finding.omitted_words
+        ),
         AuditionWindowView(
             window.timing.start_ms,
             window.timing.end_ms,

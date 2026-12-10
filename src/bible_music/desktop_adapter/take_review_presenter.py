@@ -14,6 +14,7 @@ from .take_review_gateway_contract import (
     AudioPlayback,
     AuditionAudio,
     AuditionWindow,
+    Finding,
     OpenedReview,
     OpenedTake,
     RegisteredTake,
@@ -25,7 +26,7 @@ from .take_review_gateway_contract import (
 
 _OUTCOME_TEXT = {
     "match": "Matches arrangement",
-    "omission": "Omitted word",
+    "omission": "Omitted lyrics",
     "inconclusive": "Inconclusive",
 }
 
@@ -51,6 +52,8 @@ class TakeReviewVm:
     arrangement: str
     catalog: tuple[SongPassageRow, ...]
     history: tuple[ReviewRow, ...]
+    findings: tuple[str, ...]
+    finding_index: Optional[int]
     history_hint: str
     history_hint_visible: bool
     browsed_take_id: Optional[str]
@@ -84,6 +87,7 @@ class _State:
     history: tuple[ReviewSummary, ...] = ()
     history_review_id: Optional[str] = None
     review: Optional[SavedReview] = None
+    finding_index: Optional[int] = None
     audio: Optional[AuditionAudio] = None
     phase: _ScreenPhase = _ScreenPhase.IDLE
 
@@ -101,10 +105,16 @@ class _State:
         )
 
     @property
-    def audition_window(self) -> Optional[AuditionWindow]:
-        if self.review is None or not self.review.findings:
-            return None
-        return self.review.findings[0].audition_window
+    def findings(self) -> tuple[Finding, ...]:
+        return self.review.findings if self.review is not None else ()
+
+    @property
+    def selected_finding(self) -> Optional[Finding]:
+        return (
+            self.findings[self.finding_index]
+            if self.finding_index is not None
+            else None
+        )
 
 
 class TakeReviewPresenter:
@@ -130,6 +140,11 @@ class TakeReviewPresenter:
 
     def select_history_review(self, review_id: Optional[str]) -> None:
         self._state.on_next(replace(self._state.value, history_review_id=review_id))
+
+    def select_finding(self, index: int) -> None:
+        state = self._state.value
+        if state.idle and index in range(len(state.findings)):
+            self._state.on_next(replace(state, finding_index=index))
 
     def browse(self) -> None:
         self._perform(
@@ -178,6 +193,7 @@ class TakeReviewPresenter:
             take=result.take,
             take_id=result.take.take_id,
             review=None,
+            finding_index=None,
             history=result.history,
             history_review_id=None,
             audio=result.audio.audio,
@@ -232,6 +248,7 @@ class TakeReviewPresenter:
         return replace(
             state,
             review=review,
+            finding_index=0 if review.findings else None,
             saved_review_id=review.review_id,
             audio=result.audio.audio,
             status=_audio_status(status, result.audio.error),
@@ -277,9 +294,9 @@ class TakeReviewPresenter:
         self._play(None, "Playing take.")
 
     def play_finding(self) -> None:
-        window = self._state.value.audition_window
-        if window is not None:
-            self._play(window, "Playing audition window.")
+        finding = self._state.value.selected_finding
+        if finding is not None and finding.audition_window is not None:
+            self._play(finding.audition_window, "Playing audition window.")
 
     def _play(self, window: Optional[AuditionWindow], status: str) -> None:
         state = self._state.value
@@ -343,15 +360,18 @@ class TakeReviewPresenter:
 
 def _to_view_model(state: _State) -> TakeReviewVm:
     take = state.take
+    finding = state.selected_finding
     can_play = state.idle and state.audio is not None
     return TakeReviewVm(
         take_id=state.take_id,
         saved_review_id=state.saved_review_id,
         status=state.status,
-        evidence=_evidence_text(take, state.review),
+        evidence=_evidence_text(take, state.review, finding),
         arrangement="" if take is None else _arrangement_text(take),
         catalog=state.catalog,
         history=tuple(_review_row(summary) for summary in state.history),
+        findings=tuple(_finding_label(item) for item in state.findings),
+        finding_index=state.finding_index,
         history_hint=(
             "Open a take to see its saved reviews."
             if take is None
@@ -365,7 +385,9 @@ def _to_view_model(state: _State) -> TakeReviewVm:
         open_browsed_enabled=state.idle and state.browsed_take_id is not None,
         open_history_enabled=state.idle and state.history_review_id is not None,
         play_take_enabled=can_play,
-        play_finding_enabled=can_play and state.audition_window is not None,
+        play_finding_enabled=(
+            can_play and finding is not None and finding.audition_window is not None
+        ),
         export_enabled=can_play and state.review is not None,
         closed=state.phase is _ScreenPhase.CLOSED,
     )
@@ -407,23 +429,23 @@ def _arrangement_text(take: RegisteredTake) -> str:
 
 
 def _evidence_text(
-    take: Optional[RegisteredTake], review: Optional[SavedReview]
+    take: Optional[RegisteredTake],
+    review: Optional[SavedReview],
+    finding: Optional[Finding],
 ) -> str:
     if review is None:
         return "" if take is None else "\n".join(_revision_lines(take))
 
     lines = [f"Outcome: {_OUTCOME_TEXT[review.outcome]}"]
-    for finding in review.findings:
-        lines.append(f"Missing word: {finding.omitted_word}")
-        lines.append(f"Arrangement placement: {finding.placement_index + 1}")
-        window = finding.audition_window
-        if window is None:
-            lines.append("Audition window: timing unavailable")
-        else:
-            lines.append(
-                f"Audition window: {window.start_ms}–{window.end_ms} ms "
-                f"({window.precision})"
+    if finding is not None:
+        unit = "word" if len(finding.omitted_words) == 1 else "phrase"
+        lines.extend(
+            (
+                f"Missing {unit}: {' '.join(finding.omitted_words)}",
+                f"Arrangement {_placement_label(finding, ': ')}",
+                f"Audition window: {_window_label(finding.audition_window)}",
             )
+        )
     lines.extend(
         (
             "",
@@ -435,6 +457,22 @@ def _evidence_text(
         )
     )
     return "\n".join(lines)
+
+
+def _finding_label(finding: Finding) -> str:
+    return f"{' '.join(finding.omitted_words)} · {_placement_label(finding, ' ')}"
+
+
+def _placement_label(finding: Finding, separator: str) -> str:
+    unit = "placement" if len(finding.placement_indexes) == 1 else "placements"
+    positions = ", ".join(str(index + 1) for index in finding.placement_indexes)
+    return f"{unit}{separator}{positions}"
+
+
+def _window_label(window: Optional[AuditionWindow]) -> str:
+    if window is None:
+        return "timing unavailable"
+    return f"{window.start_ms}–{window.end_ms} ms ({window.precision})"
 
 
 def _revision_lines(item: Union[RegisteredTake, SavedReview]) -> tuple[str, ...]:

@@ -298,8 +298,12 @@ def _saved_review(review: TakeReviewView) -> SavedReview:
         str(review.outcome),
         tuple(
             Finding(
-                finding.omitted_word,
-                finding.placement_index,
+                tuple(word.text for word in finding.omitted_words),
+                tuple(
+                    dict.fromkeys(
+                        word.placement_index for word in finding.omitted_words
+                    )
+                ),
                 _audition_window(finding.audition_window),
             )
             for finding in review.findings

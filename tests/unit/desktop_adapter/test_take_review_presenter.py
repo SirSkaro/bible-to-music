@@ -51,7 +51,7 @@ def test_producer_sees_saved_review_evidence_when_its_audio_is_unavailable() -> 
             "Recorded listener",
             "full_mix",
             "omission",
-            (Finding("joy", 0, None),),
+            (Finding(("joy",), (0,), None),),
             ("with",),
         ),
         AudioLoad(None, "WAV unavailable."),
@@ -214,7 +214,7 @@ def test_audition_plays_the_first_finding_of_the_open_review() -> None:
     presenter.open_saved_review()
     first = AuditionWindow(20, 50, "inferred")
     last = AuditionWindow(100, 200, "precise")
-    findings = (Finding("joy", 0, first), Finding("peace", 1, last))
+    findings = (Finding(("joy",), (0,), first), Finding(("peace",), (1,), last))
     gateway.open_saved_review.call_args.args[2](
         OpenedReview(
             _saved_review(findings),
@@ -225,6 +225,50 @@ def test_audition_plays_the_first_finding_of_the_open_review() -> None:
     presenter.play_finding()
 
     playback.play.assert_called_once_with(b"verified WAV", first)
+
+
+def test_audition_ignores_stale_selection_and_has_no_window_for_an_untimed_finding() -> (
+    None
+):
+    gateway = Mock(spec_set=TakeReviewGateway)
+    playback = Mock(spec_set=AudioPlayback)
+    presenter = TakeReviewPresenter(gateway, playback)
+    views: list[TakeReviewVm] = []
+    presenter.vm.subscribe(views.append)
+
+    presenter.play_finding()
+    presenter.saved_id_edited("review-1")
+    presenter.open_saved_review()
+    findings = (
+        Finding(("joy",), (0,), AuditionWindow(20, 50, "inferred")),
+        Finding(("peace",), (1,), None),
+    )
+    gateway.open_saved_review.call_args.args[2](
+        OpenedReview(
+            _saved_review(findings),
+            AudioLoad(AuditionAudio("take-1", "audio-2", b"verified WAV")),
+        )
+    )
+
+    presenter.select_finding(-1)
+    assert views[-1].finding_index == 0
+    presenter.select_finding(2)
+    assert views[-1].finding_index == 0
+
+    presenter.browse()
+    presenter.select_finding(1)
+    assert views[-1].finding_index == 0
+    assert not views[-1].play_finding_enabled
+    gateway.browse_takes.call_args.args[0](())
+
+    presenter.select_finding(1)
+    assert views[-1].finding_index == 1
+    assert "Audition window: timing unavailable" in views[-1].evidence
+    assert not views[-1].play_finding_enabled
+    assert views[-1].play_take_enabled
+    presenter.play_finding()
+
+    playback.play.assert_not_called()
 
 
 def test_play_requests_wait_for_available_audition_audio() -> None:

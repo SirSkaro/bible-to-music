@@ -74,7 +74,7 @@ def test_take_review_locates_a_missing_lead_word_and_accepts_the_repeated_chorus
     assert review.outcome is ReviewOutcome.OMISSION
     assert review.findings == (
         Finding(
-            ExpectedWord("with", 12, 0),
+            (ExpectedWord("with", 12, 0),),
             AuditionWindow(TimeSpan(220, 1100), TimingPrecision.INFERRED),
         ),
     )
@@ -100,7 +100,7 @@ def test_review_compares_lyric_spelling_and_preserves_the_omission_evidence() ->
     assert review.observation.words == words
     assert review.findings == (
         Finding(
-            ExpectedWord("Great", 12, 0),
+            (ExpectedWord("Great", 12, 0),),
             AuditionWindow(TimeSpan(220, 1100), TimingPrecision.INFERRED),
         ),
     )
@@ -163,7 +163,7 @@ def test_new_reviews_receive_distinct_identities_for_the_same_evidence(
     ("outcome", "findings"),
     [
         (ReviewOutcome.OMISSION, ()),
-        (ReviewOutcome.MATCH, (Finding(ExpectedWord("sing", 301, 0), None),)),
+        (ReviewOutcome.MATCH, (Finding((ExpectedWord("sing", 301, 0),), None),)),
     ],
 )
 def test_a_stored_review_requires_findings_consistent_with_its_outcome(
@@ -185,7 +185,7 @@ def test_a_stored_review_requires_findings_consistent_with_its_outcome(
         (("we", "sing"), ("we", "sing", b"sing".decode())),
         (("sing", "joyful"), ("we", "sing", "softly")),
         (("sing", "warmly"), ("we", "sing", "softly")),
-        (("sing",), ("we", "sing", "softly")),
+        ((), ("we", "sing", "softly")),
         (("we", "sing", "softly", "again"), ("we", "sing", "softly")),
         (("we", "sing", "quietly"), ("we", "sing", "softly")),
     ],
@@ -237,7 +237,7 @@ def test_review_preserves_an_omission_without_usable_neighbor_timing(
     )
     review = assess_words(arrangement, heard)
     assert review.outcome is ReviewOutcome.OMISSION
-    assert review.findings[0].omitted_word.text == omission
+    assert review.findings[0].omitted_words[0].text == omission
     assert review.findings[0].audition_window is None
 
 
@@ -251,6 +251,68 @@ def test_review_can_infer_a_phrase_window_when_the_observed_intervals_touch(
     assert review.findings[0].audition_window == AuditionWindow(
         TimeSpan(0, 20), TimingPrecision.INFERRED
     )
+
+
+def test_review_groups_an_omitted_phrase_and_keeps_an_untimed_omission() -> None:
+    arrangement = arrangement_with(("we", "will", "sing", "with", "great", "joy"))
+    heard = (
+        ObservedWord("we", TimeSpan(20, 180)),
+        ObservedWord("sing", TimeSpan(220, 560)),
+        ObservedWord("joy"),
+    )
+
+    review = assess_words(arrangement, heard)
+
+    assert review.outcome is ReviewOutcome.OMISSION
+    assert review.findings == (
+        Finding(
+            (ExpectedWord("will", 301, 0),),
+            AuditionWindow(TimeSpan(20, 560), TimingPrecision.INFERRED),
+        ),
+        Finding(
+            (ExpectedWord("with", 303, 0), ExpectedWord("great", 304, 0)),
+            None,
+        ),
+    )
+
+
+def test_an_omission_can_span_two_lyric_placements(
+    repeated_chorus_arrangement: Arrangement,
+) -> None:
+    heard = (
+        ObservedWord("we"),
+        ObservedWord("sing"),
+        ObservedWord("with", TimeSpan(500, 750)),
+        ObservedWord("thanks", TimeSpan(790, 1100)),
+        ObservedWord("give"),
+        ObservedWord("thanks"),
+    )
+
+    review = assess_words(repeated_chorus_arrangement, heard)
+
+    assert review.findings == (
+        Finding(
+            (ExpectedWord("joy", 13, 0), ExpectedWord("give", 14, 1)),
+            AuditionWindow(TimeSpan(500, 1100), TimingPrecision.INFERRED),
+        ),
+    )
+
+
+def test_review_is_inconclusive_if_it_cannot_locate_a_missing_chorus(
+    repeated_chorus_arrangement: Arrangement,
+) -> None:
+    heard = tuple(
+        ObservedWord(word) for word in ("we", "sing", "joy", "give", "thanks")
+    )
+
+    review = assess_words(repeated_chorus_arrangement, heard)
+
+    assert (review.outcome, review.findings) == (ReviewOutcome.INCONCLUSIVE, ())
+
+
+def test_an_omission_finding_requires_arranged_words() -> None:
+    with pytest.raises(ValueError, match="at least one arranged word"):
+        Finding((), None)
 
 
 @pytest.mark.parametrize("bounds", [(-1, 1), (1, 1), (2, 1)])
@@ -319,7 +381,7 @@ def test_review_finds_the_neighbors_of_a_word_late_in_a_long_take() -> None:
     review = assess_words(arrangement, heard)
     assert review.findings == (
         Finding(
-            ExpectedWord("great", 561, 0),
+            (ExpectedWord("great", 561, 0),),
             AuditionWindow(TimeSpan(500, 680), TimingPrecision.INFERRED),
         ),
     )

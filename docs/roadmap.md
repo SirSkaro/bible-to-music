@@ -2,13 +2,13 @@
 
 ## Available today
 
-The desktop workbench opens a registered take by ID from SQLite. A deliberate review uses local Whisper large-v2 on CPU. The blind listener receives the verified WAV and a neutral ID, and the app compares the observed words with the arranged placements. It checks for a match or a uniquely located single-word omission, offers an inferred audition window when neighboring words have timings, and marks ambiguous or more complex differences as inconclusive. The workbench saves the review and gives the producer an ID to reopen it after restart. [Try the offline review screen](../README.md#try-the-offline-take-review-screen)
+The desktop workbench opens a registered take by ID from SQLite. A deliberate review uses local Whisper large-v2 on CPU. The blind listener receives the verified WAV and a neutral ID, and the app compares the observed words with the arranged placements. It checks for a match or for omitted words and phrases whose locations are unique. It marks ambiguous or more complex differences as inconclusive. [Try the offline review screen](../README.md#try-the-offline-take-review-screen)
 
 Passage-boundary preview is also available through the application layer. It validates proposed and pinned cuts, including the final endpoint. [Passage planning decision and examples](decisions/0004-song-passages-and-creative-authority.md)
 
 The workspace database holds recordings with their takes and reviews. New recordings use lossless WavPack in SQLite. The workbench can reopen and audition an exact WAV after the closed database moves and export it from a saved review. [Workspace audio](decisions/0013-offline-desktop-take-review.md#workspace-audio) · [Lossless storage](decisions/0017-lossless-wavpack-storage.md)
 
-The workbench browses registered takes by song passage and shows the arrangement and saved review history for the selected take's audio revision. Opening a review loads its recorded evidence for audition on the exact WAV. [Desktop review](decisions/0013-offline-desktop-take-review.md#review-a-registered-take)
+The workbench browses registered takes by song passage and shows the arrangement and saved review history for the selected take's audio revision. Opening a review restores its findings in arrangement order. The producer can select a finding and play its inferred window on the exact WAV when the words bracketing the omission have usable timings. Findings with unavailable timing remain visible. [Desktop review](decisions/0013-offline-desktop-take-review.md#review-a-registered-take)
 
 ## First evaluation on producer-labeled music
 
@@ -20,7 +20,6 @@ Live listener calls are reserved for deliberately initiated evaluation or produc
 
 | Stage | Producer outcome |
 | --- | --- |
-| Review multiple omissions | Find multiple dropped words or phrases in the same take when the evidence identifies their locations. Show each finding in arrangement order and play the audition window for the finding the producer selects. Keep findings visible when timing is unavailable, and report ambiguous locations as inconclusive. |
 | Review wrong and extra lyrics | Show substitutions and unplanned words or lines, including what the arrangement called for and what the listener heard. Offer an audition window when the evidence supports one. |
 | Review echoes and overlapping vocals | Account for intentional echoes and simultaneous vocal parts when checking the arrangement. Identify the intended part for each finding and flag uncertainty when the full mix makes it unclear who sang a word. |
 | Repair and re-review | Let the take record the repaired WAV as a new audio revision linked to its parent. Review the full mix and audition the edit joins. Reopen the earlier review and audition the original WAV after repair. Add targeted listening when there are labeled pronunciation or other rubric examples to judge it against. |

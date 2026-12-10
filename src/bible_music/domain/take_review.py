@@ -1,5 +1,7 @@
+from collections.abc import Iterable
 from dataclasses import dataclass
 from enum import Enum, auto
+from itertools import pairwise
 from typing import Optional
 from unicodedata import normalize
 from uuid import uuid4
@@ -60,8 +62,12 @@ class AuditionWindow:
 
 @dataclass(frozen=True)
 class Finding:
-    omitted_word: ExpectedWord
+    omitted_words: tuple[ExpectedWord, ...]
     audition_window: AuditionWindow | None
+
+    def __post_init__(self) -> None:
+        if not self.omitted_words:
+            raise ValueError("An omission finding needs at least one arranged word.")
 
 
 @dataclass(frozen=True)
@@ -100,25 +106,18 @@ class TakeReview:
                 review_id, arrangement.revision, observation, ReviewOutcome.MATCH, ()
             )
 
-        index = _omission_index(expected, observed)
-        if index is None:
-            return cls(
-                review_id,
-                arrangement.revision,
-                observation,
-                ReviewOutcome.INCONCLUSIVE,
-                (),
-            )
-
-        finding = Finding(
-            expected_words[index], _audition_window(observation.words, index)
+        positions = _unique_match_positions(expected, observed)
+        findings = (
+            _omission_findings(expected_words, observation.words, positions)
+            if positions is not None
+            else ()
         )
         return cls(
             review_id,
             arrangement.revision,
             observation,
-            ReviewOutcome.OMISSION,
-            (finding,),
+            ReviewOutcome.OMISSION if findings else ReviewOutcome.INCONCLUSIVE,
+            findings,
         )
 
     @classmethod
@@ -152,25 +151,47 @@ def normalize_lyric_spelling(text: str) -> str:
     return normalize("NFKC", text).casefold().replace("’", "'")
 
 
-def _omission_index(
+def _unique_match_positions(
     expected: tuple[str, ...], observed: tuple[str, ...]
-) -> Optional[int]:
-    if len(expected) != len(observed) + 1:
+) -> Optional[tuple[int, ...]]:
+    if not observed:
         return None
-    index = next(
-        (
-            i
-            for i, (wanted, heard) in enumerate(zip(expected, observed, strict=False))
-            if wanted != heard
-        ),
-        len(observed),
-    )
-    if expected[index + 1 :] != observed[index:]:
+    positions = range(len(expected))
+    earliest = _match_positions(expected, positions, observed)
+    if earliest is None:
         return None
-    if index and expected[index - 1] == expected[index]:
-        # Any word in this run of identical words could have been omitted.
-        return None
-    return index
+    latest = _match_positions(expected, reversed(positions), reversed(observed))
+    # Every valid alignment lies between these two for each observed word.
+    return earliest if earliest[::-1] == latest else None
+
+
+def _match_positions(
+    expected: tuple[str, ...], positions: Iterable[int], observed: Iterable[str]
+) -> Optional[tuple[int, ...]]:
+    remaining = iter(positions)
+    matched: list[int] = []
+    for heard in observed:
+        for position in remaining:
+            if expected[position] == heard:
+                matched.append(position)
+                break
+        else:
+            return None
+    return tuple(matched)
+
+
+def _omission_findings(
+    expected: tuple[ExpectedWord, ...],
+    observed: tuple[ObservedWord, ...],
+    matched: tuple[int, ...],
+) -> tuple[Finding, ...]:
+    findings: list[Finding] = []
+    boundaries = pairwise((-1, *matched, len(expected)))
+    for index, (before, after) in enumerate(boundaries):
+        omitted = expected[before + 1 : after]
+        if omitted:
+            findings.append(Finding(omitted, _audition_window(observed, index)))
+    return tuple(findings)
 
 
 def _audition_window(

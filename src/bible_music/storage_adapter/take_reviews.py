@@ -1,5 +1,6 @@
 """Persist a take review and its evidence as one immutable SQLite record."""
 
+from collections import defaultdict
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 from sqlite3 import Connection, Error, Row
@@ -91,10 +92,6 @@ def _find_review(connection: Connection, review_id: str) -> TakeReview | None:
         "SELECT * FROM take_review_words WHERE review_id = ? ORDER BY position",
         parameters,
     )
-    findings = connection.execute(
-        "SELECT * FROM take_review_findings WHERE review_id = ? ORDER BY position",
-        parameters,
-    )
     return TakeReview.reconstitute(
         review_id=review["review_id"],
         arrangement_revision=ArrangementRevision(
@@ -107,7 +104,7 @@ def _find_review(connection: Connection, review_id: str) -> TakeReview | None:
             tuple(_observed_word(word) for word in words),
         ),
         outcome=ReviewOutcome[review["outcome"]],
-        findings=tuple(_finding(finding) for finding in findings),
+        findings=_read_findings(connection, review_id),
     )
 
 
@@ -115,17 +112,37 @@ def _observed_word(row: Row) -> ObservedWord:
     return ObservedWord(row["text"], _timing(row), TimingPrecision[row["precision"]])
 
 
-def _finding(row: Row) -> Finding:
-    omitted = ExpectedWord(
-        row["omitted_word"], row["source_word_index"], row["placement_index"]
+def _read_findings(connection: Connection, review_id: str) -> tuple[Finding, ...]:
+    words_by_finding: defaultdict[int, list[ExpectedWord]] = defaultdict(list)
+    words = connection.execute(
+        """
+        SELECT * FROM take_review_finding_words WHERE review_id = ?
+        ORDER BY finding_position, position
+        """,
+        (review_id,),
     )
+    for row in words:
+        words_by_finding[row["finding_position"]].append(
+            ExpectedWord(row["text"], row["source_word_index"], row["placement_index"])
+        )
+
+    findings = connection.execute(
+        "SELECT * FROM take_review_findings WHERE review_id = ? ORDER BY position",
+        (review_id,),
+    )
+    return tuple(
+        _finding(row, tuple(words_by_finding[row["position"]])) for row in findings
+    )
+
+
+def _finding(row: Row, words: tuple[ExpectedWord, ...]) -> Finding:
     timing = _timing(row)
     window = (
         AuditionWindow(timing, TimingPrecision[row["precision"]])
         if timing is not None
         else None
     )
-    return Finding(omitted, window)
+    return Finding(words, window)
 
 
 def _timing(row: Row) -> TimeSpan | None:
@@ -168,16 +185,39 @@ def _insert_review(connection: Connection, review: TakeReview) -> None:
             for position, word in enumerate(review.observation.words)
         ),
     )
+    _insert_findings(connection, review.review_id, review.findings)
+
+
+def _insert_findings(
+    connection: Connection, review_id: str, findings: tuple[Finding, ...]
+) -> None:
     connection.executemany(
         """
-        INSERT INTO take_review_findings (
-            review_id, position, omitted_word, source_word_index, placement_index,
-            start_ms, end_ms, precision
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO take_review_findings (review_id, position, start_ms, end_ms, precision)
+        VALUES (?, ?, ?, ?, ?)
         """,
         (
-            (review.review_id, position, *_finding_values(finding))
-            for position, finding in enumerate(review.findings)
+            (review_id, position, *_window_values(finding.audition_window))
+            for position, finding in enumerate(findings)
+        ),
+    )
+    connection.executemany(
+        """
+        INSERT INTO take_review_finding_words (
+            review_id, finding_position, position, text, source_word_index, placement_index
+        ) VALUES (?, ?, ?, ?, ?, ?)
+        """,
+        (
+            (
+                review_id,
+                finding_position,
+                position,
+                word.text,
+                word.source_word_index,
+                word.placement_index,
+            )
+            for finding_position, finding in enumerate(findings)
+            for position, word in enumerate(finding.omitted_words)
         ),
     )
 
@@ -186,17 +226,9 @@ def _bounds(timing: TimeSpan | None) -> tuple[int | None, int | None]:
     return (None, None) if timing is None else (timing.start_ms, timing.end_ms)
 
 
-def _finding_values(
-    finding: Finding,
-) -> tuple[str, int, int, int | None, int | None, str | None]:
-    word = finding.omitted_word
-    window = finding.audition_window
-    timing = window.timing if window is not None else None
-    precision = window.precision.name if window is not None else None
-    return (
-        word.text,
-        word.source_word_index,
-        word.placement_index,
-        *_bounds(timing),
-        precision,
-    )
+def _window_values(
+    window: AuditionWindow | None,
+) -> tuple[int | None, int | None, str | None]:
+    if window is None:
+        return (None, None, None)
+    return (window.timing.start_ms, window.timing.end_ms, window.precision.name)
