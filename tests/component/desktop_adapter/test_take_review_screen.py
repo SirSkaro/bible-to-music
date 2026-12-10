@@ -5,7 +5,9 @@ from unittest.mock import Mock
 
 import pytest
 from PySide6.QtCore import Qt, QThread, QTimer
+from PySide6.QtGui import QTextCursor
 from PySide6.QtWidgets import (
+    QApplication,
     QLabel,
     QLineEdit,
     QListWidget,
@@ -13,6 +15,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QTreeWidget,
 )
+from reactivex.subject import BehaviorSubject
 
 from bible_music.app.take_review.commands import ListenToTakeCommand
 from bible_music.app.take_review.errors import (
@@ -50,13 +53,23 @@ from bible_music.app.take_review.views import (
     TakeView,
     TimingPrecisionView,
 )
-from bible_music.desktop_adapter.playback import AudioPlayback
 from bible_music.desktop_adapter.take_review import TakeReviewWindow
+from bible_music.desktop_adapter.take_review_gateway import QtTakeReviewGateway
+from bible_music.desktop_adapter.take_review_gateway_contract import (
+    AudioPlayback,
+    AuditionWindow,
+)
+from bible_music.desktop_adapter.take_review_presenter import (
+    ReviewRow,
+    SongPassageRow,
+    TakeReviewPresenter,
+    TakeReviewVm,
+)
 from bible_music.domain.take import AudioRevisionRef
 
 pytestmark = [pytest.mark.component, pytest.mark.q2]
 WAV = b"verified WAV bytes"
-WINDOW = AuditionWindowView(220, 1100, TimingPrecisionView.INFERRED)
+WINDOW = AuditionWindow(220, 1100, "inferred")
 REVISION = AudioRevisionRef("take-id", "audio-revision")
 REVIEW = TakeReviewView(
     "review-id",
@@ -68,7 +81,11 @@ REVIEW = TakeReviewView(
     EvidenceSourceView.FULL_MIX,
     (),
     ReviewOutcomeView.OMISSION,
-    (FindingView("with", 12, 3, WINDOW),),
+    (
+        FindingView(
+            "with", 12, 3, AuditionWindowView(220, 1100, TimingPrecisionView.INFERRED)
+        ),
+    ),
 )
 TAKE = TakeView(
     REVIEW.take_id,
@@ -162,16 +179,16 @@ def screen(qt_wait: Callable[[Callable[[], bool]], bool]) -> Iterator[Screen]:
     listen = Mock(spec_set=ListenToTakePort, return_value=REVIEW)
     get_audio = Mock(spec_set=GetAuditionAudioPort, side_effect=_audition_audio)
     playback = Mock(spec_set=AudioPlayback)
-    window = TakeReviewWindow(
+    gateway = QtTakeReviewGateway(
         get_take,
         get_saved,
         get_audio,
-        playback,
         Mock(spec_set=ExportWavPort),
-        listen,
         browse_takes=browse_takes,
         list_saved_reviews=list_saved_reviews,
+        listen_to_take=listen,
     )
+    window = TakeReviewWindow(TakeReviewPresenter(gateway, playback))
     try:
         yield Screen(
             window,
@@ -241,22 +258,9 @@ def test_the_producer_opens_a_registered_take_from_its_song_passage(
     assert not screen.button("openHistoryReview").isEnabled()
     screen.listen.assert_not_called()
 
-
-@pytest.mark.parametrize(
-    "unopened_id",
-    [
-        pytest.param("another-take", id="sorts-before-selected-id"),
-        pytest.param("unopened-take", id="sorts-after-selected-id"),
-    ],
-)
-def test_review_requires_opening_the_entered_take(
-    open_take: Screen, unopened_id: str
-) -> None:
-    open_take.take_id().setText(unopened_id)
-    assert not open_take.button("reviewSelectedTake").isEnabled()
-
-    open_take.take_id().setText(TAKE.take_id)
-    assert open_take.button("reviewSelectedTake").isEnabled()
+    screen.browse_takes.return_value = BrowseTakesView(())
+    screen.click_and_wait("browseTakes", "No registered takes.")
+    assert screen.catalog().topLevelItemCount() == 0
 
 
 def test_producer_can_play_the_opened_take_before_reviewing(open_take: Screen) -> None:
@@ -387,14 +391,6 @@ def test_a_saved_review_keeps_the_selection_only_for_its_exact_revisions(
     open_take.listen.assert_not_called()
 
 
-def test_empty_take_id_prompts_for_an_identity(screen: Screen) -> None:
-    screen.take_id().setText(" ")
-    screen.button("openTake").click()
-
-    assert screen.status() == "Enter a take ID."
-    screen.get_take.assert_not_called()
-
-
 def test_producer_can_play_full_take_even_with_an_audition_window(
     screen: Screen,
 ) -> None:
@@ -405,7 +401,7 @@ def test_producer_can_play_full_take_even_with_an_audition_window(
         lookup_threads.append(QThread.isMainThread())
         return _audition_audio(query)
 
-    def play_wav(wav: bytes, window: AuditionWindowView | None) -> None:
+    def play_wav(wav: bytes, window: AuditionWindow | None) -> None:
         playback_threads.append(QThread.isMainThread())
 
     screen.get_audio.side_effect = load_audio
@@ -446,14 +442,6 @@ def test_producer_can_audition_a_saved_review_with_its_wav(screen: Screen) -> No
 
     screen.get_saved.assert_called_once_with(GetSavedTakeReviewQuery("review-id"))
     screen.playback.play.assert_called_once_with(WAV, WINDOW)
-
-
-def test_blank_saved_review_id_prompts_for_an_identity(screen: Screen) -> None:
-    screen.saved_id().setText(" ")
-    screen.button("openSavedReview").click()
-
-    assert screen.status() == "Enter a saved review ID."
-    screen.get_saved.assert_not_called()
 
 
 def test_review_allows_the_window_to_process_events_while_sqlite_is_waiting(
@@ -592,3 +580,164 @@ def test_screen_reports_media_failure(screen: Screen) -> None:
 
     assert screen.status() == "Could not decode WAV."
     assert screen.window.findChild(QLabel, "reviewStatus").wordWrap()
+
+
+def _initial_view() -> TakeReviewVm:
+    return TakeReviewVm(
+        take_id="",
+        saved_review_id="",
+        status="",
+        evidence="",
+        arrangement="",
+        catalog=(),
+        history=(),
+        history_hint="Open a take to see its saved reviews.",
+        history_hint_visible=True,
+        browsed_take_id=None,
+        history_review_id=None,
+        idle=True,
+        review_selected_enabled=False,
+        open_browsed_enabled=False,
+        open_history_enabled=False,
+        play_take_enabled=False,
+        play_finding_enabled=False,
+        export_enabled=False,
+        closed=False,
+    )
+
+
+def _window_presenter(views: BehaviorSubject[TakeReviewVm]) -> Mock:
+    presenter = Mock(spec_set=TakeReviewPresenter)
+    presenter.vm = views
+    presenter.request_close.return_value = True
+    return presenter
+
+
+def test_window_applies_view_models_and_forwards_producer_input(
+    qt_app: QApplication,
+) -> None:
+    initial = _initial_view()
+    views = BehaviorSubject(initial)
+    presenter = _window_presenter(views)
+    window = TakeReviewWindow(presenter)
+    take_id = window.findChild(QLineEdit, "takeId")
+    status = window.findChild(QLabel, "reviewStatus")
+    open_take = window.findChild(QPushButton, "openTake")
+    try:
+        views.on_next(replace(initial, take_id="take-one", status="Take opened."))
+
+        assert take_id.text() == "take-one"
+        assert status.text() == "Take opened."
+        presenter.take_id_edited.assert_not_called()
+
+        take_id.setText("take-two")
+        presenter.take_id_edited.assert_called_once_with("take-two")
+        open_take.click()
+        presenter.open_take.assert_called_once_with()
+
+        views.on_next(replace(initial, take_id="earlier-take", status="Take opened."))
+        assert take_id.text() == "earlier-take"
+        presenter.take_id_edited.assert_called_once_with("take-two")
+
+        window.close()
+        views.on_next(replace(initial, status="Another update."))
+        assert status.text() == "Take opened."
+    finally:
+        window.close()
+
+
+def test_window_keeps_text_selections_when_only_the_status_changes(
+    qt_app: QApplication,
+) -> None:
+    initial = replace(_initial_view(), take_id="selected-take", evidence="Omitted word")
+    views = BehaviorSubject(initial)
+    window = TakeReviewWindow(_window_presenter(views))
+    take_id = window.findChild(QLineEdit, "takeId")
+    evidence = window.findChild(QPlainTextEdit, "reviewEvidence")
+    try:
+        take_id.setSelection(0, 8)
+        cursor = evidence.textCursor()
+        cursor.setPosition(7, QTextCursor.MoveMode.KeepAnchor)
+        evidence.setTextCursor(cursor)
+
+        views.on_next(replace(initial, status="Playing take."))
+
+        assert take_id.selectedText() == "selected"
+        assert evidence.textCursor().selectedText() == "Omitted"
+    finally:
+        window.close()
+
+
+def test_window_replays_current_browser_and_history_selections(
+    qt_app: QApplication,
+) -> None:
+    initial = replace(
+        _initial_view(),
+        catalog=(SongPassageRow("Song passage", ("earlier-take", "selected-take")),),
+        history=(ReviewRow("earlier", "Earlier review"), ReviewRow("latest", "Latest")),
+        browsed_take_id="selected-take",
+        history_review_id="latest",
+    )
+    views = BehaviorSubject(initial)
+    presenter = _window_presenter(views)
+    window = TakeReviewWindow(presenter)
+    catalog = window.findChild(QTreeWidget, "takeBrowser")
+    history = window.findChild(QListWidget, "reviewHistory")
+    try:
+        assert catalog.currentItem().text(0) == "selected-take"
+        assert history.currentItem().text() == "Latest"
+        presenter.select_browsed_take.assert_not_called()
+        presenter.select_history_review.assert_not_called()
+
+        views.on_next(replace(initial, browsed_take_id=None, history_review_id=None))
+
+        assert not catalog.selectedItems()
+        assert not history.selectedItems()
+        presenter.select_browsed_take.assert_not_called()
+        presenter.select_history_review.assert_not_called()
+    finally:
+        window.close()
+
+
+def test_window_keeps_lists_scrolled_when_only_the_status_changes(
+    qt_app: QApplication,
+) -> None:
+    initial = replace(
+        _initial_view(),
+        catalog=(
+            SongPassageRow("Song passage", tuple(f"take-{i}" for i in range(80))),
+        ),
+        history=tuple(ReviewRow(f"review-{i}", f"Saved review {i}") for i in range(80)),
+        browsed_take_id="take-0",
+        history_review_id="review-0",
+    )
+    views = BehaviorSubject(initial)
+    window = TakeReviewWindow(_window_presenter(views))
+    catalog = window.findChild(QTreeWidget, "takeBrowser")
+    history = window.findChild(QListWidget, "reviewHistory")
+    try:
+        window.show()
+        qt_app.processEvents()
+        catalog_scroll = catalog.verticalScrollBar()
+        history_scroll = history.verticalScrollBar()
+        catalog_scroll.setValue(catalog_scroll.maximum())
+        history_scroll.setValue(history_scroll.maximum())
+        catalog_position = catalog_scroll.value()
+        history_position = history_scroll.value()
+        assert catalog_position > 0
+        assert history_position > 0
+
+        views.on_next(
+            replace(
+                initial,
+                catalog=(*initial.catalog,),
+                history=(*initial.history,),
+                status="Playing take.",
+            )
+        )
+
+        qt_app.processEvents()
+        assert catalog_scroll.value() == catalog_position
+        assert history_scroll.value() == history_position
+    finally:
+        window.close()

@@ -106,6 +106,15 @@
           class take_review {
           }
           style take_review fill:#44BB99
+          class take_review_gateway {
+          }
+          style take_review_gateway fill:#44BB99
+          class take_review_gateway_contract {
+          }
+          style take_review_gateway_contract fill:#44BB99
+          class take_review_presenter {
+          }
+          style take_review_presenter fill:#44BB99
           class domain {
           }
           style domain fill:#BBCC33
@@ -212,15 +221,16 @@
           outbound --> take_review
           queries --> take
           views --> view_validation
-          playback --> views
-          take_review --> commands
-          take_review --> errors
-          take_review --> inbound
-          take_review --> queries
-          take_review --> views
-          take_review --> playback
-          take_review --> arrangement
-          take_review --> take
+          playback --> take_review_gateway_contract
+          take_review --> take_review_presenter
+          take_review_gateway --> commands
+          take_review_gateway --> errors
+          take_review_gateway --> inbound
+          take_review_gateway --> queries
+          take_review_gateway --> views
+          take_review_gateway --> take_review_gateway_contract
+          take_review_gateway --> take
+          take_review_presenter --> take_review_gateway_contract
           arrangement --> scripture
           passage_plan --> scripture
           take --> arrangement
@@ -238,6 +248,8 @@
           desktop --> outbound
           desktop --> playback
           desktop --> take_review
+          desktop --> take_review_gateway
+          desktop --> take_review_presenter
           desktop --> runtime
           desktop --> whisper
           desktop --> sqlite

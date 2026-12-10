@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from time import monotonic
+from time import monotonic, sleep
 from typing import TYPE_CHECKING
 
 import pytest
@@ -22,14 +22,14 @@ def qt_app() -> QApplication:
 
 @pytest.fixture
 def qt_wait(qt_app: QApplication) -> Callable[[Callable[[], bool]], bool]:
-    from PySide6.QtTest import QTest
-
     def wait_until(condition: Callable[[], bool]) -> bool:
         deadline = monotonic() + 2
         while not condition():
             if monotonic() >= deadline:
                 return False
-            QTest.qWait(5)
+            qt_app.processEvents()
+            # Yield to Python workers between deliveries of Qt events.
+            sleep(0.005)
         return True
 
     return wait_until

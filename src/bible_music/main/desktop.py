@@ -20,6 +20,8 @@ from bible_music.app.take_review.listen_to_take import ListenToTake
 from bible_music.app.take_review.ports.outbound import BlindListener
 from bible_music.desktop_adapter.playback import QtAudioPlayback
 from bible_music.desktop_adapter.take_review import TakeReviewWindow
+from bible_music.desktop_adapter.take_review_gateway import QtTakeReviewGateway
+from bible_music.desktop_adapter.take_review_presenter import TakeReviewPresenter
 from bible_music.listener_adapter.runtime import MODEL_DIRECTORY, load_whisper
 from bible_music.listener_adapter.whisper import WhisperListener
 from bible_music.storage_adapter.sqlite import (
@@ -44,16 +46,17 @@ def create_review_window(
         listen = ListenToTake(takes, takes, listener, store)
     with connection() as opened:
         initialize_schema(opened)
-    return TakeReviewWindow(
-        GetTake(takes),
-        GetSavedTakeReview(store),
-        GetAuditionAudio(takes),
-        QtAudioPlayback(QMediaPlayer(), QAudioOutput()),
-        ExportWav(takes, LocalWavExporter(database)),
-        listen,
+    gateway = QtTakeReviewGateway(
+        get_take=GetTake(takes),
+        get_saved=GetSavedTakeReview(store),
+        get_audition_audio=GetAuditionAudio(takes),
+        export_wav=ExportWav(takes, LocalWavExporter(database)),
+        listen_to_take=listen,
         browse_takes=BrowseTakes(takes),
         list_saved_reviews=ListSavedTakeReviews(store),
     )
+    playback = QtAudioPlayback(QMediaPlayer(), QAudioOutput())
+    return TakeReviewWindow(TakeReviewPresenter(gateway, playback))
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:

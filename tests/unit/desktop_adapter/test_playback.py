@@ -5,12 +5,12 @@ import pytest
 from PySide6.QtCore import QUrl
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
 
-from bible_music.app.take_review.views import AuditionWindowView, TimingPrecisionView
 from bible_music.desktop_adapter.playback import QtAudioPlayback
+from bible_music.desktop_adapter.take_review_gateway_contract import AuditionWindow
 
 pytestmark = [pytest.mark.unit, pytest.mark.q1]
 WAV = b"verified WAV bytes"
-WINDOW = AuditionWindowView(220, 1100, TimingPrecisionView.INFERRED)
+WINDOW = AuditionWindow(220, 1100, "inferred")
 
 
 @pytest.fixture

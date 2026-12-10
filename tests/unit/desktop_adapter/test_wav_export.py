@@ -23,6 +23,8 @@ from bible_music.app.take_review.views import (
     TakeReviewView,
 )
 from bible_music.desktop_adapter.take_review import TakeReviewWindow
+from bible_music.desktop_adapter.take_review_gateway import QtTakeReviewGateway
+from bible_music.desktop_adapter.take_review_presenter import TakeReviewPresenter
 from bible_music.domain.take import AudioRevisionRef
 
 pytestmark = [pytest.mark.unit, pytest.mark.q2]
@@ -62,15 +64,15 @@ def review_window(exporter: Mock) -> Iterator[TakeReviewWindow]:
             revision.take_id, revision.revision, b"verified WAV bytes"
         )
 
-    window = TakeReviewWindow(
+    gateway = QtTakeReviewGateway(
         Mock(),
         get_saved,
         Mock(spec_set=GetAuditionAudioPort, side_effect=get_audio),
-        Mock(),
         exporter,
         browse_takes=Mock(),
         list_saved_reviews=Mock(),
     )
+    window = TakeReviewWindow(TakeReviewPresenter(gateway, Mock()))
     try:
         yield window
     finally:

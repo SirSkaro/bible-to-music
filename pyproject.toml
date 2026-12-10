@@ -13,7 +13,7 @@ dependencies = []
 bible-music = "bible_music.main.desktop:main"
 
 [project.optional-dependencies]
-desktop = ["PySide6==6.10.2"]
+desktop = ["PySide6==6.10.2", "reactivex==6.1.1"]
 dev = [
     "cosmic-ray==8.9.0",
     "grimp==3.20",
@@ -87,11 +87,14 @@ extend-select = [
 max-complexity = 10
 
 [tool.ruff.lint.per-file-ignores]
-# Cosmic Ray 8.9.0 mutates eager type unions as binary operations.
+# Cosmic Ray 8.9.0 mutates type unions as binary operations.
 "src/bible_music/domain/take_review.py" = ["UP045"]
 "src/bible_music/app/take_review/ports/outbound.py" = ["UP045"]
 "src/bible_music/desktop_adapter/playback.py" = ["UP045"]
 "src/bible_music/desktop_adapter/take_review.py" = ["UP045"]
+"src/bible_music/desktop_adapter/take_review_gateway.py" = ["UP045"]
+"src/bible_music/desktop_adapter/take_review_gateway_contract.py" = ["UP045"]
+"src/bible_music/desktop_adapter/take_review_presenter.py" = ["UP007", "UP045"]
 "src/bible_music/main/desktop.py" = ["UP045"]
 "src/bible_music/storage_adapter/sqlite.py" = ["UP007"]
 # Pytest rewrites test assertions to explain failures.
@@ -139,6 +142,26 @@ forbidden_modules = [
     "bible_music.app.take_review.listen_to_take",
     "bible_music.app.take_review.get_take",
 ]
+
+[[tool.importlinter.contracts]]
+name = "The take review presenter depends on presentation contracts"
+type = "forbidden"
+source_modules = ["bible_music.desktop_adapter.take_review_presenter"]
+forbidden_modules = [
+    "bible_music.app", "bible_music.domain",
+    "bible_music.desktop_adapter.take_review", "bible_music.desktop_adapter.take_review_gateway",
+    "bible_music.desktop_adapter.playback", "PySide6",
+]
+
+[[tool.importlinter.contracts]]
+name = "RxPY stays in the desktop adapter"
+type = "forbidden"
+source_modules = [
+    "bible_music.app", "bible_music.domain", "bible_music.main",
+    "bible_music.listener_adapter", "bible_music.storage_adapter",
+]
+forbidden_modules = ["reactivex"]
+allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
 name = "Application and domain code are independent of SQLite"

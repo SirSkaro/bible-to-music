@@ -1,20 +1,12 @@
 """Play a WAV or seek to a review's audition window with Qt Multimedia."""
 
 from collections.abc import Callable
-from typing import Optional, Protocol
+from typing import Optional
 
 from PySide6.QtCore import QBuffer, QIODevice, QObject, QUrl, Signal
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
 
-from bible_music.app.take_review.views import AuditionWindowView
-
-
-class AudioPlayback(Protocol):
-    def play(self, wav: bytes, window: Optional[AuditionWindowView]) -> None: ...
-
-    def stop(self) -> None: ...
-
-    def on_error(self, report: Callable[[str], None]) -> None: ...
+from .take_review_gateway_contract import AuditionWindow
 
 
 class QtAudioPlayback(QObject):
@@ -25,7 +17,7 @@ class QtAudioPlayback(QObject):
         self._media = media
         self._output = output
         self._buffer: Optional[QBuffer] = None
-        self._pending: Optional[AuditionWindowView] = None
+        self._pending: Optional[AuditionWindow] = None
         self._end_ms: Optional[int] = None
         media.setAudioOutput(output)
         media.mediaStatusChanged.connect(self._start_pending)
@@ -34,7 +26,7 @@ class QtAudioPlayback(QObject):
         media.positionChanged.connect(self._pause_at_end)
         media.errorOccurred.connect(self._report_error)
 
-    def play(self, wav: bytes, window: Optional[AuditionWindowView]) -> None:
+    def play(self, wav: bytes, window: Optional[AuditionWindow]) -> None:
         self.stop()
         buffer = QBuffer()
         buffer.setData(wav)

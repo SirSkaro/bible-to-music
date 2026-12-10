@@ -44,11 +44,12 @@ def test_composition_supplies_the_review_command_when_a_listener_is_configured(
         patch.object(desktop, "QMediaPlayer"),
         patch.object(desktop, "QtAudioPlayback"),
         patch.object(desktop, "ListenToTake") as listen,
-        patch.object(desktop, "TakeReviewWindow") as window,
+        patch.object(desktop, "QtTakeReviewGateway") as gateway,
+        patch.object(desktop, "TakeReviewWindow"),
     ):
         desktop.create_review_window(Path("reviews.sqlite"), listener=listener)
 
-    configured_review = window.call_args.args[-1]
+    configured_review = gateway.call_args.kwargs["listen_to_take"]
     if listener_enabled:
         listen.assert_called_once()
         assert listen.call_args.args[2] is listener
@@ -65,11 +66,13 @@ def test_composition_uses_the_same_revision_store_for_audition_and_export() -> N
         patch.object(desktop, "initialize_schema"),
         patch.object(desktop, "QAudioOutput"),
         patch.object(desktop, "QMediaPlayer"),
-        patch.object(desktop, "QtAudioPlayback"),
+        patch.object(desktop, "QtAudioPlayback") as playback,
         patch.object(desktop, "SqliteTakeStore") as takes,
         patch.object(desktop, "GetAuditionAudio") as audition,
         patch.object(desktop, "LocalWavExporter") as exporter,
         patch.object(desktop, "ExportWav") as export,
+        patch.object(desktop, "QtTakeReviewGateway") as gateway,
+        patch.object(desktop, "TakeReviewPresenter") as presenter,
         patch.object(desktop, "TakeReviewWindow") as window,
     ):
         desktop.create_review_window(database)
@@ -77,8 +80,10 @@ def test_composition_uses_the_same_revision_store_for_audition_and_export() -> N
     audition.assert_called_once_with(takes.return_value)
     exporter.assert_called_once_with(database)
     export.assert_called_once_with(takes.return_value, exporter.return_value)
-    assert window.call_args.args[2] is audition.return_value
-    assert window.call_args.args[4] is export.return_value
+    assert gateway.call_args.kwargs["get_audition_audio"] is audition.return_value
+    assert gateway.call_args.kwargs["export_wav"] is export.return_value
+    presenter.assert_called_once_with(gateway.return_value, playback.return_value)
+    window.assert_called_once_with(presenter.return_value)
 
 
 @pytest.mark.parametrize(

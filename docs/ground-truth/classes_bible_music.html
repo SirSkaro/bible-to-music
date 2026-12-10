@@ -7,6 +7,9 @@
           class Arrangement {
           }
           style Arrangement fill:#BBCC33
+          class ArrangementPlacement {
+          }
+          style ArrangementPlacement fill:#44BB99
           class ArrangementPlacementView {
           }
           style ArrangementPlacementView fill:#99DDFF
@@ -22,6 +25,9 @@
           class AudioCodecError {
           }
           style AudioCodecError fill:#EE8866
+          class AudioLoad {
+          }
+          style AudioLoad fill:#44BB99
           class AudioPlayback {
           }
           style AudioPlayback fill:#44BB99
@@ -31,9 +37,15 @@
           class AudioRevisionRef {
           }
           style AudioRevisionRef fill:#BBCC33
+          class AuditionAudio {
+          }
+          style AuditionAudio fill:#44BB99
           class AuditionAudioView {
           }
           style AuditionAudioView fill:#99DDFF
+          class AuditionWindow {
+          }
+          style AuditionWindow fill:#44BB99
           class AuditionWindow {
           }
           style AuditionWindow fill:#BBCC33
@@ -91,6 +103,9 @@
           class ExportWavView {
           }
           style ExportWavView fill:#99DDFF
+          class Finding {
+          }
+          style Finding fill:#44BB99
           class Finding {
           }
           style Finding fill:#BBCC33
@@ -160,6 +175,12 @@
           class ObservedWordView {
           }
           style ObservedWordView fill:#99DDFF
+          class OpenedReview {
+          }
+          style OpenedReview fill:#44BB99
+          class OpenedTake {
+          }
+          style OpenedTake fill:#44BB99
           class PassageNotFound {
           }
           style PassageNotFound fill:#99DDFF
@@ -190,6 +211,12 @@
           class QtAudioPlayback {
           }
           style QtAudioPlayback fill:#44BB99
+          class QtTakeReviewGateway {
+          }
+          style QtTakeReviewGateway fill:#44BB99
+          class RegisteredTake {
+          }
+          style RegisteredTake fill:#44BB99
           class RegisteredTakeCatalog {
           }
           style RegisteredTakeCatalog fill:#99DDFF
@@ -199,6 +226,15 @@
           class ReviewOutcomeView {
           }
           style ReviewOutcomeView fill:#99DDFF
+          class ReviewRow {
+          }
+          style ReviewRow fill:#44BB99
+          class ReviewSummary {
+          }
+          style ReviewSummary fill:#44BB99
+          class SavedReview {
+          }
+          style SavedReview fill:#44BB99
           class SavedTakeReviewHistory {
           }
           style SavedTakeReviewHistory fill:#99DDFF
@@ -241,6 +277,12 @@
           class SongPassage {
           }
           style SongPassage fill:#BBCC33
+          class SongPassageRow {
+          }
+          style SongPassageRow fill:#44BB99
+          class SongPassageTakes {
+          }
+          style SongPassageTakes fill:#44BB99
           class SongPassageTakesView {
           }
           style SongPassageTakesView fill:#99DDFF
@@ -262,12 +304,18 @@
           class TakeReview {
           }
           style TakeReview fill:#BBCC33
+          class TakeReviewGateway {
+          }
+          style TakeReviewGateway fill:#44BB99
           class TakeReviewInputNotFound {
           }
           style TakeReviewInputNotFound fill:#99DDFF
           class TakeReviewLookup {
           }
           style TakeReviewLookup fill:#99DDFF
+          class TakeReviewPresenter {
+          }
+          style TakeReviewPresenter fill:#44BB99
           class TakeReviewStorageError {
           }
           style TakeReviewStorageError fill:#99DDFF
@@ -277,6 +325,9 @@
           class TakeReviewView {
           }
           style TakeReviewView fill:#99DDFF
+          class TakeReviewVm {
+          }
+          style TakeReviewVm fill:#44BB99
           class TakeReviewWindow {
           }
           style TakeReviewWindow fill:#44BB99
@@ -325,18 +376,15 @@
           class WordEndingView {
           }
           style WordEndingView fill:#99DDFF
-          class _AudioLoad {
-          }
-          style _AudioLoad fill:#44BB99
           class _BackgroundTask {
           }
           style _BackgroundTask fill:#44BB99
-          class _ReviewDisplay {
+          class _ScreenPhase {
           }
-          style _ReviewDisplay fill:#44BB99
-          class _TakeDisplay {
+          style _ScreenPhase fill:#44BB99
+          class _State {
           }
-          style _TakeDisplay fill:#44BB99
+          style _State fill:#44BB99
           BoundaryConflictView --|> View
           PassagePlanPreviewView --|> View
           ScriptureRangeView --|> View
@@ -365,10 +413,9 @@
           TakeReviewView --> EvidenceSourceView : evidence_source
           SavedTakeReviewSummaryView --> ReviewOutcomeView : outcome
           TakeReviewView --> ReviewOutcomeView : outcome
-          _ReviewDisplay --> TakeReviewView : view
-          _TakeDisplay --> TakeView : take
           AuditionWindowView --> TimingPrecisionView : precision
           ObservedWordView --> TimingPrecisionView : precision
+          _State --> _ScreenPhase : phase
           Arrangement --> ArrangementRevision : revision
           Take --> ArrangementRevision : arrangement_revision
           TakeReview --> ArrangementRevision : arrangement_revision

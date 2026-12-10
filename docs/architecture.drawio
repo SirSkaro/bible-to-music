@@ -1,6 +1,6 @@
 <mxfile compressed="false" host="drawio-plugin" modified="2026-12-03T05:05:54.014Z" agent="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36" version="22.1.22" etag="fj_XgbCNimgcGcz9j4WY" type="embed" pages="2">
   <diagram id="packages" name="Source dependencies">
-    <mxGraphModel dx="952" dy="675" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="0" page="1" pageScale="1" pageWidth="1500" pageHeight="1150" background="#FFFFFF" math="0" shadow="0">
+    <mxGraphModel dx="952" dy="675" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="0" page="1" pageScale="1" pageWidth="1980" pageHeight="1150" background="#FFFFFF" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -37,7 +37,7 @@
         <mxCell id="main" value="&lt;b&gt;main&lt;/b&gt;&lt;br&gt;Composition root" style="rounded=1;arcSize=16;html=1;whiteSpace=wrap;verticalAlign=middle;spacing=0;strokeWidth=1.5;fillColor=#FFFFFF;fontSize=16;fontFamily=Helvetica;fontColor=#193746;strokeColor=#7B8DA4;" parent="1" vertex="1">
           <mxGeometry x="475" y="145" width="190" height="62" as="geometry" />
         </mxCell>
-        <mxCell id="desktop" value="&lt;b&gt;desktop_adapter&lt;/b&gt;&lt;br&gt;Qt desktop driver" style="rounded=1;arcSize=16;html=1;whiteSpace=wrap;verticalAlign=middle;spacing=0;strokeWidth=1.5;fillColor=#FFFFFF;fontSize=16;fontFamily=Helvetica;fontColor=#193746;strokeColor=#6987AA;" parent="1" vertex="1">
+        <mxCell id="desktop" value="&lt;b&gt;desktop_adapter&lt;/b&gt;&lt;br&gt;Presenter and Qt" style="rounded=1;arcSize=16;html=1;whiteSpace=wrap;verticalAlign=middle;spacing=0;strokeWidth=1.5;fillColor=#FFFFFF;fontSize=16;fontFamily=Helvetica;fontColor=#193746;strokeColor=#6987AA;" parent="1" vertex="1">
           <mxGeometry x="166" y="581" width="155" height="58" as="geometry" />
         </mxCell>
         <mxCell id="storage" value="&lt;b&gt;storage_adapter&lt;/b&gt;&lt;br&gt;SQLite and audio codec" style="rounded=1;arcSize=16;html=1;whiteSpace=wrap;verticalAlign=middle;spacing=0;strokeWidth=1.5;fillColor=#FFFFFF;fontSize=16;fontFamily=Helvetica;fontColor=#193746;strokeColor=#6987AA;" parent="1" vertex="1">
@@ -142,43 +142,112 @@
         <mxCell id="gate" value="Import Linter enforces inward dependencies. Architecture tests restrict reconstitution to storage_adapter." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
           <mxGeometry x="1108" y="934" width="330" height="50" as="geometry" />
         </mxCell>
+        <mxCell id="desktop-detail" value="Desktop source imports" style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=22;fontStyle=1;" parent="1" vertex="1">
+          <mxGeometry x="1500" y="245" width="430" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="desktop-window" value="&lt;b&gt;TakeReviewWindow&lt;/b&gt;&lt;br&gt;Qt rendering and input" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#193746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
+          <mxGeometry x="1500" y="390" width="176" height="66" as="geometry" />
+        </mxCell>
+        <mxCell id="desktop-presenter" value="&lt;b&gt;TakeReviewPresenter&lt;/b&gt;&lt;br&gt;State and view model" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#193746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
+          <mxGeometry x="1740" y="390" width="195" height="66" as="geometry" />
+        </mxCell>
+        <mxCell id="desktop-gateway" value="&lt;b&gt;QtTakeReviewGateway&lt;/b&gt;&lt;br&gt;Application port calls" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#193746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
+          <mxGeometry x="1500" y="498" width="176" height="66" as="geometry" />
+        </mxCell>
+        <mxCell id="desktop-playback" value="&lt;b&gt;QtAudioPlayback&lt;/b&gt;&lt;br&gt;Seek and playback" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#193746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
+          <mxGeometry x="1500" y="606" width="176" height="66" as="geometry" />
+        </mxCell>
+        <mxCell id="desktop-contract" value="&lt;b&gt;Presenter contracts&lt;/b&gt;&lt;br&gt;Gateway, playback, and result records" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#193746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
+          <mxGeometry x="1740" y="541" width="195" height="87" as="geometry" />
+        </mxCell>
+        <mxCell id="desktop-rxpy" value="RxPY" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#193746;strokeColor=#86999C;fillColor=#F1F4F4;" parent="1" vertex="1">
+          <mxGeometry x="1740" y="304" width="195" height="44" as="geometry" />
+        </mxCell>
+        <mxCell id="window-presenter-import" style="endArrow=block;endFill=1;strokeWidth=2;strokeColor=#284B70;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" source="desktop-window" target="desktop-presenter" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="window-rxpy-import" style="endArrow=block;endFill=1;strokeWidth=2;strokeColor=#284B70;exitX=0.5;exitY=0;entryX=0;entryY=0.5;" parent="1" source="desktop-window" target="desktop-rxpy" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="presenter-rxpy-import" style="endArrow=block;endFill=1;strokeWidth=2;strokeColor=#284B70;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" parent="1" source="desktop-presenter" target="desktop-rxpy" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="presenter-contract-import" style="endArrow=block;endFill=1;strokeWidth=2;strokeColor=#284B70;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" parent="1" source="desktop-presenter" target="desktop-contract" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="gateway-contract-import" style="endArrow=block;endFill=1;strokeWidth=2;strokeColor=#284B70;exitX=1;exitY=0.5;entryX=0;entryY=0.25;" parent="1" source="desktop-gateway" target="desktop-contract" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="playback-contract-import" style="endArrow=block;endFill=1;strokeWidth=2;strokeColor=#284B70;exitX=1;exitY=0.5;entryX=0;entryY=0.75;" parent="1" source="desktop-playback" target="desktop-contract" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="desktop-inward" value="The gateway imports application inbound ports and translates their results into presenter records. Import Linter enforces the presenter’s isolation from the application, domain, and concrete desktop collaborators." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
+          <mxGeometry x="1500" y="695" width="430" height="94" as="geometry" />
+        </mxCell>
       </root>
     </mxGraphModel>
   </diagram>
   <diagram id="review-flow" name="Offline take review (runtime)">
-    <mxGraphModel dx="952" dy="675" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="0" page="1" pageScale="1" pageWidth="1300" pageHeight="1320" background="#FFFFFF" math="0" shadow="0">
+    <mxGraphModel dx="952" dy="825" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="0" page="1" pageScale="1" pageWidth="1300" pageHeight="1470" background="#FFFFFF" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
         <mxCell id="title" value="Offline take review" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#173746;connectable=0;fontSize=34;fontStyle=1;" parent="1" vertex="1">
           <mxGeometry x="40" y="22" width="1204" height="46" as="geometry" />
         </mxCell>
-        <mxCell id="subtitle" value="Bible Music · Arrows show runtime calls. Use cases return views to the desktop." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#173746;connectable=0;fontSize=18;" parent="1" vertex="1">
+        <mxCell id="subtitle" value="Bible Music · Arrows show requests and desktop updates." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#173746;connectable=0;fontSize=18;" parent="1" vertex="1">
           <mxGeometry x="40" y="72" width="1204" height="30" as="geometry" />
         </mxCell>
-        <mxCell id="desktop-title" value="Desktop" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#173746;connectable=0;fontSize=19;fontStyle=1;" parent="1" vertex="1">
-          <mxGeometry x="40" y="121" width="230" height="29" as="geometry" />
+        <mxCell id="runtime-window" value="&lt;b&gt;TakeReviewWindow&lt;/b&gt;&lt;br&gt;Forward producer actions and render view-model snapshots." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
+          <mxGeometry x="40" y="126" width="230" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="runtime-presenter" value="&lt;b&gt;TakeReviewPresenter&lt;/b&gt;&lt;br&gt;Own screen state and publish snapshots on the GUI thread." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
+          <mxGeometry x="334" y="126" width="235" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="runtime-gateway" value="&lt;b&gt;QtTakeReviewGateway&lt;/b&gt;&lt;br&gt;Run blocking calls on a worker and deliver results on the GUI thread." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
+          <mxGeometry x="635" y="126" width="275" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="runtime-app-ports" value="&lt;b&gt;Application inbound ports&lt;/b&gt;&lt;br&gt;Return take, review, audition, and export results to the gateway." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#8474AA;fillColor=#EDE9F7;" parent="1" vertex="1">
+          <mxGeometry x="984" y="126" width="260" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="runtime-window-action" style="endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;exitX=1;exitY=0.36;entryX=0;entryY=0.36;" parent="1" source="runtime-window" target="runtime-presenter" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="runtime-window-snapshot" style="endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;exitX=0;exitY=0.64;entryX=1;entryY=0.64;" parent="1" source="runtime-presenter" target="runtime-window" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="runtime-presenter-request" style="endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;exitX=1;exitY=0.36;entryX=0;entryY=0.36;" parent="1" source="runtime-presenter" target="runtime-gateway" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="runtime-presenter-completion" style="endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;exitX=0;exitY=0.64;entryX=1;entryY=0.64;" parent="1" source="runtime-gateway" target="runtime-presenter" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="runtime-gateway-app" style="endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" source="runtime-gateway" target="runtime-app-ports" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="desktop-title" value="Desktop gateway calls" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#173746;connectable=0;fontSize=19;fontStyle=1;" parent="1" vertex="1">
+          <mxGeometry x="40" y="271" width="230" height="29" as="geometry" />
         </mxCell>
         <mxCell id="app-title" value="Application" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#173746;connectable=0;fontSize=19;fontStyle=1;" parent="1" vertex="1">
-          <mxGeometry x="334" y="121" width="235" height="29" as="geometry" />
+          <mxGeometry x="334" y="271" width="235" height="29" as="geometry" />
         </mxCell>
         <mxCell id="adapter-title" value="Driven adapters" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#173746;connectable=0;fontSize=19;fontStyle=1;" parent="1" vertex="1">
-          <mxGeometry x="635" y="121" width="275" height="29" as="geometry" />
+          <mxGeometry x="635" y="271" width="275" height="29" as="geometry" />
         </mxCell>
         <mxCell id="resource-title" value="Local resources" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#173746;connectable=0;fontSize=19;fontStyle=1;" parent="1" vertex="1">
-          <mxGeometry x="984" y="121" width="260" height="29" as="geometry" />
+          <mxGeometry x="984" y="271" width="260" height="29" as="geometry" />
         </mxCell>
         <mxCell id="browse-open-take" value="&lt;b&gt;Browse takes&lt;/b&gt;&lt;br&gt;Find registered takes by song passage." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
-          <mxGeometry x="40" y="156" width="230" height="82" as="geometry" />
+          <mxGeometry x="40" y="306" width="230" height="82" as="geometry" />
         </mxCell>
         <mxCell id="browse-get-take" value="&lt;b&gt;BrowseTakes&lt;/b&gt;&lt;br&gt;Group the take IDs by song passage." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#8474AA;fillColor=#EDE9F7;" parent="1" vertex="1">
-          <mxGeometry x="334" y="156" width="235" height="82" as="geometry" />
+          <mxGeometry x="334" y="306" width="235" height="82" as="geometry" />
         </mxCell>
         <mxCell id="browse-take-lookup" value="&lt;b&gt;SqliteTakeStore&lt;/b&gt;&lt;br&gt;Join takes to their exact arrangement revisions." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#519481;fillColor=#E2F2ED;" parent="1" vertex="1">
-          <mxGeometry x="635" y="156" width="275" height="82" as="geometry" />
+          <mxGeometry x="635" y="306" width="275" height="82" as="geometry" />
         </mxCell>
         <mxCell id="browse-take-records" value="&lt;b&gt;SQLite&lt;/b&gt;&lt;br&gt;Take IDs and song passage metadata." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#86999C;fillColor=#F1F4F4;" parent="1" vertex="1">
-          <mxGeometry x="984" y="156" width="260" height="82" as="geometry" />
+          <mxGeometry x="984" y="306" width="260" height="82" as="geometry" />
         </mxCell>
         <mxCell id="browse-open-get-take" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" source="browse-open-take" target="browse-get-take" edge="1">
           <mxGeometry relative="1" as="geometry" />
@@ -190,16 +259,16 @@
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="open-take" value="&lt;b&gt;Open take&lt;/b&gt;&lt;br&gt;Select a take from the browser or enter its ID." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
-          <mxGeometry x="40" y="260" width="230" height="82" as="geometry" />
+          <mxGeometry x="40" y="410" width="230" height="82" as="geometry" />
         </mxCell>
         <mxCell id="get-take" value="&lt;b&gt;GetTake&lt;/b&gt;&lt;br&gt;Read the selected take and its exact arrangement." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#8474AA;fillColor=#EDE9F7;" parent="1" vertex="1">
-          <mxGeometry x="334" y="260" width="235" height="82" as="geometry" />
+          <mxGeometry x="334" y="410" width="235" height="82" as="geometry" />
         </mxCell>
         <mxCell id="take-lookup" value="&lt;b&gt;SqliteTakeStore&lt;/b&gt;&lt;br&gt;Reconstitute the take and its arrangement." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#519481;fillColor=#E2F2ED;" parent="1" vertex="1">
-          <mxGeometry x="635" y="260" width="275" height="82" as="geometry" />
+          <mxGeometry x="635" y="410" width="275" height="82" as="geometry" />
         </mxCell>
         <mxCell id="take-records" value="&lt;b&gt;SQLite&lt;/b&gt;&lt;br&gt;Registered take, arrangement revision, and lyric placements." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#86999C;fillColor=#F1F4F4;" parent="1" vertex="1">
-          <mxGeometry x="984" y="260" width="260" height="82" as="geometry" />
+          <mxGeometry x="984" y="410" width="260" height="82" as="geometry" />
         </mxCell>
         <mxCell id="open-get-take" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" source="open-take" target="get-take" edge="1">
           <mxGeometry relative="1" as="geometry" />
@@ -211,16 +280,16 @@
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="history-open-take" value="&lt;b&gt;Show review history&lt;/b&gt;&lt;br&gt;Use the opened take’s audio revision reference." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
-          <mxGeometry x="40" y="364" width="230" height="82" as="geometry" />
+          <mxGeometry x="40" y="514" width="230" height="82" as="geometry" />
         </mxCell>
         <mxCell id="history-get-take" value="&lt;b&gt;ListSavedTakeReviews&lt;/b&gt;&lt;br&gt;Project saved review summaries." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#8474AA;fillColor=#EDE9F7;" parent="1" vertex="1">
-          <mxGeometry x="334" y="364" width="235" height="82" as="geometry" />
+          <mxGeometry x="334" y="514" width="235" height="82" as="geometry" />
         </mxCell>
         <mxCell id="history-take-lookup" value="&lt;b&gt;SqliteTakeReviewStore&lt;/b&gt;&lt;br&gt;Read headers by take ID and audio revision." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#519481;fillColor=#E2F2ED;" parent="1" vertex="1">
-          <mxGeometry x="635" y="364" width="275" height="82" as="geometry" />
+          <mxGeometry x="635" y="514" width="275" height="82" as="geometry" />
         </mxCell>
         <mxCell id="history-take-records" value="&lt;b&gt;SQLite&lt;/b&gt;&lt;br&gt;Review IDs, outcomes, and listener provenance." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#86999C;fillColor=#F1F4F4;" parent="1" vertex="1">
-          <mxGeometry x="984" y="364" width="260" height="82" as="geometry" />
+          <mxGeometry x="984" y="514" width="260" height="82" as="geometry" />
         </mxCell>
         <mxCell id="history-open-get-take" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" source="history-open-take" target="history-get-take" edge="1">
           <mxGeometry relative="1" as="geometry" />
@@ -232,28 +301,28 @@
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="review-take" value="&lt;b&gt;Review selected take&lt;/b&gt;&lt;br&gt;Send the exact audio revision." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
-          <mxGeometry x="40" y="599" width="230" height="82" as="geometry" />
+          <mxGeometry x="40" y="749" width="230" height="82" as="geometry" />
         </mxCell>
         <mxCell id="listen-to-take" value="&lt;b&gt;ListenToTake&lt;/b&gt;&lt;br&gt;Load the take and arrangement. Assess the observed words and save the review." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#8474AA;fillColor=#EDE9F7;" parent="1" vertex="1">
-          <mxGeometry x="334" y="586" width="235" height="108" as="geometry" />
+          <mxGeometry x="334" y="736" width="235" height="108" as="geometry" />
         </mxCell>
         <mxCell id="review-storage" value="&lt;b&gt;SQLite stores&lt;/b&gt;&lt;br&gt;Load the take and arrangement. Save the new review." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#519481;fillColor=#E2F2ED;" parent="1" vertex="1">
-          <mxGeometry x="635" y="495" width="275" height="82" as="geometry" />
+          <mxGeometry x="635" y="645" width="275" height="82" as="geometry" />
         </mxCell>
         <mxCell id="review-records" value="&lt;b&gt;SQLite&lt;/b&gt;&lt;br&gt;Take, arrangement revision, and new review evidence." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#86999C;fillColor=#F1F4F4;" parent="1" vertex="1">
-          <mxGeometry x="984" y="495" width="260" height="82" as="geometry" />
+          <mxGeometry x="984" y="645" width="260" height="82" as="geometry" />
         </mxCell>
         <mxCell id="verified-audio" value="&lt;b&gt;SqliteTakeStore&lt;/b&gt;&lt;br&gt;Decode with the injected codec and verify the full WAV." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#519481;fillColor=#E2F2ED;" parent="1" vertex="1">
-          <mxGeometry x="635" y="599" width="275" height="82" as="geometry" />
+          <mxGeometry x="635" y="749" width="275" height="82" as="geometry" />
         </mxCell>
         <mxCell id="review-wav" value="&lt;b&gt;SQLite&lt;/b&gt;&lt;br&gt;Opaque recording BLOB and original WAV checksum." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#86999C;fillColor=#F1F4F4;" parent="1" vertex="1">
-          <mxGeometry x="984" y="599" width="260" height="82" as="geometry" />
+          <mxGeometry x="984" y="749" width="260" height="82" as="geometry" />
         </mxCell>
         <mxCell id="listener" value="&lt;b&gt;WhisperListener&lt;/b&gt;&lt;br&gt;Receives the audio and a neutral ID." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#519481;fillColor=#E2F2ED;" parent="1" vertex="1">
-          <mxGeometry x="635" y="703" width="275" height="82" as="geometry" />
+          <mxGeometry x="635" y="853" width="275" height="82" as="geometry" />
         </mxCell>
         <mxCell id="whisper" value="&lt;b&gt;Local Whisper&lt;/b&gt;&lt;br&gt;Return ordered words, timings, and provenance." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#86999C;fillColor=#F1F4F4;" parent="1" vertex="1">
-          <mxGeometry x="984" y="703" width="260" height="82" as="geometry" />
+          <mxGeometry x="984" y="853" width="260" height="82" as="geometry" />
         </mxCell>
         <mxCell id="review-listen" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" source="review-take" target="listen-to-take" edge="1">
           <mxGeometry relative="1" as="geometry" />
@@ -277,16 +346,16 @@
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="open-review" value="&lt;b&gt;Open saved review&lt;/b&gt;&lt;br&gt;Select a history entry or enter the review ID." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
-          <mxGeometry x="40" y="824" width="230" height="82" as="geometry" />
+          <mxGeometry x="40" y="974" width="230" height="82" as="geometry" />
         </mxCell>
         <mxCell id="get-review" value="&lt;b&gt;GetSavedTakeReview&lt;/b&gt;&lt;br&gt;Find and project the recorded evidence." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#8474AA;fillColor=#EDE9F7;" parent="1" vertex="1">
-          <mxGeometry x="334" y="824" width="235" height="82" as="geometry" />
+          <mxGeometry x="334" y="974" width="235" height="82" as="geometry" />
         </mxCell>
         <mxCell id="review-lookup" value="&lt;b&gt;SqliteTakeReviewStore&lt;/b&gt;&lt;br&gt;Reconstitute the recorded review." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#519481;fillColor=#E2F2ED;" parent="1" vertex="1">
-          <mxGeometry x="635" y="824" width="275" height="82" as="geometry" />
+          <mxGeometry x="635" y="974" width="275" height="82" as="geometry" />
         </mxCell>
         <mxCell id="saved-review" value="&lt;b&gt;SQLite&lt;/b&gt;&lt;br&gt;Recorded observation, findings, and exact revisions." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#86999C;fillColor=#F1F4F4;" parent="1" vertex="1">
-          <mxGeometry x="984" y="824" width="260" height="82" as="geometry" />
+          <mxGeometry x="984" y="974" width="260" height="82" as="geometry" />
         </mxCell>
         <mxCell id="open-get-review" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" source="open-review" target="get-review" edge="1">
           <mxGeometry relative="1" as="geometry" />
@@ -297,14 +366,14 @@
         <mxCell id="lookup-saved-review" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" source="review-lookup" target="saved-review" edge="1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="audition" value="&lt;b&gt;Open a take or review&lt;/b&gt;&lt;br&gt;Prepare its WAV for playback in a seekable Qt buffer." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
-          <mxGeometry x="40" y="946" width="230" height="82" as="geometry" />
+        <mxCell id="audition" value="&lt;b&gt;Open a take or review&lt;/b&gt;&lt;br&gt;Load the WAV for the exact revision. Qt uses a seekable buffer for playback." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
+          <mxGeometry x="40" y="1096" width="230" height="82" as="geometry" />
         </mxCell>
         <mxCell id="audition-files" value="&lt;b&gt;SqliteTakeStore&lt;/b&gt;&lt;br&gt;Decode with the injected codec and verify the full WAV." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#519481;fillColor=#E2F2ED;" parent="1" vertex="1">
-          <mxGeometry x="635" y="946" width="275" height="82" as="geometry" />
+          <mxGeometry x="635" y="1096" width="275" height="82" as="geometry" />
         </mxCell>
         <mxCell id="audition-wav" value="&lt;b&gt;SQLite&lt;/b&gt;&lt;br&gt;Opaque recording BLOB and original WAV checksum." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#86999C;fillColor=#F1F4F4;" parent="1" vertex="1">
-          <mxGeometry x="984" y="946" width="260" height="82" as="geometry" />
+          <mxGeometry x="984" y="1096" width="260" height="82" as="geometry" />
         </mxCell>
         <mxCell id="audition-query" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" source="audition" target="get-audition-audio" edge="1">
           <mxGeometry relative="1" as="geometry" />
@@ -313,16 +382,16 @@
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="export" value="&lt;b&gt;Export WAV…&lt;/b&gt;&lt;br&gt;Choose a destination for the reviewed revision." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
-          <mxGeometry x="40" y="1068" width="230" height="82" as="geometry" />
+          <mxGeometry x="40" y="1218" width="230" height="82" as="geometry" />
         </mxCell>
         <mxCell id="export-command" value="&lt;b&gt;ExportWav&lt;/b&gt;&lt;br&gt;Read the exact revision and export its verified bytes." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#8474AA;fillColor=#EDE9F7;" parent="1" vertex="1">
-          <mxGeometry x="334" y="1068" width="235" height="82" as="geometry" />
+          <mxGeometry x="334" y="1218" width="235" height="82" as="geometry" />
         </mxCell>
         <mxCell id="export-files" value="&lt;b&gt;LocalWavExporter&lt;/b&gt;&lt;br&gt;Write a complete copy at the selected destination." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#519481;fillColor=#E2F2ED;" parent="1" vertex="1">
-          <mxGeometry x="635" y="1068" width="275" height="82" as="geometry" />
+          <mxGeometry x="635" y="1218" width="275" height="82" as="geometry" />
         </mxCell>
         <mxCell id="export-wav" value="&lt;b&gt;Exported WAV&lt;/b&gt;&lt;br&gt;An exact copy at the selected path." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#86999C;fillColor=#F1F4F4;" parent="1" vertex="1">
-          <mxGeometry x="984" y="1068" width="260" height="82" as="geometry" />
+          <mxGeometry x="984" y="1218" width="260" height="82" as="geometry" />
         </mxCell>
         <mxCell id="export-to-command" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" source="export" target="export-command" edge="1">
           <mxGeometry relative="1" as="geometry" />
@@ -334,16 +403,16 @@
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="get-audition-audio" value="&lt;b&gt;GetAuditionAudio&lt;/b&gt;&lt;br&gt;Return verified WAV bytes for the selected revision." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#8474AA;fillColor=#EDE9F7;" parent="1" vertex="1">
-          <mxGeometry x="334" y="946" width="235" height="82" as="geometry" />
+          <mxGeometry x="334" y="1096" width="235" height="82" as="geometry" />
         </mxCell>
         <mxCell id="query-audition-store" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" source="get-audition-audio" target="audition-files" edge="1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="export-audio-lookup" value="&lt;b&gt;SqliteTakeStore&lt;/b&gt;&lt;br&gt;Decode with the injected codec and verify the full WAV." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#519481;fillColor=#E2F2ED;" parent="1" vertex="1">
-          <mxGeometry x="635" y="1172" width="275" height="82" as="geometry" />
+          <mxGeometry x="635" y="1322" width="275" height="82" as="geometry" />
         </mxCell>
         <mxCell id="export-audio-blob" value="&lt;b&gt;SQLite&lt;/b&gt;&lt;br&gt;Opaque recording BLOB and original WAV checksum." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#86999C;fillColor=#F1F4F4;" parent="1" vertex="1">
-          <mxGeometry x="984" y="1172" width="260" height="82" as="geometry" />
+          <mxGeometry x="984" y="1322" width="260" height="82" as="geometry" />
         </mxCell>
         <mxCell id="export-read-audio" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;exitX=0.5;exitY=1;entryX=0;entryY=0.5;" parent="1" source="export-command" target="export-audio-lookup" edge="1">
           <mxGeometry relative="1" as="geometry" />
