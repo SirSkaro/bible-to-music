@@ -41,7 +41,7 @@ class SqliteTakeReviewStore:
 
     def list_for_revision(
         self, audio_revision: AudioRevisionRef
-    ) -> tuple[tuple[str, str, EvidenceSource, ReviewOutcome, str | None], ...]:
+    ) -> tuple[tuple[str, str, EvidenceSource, ReviewOutcome, str], ...]:
         try:
             with self._connect() as connection:
                 rows = connection.execute(
@@ -94,7 +94,6 @@ def _find_review(connection: Connection, review_id: str) -> TakeReview | None:
         "SELECT * FROM take_review_words WHERE review_id = ? ORDER BY position",
         parameters,
     )
-    created_at = review["created_at"]
     return TakeReview.reconstitute(
         review_id=review["review_id"],
         arrangement_revision=ArrangementRevision(
@@ -108,9 +107,7 @@ def _find_review(connection: Connection, review_id: str) -> TakeReview | None:
         ),
         outcome=ReviewOutcome[review["outcome"]],
         findings=_read_findings(connection, review_id),
-        created_at=datetime.fromisoformat(created_at)
-        if created_at is not None
-        else None,
+        created_at=datetime.fromisoformat(review["created_at"]),
     )
 
 
@@ -175,7 +172,6 @@ def _timing(row: Row) -> TimeSpan | None:
 
 
 def _insert_review(connection: Connection, review: TakeReview) -> None:
-    created_at = review.created_at
     connection.execute(
         """
         INSERT INTO take_reviews (
@@ -192,9 +188,7 @@ def _insert_review(connection: Connection, review: TakeReview) -> None:
             review.observation.listener,
             review.observation.source.name,
             review.outcome.name,
-            created_at.isoformat(timespec="microseconds")
-            if created_at is not None
-            else None,
+            review.created_at.isoformat(timespec="microseconds"),
         ),
     )
     connection.executemany(

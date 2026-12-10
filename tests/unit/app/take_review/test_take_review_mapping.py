@@ -1,3 +1,5 @@
+from datetime import UTC, datetime
+
 import pytest
 
 from bible_music.app.take_review.mapping.take_review_view import to_take_review_view
@@ -26,6 +28,7 @@ from bible_music.domain.take_review import (
 )
 
 pytestmark = [pytest.mark.unit, pytest.mark.q1]
+CREATED_AT = datetime(2026, 12, 10, 15, 30, tzinfo=UTC)
 
 
 @pytest.mark.parametrize(
@@ -60,6 +63,7 @@ def test_review_projection_preserves_revision_and_observation_evidence(
             ),
             Finding((ExpectedWord("softly", 18, 3),), None),
         ),
+        created_at=CREATED_AT,
     )
     assert to_take_review_view(review) == TakeReviewView(
         review_id="review-2",
@@ -108,6 +112,7 @@ def test_review_projection_keeps_only_the_heard_words_for_each_finding() -> None
             ),
             Finding((), None, (3,)),
         ),
+        created_at=CREATED_AT,
     )
 
     result = to_take_review_view(review)
@@ -146,6 +151,7 @@ def test_review_projection_preserves_an_unresolved_region() -> None:
                 unresolved=True,
             ),
         ),
+        created_at=CREATED_AT,
     )
 
     assert to_take_review_view(review).findings == (

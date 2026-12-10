@@ -56,7 +56,22 @@ def test_failed_migration_leaves_the_prior_version_and_data_intact(
     assert version == 2
 
 
-@pytest.mark.parametrize("version", [-1, 10])
+def test_sqlite_requires_a_review_creation_date(
+    connection: sqlite3.Connection,
+) -> None:
+    initialize_schema(connection)
+
+    with pytest.raises(sqlite3.IntegrityError, match=r"NOT NULL.*created_at"):
+        connection.execute("""
+            INSERT INTO take_reviews (
+                review_id, take_id, audio_revision, arrangement_id, arrangement_revision,
+                listener, evidence_source, outcome
+            ) VALUES ('review', 'take', 'original', 'arrangement', '1',
+                      'listener', 'FULL_MIX', 'MATCH')
+            """)
+
+
+@pytest.mark.parametrize("version", [-1, 11])
 def test_an_incompatible_version_is_rejected_before_startup_writes(
     connection: sqlite3.Connection, version: int
 ) -> None:

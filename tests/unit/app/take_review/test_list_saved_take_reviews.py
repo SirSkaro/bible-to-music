@@ -33,7 +33,7 @@ def test_history_preserves_dates_and_order_for_the_requested_revision() -> None:
             "producer",
             EvidenceSource.ISOLATED_VOCAL,
             ReviewOutcome.MATCH,
-            None,
+            "2026-01-01T12:30:00.000000+00:00",
         ),
     )
 
@@ -54,7 +54,7 @@ def test_history_preserves_dates_and_order_for_the_requested_revision() -> None:
                 "producer",
                 EvidenceSourceView.ISOLATED_VOCAL,
                 ReviewOutcomeView.MATCH,
-                None,
+                "2026-01-01T12:30:00.000000+00:00",
             ),
         )
     )

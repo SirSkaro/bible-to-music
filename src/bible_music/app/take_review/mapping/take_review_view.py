@@ -41,7 +41,7 @@ def to_saved_take_review_summary_view(
     listener: str,
     evidence_source: EvidenceSource,
     outcome: ReviewOutcome,
-    created_at: str | None,
+    created_at: str,
 ) -> SavedTakeReviewSummaryView:
     return SavedTakeReviewSummaryView(
         review_id,

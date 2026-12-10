@@ -6,7 +6,7 @@
 
 ## Review a registered take
 
-**Browse takes** lists registered takes grouped by passage plan ID and revision, Bible edition, and Scripture word range. Opening a take from the browser or by ID shows its exact arrangement revision with the ordered lyrics, sections, voices, and repeat markers. The history query reads summaries for the take ID and audio revision. History shows UTC creation times, newest first, with reviews labeled **Date unknown** at the end. Review IDs break ties. Browsing takes and reopening saved reviews work with the listener disabled.
+**Browse takes** lists registered takes grouped by passage plan ID and revision, Bible edition, and Scripture word range. Opening a take from the browser or by ID shows its exact arrangement revision with the ordered lyrics, sections, voices, and repeat markers. The history query reads summaries for the take ID and audio revision. History shows each review's UTC creation time, newest first. Review IDs break ties. Browsing takes and reopening saved reviews work with the listener disabled.
 
 **Review selected take** asks `ListenToTake` to load that take and its arrangement for the exact audio revision. The use case checks the revision references and passes the verified WAV bytes and a neutral ID through the blind-listener port. The optional local Whisper adapter reports ordered words, estimated word times, and listener provenance. [Listener setup](../../README.md#listen-to-one-original-wav)
 

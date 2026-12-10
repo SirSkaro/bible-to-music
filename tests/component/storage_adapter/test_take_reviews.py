@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 from hashlib import sha256
 from importlib.resources import files
 from pathlib import Path
-from sqlite3 import Connection
+from sqlite3 import Connection, IntegrityError
 
 import pytest
 
@@ -38,6 +38,16 @@ pytestmark = [pytest.mark.component, pytest.mark.q1]
 def store(connection: Connection) -> SqliteTakeReviewStore:
     initialize_schema(connection)
     return SqliteTakeReviewStore(lambda: nullcontext(connection))
+
+
+@pytest.fixture
+def migrations_through_review_dates() -> tuple[str, ...]:
+    directory = files("bible_music.storage_adapter").joinpath("migrations")
+    return tuple(
+        migration.read_text(encoding="utf-8")
+        for migration in sorted(directory.iterdir(), key=lambda entry: entry.name)
+        if migration.name.endswith(".sql") and migration.name[:4] <= "0009"
+    )
 
 
 @pytest.fixture
@@ -75,7 +85,7 @@ def test_storage_round_trips_ordered_omissions_with_and_without_an_audition_wind
         review_id="other-review",
         observation=replace(review.observation, source=EvidenceSource.ISOLATED_VOCAL),
         findings=(review.findings[1],),
-        created_at=None,
+        created_at=datetime(2026, 12, 9, 15, 30, tzinfo=UTC),
     )
 
     assert store.save_if_absent(review) == review
@@ -95,14 +105,15 @@ def test_storage_round_trips_ordered_omissions_with_and_without_an_audition_wind
             "replay listener",
             EvidenceSource.ISOLATED_VOCAL,
             ReviewOutcome.OMISSION,
-            None,
+            "2026-12-09T15:30:00.000000+00:00",
         ),
     )
 
 
-def test_saved_exact_and_unresolved_lyric_findings_reopen_with_their_observed_words(
-    connection: Connection, store: SqliteTakeReviewStore
+def test_saved_exact_and_unresolved_lyric_findings_reopen_after_a_schema_upgrade(
+    connection: Connection, migrations_through_review_dates: tuple[str, ...]
 ) -> None:
+    migrate(connection, migrations_through_review_dates)
     connection.executescript("""
         INSERT INTO take_reviews (
             review_id, take_id, audio_revision, arrangement_id, arrangement_revision,
@@ -134,8 +145,11 @@ def test_saved_exact_and_unresolved_lyric_findings_reopen_with_their_observed_wo
             ('differences', 1, 2),
             ('differences', 1, 3),
             ('differences', 2, 4);
-        PRAGMA query_only = ON;
         """)
+    initialize_schema(connection)
+    assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+    connection.execute("PRAGMA query_only = ON")
+    store = SqliteTakeReviewStore(lambda: nullcontext(connection))
 
     restored = store.find("differences")
 
@@ -186,22 +200,9 @@ def test_storage_saves_heard_word_references_under_the_correct_review_and_findin
 
 
 def test_a_saved_review_and_its_wav_reopen_after_the_workspace_is_upgraded(
-    connection: Connection,
+    connection: Connection, migrations_through_review_dates: tuple[str, ...]
 ) -> None:
-    migrations = files("bible_music.storage_adapter").joinpath("migrations")
-    migrate(
-        connection,
-        tuple(
-            migrations.joinpath(name).read_text(encoding="utf-8")
-            for name in (
-                "0001_create_take_reviews.sql",
-                "0002_register_takes.sql",
-                "0003_store_audio_revisions.sql",
-                "0004_store_wavpack.sql",
-                "0005_store_opaque_audio_payloads.sql",
-            )
-        ),
-    )
+    migrate(connection, migrations_through_review_dates[:5])
     fixtures = Path(__file__).parents[2] / "fixtures"
     seed = fixtures / "saved_omission_v1.sql"
     connection.executescript(seed.read_text(encoding="utf-8"))
@@ -218,6 +219,18 @@ def test_a_saved_review_and_its_wav_reopen_after_the_workspace_is_upgraded(
             "INSERT INTO take_audio_revisions VALUES ('repeated-chorus', 'original', ?, ?)",
             (sha256(wav).hexdigest(), codec.encode(wav)),
         )
+    migrate(connection, migrations_through_review_dates)
+    with pytest.raises(IntegrityError, match="reviews without creation dates"):
+        initialize_schema(connection)
+    assert tuple(connection.execute("PRAGMA user_version").fetchone()) == (9,)
+    assert tuple(
+        connection.execute("SELECT created_at FROM take_reviews").fetchone()
+    ) == (None,)
+
+    connection.execute("""
+        UPDATE take_reviews SET created_at = '2026-12-09T15:30:00.000000+00:00'
+        WHERE review_id = 'review-repeat'
+        """)
     initialize_schema(connection)
     connection.execute("PRAGMA query_only = ON")
     store = SqliteTakeReviewStore(lambda: nullcontext(connection))
@@ -229,7 +242,7 @@ def test_a_saved_review_and_its_wav_reopen_after_the_workspace_is_upgraded(
     assert restored.audio_revision == AudioRevisionRef("repeated-chorus", "original")
     assert restored.arrangement_revision == ArrangementRevision("repeated-chorus", "1")
     assert restored.outcome == ReviewOutcome.OMISSION
-    assert restored.created_at is None
+    assert restored.created_at == datetime(2026, 12, 9, 15, 30, tzinfo=UTC)
     assert tuple(word.text for word in restored.observation.words) == (
         "we",
         "sing",
@@ -249,7 +262,7 @@ def test_a_saved_review_and_its_wav_reopen_after_the_workspace_is_upgraded(
     assert takes.read_audio(restored.audio_revision) == wav
 
 
-def test_history_lists_the_exact_audio_revision_newest_first_with_unknown_dates_last(
+def test_history_lists_the_exact_audio_revision_newest_first(
     connection: Connection, store: SqliteTakeReviewStore
 ) -> None:
     connection.executescript("""
@@ -266,9 +279,7 @@ def test_history_lists_the_exact_audio_revision_newest_first_with_unknown_dates_
             ('review-a', 'take', 'original', 'arrangement', '1',
              'full-mix listener', 'FULL_MIX', 'MATCH', '2026-12-10T19:30:00.000000+00:00'),
             ('review-b', 'take', 'original', 'arrangement', '1',
-             'full-mix listener', 'FULL_MIX', 'MATCH', '2026-12-10T19:30:00.000001+00:00'),
-            ('legacy', 'take', 'original', 'arrangement', '1',
-             'full-mix listener', 'FULL_MIX', 'MATCH', NULL);
+             'full-mix listener', 'FULL_MIX', 'MATCH', '2026-12-10T19:30:00.000001+00:00');
         PRAGMA query_only = ON;
         """)
 
@@ -294,20 +305,12 @@ def test_history_lists_the_exact_audio_revision_newest_first_with_unknown_dates_
             ReviewOutcome.MATCH,
             "2026-12-10T19:30:00.000000+00:00",
         ),
-        (
-            "legacy",
-            "full-mix listener",
-            EvidenceSource.FULL_MIX,
-            ReviewOutcome.MATCH,
-            None,
-        ),
     )
 
 
 def test_a_second_write_leaves_the_first_assessment_intact(
     store: SqliteTakeReviewStore, review: TakeReview
 ) -> None:
-    assert review.created_at is not None
     store.save_if_absent(review)
     conflicting = replace(
         review,

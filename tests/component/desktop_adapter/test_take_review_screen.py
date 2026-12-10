@@ -103,6 +103,7 @@ SAVED_SUMMARY = SavedTakeReviewSummaryView(
     "Earlier listener",
     EvidenceSourceView.FULL_MIX,
     ReviewOutcomeView.MATCH,
+    created_at="2026-12-09T14:15:16.000000+00:00",
 )
 
 
@@ -368,7 +369,9 @@ def test_opening_a_take_leaves_reviewing_an_explicit_action(screen: Screen) -> N
         screen.history()
         .item(0)
         .text()
-        .startswith("Date unknown · Matches arrangement · Earlier listener · full mix")
+        .startswith(
+            "2026-12-09 14:15:16 UTC · Matches arrangement · Earlier listener · full mix"
+        )
     )
     assert "Earlier listener" in screen.history().item(0).toolTip()
     assert screen.history_hint().isHidden()

@@ -2,10 +2,11 @@ BEGIN;
 
 INSERT INTO take_reviews (
     review_id, take_id, audio_revision, arrangement_id, arrangement_revision,
-    listener, evidence_source, outcome
+    listener, evidence_source, outcome, created_at
 ) VALUES (
     'review-repeat', 'repeated-chorus', 'original',
-    'repeated-chorus', '1', 'Synthetic replay', 'FULL_MIX', 'OMISSION'
+    'repeated-chorus', '1', 'Synthetic replay', 'FULL_MIX', 'OMISSION',
+    '2026-01-01T12:30:00.000000+00:00'
 );
 
 INSERT INTO take_review_words (

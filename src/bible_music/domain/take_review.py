@@ -87,10 +87,13 @@ class TakeReview:
     observation: ListenerObservation
     outcome: ReviewOutcome
     findings: tuple[Finding, ...]
-    created_at: datetime | None = None
+    created_at: datetime
 
     def __post_init__(self) -> None:
-        if self.created_at is not None and self.created_at.utcoffset() != timedelta(0):
+        created_at = self.created_at
+        if not isinstance(created_at, datetime) or created_at.utcoffset() != timedelta(
+            0
+        ):
             raise ValueError("The review creation date must be in UTC.")
         if self.findings and self.outcome is not _findings_outcome(self.findings):
             raise ValueError("The review findings must agree with the outcome.")
@@ -140,7 +143,7 @@ class TakeReview:
         outcome: ReviewOutcome,
         findings: tuple[Finding, ...],
         *,
-        created_at: datetime | None = None,
+        created_at: datetime,
     ) -> "TakeReview":
         return cls(
             review_id, arrangement_revision, observation, outcome, findings, created_at

@@ -75,7 +75,7 @@ class SavedTakeReviewSummaryView(View):
     listener: str
     evidence_source: EvidenceSourceView
     outcome: ReviewOutcomeView
-    created_at: str | None = None
+    created_at: str
 
 
 @dataclass(frozen=True)

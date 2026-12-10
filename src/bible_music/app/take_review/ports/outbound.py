@@ -58,10 +58,10 @@ class SavedTakeReviewLookup(Protocol):
 class SavedTakeReviewHistory(Protocol):
     def list_for_revision(
         self, audio_revision: AudioRevisionRef
-    ) -> tuple[tuple[str, str, EvidenceSource, ReviewOutcome, str | None], ...]:
-        """Read summaries newest first, with unknown dates last and ties by review ID.
+    ) -> tuple[tuple[str, str, EvidenceSource, ReviewOutcome, str], ...]:
+        """Read summaries newest first, with ties by review ID.
 
-        Creation dates are UTC ISO 8601 text when known.
+        Creation dates are UTC ISO 8601 text.
         """
         ...
 

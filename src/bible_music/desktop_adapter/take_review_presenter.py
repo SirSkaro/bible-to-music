@@ -409,13 +409,7 @@ def _audio_status(status: str, error: str) -> str:
 
 def _review_row(summary: ReviewSummary) -> ReviewRow:
     source = summary.evidence_source.replace("_", " ")
-    date = (
-        "Date unknown"
-        if summary.created_at is None
-        else datetime.fromisoformat(summary.created_at).strftime(
-            "%Y-%m-%d %H:%M:%S UTC"
-        )
-    )
+    date = datetime.fromisoformat(summary.created_at).strftime("%Y-%m-%d %H:%M:%S UTC")
     return ReviewRow(
         summary.review_id,
         f"{date} · {_OUTCOME_TEXT[summary.outcome]} · {summary.listener} · "

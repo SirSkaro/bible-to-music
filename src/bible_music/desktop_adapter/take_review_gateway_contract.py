@@ -35,7 +35,7 @@ class ReviewSummary(NamedTuple):
     listener: str
     evidence_source: str
     outcome: str
-    created_at: Optional[str] = None
+    created_at: str
 
 
 class AuditionWindow(NamedTuple):

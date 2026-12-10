@@ -377,7 +377,15 @@ def test_screen_snapshots_are_immutable() -> None:
     gateway.open_take.call_args.args[2](
         OpenedTake(
             RegisteredTake("take-1", "audio-1", "arrangement", "1", ()),
-            (ReviewSummary("review-1", "Recorded listener", "full_mix", "match"),),
+            (
+                ReviewSummary(
+                    "review-1",
+                    "Recorded listener",
+                    "full_mix",
+                    "match",
+                    "2026-01-01T12:30:00.000000+00:00",
+                ),
+            ),
             AudioLoad(None),
         )
     )

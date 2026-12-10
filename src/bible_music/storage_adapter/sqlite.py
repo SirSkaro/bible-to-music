@@ -17,6 +17,7 @@ _MIGRATIONS = (
     "0007_store_lyric_differences.sql",
     "0008_store_unresolved_lyric_findings.sql",
     "0009_store_review_creation_dates.sql",
+    "0010_require_review_creation_dates.sql",
 )
 
 

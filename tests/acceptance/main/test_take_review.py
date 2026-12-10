@@ -20,20 +20,16 @@ def test_producer_browses_a_song_passage_and_auditions_a_saved_review(
 
 
 def test_producer_sees_dated_reviews_newest_first_after_saving_and_reopening(
-    producer: TakeReviewScenario, legacy_take_review: str
+    producer: TakeReviewScenario, saved_omission: str
 ) -> None:
     producer.open_take("repeated-chorus")
     earlier = producer.review_selected_take()
     newest = producer.review_selected_take()
-    producer.expect_review_history(
-        dated=(newest, earlier), undated=(legacy_take_review,)
-    )
+    producer.expect_review_history((newest, earlier, saved_omission))
 
     producer.restart()
     producer.open_take("repeated-chorus")
-    producer.expect_review_history(
-        dated=(newest, earlier), undated=(legacy_take_review,)
-    )
+    producer.expect_review_history((newest, earlier, saved_omission))
     producer.open_review_from_history(outcome="Omitted lyrics", review_id=newest)
     assert f"Review: {newest}" in producer.review_evidence().splitlines()
     producer.play_audition_window()

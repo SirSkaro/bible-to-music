@@ -131,19 +131,15 @@ class QtTakeReviewDriver:
         status = self._click("openHistoryReview")
         assert status.startswith("Saved review opened."), status
 
-    def expect_review_history(
-        self, *, dated: tuple[str, ...], undated: tuple[str, ...]
-    ) -> None:
+    def expect_review_history(self, review_ids: tuple[str, ...]) -> None:
         history = self._review_window().findChild(QListWidget, "reviewHistory")
         items = tuple(history.item(row) for row in range(history.count()))
-        assert tuple(item.data(Qt.ItemDataRole.UserRole) for item in items) == (
-            *dated,
-            *undated,
+        assert (
+            tuple(item.data(Qt.ItemDataRole.UserRole) for item in items) == review_ids
         )
         dates = tuple(item.text().partition(" · ")[0] for item in items)
-        for date in dates[: len(dated)]:
+        for date in dates:
             assert fullmatch(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2} UTC", date), date
-        assert dates[len(dated) :] == ("Date unknown",) * len(undated)
 
     def review_selected_take(self) -> str:
         status = self._click("reviewSelectedTake")

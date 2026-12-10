@@ -50,7 +50,11 @@ BOUNDARY = SongBoundaryView(1, WORD, None)
 TIMING = TimingPrecisionView.INFERRED
 PASSAGE_WITH_TAKES = SongPassageTakesView("plan", "v1", "synthetic", 0, 1, ("take",))
 SUMMARY = SavedTakeReviewSummaryView(
-    "review", "listener", EvidenceSourceView.FULL_MIX, ReviewOutcomeView.MATCH
+    "review",
+    "listener",
+    EvidenceSourceView.FULL_MIX,
+    ReviewOutcomeView.MATCH,
+    "2026-01-01T12:30:00.000000+00:00",
 )
 
 
