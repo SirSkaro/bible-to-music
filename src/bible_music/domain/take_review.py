@@ -112,27 +112,10 @@ class TakeReview:
         observation: ListenerObservation,
     ) -> "TakeReview":
         require_review_revisions(take, arrangement, observation.audio_revision)
-        review_id = uuid4().hex
-
-        expected_words = arrangement.expected_words()
-        expected = tuple(normalize_lyric_spelling(word.text) for word in expected_words)
-        observed = tuple(
-            normalize_lyric_spelling(word.text) for word in observation.words
+        outcome, findings = assess_lyrics(
+            arrangement.expected_words(), observation.words
         )
-        if expected == observed:
-            return cls(
-                review_id, arrangement.revision, observation, ReviewOutcome.MATCH, ()
-            )
-
-        matches = _unique_matches(expected, observed)
-        findings = _lyric_findings(expected_words, observation.words, matches)
-        return cls(
-            review_id,
-            arrangement.revision,
-            observation,
-            _findings_outcome(findings),
-            findings,
-        )
+        return cls(uuid4().hex, arrangement.revision, observation, outcome, findings)
 
     @classmethod
     def reconstitute(
@@ -158,6 +141,20 @@ def require_review_revisions(
         raise ValueError(
             "The review refers to a different audio revision than the take."
         )
+
+
+def assess_lyrics(
+    expected_words: tuple[ExpectedWord, ...], observed_words: tuple[ObservedWord, ...]
+) -> tuple[ReviewOutcome, tuple[Finding, ...]]:
+    """Assess arranged lyrics against recorded words and their timings."""
+    expected = tuple(normalize_lyric_spelling(word.text) for word in expected_words)
+    observed = tuple(normalize_lyric_spelling(word.text) for word in observed_words)
+    if expected == observed:
+        return ReviewOutcome.MATCH, ()
+
+    matches = _unique_matches(expected, observed)
+    findings = _lyric_findings(expected_words, observed_words, matches)
+    return _findings_outcome(findings), findings
 
 
 def normalize_lyric_spelling(text: str) -> str:

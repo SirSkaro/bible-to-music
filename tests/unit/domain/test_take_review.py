@@ -25,6 +25,7 @@ from bible_music.domain.take_review import (
     TakeReview,
     TimeSpan,
     TimingPrecision,
+    assess_lyrics,
 )
 
 pytestmark = [pytest.mark.unit, pytest.mark.q2]
@@ -43,6 +44,20 @@ def repeated_chorus_arrangement() -> Arrangement:
             LyricPlacement("chorus", "lead", chorus),
             LyricPlacement("chorus", "lead", chorus, repeat=True),
         ),
+    )
+
+
+def test_lyric_assessment_can_use_recorded_words_without_creating_a_review(
+    repeated_chorus_arrangement: Arrangement,
+) -> None:
+    words = tuple(
+        ObservedWord(word)
+        for word in ("we", "sing", "joy", "give", "thanks", "give", "thanks")
+    )
+
+    assert assess_lyrics(repeated_chorus_arrangement.expected_words(), words) == (
+        ReviewOutcome.OMISSION,
+        (Finding((ExpectedWord("with", 12, 0),), None),),
     )
 
 
