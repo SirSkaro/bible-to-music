@@ -175,6 +175,9 @@
           class ObservedWordView {
           }
           style ObservedWordView fill:#99DDFF
+          class OmittedWordView {
+          }
+          style OmittedWordView fill:#99DDFF
           class OpenedReview {
           }
           style OpenedReview fill:#44BB99
@@ -399,6 +402,7 @@
           ExportWavView --|> View
           FindingView --|> View
           ObservedWordView --|> View
+          OmittedWordView --|> View
           SavedTakeReviewSummaryView --|> View
           SavedTakeReviewsView --|> View
           SongPassageTakesView --|> View
@@ -419,7 +423,6 @@
           Arrangement --> ArrangementRevision : revision
           Take --> ArrangementRevision : arrangement_revision
           TakeReview --> ArrangementRevision : arrangement_revision
-          Finding --> ExpectedWord : omitted_word
           BoundaryConflict --> BoundaryConflictKind : kind
           SongBoundaryPolicy --> PermittedEnding : ending
           SongBoundary --> ScriptureWord : before

@@ -214,6 +214,24 @@ def open_take(screen: Screen) -> Screen:
     return screen
 
 
+def test_window_stays_subscribed_when_closure_is_deferred(qt_app: QApplication) -> None:
+    initial = _initial_view()
+    views = BehaviorSubject(initial)
+    presenter = _window_presenter(views)
+    presenter.request_close.return_value = False
+    window = TakeReviewWindow(presenter)
+    status = window.findChild(QLabel, "reviewStatus")
+    window.show()
+    try:
+        assert not window.close()
+        views.on_next(replace(initial, status="Still listening."))
+        assert window.isVisible()
+        assert status.text() == "Still listening."
+    finally:
+        presenter.request_close.return_value = True
+        window.close()
+
+
 def test_the_workspace_opens_registered_takes_and_saved_reviews(screen: Screen) -> None:
     assert screen.button("openTake").isEnabled()
     assert screen.button("openSavedReview").isEnabled()
@@ -530,24 +548,6 @@ def test_review_allows_the_window_to_process_events_while_sqlite_is_waiting(
 
     assert on_main_thread == [False]
     assert open_take.button("reviewSelectedTake").isEnabled()
-
-
-def test_window_stays_subscribed_when_closure_is_deferred(qt_app: QApplication) -> None:
-    initial = _initial_view()
-    views = BehaviorSubject(initial)
-    presenter = _window_presenter(views)
-    presenter.request_close.return_value = False
-    window = TakeReviewWindow(presenter)
-    status = window.findChild(QLabel, "reviewStatus")
-    window.show()
-    try:
-        assert not window.close()
-        views.on_next(replace(initial, status="Still listening."))
-        assert window.isVisible()
-        assert status.text() == "Still listening."
-    finally:
-        presenter.request_close.return_value = True
-        window.close()
 
 
 def test_closing_the_window_lets_a_pending_review_finish(open_take: Screen) -> None:
