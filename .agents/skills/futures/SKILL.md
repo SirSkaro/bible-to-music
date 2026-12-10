@@ -7,7 +7,7 @@ description: Review a working software feature for ease of future change. Use fo
 
 Typically, each feature becomes harder to implement. This phenomenon is usually from top-down pressure to get features out the door. Of course, this can be avoided by sticking to software engineering principles and refactoring between features. The goal to avoid "going solid", or running out of "futures". In other words, having such a mess that changing the system is impractical or impossible. Features are good, but we need to maintain optionality. The only way to do that is to stick to design principles. The best time to do that is when writing the code. But because we're not all-knowing, the second best time is after you write the code and have learned more about both the problem space and solution space.
 
-While it's necessary to use the roadmap of features to inform our thinking, it shouldn't fully drive the changes. Rather, this is an opportunity to look at the design of the code and find ways to improve it. It's a time to improve tests; to improve ergonomics; to improve economics.
+This is an opportunity to look at the design of the code and find ways to improve it. It's a time to improve tests; to improve ergonomics; to improve economics.
 
 ## Class-Level Futures: Kick the Bricks
 
