@@ -52,7 +52,7 @@ Use a SQLite database with a registered take or a saved review. The launcher ini
 .venv/bin/bible-music --database path/to/workspace.sqlite
 ```
 
-Click **Browse takes** to find registered takes by song passage. Open a take from the list to see its arrangement and saved review summaries for the selected audio revision. Open a review from that history to read its findings in arrangement order. You can also open a take or saved review directly by ID. The workbench loads the exact recording and enables playback when it is ready. [Desktop review](docs/decisions/0013-offline-desktop-take-review.md)
+Click **Browse takes** to find registered takes by song passage. Open a take from the list to see its arrangement and saved review summaries for the selected audio revision. Open a review from that history to read its findings in performance order. You can also open a take or saved review directly by ID. The workbench loads the exact recording and enables playback when it is ready. [Desktop review](docs/decisions/0013-offline-desktop-take-review.md)
 
 To move or back up a workspace, close the workbench and move or copy its SQLite file. Open the copied or moved database with `--database` as usual. Use **Export WAV…** from an open review to save a copy of its exact audio revision to a location you choose. Set up [WavPack](#wavpack-setup) to open recordings. If your test workspace contains recordings in the prototype storage format, start with a fresh database. [Workspace audio](docs/decisions/0013-offline-desktop-take-review.md#workspace-audio)
 
@@ -72,12 +72,12 @@ HF_HOME="$PWD/.models/huggingface" .venv/bin/hf download Systran/faster-whisper-
 Faster-whisper 1.2.1 uses an audio decoding argument that PyAV 19 removed. The pinned PyAV wheel for Apple Silicon requires macOS 14 or later. [PyAV release notes](https://github.com/PyAV-Org/PyAV/releases/tag/v19.0.0) · [PyAV 18.1.1 release files](https://pypi.org/project/av/18.1.1/#files)
 
 1. Open the database containing the take you want to review. Enter its ID and click **Open take**.
-2. Click **Review selected take** to run the listener. The workbench saves the review and shows its ID. Select a finding and click **Play audition window** to hear the words bracketing the omission. If timing is unavailable, use **Play take**. Compare what you hear with your own notes. [Listening evaluation](docs/workflows/listener-evaluation.md)
+2. Click **Review selected take** to run the listener. The workbench saves the review and shows its ID. Select a finding to compare the arranged and heard lyrics. Click **Play audition window** to hear the words bracketing an omission or the words heard in a substitution or extra-lyrics finding. If timing is unavailable, use **Play take**. Compare what you hear with your own notes. [Listening evaluation](docs/workflows/listener-evaluation.md)
 3. After relaunch, use **Open saved review** with the review ID to read the same evidence and audition the registered WAV. Opening a saved review works without the listener checkpoint.
 
 ## Offline use cases
 
-`BrowseTakes` lists registered takes by song passage. `GetTake` loads a registered take and its arrangement by ID. The desktop sends the returned audio revision in `ListenToTakeCommand`. `ListenToTake` loads the relevant take and arrangement, listens to verified audio, and saves a new review. The immutable `TakeReviewView` carries the exact revision identifiers, evidence, and ordered findings. Each finding carries its omitted words and an inferred audition window when both bracketing words have usable timing. `GetAuditionAudio` supplies the exact WAV separately from the review view. `ExportWav` uses the displayed review’s audio revision to export a verified copy. [Desktop review](docs/decisions/0013-offline-desktop-take-review.md)
+`BrowseTakes` lists registered takes by song passage. `GetTake` loads a registered take and its arrangement by ID. The desktop sends the returned audio revision in `ListenToTakeCommand`. `ListenToTake` loads the relevant take and arrangement, listens to verified audio, and saves a new review. The immutable `TakeReviewView` carries the exact revision identifiers, evidence, and ordered findings. A finding carries the applicable arranged or heard words, or both, and an audition window when its timing evidence supports one. `GetAuditionAudio` supplies the exact WAV separately from the review view. `ExportWav` uses the displayed review’s audio revision to export a verified copy. [Desktop review](docs/decisions/0013-offline-desktop-take-review.md)
 
 `PreviewPassage(scripture)` implements `PreviewPassagePort`. It accepts a `PreviewPassageQuery` with the edition, source reference, plan ID, song boundary policy, pins, and proposed cuts. Its immutable `PassagePlanPreviewView` provides the song passages or conflicts with word context and legal alternatives. Component tests supply an in-memory Scripture lookup. [Command and query conventions](docs/decisions/0007-command-query-separation.md)
 
@@ -85,7 +85,7 @@ Faster-whisper 1.2.1 uses an audio decoding argument that PyAV 19 removed. The p
 
 ## Offline verification
 
-`PassagePlan.preview` uses edition-marked words. `TakeReview.create` compares the ordered lyric placements and the listener’s words for a match or uniquely located omissions. It applies the same Unicode, case and apostrophe normalization to expected and observed words. Empty, ambiguous, or more complex observations yield an inconclusive review.
+`PassagePlan.preview` uses edition-marked words. `TakeReview.create` compares the ordered lyric placements and the listener’s words for a match or uniquely located omissions, substitutions, and extra lyrics. It applies the same Unicode, case and apostrophe normalization to expected and observed words. Empty observations and comparisons without a unique alignment of matching words yield an inconclusive review.
 
 Create a fresh CPython 3.13 environment and install the development and desktop extras. The direct Python dependencies are pinned in `pyproject.toml`. Pip resolves indirect dependencies and selects distributions compatible with your platform. The Qt wheels support macOS 13 or later on ARM64 and x86-64. On Linux they require glibc 2.34 or later on x86-64 and glibc 2.39 or later on ARM64. [Dependency policy](docs/decisions/0005-reproducible-development-builds.md)
 

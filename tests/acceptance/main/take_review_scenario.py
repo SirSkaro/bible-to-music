@@ -44,6 +44,18 @@ class TakeReviewScenario(Protocol):
 
     def select_omission(self, lyrics: str) -> None: ...
 
+    def expect_finding_count(self, count: int) -> None: ...
+
+    def select_lyric_finding(
+        self,
+        position: int,
+        *,
+        kind: str,
+        expected_lyrics: str,
+        heard_lyrics: str,
+        approximate_window_ms: tuple[int, int],
+    ) -> None: ...
+
     def expect_inferred_audition_window(self, start_ms: int, end_ms: int) -> None: ...
 
     def expect_review_matches_arrangement(self) -> None: ...

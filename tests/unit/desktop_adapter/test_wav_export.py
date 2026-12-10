@@ -124,6 +124,7 @@ def test_export_follows_the_displayed_review_when_the_producer_switches_reviews(
         ExportWavCommand(AudioRevisionRef("take", "revised-audio"), destination)
     )
     assert status == f"WAV exported. {destination}"
+    assert review_window.close()
 
 
 def test_cancelling_export_leaves_the_review_open(

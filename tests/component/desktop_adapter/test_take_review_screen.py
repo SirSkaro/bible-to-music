@@ -44,8 +44,8 @@ from bible_music.app.take_review.views import (
     AuditionWindowView,
     BrowseTakesView,
     EvidenceSourceView,
+    ExpectedWordView,
     FindingView,
-    OmittedWordView,
     ReviewOutcomeView,
     SavedTakeReviewSummaryView,
     SavedTakeReviewsView,
@@ -84,7 +84,7 @@ REVIEW = TakeReviewView(
     ReviewOutcomeView.OMISSION,
     (
         FindingView(
-            (OmittedWordView("with", 12, 3),),
+            (ExpectedWordView("with", 12, 3),),
             AuditionWindowView(220, 1100, TimingPrecisionView.INFERRED),
         ),
     ),
@@ -438,7 +438,7 @@ def test_producer_plays_and_stops_the_whole_take_without_finding_timing(
     screen: Screen,
 ) -> None:
     screen.get_saved.return_value = replace(
-        REVIEW, findings=(FindingView((OmittedWordView("with", 12, 0),), None),)
+        REVIEW, findings=(FindingView((ExpectedWordView("with", 12, 0),), None),)
     )
     assert not screen.button("playTake").isEnabled()
     assert not screen.button("stopPlayback").isEnabled()
@@ -471,13 +471,13 @@ def test_producer_auditions_the_selected_omission(screen: Screen) -> None:
             *REVIEW.findings,
             FindingView(
                 (
-                    OmittedWordView("today", 16, 4),
-                    OmittedWordView("and", 17, 4),
-                    OmittedWordView("forever", 18, 5),
+                    ExpectedWordView("today", 16, 4),
+                    ExpectedWordView("and", 17, 4),
+                    ExpectedWordView("forever", 18, 5),
                 ),
                 AuditionWindowView(1400, 1800, TimingPrecisionView.INFERRED),
             ),
-            FindingView((OmittedWordView("again", 19, 5),), None),
+            FindingView((ExpectedWordView("again", 19, 5),), None),
         ),
     )
     screen.open_saved_review()

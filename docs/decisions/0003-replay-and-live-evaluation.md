@@ -16,6 +16,7 @@ Set justified thresholds under `tool.bible-music.verification` in `pyproject.tom
 | --- | --- |
 | A producer reviews an exact audio revision and the observation omits a lead word between two observed words with timings | Report the omission and the inferred phrase window for that revision. Keep the inference explicit. |
 | A producer reviews a take whose observation uniquely locates a dropped phrase and a separate dropped word while retaining the authorized chorus repeat | List the two findings in arrangement order. Audition the selected finding's inferred window on the exact audio revision. Reopen the saved review and audition the same windows. |
+| A producer reviews a take whose observation has a substitution and an unplanned line while retaining the authorized chorus repeat | Show the expected and heard lyrics for the two differences. Audition the heard words when the evidence supplies usable timing. Reopening the saved review restores the same findings and windows. |
 | Review evidence refers to a different audio revision | Reject the mismatched evidence. |
 | The arrangement calls for a repeated Scripture chorus and the take sings it twice | Accept both placements. A duplicate finding would be a false alarm. |
 | The arrangement places a single chorus at the end after a verse and pre-chorus | Accept the terminal chorus when the take performs the placements in order. |

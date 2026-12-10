@@ -28,6 +28,7 @@ _OUTCOME_TEXT = {
     "match": "Matches arrangement",
     "omission": "Omitted lyrics",
     "inconclusive": "Inconclusive",
+    "lyric_differences": "Lyric differences",
 }
 
 
@@ -438,14 +439,8 @@ def _evidence_text(
 
     lines = [f"Outcome: {_OUTCOME_TEXT[review.outcome]}"]
     if finding is not None:
-        unit = "word" if len(finding.omitted_words) == 1 else "phrase"
-        lines.extend(
-            (
-                f"Missing {unit}: {' '.join(finding.omitted_words)}",
-                f"Arrangement {_placement_label(finding, ': ')}",
-                f"Audition window: {_window_label(finding.audition_window)}",
-            )
-        )
+        lines.extend(_finding_evidence(finding))
+        lines.append(f"Audition window: {_window_label(finding.audition_window)}")
     lines.extend(
         (
             "",
@@ -459,8 +454,35 @@ def _evidence_text(
     return "\n".join(lines)
 
 
+def _finding_evidence(finding: Finding) -> tuple[str, ...]:
+    expected = " ".join(finding.expected_words)
+    if not finding.observed_words:
+        unit = "word" if len(finding.expected_words) == 1 else "phrase"
+        return (
+            f"Missing {unit}: {expected}",
+            f"Arrangement {_placement_label(finding, ': ')}",
+        )
+    lyrics = (
+        f"Expected lyrics: {expected or 'None'}",
+        f"Heard lyrics: {' '.join(finding.observed_words)}",
+    )
+    if finding.expected_words:
+        return (
+            "Substituted lyrics",
+            *lyrics,
+            f"Arrangement {_placement_label(finding, ': ')}",
+        )
+    return ("Extra lyrics", *lyrics)
+
+
 def _finding_label(finding: Finding) -> str:
-    return f"{' '.join(finding.omitted_words)} · {_placement_label(finding, ' ')}"
+    expected = " ".join(finding.expected_words)
+    if not finding.observed_words:
+        return f"{expected} · {_placement_label(finding, ' ')}"
+    heard = " ".join(finding.observed_words)
+    if finding.expected_words:
+        return f"Substituted lyrics · {expected} → {heard} · {_placement_label(finding, ' ')}"
+    return f"Extra lyrics · {heard}"
 
 
 def _placement_label(finding: Finding, separator: str) -> str:

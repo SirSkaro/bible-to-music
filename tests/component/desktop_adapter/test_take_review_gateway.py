@@ -19,9 +19,9 @@ from bible_music.app.take_review.views import (
     AuditionAudioView,
     AuditionWindowView,
     EvidenceSourceView,
+    ExpectedWordView,
     FindingView,
     ObservedWordView,
-    OmittedWordView,
     ReviewOutcomeView,
     TakeReviewView,
     TimingPrecisionView,
@@ -57,12 +57,17 @@ def test_saved_review_gateway_returns_evidence_and_exact_audio_on_the_gui_thread
             "arrangement-revision",
             "recorded listener",
             EvidenceSourceView.ISOLATED_VOCAL,
-            (ObservedWordView("joy", 320, 620, TimingPrecisionView.PRECISE),),
-            ReviewOutcomeView.OMISSION,
+            (ObservedWordView("joy", 720, 820, TimingPrecisionView.PRECISE),),
+            ReviewOutcomeView.LYRIC_DIFFERENCES,
             (
                 FindingView(
-                    (OmittedWordView("with", 7, 1),),
+                    (ExpectedWordView("with", 7, 1),),
                     AuditionWindowView(100, 650, TimingPrecisionView.INFERRED),
+                ),
+                FindingView(
+                    (ExpectedWordView("peace", 10, 2),),
+                    AuditionWindowView(720, 820, TimingPrecisionView.PRECISE),
+                    (ObservedWordView("joy", 720, 820, TimingPrecisionView.PRECISE),),
                 ),
             ),
         )
@@ -109,7 +114,10 @@ def test_saved_review_gateway_returns_evidence_and_exact_audio_on_the_gui_thread
         "arrangement-revision",
         "recorded listener",
         "isolated_vocal",
-        "omission",
-        (Finding(("with",), (1,), AuditionWindow(100, 650, "inferred")),),
+        "lyric_differences",
+        (
+            Finding(("with",), (1,), AuditionWindow(100, 650, "inferred")),
+            Finding(("peace",), (2,), AuditionWindow(720, 820, "precise"), ("joy",)),
+        ),
         ("joy",),
     )

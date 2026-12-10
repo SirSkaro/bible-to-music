@@ -75,6 +75,60 @@ def test_producer_can_audition_and_export_a_saved_review_from_the_workspace_data
     assert destination.read_bytes() == repeated_chorus_wav
 
 
+def test_producer_auditions_wrong_and_extra_lyrics_and_reopens_the_review(
+    producer_reviewing_wrong_and_extra_lyrics: TakeReviewScenario,
+    repeated_chorus_wav: bytes,
+    tmp_path: Path,
+) -> None:
+    producer = producer_reviewing_wrong_and_extra_lyrics
+    producer.open_take("repeated-chorus")
+    producer.expect_repeated_lyrics("give thanks")
+    review_id = producer.review_selected_take()
+
+    producer.expect_finding_count(2)
+    producer.select_lyric_finding(
+        1,
+        kind="Substituted lyrics",
+        expected_lyrics="with",
+        heard_lyrics="in",
+        approximate_window_ms=(570, 760),
+    )
+    substitution = producer.review_evidence()
+    producer.play_audition_window()
+    producer.select_lyric_finding(
+        2,
+        kind="Extra lyrics",
+        expected_lyrics="None",
+        heard_lyrics="lift your voice",
+        approximate_window_ms=(1500, 1910),
+    )
+    extra_lyrics = producer.review_evidence()
+    producer.play_audition_window()
+
+    producer.restart()
+    producer.open_saved_review(review_id)
+    producer.expect_revisions(
+        take_id="repeated-chorus",
+        audio_revision="original",
+        arrangement_id="repeated-chorus",
+        arrangement_revision="1",
+    )
+    producer.expect_finding_count(2)
+    assert producer.review_evidence() == substitution
+    producer.select_lyric_finding(
+        2,
+        kind="Extra lyrics",
+        expected_lyrics="None",
+        heard_lyrics="lift your voice",
+        approximate_window_ms=(1500, 1910),
+    )
+    assert producer.review_evidence() == extra_lyrics
+    producer.play_audition_window()
+    destination = tmp_path / "reviewed-lyrics.wav"
+    producer.export_wav(destination)
+    assert destination.read_bytes() == repeated_chorus_wav
+
+
 @pytest.mark.usefixtures("registered_choruses")
 def test_producer_can_switch_from_an_omission_to_a_matching_terminal_chorus(
     producer: TakeReviewScenario,

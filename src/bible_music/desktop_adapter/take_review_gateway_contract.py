@@ -44,9 +44,10 @@ class AuditionWindow(NamedTuple):
 
 
 class Finding(NamedTuple):
-    omitted_words: tuple[str, ...]
+    expected_words: tuple[str, ...]
     placement_indexes: tuple[int, ...]
     audition_window: Optional[AuditionWindow]
+    observed_words: tuple[str, ...] = ()
 
 
 class SavedReview(NamedTuple):

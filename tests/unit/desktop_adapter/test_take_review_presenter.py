@@ -1,3 +1,4 @@
+from copy import replace
 from dataclasses import FrozenInstanceError
 from unittest.mock import Mock
 
@@ -225,6 +226,48 @@ def test_audition_plays_the_first_finding_of_the_open_review() -> None:
     presenter.play_finding()
 
     playback.play.assert_called_once_with(b"verified WAV", first)
+
+
+def test_untimed_extra_lyrics_remain_visible_during_audition() -> None:
+    gateway = Mock(spec_set=TakeReviewGateway)
+    playback = Mock(spec_set=AudioPlayback)
+    presenter = TakeReviewPresenter(gateway, playback)
+    views: list[TakeReviewVm] = []
+    presenter.vm.subscribe(views.append)
+    presenter.saved_id_edited("review-1")
+    presenter.open_saved_review()
+
+    window = AuditionWindow(20, 50, "approximate")
+    findings = (
+        Finding(("joy",), (0,), window, observed_words=("peace",)),
+        Finding((), (), None, observed_words=("lift", "your", "voice")),
+    )
+    gateway.open_saved_review.call_args.args[2](
+        OpenedReview(
+            replace(_saved_review(findings), outcome="lyric_differences"),
+            AudioLoad(AuditionAudio("take-1", "audio-2", b"verified WAV")),
+        )
+    )
+
+    assert views[-1].findings == (
+        "Substituted lyrics · joy → peace · placement 1",
+        "Extra lyrics · lift your voice",
+    )
+    assert "Outcome: Lyric differences" in views[-1].evidence
+    assert "Expected lyrics: joy" in views[-1].evidence
+    assert "Heard lyrics: peace" in views[-1].evidence
+    assert "Arrangement placement: 1" in views[-1].evidence
+    presenter.play_finding()
+    playback.play.assert_called_once_with(b"verified WAV", window)
+
+    presenter.select_finding(1)
+    assert "Extra lyrics" in views[-1].evidence.splitlines()
+    assert "Expected lyrics: None" in views[-1].evidence
+    assert "Heard lyrics: lift your voice" in views[-1].evidence
+    assert "Audition window: timing unavailable" in views[-1].evidence
+    assert "Arrangement placement:" not in views[-1].evidence
+    assert not views[-1].play_finding_enabled
+    assert views[-1].play_take_enabled
 
 
 def test_audition_ignores_stale_selection_and_has_no_window_for_an_untimed_finding() -> (

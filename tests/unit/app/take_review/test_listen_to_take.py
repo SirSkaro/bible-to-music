@@ -17,8 +17,8 @@ from bible_music.app.take_review.ports.outbound import (
 )
 from bible_music.app.take_review.views import (
     AuditionWindowView,
+    ExpectedWordView,
     FindingView,
-    OmittedWordView,
     TimingPrecisionView,
 )
 from bible_music.domain.take import AudioRevisionRef
@@ -58,7 +58,7 @@ def test_a_blind_listener_supplies_evidence_for_the_exact_registered_take(
     assert revision.take_id not in clip_id
     assert result.findings == (
         FindingView(
-            (OmittedWordView("with", 12, 0),),
+            (ExpectedWordView("with", 12, 0),),
             AuditionWindowView(220, 1100, TimingPrecisionView.INFERRED),
         ),
     )

@@ -204,6 +204,26 @@ class QtTakeReviewDriver:
         ]
         findings.setCurrentRow(index)
 
+    def expect_finding_count(self, count: int) -> None:
+        assert self._findings().count() == count, self.review_evidence()
+
+    def select_lyric_finding(
+        self,
+        position: int,
+        *,
+        kind: str,
+        expected_lyrics: str,
+        heard_lyrics: str,
+        approximate_window_ms: tuple[int, int],
+    ) -> None:
+        self._findings().setCurrentRow(position - 1)
+        evidence = self.review_evidence().splitlines()
+        start_ms, end_ms = approximate_window_ms
+        assert any(kind.casefold() in line.casefold() for line in evidence), evidence
+        assert f"Expected lyrics: {expected_lyrics}" in evidence, evidence
+        assert f"Heard lyrics: {heard_lyrics}" in evidence, evidence
+        assert f"Audition window: {start_ms}–{end_ms} ms (approximate)" in evidence
+
     def expect_inferred_audition_window(self, start_ms: int, end_ms: int) -> None:
         evidence = self.review_evidence().splitlines()
         assert f"Audition window: {start_ms}–{end_ms} ms (inferred)" in evidence

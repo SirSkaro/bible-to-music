@@ -126,23 +126,41 @@ def _read_findings(connection: Connection, review_id: str) -> tuple[Finding, ...
             ExpectedWord(row["text"], row["source_word_index"], row["placement_index"])
         )
 
+    observed_by_finding: defaultdict[int, list[int]] = defaultdict(list)
+    for row in connection.execute(
+        """
+        SELECT finding_position, word_position
+        FROM take_review_finding_observed_words WHERE review_id = ?
+        ORDER BY finding_position, word_position
+        """,
+        (review_id,),
+    ):
+        observed_by_finding[row["finding_position"]].append(row["word_position"])
+
     findings = connection.execute(
         "SELECT * FROM take_review_findings WHERE review_id = ? ORDER BY position",
         (review_id,),
     )
     return tuple(
-        _finding(row, tuple(words_by_finding[row["position"]])) for row in findings
+        _finding(
+            row,
+            tuple(words_by_finding[row["position"]]),
+            tuple(observed_by_finding[row["position"]]),
+        )
+        for row in findings
     )
 
 
-def _finding(row: Row, words: tuple[ExpectedWord, ...]) -> Finding:
+def _finding(
+    row: Row, words: tuple[ExpectedWord, ...], observed_word_indexes: tuple[int, ...]
+) -> Finding:
     timing = _timing(row)
     window = (
         AuditionWindow(timing, TimingPrecision[row["precision"]])
         if timing is not None
         else None
     )
-    return Finding(words, window)
+    return Finding(words, window, observed_word_indexes)
 
 
 def _timing(row: Row) -> TimeSpan | None:
@@ -217,7 +235,19 @@ def _insert_findings(
                 word.placement_index,
             )
             for finding_position, finding in enumerate(findings)
-            for position, word in enumerate(finding.omitted_words)
+            for position, word in enumerate(finding.expected_words)
+        ),
+    )
+    connection.executemany(
+        """
+        INSERT INTO take_review_finding_observed_words (
+            review_id, finding_position, word_position
+        ) VALUES (?, ?, ?)
+        """,
+        (
+            (review_id, finding_position, word_position)
+            for finding_position, finding in enumerate(findings)
+            for word_position in finding.observed_word_indexes
         ),
     )
 

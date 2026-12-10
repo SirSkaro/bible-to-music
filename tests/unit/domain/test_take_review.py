@@ -106,6 +106,40 @@ def test_review_compares_lyric_spelling_and_preserves_the_omission_evidence() ->
     )
 
 
+def test_review_locates_a_substitution_and_extra_lyrics_between_choruses(
+    repeated_chorus_arrangement: Arrangement,
+) -> None:
+    heard = (
+        ObservedWord("we"),
+        ObservedWord("sing"),
+        ObservedWord("in", TimeSpan(570, 760), TimingPrecision.APPROXIMATE),
+        ObservedWord("joy"),
+        ObservedWord("give"),
+        ObservedWord("thanks"),
+        ObservedWord("lift", TimeSpan(1500, 1620)),
+        ObservedWord("your", TimeSpan(1620, 1750), TimingPrecision.APPROXIMATE),
+        ObservedWord("voice", TimeSpan(1750, 1910)),
+        ObservedWord("give"),
+        ObservedWord("thanks"),
+    )
+
+    review = assess_words(repeated_chorus_arrangement, heard)
+
+    assert review.outcome is ReviewOutcome.LYRIC_DIFFERENCES
+    assert review.findings == (
+        Finding(
+            (ExpectedWord("with", 12, 0),),
+            AuditionWindow(TimeSpan(570, 760), TimingPrecision.APPROXIMATE),
+            (2,),
+        ),
+        Finding(
+            (),
+            AuditionWindow(TimeSpan(1500, 1910), TimingPrecision.APPROXIMATE),
+            (6, 7, 8),
+        ),
+    )
+
+
 def arrangement_with(words: tuple[str, ...]) -> Arrangement:
     source = ScriptureRange("edition", 300, 300 + len(words))
     return Arrangement(
@@ -163,7 +197,12 @@ def test_new_reviews_receive_distinct_identities_for_the_same_evidence(
     ("outcome", "findings"),
     [
         (ReviewOutcome.OMISSION, ()),
+        (ReviewOutcome.LYRIC_DIFFERENCES, ()),
         (ReviewOutcome.MATCH, (Finding((ExpectedWord("sing", 301, 0),), None),)),
+        (
+            ReviewOutcome.LYRIC_DIFFERENCES,
+            (Finding((ExpectedWord("sing", 301, 0),), None),),
+        ),
     ],
 )
 def test_a_stored_review_requires_findings_consistent_with_its_outcome(
@@ -183,11 +222,9 @@ def test_a_stored_review_requires_findings_consistent_with_its_outcome(
     ("heard", "expected"),
     [
         (("we", "sing"), ("we", "sing", b"sing".decode())),
-        (("sing", "joyful"), ("we", "sing", "softly")),
-        (("sing", "warmly"), ("we", "sing", "softly")),
+        (("they", "speak", "loudly"), ("we", "sing", "softly")),
+        (("we", "sing", "sing", "softly"), ("we", "sing", "softly")),
         ((), ("we", "sing", "softly")),
-        (("we", "sing", "softly", "again"), ("we", "sing", "softly")),
-        (("we", "sing", "quietly"), ("we", "sing", "softly")),
     ],
 )
 def test_review_leaves_an_ambiguous_or_more_complex_difference_inconclusive(
@@ -237,7 +274,7 @@ def test_review_preserves_an_omission_without_usable_neighbor_timing(
     )
     review = assess_words(arrangement, heard)
     assert review.outcome is ReviewOutcome.OMISSION
-    assert review.findings[0].omitted_words[0].text == omission
+    assert review.findings[0].expected_words[0].text == omission
     assert review.findings[0].audition_window is None
 
 
@@ -310,9 +347,111 @@ def test_review_is_inconclusive_if_it_cannot_locate_a_missing_chorus(
     assert (review.outcome, review.findings) == (ReviewOutcome.INCONCLUSIVE, ())
 
 
-def test_an_omission_finding_requires_arranged_words() -> None:
-    with pytest.raises(ValueError, match="at least one arranged word"):
+def test_review_cannot_locate_an_extra_copy_of_an_identical_chorus(
+    repeated_chorus_arrangement: Arrangement,
+) -> None:
+    heard = tuple(
+        ObservedWord(word)
+        for word in (
+            "we",
+            "sing",
+            "with",
+            "joy",
+            "give",
+            "thanks",
+            "give",
+            "thanks",
+            "give",
+            "thanks",
+        )
+    )
+
+    review = assess_words(repeated_chorus_arrangement, heard)
+
+    assert (review.outcome, review.findings) == (ReviewOutcome.INCONCLUSIVE, ())
+
+
+@pytest.mark.parametrize("second_timing", [None, TimeSpan(9, 20)])
+def test_extra_lyrics_stay_visible_without_a_usable_heard_window(
+    arrangement: Arrangement, second_timing: TimeSpan | None
+) -> None:
+    review = assess_words(
+        arrangement,
+        (
+            ObservedWord("we"),
+            ObservedWord("sing"),
+            ObservedWord("softly"),
+            ObservedWord("oh", TimeSpan(5, 10)),
+            ObservedWord("yeah", second_timing),
+        ),
+    )
+
+    assert review.outcome is ReviewOutcome.LYRIC_DIFFERENCES
+    assert review.findings == (Finding((), None, (3, 4)),)
+
+
+def test_review_can_audition_extra_lyrics_before_an_omission(
+    arrangement: Arrangement,
+) -> None:
+    review = assess_words(
+        arrangement,
+        (
+            ObservedWord("oh", TimeSpan(0, 5)),
+            ObservedWord("hey", TimeSpan(10, 15)),
+            ObservedWord("we"),
+            ObservedWord("sing"),
+        ),
+    )
+
+    assert review.findings == (
+        Finding((), AuditionWindow(TimeSpan(0, 15), TimingPrecision.PRECISE), (0, 1)),
+        Finding((ExpectedWord("softly", 302, 0),), None),
+    )
+
+
+def test_review_reports_omitted_and_substituted_lyrics_together() -> None:
+    review = assess_words(
+        arrangement_with(("we", "will", "sing", "softly", "today")),
+        tuple(ObservedWord(word) for word in ("we", "sing", "loudly", "today")),
+    )
+
+    assert review.outcome is ReviewOutcome.LYRIC_DIFFERENCES
+    assert review.findings == (
+        Finding((ExpectedWord("will", 301, 0),), None),
+        Finding((ExpectedWord("softly", 303, 0),), None, (2,)),
+    )
+
+
+def test_a_finding_requires_arranged_or_observed_words() -> None:
+    with pytest.raises(ValueError, match="needs arranged or observed words"):
         Finding((), None)
+
+
+@pytest.mark.parametrize("indexes", [(0, 0), (1, 0), (0, 2)])
+def test_a_finding_refers_to_consecutive_heard_words(indexes: tuple[int, ...]) -> None:
+    with pytest.raises(ValueError, match="observed words must be contiguous"):
+        Finding((), None, indexes)
+
+
+@pytest.mark.parametrize("index", [-1, 1, 4])
+def test_a_saved_finding_refers_to_a_word_in_its_review_observation(
+    arrangement: Arrangement, index: int
+) -> None:
+    observation = ListenerObservation(
+        AudioRevisionRef("take", "original"),
+        "listener",
+        EvidenceSource.FULL_MIX,
+        (ObservedWord("we"),),
+    )
+
+    with pytest.raises(ValueError, match="words in the review observation"):
+        TakeReview.reconstitute(
+            "review",
+            arrangement.revision,
+            observation,
+            ReviewOutcome.LYRIC_DIFFERENCES,
+            (Finding((), None, (index,)),),
+        )
 
 
 @pytest.mark.parametrize("bounds", [(-1, 1), (1, 1), (2, 1)])

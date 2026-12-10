@@ -61,6 +61,7 @@ class ReviewOutcomeView(StrEnum):
     MATCH = "match"
     OMISSION = "omission"
     INCONCLUSIVE = "inconclusive"
+    LYRIC_DIFFERENCES = "lyric_differences"
 
 
 class EvidenceSourceView(StrEnum):
@@ -95,16 +96,10 @@ class AuditionWindowView(View):
 
 
 @dataclass(frozen=True)
-class OmittedWordView(View):
+class ExpectedWordView(View):
     text: str
     source_word_index: int
     placement_index: int
-
-
-@dataclass(frozen=True)
-class FindingView(View):
-    omitted_words: tuple[OmittedWordView, ...]
-    audition_window: AuditionWindowView | None
 
 
 @dataclass(frozen=True)
@@ -113,6 +108,13 @@ class ObservedWordView(View):
     start_ms: int | None
     end_ms: int | None
     precision: TimingPrecisionView
+
+
+@dataclass(frozen=True)
+class FindingView(View):
+    expected_words: tuple[ExpectedWordView, ...]
+    audition_window: AuditionWindowView | None
+    observed_words: tuple[ObservedWordView, ...] = ()
 
 
 @dataclass(frozen=True)

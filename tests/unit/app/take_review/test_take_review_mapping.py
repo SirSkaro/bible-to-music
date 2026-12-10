@@ -4,9 +4,9 @@ from bible_music.app.take_review.mapping.take_review_view import to_take_review_
 from bible_music.app.take_review.views import (
     AuditionWindowView,
     EvidenceSourceView,
+    ExpectedWordView,
     FindingView,
     ObservedWordView,
-    OmittedWordView,
     ReviewOutcomeView,
     TakeReviewView,
     TimingPrecisionView,
@@ -61,7 +61,6 @@ def test_review_projection_preserves_revision_and_observation_evidence(
             Finding((ExpectedWord("softly", 18, 3),), None),
         ),
     )
-
     assert to_take_review_view(review) == TakeReviewView(
         review_id="review-2",
         take_id="take-b",
@@ -77,9 +76,52 @@ def test_review_projection_preserves_revision_and_observation_evidence(
         outcome=ReviewOutcomeView.OMISSION,
         findings=(
             FindingView(
-                (OmittedWordView("sing", 15, 2), OmittedWordView("again", 16, 3)),
+                (ExpectedWordView("sing", 15, 2), ExpectedWordView("again", 16, 3)),
                 expected_window,
             ),
-            FindingView((OmittedWordView("softly", 18, 3),), None),
+            FindingView((ExpectedWordView("softly", 18, 3),), None),
+        ),
+    )
+
+
+def test_review_projection_keeps_only_the_heard_words_for_each_finding() -> None:
+    review = TakeReview(
+        "review-2",
+        ArrangementRevision("arrangement-a", "v3"),
+        ListenerObservation(
+            AudioRevisionRef("take-b", "v2"),
+            "replayed listener",
+            EvidenceSource.FULL_MIX,
+            (
+                ObservedWord("we"),
+                ObservedWord("speak", TimeSpan(20, 35), TimingPrecision.APPROXIMATE),
+                ObservedWord("today"),
+                ObservedWord("amen"),
+            ),
+        ),
+        ReviewOutcome.LYRIC_DIFFERENCES,
+        (
+            Finding(
+                (ExpectedWord("sing", 15, 2),),
+                AuditionWindow(TimeSpan(20, 35), TimingPrecision.APPROXIMATE),
+                (1,),
+            ),
+            Finding((), None, (3,)),
+        ),
+    )
+
+    result = to_take_review_view(review)
+
+    assert result.outcome.value == "lyric_differences"
+    assert result.findings == (
+        FindingView(
+            (ExpectedWordView("sing", 15, 2),),
+            AuditionWindowView(20, 35, TimingPrecisionView.APPROXIMATE),
+            (ObservedWordView("speak", 20, 35, TimingPrecisionView.APPROXIMATE),),
+        ),
+        FindingView(
+            (),
+            None,
+            (ObservedWordView("amen", None, None, TimingPrecisionView.PRECISE),),
         ),
     )

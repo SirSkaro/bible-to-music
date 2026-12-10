@@ -18,8 +18,23 @@ FIXTURES = Path(__file__).parents[2] / "fixtures"
 REPEATED_WAV = FIXTURES / "replays" / "repeated-chorus" / "take.wav"
 TERMINAL_WAV = FIXTURES / "replays" / "terminal-chorus" / "take.wav"
 
+REPEATED_CHORUS_WITH_OMISSION = (
+    ObservedWord("we", TimeSpan(20, 180), TimingPrecision.APPROXIMATE),
+    ObservedWord("sing", TimeSpan(220, 560), TimingPrecision.APPROXIMATE),
+    ObservedWord("joy", TimeSpan(790, 1100), TimingPrecision.APPROXIMATE),
+    ObservedWord("give"),
+    ObservedWord("thanks"),
+    ObservedWord("give"),
+    ObservedWord("thanks"),
+)
+
 
 class RecordedListener:
+    def __init__(
+        self, repeated_chorus: tuple[ObservedWord, ...] = REPEATED_CHORUS_WITH_OMISSION
+    ) -> None:
+        self._repeated_chorus = repeated_chorus
+
     def listen(
         self, audio: bytes, neutral_id: str
     ) -> tuple[str, tuple[ObservedWord, ...]]:
@@ -29,15 +44,7 @@ class RecordedListener:
                 ObservedWord(word) for word in "we sing with joy give thanks".split()
             )
         assert audio == REPEATED_WAV.read_bytes()
-        return "Recorded listener", (
-            ObservedWord("we", TimeSpan(20, 180), TimingPrecision.APPROXIMATE),
-            ObservedWord("sing", TimeSpan(220, 560), TimingPrecision.APPROXIMATE),
-            ObservedWord("joy", TimeSpan(790, 1100), TimingPrecision.APPROXIMATE),
-            ObservedWord("give"),
-            ObservedWord("thanks"),
-            ObservedWord("give"),
-            ObservedWord("thanks"),
-        )
+        return "Recorded listener", self._repeated_chorus
 
 
 @pytest.fixture
@@ -162,6 +169,35 @@ def producer(
 ) -> Iterator[TakeReviewScenario]:
     driver = QtTakeReviewDriver(
         review_database, qt_wait, monkeypatch, RecordedListener()
+    )
+    try:
+        yield driver
+    finally:
+        driver.close()
+
+
+@pytest.fixture
+def producer_reviewing_wrong_and_extra_lyrics(
+    review_database: Path,
+    registered_choruses: None,
+    qt_wait: Callable[[Callable[[], bool]], bool],
+    monkeypatch: pytest.MonkeyPatch,
+) -> Iterator[TakeReviewScenario]:
+    observation = (
+        ObservedWord("we"),
+        ObservedWord("sing"),
+        ObservedWord("in", TimeSpan(570, 760), TimingPrecision.APPROXIMATE),
+        ObservedWord("joy"),
+        ObservedWord("give"),
+        ObservedWord("thanks"),
+        ObservedWord("lift", TimeSpan(1500, 1620), TimingPrecision.APPROXIMATE),
+        ObservedWord("your", TimeSpan(1630, 1700), TimingPrecision.APPROXIMATE),
+        ObservedWord("voice", TimeSpan(1710, 1910), TimingPrecision.APPROXIMATE),
+        ObservedWord("give"),
+        ObservedWord("thanks"),
+    )
+    driver = QtTakeReviewDriver(
+        review_database, qt_wait, monkeypatch, RecordedListener(observation)
     )
     try:
         yield driver

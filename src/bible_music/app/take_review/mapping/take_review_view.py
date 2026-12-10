@@ -10,9 +10,9 @@ from bible_music.domain.take_review import (
 from ..views import (
     AuditionWindowView,
     EvidenceSourceView,
+    ExpectedWordView,
     FindingView,
     ObservedWordView,
-    OmittedWordView,
     ReviewOutcomeView,
     SavedTakeReviewSummaryView,
     TakeReviewView,
@@ -23,6 +23,7 @@ _OUTCOMES = {
     ReviewOutcome.MATCH: ReviewOutcomeView.MATCH,
     ReviewOutcome.OMISSION: ReviewOutcomeView.OMISSION,
     ReviewOutcome.INCONCLUSIVE: ReviewOutcomeView.INCONCLUSIVE,
+    ReviewOutcome.LYRIC_DIFFERENCES: ReviewOutcomeView.LYRIC_DIFFERENCES,
 }
 _EVIDENCE_SOURCES = {
     EvidenceSource.FULL_MIX: EvidenceSourceView.FULL_MIX,
@@ -48,6 +49,9 @@ def to_saved_take_review_summary_view(
 
 def to_take_review_view(review: TakeReview) -> TakeReviewView:
     """Project an assessed take and its evidence for an application caller."""
+    observed_words = tuple(
+        _observed_word_view(word) for word in review.observation.words
+    )
     return TakeReviewView(
         review_id=review.review_id,
         take_id=review.audio_revision.take_id,
@@ -56,11 +60,11 @@ def to_take_review_view(review: TakeReview) -> TakeReviewView:
         arrangement_revision=review.arrangement_revision.revision,
         listener=review.observation.listener,
         evidence_source=_EVIDENCE_SOURCES[review.observation.source],
-        observed_words=tuple(
-            _observed_word_view(word) for word in review.observation.words
-        ),
+        observed_words=observed_words,
         outcome=_OUTCOMES[review.outcome],
-        findings=tuple(_finding_view(finding) for finding in review.findings),
+        findings=tuple(
+            _finding_view(finding, observed_words) for finding in review.findings
+        ),
     )
 
 
@@ -70,12 +74,14 @@ def _observed_word_view(word: ObservedWord) -> ObservedWordView:
     return ObservedWordView(word.text, start_ms, end_ms, _PRECISIONS[word.precision])
 
 
-def _finding_view(finding: Finding) -> FindingView:
+def _finding_view(
+    finding: Finding, observed_words: tuple[ObservedWordView, ...]
+) -> FindingView:
     window = finding.audition_window
     return FindingView(
         tuple(
-            OmittedWordView(word.text, word.source_word_index, word.placement_index)
-            for word in finding.omitted_words
+            ExpectedWordView(word.text, word.source_word_index, word.placement_index)
+            for word in finding.expected_words
         ),
         AuditionWindowView(
             window.timing.start_ms,
@@ -84,4 +90,5 @@ def _finding_view(finding: Finding) -> FindingView:
         )
         if window
         else None,
+        tuple(observed_words[index] for index in finding.observed_word_indexes),
     )

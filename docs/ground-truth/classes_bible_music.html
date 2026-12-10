@@ -91,6 +91,9 @@
           class ExpectedWord {
           }
           style ExpectedWord fill:#BBCC33
+          class ExpectedWordView {
+          }
+          style ExpectedWordView fill:#99DDFF
           class ExportWav {
           }
           style ExportWav fill:#99DDFF
@@ -175,9 +178,6 @@
           class ObservedWordView {
           }
           style ObservedWordView fill:#99DDFF
-          class OmittedWordView {
-          }
-          style OmittedWordView fill:#99DDFF
           class OpenedReview {
           }
           style OpenedReview fill:#44BB99
@@ -399,10 +399,10 @@
           AuditionAudioView --|> View
           AuditionWindowView --|> View
           BrowseTakesView --|> View
+          ExpectedWordView --|> View
           ExportWavView --|> View
           FindingView --|> View
           ObservedWordView --|> View
-          OmittedWordView --|> View
           SavedTakeReviewSummaryView --|> View
           SavedTakeReviewsView --|> View
           SongPassageTakesView --|> View
