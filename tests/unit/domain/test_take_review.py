@@ -1161,3 +1161,291 @@ def test_review_can_locate_an_overlap_after_many_sequential_placements() -> None
         ObservedWord(word) for word in (*words[:prefix], "hold", "hope", "to")
     )
     assert assess_words(arrangement, heard).outcome is ReviewOutcome.MATCH
+
+
+@pytest.fixture
+def verses_around_an_overlapping_chorus() -> Arrangement:
+    edition = "synthetic"
+    song = SongPassage(PassagePlanRevision("plan", "1"), ScriptureRange(edition, 0, 12))
+    return Arrangement.create(
+        "1",
+        song,
+        tuple("we sing for joy hold fast to hope the light will shine".split()),
+        (
+            LyricPlacement("verse", "lead", ScriptureRange(edition, 0, 4)),
+            LyricPlacement("chorus", "lead", ScriptureRange(edition, 4, 6)),
+            LyricPlacement("chorus", "lead", ScriptureRange(edition, 6, 8)),
+            LyricPlacement(
+                "chorus",
+                "backing",
+                ScriptureRange(edition, 4, 6),
+                echo_of=1,
+                overlaps_with=2,
+            ),
+            LyricPlacement("verse", "lead", ScriptureRange(edition, 8, 12)),
+        ),
+    )
+
+
+def _timed_lyrics(transcript: str) -> tuple[ObservedWord, ...]:
+    return tuple(
+        ObservedWord(word, TimeSpan(index * 100, (index + 1) * 100))
+        for index, word in enumerate(transcript.split())
+    )
+
+
+def test_producer_hears_one_located_substitution_before_an_overlapping_chorus(
+    verses_around_an_overlapping_chorus: Arrangement,
+) -> None:
+    heard = _timed_lyrics(
+        "we sang for joy hold fast to hope hold fast the light will shine"
+    )
+    review = assess_words(verses_around_an_overlapping_chorus, heard)
+    assert review.outcome is ReviewOutcome.LYRIC_DIFFERENCES
+    assert review.findings == (
+        Finding(
+            (ExpectedWord("sing", 1, 0),),
+            AuditionWindow(TimeSpan(100, 200), TimingPrecision.PRECISE),
+            (1,),
+            voices=("lead",),
+        ),
+    )
+
+
+@pytest.mark.parametrize(
+    ("last_verse", "expected_words", "heard_positions", "window", "outcome"),
+    [
+        pytest.param(
+            "the lamp will shine",
+            (ExpectedWord("light", 9, 4),),
+            (11,),
+            AuditionWindow(TimeSpan(1100, 1200), TimingPrecision.PRECISE),
+            ReviewOutcome.LYRIC_DIFFERENCES,
+            id="word-substitution",
+        ),
+        pytest.param(
+            "the lamps are shining",
+            (
+                ExpectedWord("light", 9, 4),
+                ExpectedWord("will", 10, 4),
+                ExpectedWord("shine", 11, 4),
+            ),
+            (11, 12, 13),
+            AuditionWindow(TimeSpan(1100, 1400), TimingPrecision.PRECISE),
+            ReviewOutcome.LYRIC_DIFFERENCES,
+            id="phrase-substitution-at-the-end",
+        ),
+        pytest.param(
+            "the will shine",
+            (ExpectedWord("light", 9, 4),),
+            (),
+            AuditionWindow(TimeSpan(1000, 1200), TimingPrecision.INFERRED),
+            ReviewOutcome.OMISSION,
+            id="omission",
+        ),
+        pytest.param(
+            "the light will",
+            (ExpectedWord("shine", 11, 4),),
+            (),
+            None,
+            ReviewOutcome.OMISSION,
+            id="omission-at-the-end",
+        ),
+        pytest.param(
+            "the light now still will shine",
+            (),
+            (12, 13),
+            AuditionWindow(TimeSpan(1200, 1400), TimingPrecision.PRECISE),
+            ReviewOutcome.LYRIC_DIFFERENCES,
+            id="extra-phrase",
+        ),
+    ],
+)
+@pytest.mark.parametrize(
+    "chorus",
+    [
+        pytest.param("hold fast hold to fast hope", id="backing-first"),
+        pytest.param("hold fast to hold hope fast", id="lead-first"),
+    ],
+)
+def test_producer_auditions_the_same_verse_difference_after_either_chorus_order(
+    verses_around_an_overlapping_chorus: Arrangement,
+    last_verse: str,
+    expected_words: tuple[ExpectedWord, ...],
+    heard_positions: tuple[int, ...],
+    window: AuditionWindow | None,
+    outcome: ReviewOutcome,
+    chorus: str,
+) -> None:
+    review = assess_words(
+        verses_around_an_overlapping_chorus,
+        _timed_lyrics(f"we sing for joy {chorus} {last_verse}"),
+    )
+    assert review.outcome is outcome
+    assert review.findings == (
+        Finding(expected_words, window, heard_positions, voices=("lead",)),
+    )
+
+
+@pytest.fixture
+def verse_joining_an_overlapping_chorus() -> Arrangement:
+    edition = "synthetic"
+    song = SongPassage(PassagePlanRevision("plan", "1"), ScriptureRange(edition, 0, 6))
+    return Arrangement.create(
+        "1",
+        song,
+        ("we", "sing", "to", "hope", "give", "thanks"),
+        (
+            LyricPlacement("verse", "solo", ScriptureRange(edition, 0, 2)),
+            LyricPlacement("chorus", "lead", ScriptureRange(edition, 2, 4)),
+            LyricPlacement(
+                "chorus", "backing", ScriptureRange(edition, 4, 6), overlaps_with=1
+            ),
+        ),
+    )
+
+
+def test_producer_sees_a_solo_substitution_right_before_an_intact_overlap(
+    verse_joining_an_overlapping_chorus: Arrangement,
+) -> None:
+    heard = _timed_lyrics("we sang give to hope thanks")
+    review = assess_words(verse_joining_an_overlapping_chorus, heard)
+    assert review.outcome is ReviewOutcome.LYRIC_DIFFERENCES
+    assert review.findings == (
+        Finding(
+            (ExpectedWord("sing", 1, 0),),
+            AuditionWindow(TimeSpan(100, 200), TimingPrecision.PRECISE),
+            (1,),
+            voices=("solo",),
+        ),
+    )
+
+
+def test_producer_sees_separate_findings_when_a_word_could_replace_either_part_at_the_join(
+    verse_joining_an_overlapping_chorus: Arrangement,
+) -> None:
+    heard = _timed_lyrics("we sang hope give thanks")
+    review = assess_words(verse_joining_an_overlapping_chorus, heard)
+    assert review.outcome is ReviewOutcome.LYRIC_DIFFERENCES
+    assert review.findings == (
+        Finding(
+            (ExpectedWord("sing", 1, 0),),
+            AuditionWindow(TimeSpan(0, 300), TimingPrecision.INFERRED),
+            voices=("solo",),
+        ),
+        Finding(
+            (ExpectedWord("to", 2, 1),),
+            AuditionWindow(TimeSpan(0, 300), TimingPrecision.INFERRED),
+            voices=("lead",),
+        ),
+        Finding(
+            (),
+            AuditionWindow(TimeSpan(100, 200), TimingPrecision.PRECISE),
+            (1,),
+        ),
+    )
+
+
+def test_producer_sees_a_located_substitution_even_without_usable_timing(
+    verses_around_an_overlapping_chorus: Arrangement,
+) -> None:
+    heard = _timed_lyrics(
+        "we shout aloud joy hold fast to hope hold fast the light will shine"
+    )
+    heard = (*heard[:2], replace(heard[2], timing=None), *heard[3:])
+    review = assess_words(verses_around_an_overlapping_chorus, heard)
+    assert review.outcome is ReviewOutcome.LYRIC_DIFFERENCES
+    assert review.findings == (
+        Finding(
+            (ExpectedWord("sing", 1, 0), ExpectedWord("for", 2, 0)),
+            None,
+            (1, 2),
+            voices=("lead",),
+        ),
+    )
+
+
+@pytest.mark.parametrize(
+    ("first_verse", "finding", "outcome"),
+    [
+        pytest.param(
+            "we for joy",
+            Finding(
+                (ExpectedWord("sing", 1, 0),),
+                AuditionWindow(TimeSpan(0, 200), TimingPrecision.INFERRED),
+                voices=("lead",),
+            ),
+            ReviewOutcome.OMISSION,
+            id="omission",
+        ),
+        pytest.param(
+            "we now sing for joy",
+            Finding(
+                (),
+                AuditionWindow(TimeSpan(100, 200), TimingPrecision.PRECISE),
+                (1,),
+                voices=("lead",),
+            ),
+            ReviewOutcome.LYRIC_DIFFERENCES,
+            id="extra-word",
+        ),
+        pytest.param(
+            "I sing for joy",
+            Finding(
+                (ExpectedWord("we", 0, 0),),
+                AuditionWindow(TimeSpan(0, 100), TimingPrecision.PRECISE),
+                (0,),
+                voices=("lead",),
+            ),
+            ReviewOutcome.LYRIC_DIFFERENCES,
+            id="substitution-at-the-start",
+        ),
+    ],
+)
+def test_overlap_preserves_a_located_difference_in_the_first_verse(
+    verses_around_an_overlapping_chorus: Arrangement,
+    first_verse: str,
+    finding: Finding,
+    outcome: ReviewOutcome,
+) -> None:
+    heard = _timed_lyrics(
+        f"{first_verse} hold fast to hope hold fast the light will shine"
+    )
+    with_overlap = assess_words(verses_around_an_overlapping_chorus, heard)
+
+    placements = list(verses_around_an_overlapping_chorus.placements)
+    placements[3] = replace(placements[3], overlaps_with=None)
+    sequential = replace(
+        verses_around_an_overlapping_chorus, placements=tuple(placements)
+    )
+    without_overlap = assess_words(sequential, heard)
+
+    assert (with_overlap.outcome, with_overlap.findings) == (outcome, (finding,))
+    assert (without_overlap.outcome, without_overlap.findings) == (
+        outcome,
+        (replace(finding, voices=()),),
+    )
+
+
+def test_producer_sees_each_extra_phrase_in_its_own_verse(
+    verses_around_an_overlapping_chorus: Arrangement,
+) -> None:
+    heard = _timed_lyrics(
+        "we now all sing for joy hold fast to hope hold fast the light still will shine"
+    )
+    review = assess_words(verses_around_an_overlapping_chorus, heard)
+    assert review.outcome is ReviewOutcome.LYRIC_DIFFERENCES
+    assert review.findings == (
+        Finding(
+            (),
+            AuditionWindow(TimeSpan(100, 300), TimingPrecision.PRECISE),
+            (1, 2),
+            voices=("lead",),
+        ),
+        Finding(
+            (),
+            AuditionWindow(TimeSpan(1400, 1500), TimingPrecision.PRECISE),
+            (14,),
+            voices=("lead",),
+        ),
+    )

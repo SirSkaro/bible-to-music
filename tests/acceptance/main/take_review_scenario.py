@@ -54,6 +54,8 @@ class TakeReviewScenario(Protocol):
 
     def expect_finding_count(self, count: int) -> None: ...
 
+    def select_finding(self, position: int) -> None: ...
+
     def select_lyric_finding(
         self,
         position: int,

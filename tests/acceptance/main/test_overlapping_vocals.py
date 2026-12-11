@@ -1,3 +1,4 @@
+import json
 from collections.abc import Callable, Iterator
 from hashlib import sha256
 from io import BytesIO
@@ -6,7 +7,7 @@ from wave import open as open_wav
 
 import pytest
 
-from bible_music.domain.take_review import ObservedWord, TimeSpan
+from bible_music.domain.take_review import ObservedWord, TimeSpan, TimingPrecision
 from bible_music.storage_adapter.sqlite import (
     connect,
     initialize_schema,
@@ -39,7 +40,7 @@ class RecordedOverlapListener:
         assert neutral_id.startswith("clip-")
         return "Recorded overlap listener", (
             ObservedWord("hold", TimeSpan(300, 550)),
-            ObservedWord("fast", TimeSpan(580, 900)),
+            ObservedWord("fast", TimeSpan(580, 900), TimingPrecision.APPROXIMATE),
             ObservedWord("to", TimeSpan(980, 1150)),
             ObservedWord("hope", TimeSpan(1180, 1550)),
         )
@@ -56,27 +57,51 @@ def overlapping_wav() -> bytes:
 
 
 @pytest.fixture
-def registered_echo(review_database: Path, overlapping_wav: bytes) -> None:
+def solo_before_overlap() -> bool:
+    return False
+
+
+@pytest.fixture
+def registered_echo(
+    review_database: Path, overlapping_wav: bytes, solo_before_overlap: bool
+) -> None:
+    words = ["hold", "firm" if solo_before_overlap else "fast", "to", "hope"]
+    placements = (
+        (
+            (0, "Verse", "lead", 0, 2, False, None, None),
+            (1, "Chorus", "lead", 2, 4, False, None, None),
+            (2, "Chorus", "backing", 2, 4, True, 1, 1),
+        )
+        if solo_before_overlap
+        else (
+            (0, "Verse", "lead", 0, 4, False, None, None),
+            (1, "Verse", "backing", 0, 2, True, 0, 0),
+        )
+    )
     with connect(review_database) as connection:
         initialize_schema(connection)
         with write_transaction(connection):
-            connection.execute("""
+            connection.execute(
+                """
                 INSERT INTO arrangement_revisions (
                     arrangement_id, revision, plan_id, plan_revision, edition,
                     source_start, source_stop, scripture_words
                 ) VALUES (
                     'overlapping-vocals', '1', 'hope-plan', '1', 'synthetic-edition-1',
-                    0, 4, '["hold", "fast", "to", "hope"]'
+                    0, 4, ?
                 )
-                """)
-            connection.execute("""
+                """,
+                (json.dumps(words),),
+            )
+            connection.executemany(
+                """
                 INSERT INTO arrangement_placements (
                     arrangement_id, arrangement_revision, position, section, voice,
                     source_start, source_stop, repeat, echo_of, overlaps_with
-                ) VALUES
-                    ('overlapping-vocals', '1', 0, 'Verse', 'lead', 0, 4, 0, NULL, NULL),
-                    ('overlapping-vocals', '1', 1, 'Verse', 'backing', 0, 2, 1, 0, 0)
-                """)
+                ) VALUES ('overlapping-vocals', '1', ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                placements,
+            )
             connection.execute("""
                 INSERT INTO registered_takes (take_id, audio_revision, arrangement_id, arrangement_revision)
                 VALUES ('overlapping-vocals', 'original', 'overlapping-vocals', '1')
@@ -139,3 +164,44 @@ def test_producer_reopens_unclear_vocal_attribution_and_auditions_the_same_recor
     destination = tmp_path / "auditioned-overlap.wav"
     producer.export_wav(destination)
     assert destination.read_bytes() == overlapping_wav
+
+
+@pytest.mark.parametrize("solo_before_overlap", [True])
+def test_producer_reopens_a_clear_substitution_and_unclear_vocal_attribution(
+    producer_reviewing_overlapping_vocals: TakeReviewScenario,
+) -> None:
+    producer = producer_reviewing_overlapping_vocals
+    producer.open_take("overlapping-vocals")
+    review_id = producer.review_selected_take()
+    producer.expect_review_outcome("Inconclusive")
+    producer.expect_finding_count(2)
+    producer.select_lyric_finding(
+        1,
+        kind="Substituted lyrics",
+        expected_lyrics="firm",
+        heard_lyrics="fast",
+        approximate_window_ms=(580, 900),
+    )
+    substitution = producer.review_evidence()
+    producer.play_audition_window()
+    producer.select_finding(2)
+    producer.expect_uncertain_vocal_parts("lead", "backing")
+    producer.expect_inferred_audition_window(580, 1550)
+    attribution = producer.review_evidence()
+    producer.play_audition_window()
+
+    producer.restart()
+    producer.open_take("overlapping-vocals")
+    producer.open_review_from_history(outcome="Inconclusive", review_id=review_id)
+    producer.expect_revisions(
+        take_id="overlapping-vocals",
+        audio_revision="original",
+        arrangement_id="overlapping-vocals",
+        arrangement_revision="1",
+    )
+    producer.expect_finding_count(2)
+    assert producer.review_evidence() == substitution
+    producer.play_audition_window()
+    producer.select_finding(2)
+    assert producer.review_evidence() == attribution
+    producer.play_audition_window()

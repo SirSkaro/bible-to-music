@@ -23,6 +23,7 @@ Set justified thresholds under `tool.bible-music.verification` in `pyproject.tom
 | The arrangement calls for a backing echo over the lead and the listener reports both lines | Accept either order between parts while preserving the word order within each part. |
 | The listener reports the echo after a located lead omission, or a complete lead without the separately located echo | Name the intended part whose words are unheard, and make the available phrase window playable. |
 | A word in the full mix could belong to either of two overlapping parts | Mark the review inconclusive and preserve the possible parts, observed word, and available audition window when reopening. |
+| A producer reviews a clear solo substitution beside an overlapping chorus with unclear vocal attribution | Show the substitution and the unclear attribution as separate findings with their own windows. Reopening the inconclusive review restores both windows on the exact WAV. |
 | An unplanned word occurs between two words in the backing line after the lead has finished | Surface the extra word in its backing context and let the producer audition it. |
 | The arrangement places a single chorus at the end after a verse and pre-chorus | Accept the terminal chorus when the take performs the placements in order. |
 | A producer reviews a take with a recorded omission and opens the saved review after restarting | Show the original audio and arrangement revisions, evidence, finding, and inferred audition window. |

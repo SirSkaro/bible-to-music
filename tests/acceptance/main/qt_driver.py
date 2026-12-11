@@ -239,6 +239,9 @@ class QtTakeReviewDriver:
     def expect_finding_count(self, count: int) -> None:
         assert self._findings().count() == count, self.review_evidence()
 
+    def select_finding(self, position: int) -> None:
+        self._findings().setCurrentRow(position - 1)
+
     def select_lyric_finding(
         self,
         position: int,
@@ -248,7 +251,7 @@ class QtTakeReviewDriver:
         heard_lyrics: str,
         approximate_window_ms: tuple[int, int] | None,
     ) -> None:
-        self._findings().setCurrentRow(position - 1)
+        self.select_finding(position)
         evidence = self.review_evidence().splitlines()
         assert any(kind.casefold() in line.casefold() for line in evidence), evidence
         assert f"Expected lyrics: {expected_lyrics}" in evidence, evidence

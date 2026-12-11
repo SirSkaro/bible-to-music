@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from enum import Enum, auto
-from itertools import pairwise
+from itertools import groupby, pairwise
 from typing import Optional
 from unicodedata import normalize
 from uuid import uuid4
@@ -221,13 +221,54 @@ def _vocal_findings(
         elif skipped or alignment.skippable_heard.intersection(heard):
             ambiguous.append((heard[0], heard[-1], word))
 
-    for (first, last, voice), words in missing.items():
-        window = _vocal_context(observed, first, last)
-        differences.append((first, Finding(tuple(words), window, voices=(voice,))))
+    substituted: set[int] = set()
+    for gap, words in missing.items():
+        first, last, voice = gap
+        if _is_solo_substitution(
+            arrangement, gap, missing, possible_sources, alignment.skippable_heard
+        ):
+            finding = _heard_difference(tuple(words), observed, first, last, (voice,))
+            substituted.update(finding.observed_word_indexes)
+        else:
+            window = _vocal_context(observed, first, last)
+            finding = Finding(tuple(words), window, voices=(voice,))
+        differences.append((first, finding))
     differences.extend(_ambiguous_vocals(arrangement, observed, ambiguous))
-    differences.extend(_extra_vocal_words(arrangement, observed, possible_sources))
+    differences.extend(
+        _extra_vocal_words(
+            arrangement,
+            observed,
+            possible_sources,
+            alignment.skippable_heard,
+            substituted,
+        )
+    )
     return tuple(
         finding for _, finding in sorted(differences, key=lambda pair: pair[0])
+    )
+
+
+def _is_solo_substitution(
+    arrangement: Arrangement,
+    gap: tuple[int, int, str],
+    missing: dict[tuple[int, int, str], list[ExpectedWord]],
+    sources: list[list[ExpectedWord]],
+    skippable: frozenset[int],
+) -> bool:
+    first, stop, _ = gap
+    if first == stop or any(sources[first:stop]):
+        return False
+    if first - 1 in skippable or stop in skippable:
+        return False
+    if any(
+        _overlapping_placement(arrangement, word.placement_index) is not None
+        for word in missing[gap]
+    ):
+        return False
+    # The skipped words and the entire unplanned phrase occupy the same gap.
+    # Another omission could explain the phrase if it can occupy that gap too.
+    return not any(
+        other != gap and other[0] <= stop and first <= other[1] for other in missing
     )
 
 
@@ -273,20 +314,44 @@ def _extra_vocal_words(
     arrangement: Arrangement,
     observed: tuple[ObservedWord, ...],
     sources: list[list[ExpectedWord]],
+    skippable: frozenset[int],
+    substituted: set[int],
 ) -> list[tuple[int, Finding]]:
-    return [
-        (
-            index,
-            Finding(
-                (),
-                _heard_window((word,)),
-                (index,),
-                voices=_voice_around_extra(arrangement, observed, index, sources),
-            ),
+    differences: list[tuple[int, Finding]] = []
+    for unplanned, indexes in groupby(
+        range(len(observed)),
+        key=lambda index: not sources[index] and index not in substituted,
+    ):
+        if not unplanned:
+            continue
+        positions = tuple(indexes)
+        first, stop = positions[0], positions[-1] + 1
+        placement = _bracketing_placement(sources, first, stop)
+        if (
+            placement is not None
+            and first - 1 not in skippable
+            and stop not in skippable
+            and _overlapping_placement(arrangement, placement) is None
+        ):
+            voices = (arrangement.placements[placement].voice,)
+            differences.append(
+                (first, _heard_difference((), observed, first, stop, voices))
+            )
+            continue
+        differences.extend(
+            (
+                index,
+                _heard_difference(
+                    (),
+                    observed,
+                    index,
+                    index + 1,
+                    _voice_around_extra(arrangement, observed, index, sources),
+                ),
+            )
+            for index in positions
         )
-        for index, word in enumerate(observed)
-        if not sources[index]
-    ]
+    return differences
 
 
 def _voice_around_extra(
@@ -295,13 +360,8 @@ def _voice_around_extra(
     index: int,
     sources: list[list[ExpectedWord]],
 ) -> tuple[str, ...]:
-    if index in (0, len(sources) - 1):
-        return ()
-    before, after = sources[index - 1], sources[index + 1]
-    if len(before) != 1 or len(after) != 1:
-        return ()
-    placement = before[0].placement_index
-    if placement != after[0].placement_index:
+    placement = _bracketing_placement(sources, index, index + 1)
+    if placement is None:
         return ()
     other = _overlapping_placement(arrangement, placement)
     if other is not None and not _outside_vocal_context(
@@ -309,6 +369,18 @@ def _voice_around_extra(
     ):
         return ()
     return (arrangement.placements[placement].voice,)
+
+
+def _bracketing_placement(
+    sources: list[list[ExpectedWord]], first: int, stop: int
+) -> int | None:
+    if not first or stop == len(sources):
+        return None
+    before, after = sources[first - 1], sources[stop]
+    if len(before) != 1 or len(after) != 1:
+        return None
+    placement = before[0].placement_index
+    return placement if placement == after[0].placement_index else None
 
 
 def _overlapping_placement(arrangement: Arrangement, index: int) -> int | None:
@@ -453,10 +525,27 @@ def _lyric_findings(
         if after.rank > before.rank + 1:
             findings.append(Finding(arranged, None, heard_indexes, unresolved=True))
         elif heard:
-            findings.append(Finding(arranged, _heard_window(heard), heard_indexes))
+            findings.append(
+                _heard_difference(arranged, observed, first_heard, after.observed_index)
+            )
         elif arranged:
             findings.append(Finding(arranged, _omission_window(observed, first_heard)))
     return tuple(findings)
+
+
+def _heard_difference(
+    expected: tuple[ExpectedWord, ...],
+    observed: tuple[ObservedWord, ...],
+    first: int,
+    stop: int,
+    voices: tuple[str, ...] = (),
+) -> Finding:
+    return Finding(
+        expected,
+        _heard_window(observed[first:stop]),
+        tuple(range(first, stop)),
+        voices=voices,
+    )
 
 
 def _heard_window(words: tuple[ObservedWord, ...]) -> AuditionWindow | None:
