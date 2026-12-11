@@ -1,5 +1,6 @@
 """Persist a take review and its evidence as one immutable SQLite record."""
 
+import json
 from collections import defaultdict
 from collections.abc import Callable
 from contextlib import AbstractContextManager
@@ -163,7 +164,13 @@ def _finding(
         if timing is not None
         else None
     )
-    return Finding(words, window, observed_word_indexes, bool(row["unresolved"]))
+    return Finding(
+        words,
+        window,
+        observed_word_indexes,
+        bool(row["unresolved"]),
+        voices=tuple(json.loads(row["voices"])),
+    )
 
 
 def _timing(row: Row) -> TimeSpan | None:
@@ -216,8 +223,8 @@ def _insert_findings(
     connection.executemany(
         """
         INSERT INTO take_review_findings (
-            review_id, position, start_ms, end_ms, precision, unresolved
-        ) VALUES (?, ?, ?, ?, ?, ?)
+            review_id, position, start_ms, end_ms, precision, unresolved, voices
+        ) VALUES (?, ?, ?, ?, ?, ?, ?)
         """,
         (
             (
@@ -225,6 +232,7 @@ def _insert_findings(
                 position,
                 *_window_values(finding.audition_window),
                 finding.unresolved,
+                json.dumps(finding.voices),
             )
             for position, finding in enumerate(findings)
         ),

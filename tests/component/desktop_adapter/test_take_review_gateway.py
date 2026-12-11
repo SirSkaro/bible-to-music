@@ -79,6 +79,7 @@ def test_saved_review_gateway_returns_evidence_and_exact_audio_on_the_gui_thread
                     None,
                     (again,),
                     unresolved=True,
+                    voices=("lead", "backing"),
                 ),
             ),
         )
@@ -129,7 +130,14 @@ def test_saved_review_gateway_returns_evidence_and_exact_audio_on_the_gui_thread
         (
             Finding(("with",), (1,), AuditionWindow(100, 650, "inferred")),
             Finding(("peace",), (2,), AuditionWindow(720, 820, "precise"), ("joy",)),
-            Finding(("again", "again"), (2, 3), None, ("again",), unresolved=True),
+            Finding(
+                ("again", "again"),
+                (2, 3),
+                None,
+                ("again",),
+                unresolved=True,
+                voices=("lead", "backing"),
+            ),
         ),
         ("joy", "again"),
     )

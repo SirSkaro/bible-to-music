@@ -420,9 +420,16 @@ def _review_row(summary: ReviewSummary) -> ReviewRow:
 def _arrangement_text(take: RegisteredTake) -> str:
     lines: list[str] = []
     for placement in take.placements:
-        repeat = " (repeat)" if placement.repeat else ""
+        if placement.echo_of is not None:
+            repeat = f" (echo of placement {placement.echo_of + 1})"
+        else:
+            repeat = " (repeat)" if placement.repeat else ""
+        overlap = ""
+        if placement.overlaps_with is not None:
+            voice = take.placements[placement.overlaps_with].voice
+            overlap = f" (overlaps {voice})"
         lines.append(
-            f"{placement.section} · {placement.voice}{repeat}: "
+            f"{placement.section} · {placement.voice}{repeat}{overlap}: "
             f"{' '.join(placement.words)}"
         )
     return "\n".join(lines)
@@ -439,6 +446,8 @@ def _evidence_text(
     lines = [f"Outcome: {_OUTCOME_TEXT[review.outcome]}"]
     if finding is not None:
         lines.extend(_finding_evidence(finding))
+        if finding.voices:
+            lines.append(_vocal_parts(finding))
         lines.append(f"Audition window: {_window_label(finding.audition_window)}")
     lines.extend(
         (
@@ -466,7 +475,7 @@ def _finding_evidence(finding: Finding) -> tuple[str, ...]:
         f"Heard lyrics: {' '.join(finding.observed_words)}",
     )
     if finding.unresolved:
-        return (_UNRESOLVED_LYRIC_DIFFERENCE, *lyrics)
+        return (_unresolved_label(finding), *lyrics)
     if finding.expected_words:
         return (
             "Substituted lyrics",
@@ -479,13 +488,28 @@ def _finding_evidence(finding: Finding) -> tuple[str, ...]:
 def _finding_label(finding: Finding) -> str:
     expected = " ".join(finding.expected_words)
     if finding.unresolved:
-        return f"{_UNRESOLVED_LYRIC_DIFFERENCE} · {expected}"
+        return f"{_unresolved_label(finding)} · {expected}"
     if not finding.observed_words:
         return f"{expected} · {_placement_label(finding, ' ')}"
     heard = " ".join(finding.observed_words)
     if finding.expected_words:
         return f"Substituted lyrics · {expected} → {heard} · {_placement_label(finding, ' ')}"
     return f"Extra lyrics · {heard}"
+
+
+def _unresolved_label(finding: Finding) -> str:
+    return (
+        "Vocal attribution unclear"
+        if len(finding.voices) > 1
+        else _UNRESOLVED_LYRIC_DIFFERENCE
+    )
+
+
+def _vocal_parts(finding: Finding) -> str:
+    label = "Vocal part"
+    if finding.unresolved and len(finding.voices) > 1:
+        label = "Possible vocal parts"
+    return f"{label}: {', '.join(finding.voices)}"
 
 
 def _placement_label(finding: Finding, separator: str) -> str:

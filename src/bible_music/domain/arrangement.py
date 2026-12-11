@@ -16,6 +16,8 @@ class LyricPlacement:
     voice: str
     source: ScriptureRange
     repeat: bool = False
+    echo_of: int | None = None
+    overlaps_with: int | None = None
 
 
 @dataclass(frozen=True)
@@ -74,10 +76,14 @@ class Arrangement:
 
         remaining = set(range(scripture.start, scripture.stop))
         placed: set[ScriptureRange] = set()
-        for placement in self.placements:
+        for index, placement in enumerate(self.placements):
             source = placement.source
             if not scripture.contains(source):
                 raise ValueError("A lyric placement must be inside its song passage.")
+            self._validate_overlap(index, placement)
+            if placement.echo_of is not None:
+                self._validate_echo(index, placement.echo_of, source)
+                continue
             if placement.repeat:
                 if source not in placed:
                     raise ValueError(
@@ -91,6 +97,24 @@ class Arrangement:
             placed.add(source)
         if remaining:
             raise ValueError("Lyric placements must cover the complete song passage.")
+
+    def _validate_echo(self, index: int, target: int, source: ScriptureRange) -> None:
+        if not 0 <= target < index or not self.placements[target].source.contains(
+            source
+        ):
+            raise ValueError("An echo needs an earlier placement containing its words.")
+
+    def _validate_overlap(self, index: int, placement: LyricPlacement) -> None:
+        overlap = placement.overlaps_with
+        if overlap is None:
+            return
+        if index == 0 or overlap != index - 1:
+            raise ValueError(
+                "An overlap must name the immediately preceding placement."
+            )
+        previous = self.placements[overlap]
+        if previous.overlaps_with is not None or previous.voice == placement.voice:
+            raise ValueError("An overlap needs two placements in different voices.")
 
     def expected_words(self) -> tuple[ExpectedWord, ...]:
         start = self.song_passage.scripture.start

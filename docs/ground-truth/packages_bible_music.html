@@ -121,6 +121,9 @@
           class arrangement {
           }
           style arrangement fill:#BBCC33
+          class overlapping_lyrics {
+          }
+          style overlapping_lyrics fill:#BBCC33
           class passage_plan {
           }
           style passage_plan fill:#BBCC33
@@ -232,9 +235,11 @@
           take_review_gateway --> take
           take_review_presenter --> take_review_gateway_contract
           arrangement --> scripture
+          overlapping_lyrics --> arrangement
           passage_plan --> scripture
           take --> arrangement
           take_review --> arrangement
+          take_review --> overlapping_lyrics
           take_review --> take
           runtime --> whisper
           whisper --> take_review

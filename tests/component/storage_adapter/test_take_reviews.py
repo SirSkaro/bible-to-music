@@ -174,7 +174,7 @@ def test_saved_exact_and_unresolved_lyric_findings_reopen_after_a_schema_upgrade
     )
 
 
-def test_storage_saves_heard_word_references_under_the_correct_review_and_finding(
+def test_storage_saves_heard_word_references_and_voices_for_each_finding(
     store: SqliteTakeReviewStore, review: TakeReview
 ) -> None:
     differences = replace(
@@ -187,8 +187,15 @@ def test_storage_saves_heard_word_references_under_the_correct_review_and_findin
                 (),
                 AuditionWindow(TimeSpan(200, 300), TimingPrecision.PRECISE),
                 (1,),
+                voices=("backing",),
             ),
-            Finding((ExpectedWord("today", 15, 1),), None, (2,), unresolved=True),
+            Finding(
+                (ExpectedWord("today", 15, 1),),
+                None,
+                (2,),
+                unresolved=True,
+                voices=("lead", "backing"),
+            ),
         ),
     )
 

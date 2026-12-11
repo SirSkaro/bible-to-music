@@ -5,6 +5,7 @@ from unittest.mock import Mock
 import pytest
 
 from bible_music.desktop_adapter.take_review_gateway_contract import (
+    ArrangementPlacement,
     AudioLoad,
     AudioPlayback,
     AuditionAudio,
@@ -240,7 +241,9 @@ def test_untimed_extra_lyrics_remain_visible_during_audition() -> None:
     window = AuditionWindow(20, 50, "approximate")
     findings = (
         Finding(("joy",), (0,), window, observed_words=("peace",)),
-        Finding((), (), None, observed_words=("lift", "your", "voice")),
+        Finding(
+            (), (), None, observed_words=("lift", "your", "voice"), voices=("backing",)
+        ),
     )
     gateway.open_saved_review.call_args.args[2](
         OpenedReview(
@@ -264,13 +267,28 @@ def test_untimed_extra_lyrics_remain_visible_during_audition() -> None:
     assert "Extra lyrics" in views[-1].evidence.splitlines()
     assert "Expected lyrics: None" in views[-1].evidence
     assert "Heard lyrics: lift your voice" in views[-1].evidence
+    assert "Vocal part: backing" in views[-1].evidence
     assert "Audition window: timing unavailable" in views[-1].evidence
     assert "Arrangement placement:" not in views[-1].evidence
     assert not views[-1].play_finding_enabled
     assert views[-1].play_take_enabled
 
 
-def test_unresolved_lyrics_show_the_region_without_selecting_an_occurrence() -> None:
+@pytest.mark.parametrize(
+    ("voices", "label", "parts_line"),
+    [
+        ((), "Unresolved lyric difference", ()),
+        (("lead",), "Unresolved lyric difference", ("Vocal part: lead",)),
+        (
+            ("lead", "backing"),
+            "Vocal attribution unclear",
+            ("Possible vocal parts: lead, backing",),
+        ),
+    ],
+)
+def test_unresolved_lyrics_show_the_region_without_selecting_an_occurrence(
+    voices: tuple[str, ...], label: str, parts_line: tuple[str, ...]
+) -> None:
     gateway = Mock(spec_set=TakeReviewGateway)
     presenter = TakeReviewPresenter(gateway, Mock(spec_set=AudioPlayback))
     views: list[TakeReviewVm] = []
@@ -278,7 +296,9 @@ def test_unresolved_lyrics_show_the_region_without_selecting_an_occurrence() -> 
     presenter.saved_id_edited("review-1")
     presenter.open_saved_review()
 
-    unresolved = Finding(("joy", "joy"), (4, 5), None, ("joy",), unresolved=True)
+    unresolved = Finding(
+        ("joy", "joy"), (4, 5), None, ("joy",), unresolved=True, voices=voices
+    )
     gateway.open_saved_review.call_args.args[2](
         OpenedReview(
             replace(_saved_review((unresolved,)), outcome="inconclusive"),
@@ -286,12 +306,13 @@ def test_unresolved_lyrics_show_the_region_without_selecting_an_occurrence() -> 
         )
     )
 
-    assert views[-1].findings == ("Unresolved lyric difference · joy joy",)
-    assert views[-1].evidence.splitlines()[:5] == [
+    assert views[-1].findings == (f"{label} · joy joy",)
+    assert views[-1].evidence.splitlines()[: 5 + len(parts_line)] == [
         "Outcome: Inconclusive",
-        "Unresolved lyric difference",
+        label,
         "Expected lyrics: joy joy",
         "Heard lyrics: joy",
+        *parts_line,
         "Audition window: timing unavailable",
     ]
     assert not views[-1].play_finding_enabled
@@ -360,6 +381,37 @@ def test_play_requests_wait_for_available_audition_audio() -> None:
     presenter.play_take()
 
     playback.play.assert_not_called()
+
+
+def test_the_opened_take_shows_the_arranged_echo_and_overlap() -> None:
+    gateway = Mock(spec_set=TakeReviewGateway)
+    presenter = TakeReviewPresenter(gateway, Mock(spec_set=AudioPlayback))
+    views: list[TakeReviewVm] = []
+    presenter.vm.subscribe(views.append)
+    presenter.take_id_edited("take-1")
+    presenter.open_take()
+    placements = (
+        ArrangementPlacement("Intro", "lead", ("sing",), False),
+        ArrangementPlacement("Verse", "lead", ("hold", "fast"), False),
+        ArrangementPlacement(
+            "Verse", "backing", ("hold",), False, echo_of=1, overlaps_with=1
+        ),
+        ArrangementPlacement("Chorus", "lead", ("hold", "fast"), True),
+    )
+    gateway.open_take.call_args.args[2](
+        OpenedTake(
+            RegisteredTake("take-1", "audio-1", "arrangement", "1", placements),
+            (),
+            AudioLoad(None),
+        )
+    )
+
+    assert views[-1].arrangement.splitlines() == [
+        "Intro · lead: sing",
+        "Verse · lead: hold fast",
+        "Verse · backing (echo of placement 2) (overlaps lead): hold",
+        "Chorus · lead (repeat): hold fast",
+    ]
 
 
 def test_screen_snapshots_are_immutable() -> None:

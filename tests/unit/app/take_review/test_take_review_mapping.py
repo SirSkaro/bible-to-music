@@ -149,6 +149,7 @@ def test_review_projection_preserves_an_unresolved_region() -> None:
                 None,
                 (0,),
                 unresolved=True,
+                voices=("lead", "backing"),
             ),
         ),
         created_at=CREATED_AT,
@@ -160,5 +161,6 @@ def test_review_projection_preserves_an_unresolved_region() -> None:
             None,
             (ObservedWordView("joy", None, None, TimingPrecisionView.PRECISE),),
             unresolved=True,
+            voices=("lead", "backing"),
         ),
     )

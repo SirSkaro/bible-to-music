@@ -27,6 +27,8 @@ class ArrangementPlacementView(View):
     voice: str
     words: tuple[str, ...]
     repeat: bool
+    echo_of: int | None = None
+    overlaps_with: int | None = None
 
 
 @dataclass(frozen=True)
@@ -117,6 +119,7 @@ class FindingView(View):
     audition_window: AuditionWindowView | None
     observed_words: tuple[ObservedWordView, ...] = ()
     unresolved: bool = False
+    voices: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

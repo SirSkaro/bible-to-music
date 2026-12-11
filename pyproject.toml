@@ -56,6 +56,13 @@ app = 97
 storage_adapter = 95
 
 [tool.bible-music.verification.mutation-overrides]
+# The vocal alignment grid has equivalent cursor-bound and score comparison
+# mutants. Independent interleavings, sparse transcripts, and long arrangements
+# exercise the observable placement rules.
+"src/bible_music/domain/overlapping_lyrics.py" = 90
+# Finding windows use bounds that are already constrained by a valid alignment.
+# Cosmic Ray also mutates identity checks on enum values and missing timings.
+"src/bible_music/domain/take_review.py" = 92
 
 [tool.bible-music.verification.complexity-overrides]
 

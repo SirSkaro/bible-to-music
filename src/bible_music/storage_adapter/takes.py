@@ -223,4 +223,6 @@ def _placement(row: Row, edition: str) -> LyricPlacement:
         row["voice"],
         ScriptureRange(edition, row["source_start"], row["source_stop"]),
         bool(row["repeat"]),
+        echo_of=row["echo_of"],
+        overlaps_with=row["overlaps_with"],
     )

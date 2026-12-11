@@ -64,7 +64,10 @@ def arranged_connection(connection: Connection) -> Connection:
         INSERT INTO arrangement_revisions VALUES
             ('joy', '1', 'source', '2', 'synthetic-1', 5, 8, '["sing", "for", "joy"]'),
             ('joy', '2', 'source', '3', 'synthetic-1', 5, 8, '["sing", "with", "joy"]');
-        INSERT INTO arrangement_placements VALUES
+        INSERT INTO arrangement_placements (
+            arrangement_id, arrangement_revision, position, section, voice,
+            source_start, source_stop, repeat
+        ) VALUES
             ('joy', '2', 2, 'chorus', 'harmony', 7, 8, 1),
             ('joy', '2', 0, 'verse', 'lead', 5, 7, 0),
             ('joy', '2', 1, 'chorus', 'lead', 7, 8, 0);
@@ -101,6 +104,26 @@ def test_registered_take_reopens_with_its_exact_arrangement_and_wav(
         LyricPlacement("chorus", "harmony", chorus, repeat=True),
     )
     assert store.read_audio(audio) == recorded_wav
+
+
+def test_registered_arrangement_restores_its_echo_and_overlap(
+    arranged_connection: Connection, store: SqliteTakeStore
+) -> None:
+    arranged_connection.execute("""
+        UPDATE arrangement_placements SET echo_of = 1, overlaps_with = 1
+        WHERE arrangement_id = 'joy' AND arrangement_revision = '2' AND position = 2
+        """)
+
+    _, arrangement = store.load(AudioRevisionRef("first", "audio-one"))
+
+    assert arrangement.placements[2] == LyricPlacement(
+        "chorus",
+        "harmony",
+        ScriptureRange("synthetic-1", 7, 8),
+        repeat=True,
+        echo_of=1,
+        overlaps_with=1,
+    )
 
 
 def test_new_registration_stores_a_smaller_payload_and_restores_the_exact_wav(

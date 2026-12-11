@@ -183,6 +183,16 @@ class QtTakeReviewDriver:
         evidence = self.review_evidence().splitlines()
         assert f"Outcome: {outcome}" in evidence, evidence
 
+    def expect_uncertain_vocal_parts(self, *parts: str) -> None:
+        evidence = self.review_evidence().splitlines()
+        assert "Vocal attribution unclear" in self._findings().currentItem().text()
+        (listed_parts,) = (
+            line.removeprefix("Possible vocal parts: ").split(", ")
+            for line in evidence
+            if line.startswith("Possible vocal parts: ")
+        )
+        assert sorted(listed_parts) == sorted(parts), evidence
+
     def expect_single_omission(
         self, word: str, *, inferred_window_ms: tuple[int, int]
     ) -> None:

@@ -14,6 +14,8 @@ def to_take_view(take: Take, arrangement: Arrangement) -> TakeView:
                 placement.source.start - start : placement.source.stop - start
             ],
             placement.repeat,
+            echo_of=placement.echo_of,
+            overlaps_with=placement.overlaps_with,
         )
         for placement in arrangement.placements
     )

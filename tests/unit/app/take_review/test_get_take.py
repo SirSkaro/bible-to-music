@@ -1,3 +1,4 @@
+from dataclasses import replace
 from unittest.mock import create_autospec
 
 import pytest
@@ -35,3 +36,27 @@ def test_open_identifies_the_missing_take() -> None:
 
     with pytest.raises(TakeReviewInputNotFound, match="Take 'unknown' was not found"):
         GetTake(lookup)(GetTakeQuery("unknown"))
+
+
+def test_open_displays_the_arranged_echo_and_overlap(
+    registered_take: tuple[TakeReviewLookup, ListenerObservation],
+) -> None:
+    take_lookup, observation = registered_take
+    take, arrangement = take_lookup.load(observation.audio_revision)
+    lead, chorus, final = arrangement.placements
+    echo = replace(final, voice="backing", echo_of=1, overlaps_with=1)
+    lookup = create_autospec(TakeLookup, instance=True)
+    lookup.find_take_with_arrangement.return_value = (
+        take,
+        replace(arrangement, placements=(lead, chorus, echo)),
+    )
+
+    opened = GetTake(lookup)(GetTakeQuery("registered-take"))
+
+    backing = opened.arrangement.placements[2]
+    assert (backing.voice, backing.words, backing.echo_of, backing.overlaps_with) == (
+        "backing",
+        ("give", "thanks"),
+        1,
+        1,
+    )

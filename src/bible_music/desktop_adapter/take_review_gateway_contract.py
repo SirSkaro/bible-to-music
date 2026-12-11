@@ -20,6 +20,8 @@ class ArrangementPlacement(NamedTuple):
     voice: str
     words: tuple[str, ...]
     repeat: bool
+    echo_of: Optional[int] = None
+    overlaps_with: Optional[int] = None
 
 
 class RegisteredTake(NamedTuple):
@@ -50,6 +52,7 @@ class Finding(NamedTuple):
     audition_window: Optional[AuditionWindow]
     observed_words: tuple[str, ...] = ()
     unresolved: bool = False
+    voices: tuple[str, ...] = ()
 
 
 class SavedReview(NamedTuple):

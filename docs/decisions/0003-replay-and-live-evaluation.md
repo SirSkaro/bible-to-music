@@ -20,6 +20,10 @@ Set justified thresholds under `tool.bible-music.verification` in `pyproject.tom
 | A producer reviews a take with a clear omission and an unresolved difference around a repeated word | Mark the review inconclusive, list both findings in performance order, and let the producer audition the clear omission. The unresolved finding shows the expected and heard words for whole-take audition. |
 | Review evidence refers to a different audio revision | Reject the mismatched evidence. |
 | The arrangement calls for a repeated Scripture chorus and the take sings it twice | Accept both placements. A duplicate finding would be a false alarm. |
+| The arrangement calls for a backing echo over the lead and the listener reports both lines | Accept either order between parts while preserving the word order within each part. |
+| The listener reports the echo after a located lead omission, or a complete lead without the separately located echo | Name the intended part whose words are unheard, and make the available phrase window playable. |
+| A word in the full mix could belong to either of two overlapping parts | Mark the review inconclusive and preserve the possible parts, observed word, and available audition window when reopening. |
+| An unplanned word occurs between two words in the backing line after the lead has finished | Surface the extra word in its backing context and let the producer audition it. |
 | The arrangement places a single chorus at the end after a verse and pre-chorus | Accept the terminal chorus when the take performs the placements in order. |
 | A producer reviews a take with a recorded omission and opens the saved review after restarting | Show the original audio and arrangement revisions, evidence, finding, and inferred audition window. |
 | A producer saves two new reviews of an audio revision with an older review | Show every review with its UTC creation date, newest first. Keep the same order after restart and let the producer audition the selected review. |

@@ -24,7 +24,9 @@ These are the words the producer and the software use in the **Scripture music p
 | --- | --- |
 | **Producer brief** | The fixed choices, guidance, delegated decisions and permissions for the artist. **Creative authority** identifies who decides structure, genre and prompt independently. **Creative latitude** is the breadth of acceptable exploration on an open choice. |
 | **Arrangement** · aggregate root | A versioned specification of the expected performance for one song passage. It owns the section and voice placements and checks the origin of every intended sung word. |
-| **Lyric placement** | Words assigned to a musical section and voice, with their source span or authorized additional text. It can identify repeats and overlapping parts. A **musical verse** is a section of the arrangement. A **Scripture verse** is an edition’s reference unit. |
+| **Lyric placement** | Words assigned to a musical section and voice, with their source span or authorized additional text. A **musical verse** is a section of the arrangement. A **Scripture verse** is an edition’s reference unit. |
+| **Echo** | An intentional reuse of some or all of an earlier placement’s Scripture words. The arrangement links the echo to that placement. |
+| **Overlapping vocal parts** | Two lyric placements in different voices arranged to sing in the same part of the performance. Their words stay in order within each voice. The arrangement declares the overlap independently of the echo. |
 | **Chorus / refrain** | A musical role and its placement. A **repeated Scripture chorus** reuses a declared span. A **single terminal chorus** occurs once at the end. A **shared custom refrain** adds explicitly approved words that can recur across songs. Origin, permission and placement are separate facts. |
 | **Take** · aggregate root | One distinct generated performance, linked to the arrangement revision it performed. It owns the recording lineage. |
 | **Audio revision** · entity within a take | One immutable recording of that performance, with a revision identity and a checksum that verifies its bytes. The original has no parent. A local render or regenerated region has a parent in the same take. |
@@ -37,11 +39,11 @@ These are the words the producer and the software use in the **Scripture music p
 | Term | Meaning in this project |
 | --- | --- |
 | **Listener observation** | What a listener reports hearing in the specified audio. A blind observation uses audio and a neutral identifier. Record the model or human source, audio revision and timing precision. |
-| **Finding** | A reviewable concern, its evidence and uncertainty. A lyric finding accounts for a located difference between the arrangement and the listener observation. It records each expected word's source position and lyric placement, and identifies the heard words in the observation. Say whether the evidence came from the full mix or an isolated vocal. |
+| **Finding** | A reviewable concern, its evidence and uncertainty. A lyric finding accounts for a located difference between the arrangement and the listener observation. It records each expected word's source position and lyric placement, identifies the heard words in the observation, and names the intended vocal part or possible parts where supported. Say whether the evidence came from the full mix or an isolated vocal. |
 | **Omission** | An arranged word or phrase that the listener observation leaves out. |
 | **Substitution** | Heard words in place of a different arranged word or phrase. |
 | **Extra lyrics** | Words the listener heard at a point where the arrangement had no words. |
-| **Unresolved lyric difference** | A located region where several equally plausible alignments disagree about which words match. The finding preserves the arranged and heard words for whole-take audition and the review is inconclusive. |
+| **Unresolved lyric difference** | A located region where several equally plausible alignments disagree about which words match or which singer could have sung an observed word. The finding preserves the arranged and heard words, includes an audition window when supported, and makes the review inconclusive. |
 | **Audition window** | The interval to play to check a finding. Specify its bounds and precision when supported. With unknown timing, the finding remains available for a whole-take audition. |
 | **Producer rubric** | Producer-authored, versioned listening criteria. It distinguishes eligibility rules from ranking preferences and records cues and acceptable counterexamples. Teaching examples and held-out answers have different uses. |
 | **Take review** · aggregate root | An assessment of one exact audio revision against the expected arrangement. It owns the observation and findings, orders findings as they occur in the performance, and records the rubric revision, eligibility and ranking evidence when scored. It has a required UTC creation timestamp. |

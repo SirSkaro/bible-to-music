@@ -10,11 +10,12 @@ The workspace database holds recordings with their takes and reviews. New record
 
 The workbench browses registered takes by song passage and shows the arrangement and review history for the selected take's audio revision. Every review has a UTC creation date, and the newest reviews appear first. Opening a review restores its findings in performance order. The producer can select a finding and play its audition window on the exact WAV when the evidence supports a time interval. Findings with unavailable timing remain visible. [Desktop review](decisions/0013-offline-desktop-take-review.md#review-a-registered-take)
 
+Take review accounts for intentional echoes and two arranged parts that overlap. It preserves each part’s word order, identifies the vocal part when supported, and shows possible parts when the full mix leaves attribution unclear. [Desktop review](decisions/0013-offline-desktop-take-review.md#review-a-registered-take)
+
 ## Follow-on slices
 
 | Stage | Producer outcome |
 | --- | --- |
-| Review echoes and overlapping vocals | Account for intentional echoes and simultaneous vocal parts when checking the arrangement. Identify the intended part for each finding and flag uncertainty when the full mix makes it unclear who sang a word. |
 | Repair and re-review | Let the take record the repaired WAV as a new audio revision linked to its parent. Review the full mix and audition the edit joins. Reopen the earlier review and audition the original WAV after repair. Add targeted listening when there are labeled pronunciation or other rubric examples to judge it against. |
 | Choose and export a keeper | Compare eligible revisions for the same song passage, audition finalists, and export the exact chosen WAV. |
 | Track and limit storage | Show workspace storage used, remaining capacity under the producer’s limit, and usage by passage plan. Estimate the space needed for generation and repairs, including temporary files. Check the workspace limit and available disk space before starting work, and explain when storage prevents it. |

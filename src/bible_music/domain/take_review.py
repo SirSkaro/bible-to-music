@@ -7,6 +7,7 @@ from unicodedata import normalize
 from uuid import uuid4
 
 from .arrangement import Arrangement, ArrangementRevision, ExpectedWord
+from .overlapping_lyrics import VocalAlignment, align_vocals
 from .take import AudioRevisionRef, Take
 
 
@@ -67,6 +68,7 @@ class Finding:
     audition_window: AuditionWindow | None
     observed_word_indexes: tuple[int, ...] = ()
     unresolved: bool = False
+    voices: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if not (self.expected_words or self.observed_word_indexes):
@@ -122,9 +124,7 @@ class TakeReview:
         observation: ListenerObservation,
     ) -> "TakeReview":
         require_review_revisions(take, arrangement, observation.audio_revision)
-        outcome, findings = assess_lyrics(
-            arrangement.expected_words(), observation.words
-        )
+        outcome, findings = _assess_arrangement(arrangement, observation.words)
         return cls(
             uuid4().hex,
             arrangement.revision,
@@ -176,6 +176,193 @@ def assess_lyrics(
     matches = _unambiguous_matches(expected, observed)
     findings = _lyric_findings(expected_words, observed_words, matches)
     return _findings_outcome(findings), findings
+
+
+def _assess_arrangement(
+    arrangement: Arrangement, observed: tuple[ObservedWord, ...]
+) -> tuple[ReviewOutcome, tuple[Finding, ...]]:
+    expected = arrangement.expected_words()
+    if not any(
+        placement.overlaps_with is not None for placement in arrangement.placements
+    ):
+        return assess_lyrics(expected, observed)
+    if not observed:
+        return ReviewOutcome.INCONCLUSIVE, ()
+    alignment = align_vocals(
+        arrangement,
+        expected,
+        tuple(normalize_lyric_spelling(word.text) for word in expected),
+        tuple(normalize_lyric_spelling(word.text) for word in observed),
+    )
+    if not any(alignment.heard_matches):
+        return ReviewOutcome.INCONCLUSIVE, ()
+    findings = _vocal_findings(arrangement, expected, observed, alignment)
+    return (_findings_outcome(findings) if findings else ReviewOutcome.MATCH), findings
+
+
+def _vocal_findings(
+    arrangement: Arrangement,
+    expected: tuple[ExpectedWord, ...],
+    observed: tuple[ObservedWord, ...],
+    alignment: VocalAlignment,
+) -> tuple[Finding, ...]:
+    differences: list[tuple[int, Finding]] = []
+    possible_sources: list[list[ExpectedWord]] = [[] for _ in observed]
+    ambiguous: list[tuple[int, int, ExpectedWord]] = []
+    missing: dict[tuple[int, int, str], list[ExpectedWord]] = {}
+    for word, heard, skipped in zip(
+        expected, alignment.heard_matches, alignment.omission_positions, strict=True
+    ):
+        voice = arrangement.placements[word.placement_index].voice
+        for index in heard:
+            possible_sources[index].append(word)
+        if not heard:
+            missing.setdefault((skipped[0], skipped[-1], voice), []).append(word)
+        elif skipped or alignment.skippable_heard.intersection(heard):
+            ambiguous.append((heard[0], heard[-1], word))
+
+    for (first, last, voice), words in missing.items():
+        window = _vocal_context(observed, first, last)
+        differences.append((first, Finding(tuple(words), window, voices=(voice,))))
+    differences.extend(_ambiguous_vocals(arrangement, observed, ambiguous))
+    differences.extend(_extra_vocal_words(arrangement, observed, possible_sources))
+    return tuple(
+        finding for _, finding in sorted(differences, key=lambda pair: pair[0])
+    )
+
+
+def _ambiguous_vocals(
+    arrangement: Arrangement,
+    observed: tuple[ObservedWord, ...],
+    ambiguous: list[tuple[int, int, ExpectedWord]],
+) -> list[tuple[int, Finding]]:
+    regions: list[tuple[int, int, list[ExpectedWord]]] = []
+    for first, last, word in sorted(ambiguous, key=lambda entry: entry[0]):
+        if regions and first <= regions[-1][1] + 1:
+            beginning, end, words = regions[-1]
+            regions[-1] = (beginning, max(end, last), [*words, word])
+        else:
+            regions.append((first, last, [word]))
+    return [
+        (
+            first,
+            Finding(
+                tuple(
+                    sorted(
+                        words,
+                        key=lambda word: (word.placement_index, word.source_word_index),
+                    )
+                ),
+                _vocal_context(observed, first, last + 1)
+                or _heard_window(observed[first : last + 1]),
+                tuple(range(first, last + 1)),
+                unresolved=True,
+                voices=tuple(
+                    dict.fromkeys(
+                        arrangement.placements[word.placement_index].voice
+                        for word in words
+                    )
+                ),
+            ),
+        )
+        for first, last, words in regions
+    ]
+
+
+def _extra_vocal_words(
+    arrangement: Arrangement,
+    observed: tuple[ObservedWord, ...],
+    sources: list[list[ExpectedWord]],
+) -> list[tuple[int, Finding]]:
+    return [
+        (
+            index,
+            Finding(
+                (),
+                _heard_window((word,)),
+                (index,),
+                voices=_voice_around_extra(arrangement, observed, index, sources),
+            ),
+        )
+        for index, word in enumerate(observed)
+        if not sources[index]
+    ]
+
+
+def _voice_around_extra(
+    arrangement: Arrangement,
+    observed: tuple[ObservedWord, ...],
+    index: int,
+    sources: list[list[ExpectedWord]],
+) -> tuple[str, ...]:
+    if index in (0, len(sources) - 1):
+        return ()
+    before, after = sources[index - 1], sources[index + 1]
+    if len(before) != 1 or len(after) != 1:
+        return ()
+    placement = before[0].placement_index
+    if placement != after[0].placement_index:
+        return ()
+    other = _overlapping_placement(arrangement, placement)
+    if other is not None and not _outside_vocal_context(
+        other, index, observed, sources
+    ):
+        return ()
+    return (arrangement.placements[placement].voice,)
+
+
+def _overlapping_placement(arrangement: Arrangement, index: int) -> int | None:
+    previous = arrangement.placements[index].overlaps_with
+    if previous is not None:
+        return previous
+    return next(
+        (
+            other
+            for other, placement in enumerate(arrangement.placements)
+            if placement.overlaps_with == index
+        ),
+        None,
+    )
+
+
+def _outside_vocal_context(
+    other: int,
+    index: int,
+    observed: tuple[ObservedWord, ...],
+    sources: list[list[ExpectedWord]],
+) -> bool:
+    extra = observed[index].timing
+    if extra is None:
+        return False
+    other_timings = [
+        heard.timing
+        for heard, candidates in zip(observed, sources, strict=True)
+        if any(word.placement_index == other for word in candidates)
+    ]
+    if not other_timings or None in other_timings:
+        return False
+    spans = [timing for timing in other_timings if timing is not None]
+    return (
+        max(timing.end_ms for timing in spans) <= extra.start_ms
+        or min(timing.start_ms for timing in spans) >= extra.end_ms
+    )
+
+
+def _vocal_context(
+    observed: tuple[ObservedWord, ...], first: int, stop: int
+) -> AuditionWindow | None:
+    # Include the closest timed context on both sides when the clip has it.
+    words = observed[max(first - 1, 0) : min(stop + 1, len(observed))]
+    if len(words) < 2 or words[0].timing is None or words[-1].timing is None:
+        return None
+    timings = [word.timing for word in words if word.timing is not None]
+    return AuditionWindow(
+        TimeSpan(
+            min(timing.start_ms for timing in timings),
+            max(timing.end_ms for timing in timings),
+        ),
+        TimingPrecision.INFERRED,
+    )
 
 
 def normalize_lyric_spelling(text: str) -> str:
