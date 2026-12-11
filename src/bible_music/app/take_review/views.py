@@ -37,12 +37,21 @@ class ArrangementView(View):
 
 
 @dataclass(frozen=True)
+class AudioRevisionView(View):
+    revision: str
+    parent_revision: str | None
+    join_cues_ms: tuple[int, ...]
+    duration_ms: int | None
+
+
+@dataclass(frozen=True)
 class TakeView(View):
     take_id: str
     audio_revision: str
     arrangement_id: str
     arrangement_revision: str
     arrangement: ArrangementView
+    audio_revisions: tuple[AudioRevisionView, ...] = ()
 
 
 @dataclass(frozen=True)

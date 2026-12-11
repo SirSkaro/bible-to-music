@@ -2,7 +2,7 @@ from typing import Optional, Protocol
 
 from bible_music.domain.arrangement import Arrangement
 from bible_music.domain.scripture import SongPassage
-from bible_music.domain.take import AudioRevisionRef, Take
+from bible_music.domain.take import AudioRevision, AudioRevisionRef, Take
 from bible_music.domain.take_review import (
     EvidenceSource,
     ObservedWord,
@@ -32,6 +32,18 @@ class VerifiedTakeAudio(Protocol):
 class WavExporter(Protocol):
     def export_wav(self, audio: bytes, destination: str) -> None:
         """Write the supplied verified WAV bytes at the specified path."""
+        ...
+
+
+class RepairWavReader(Protocol):
+    def read(self, source: str) -> tuple[bytes, int]:
+        """Read the local WAV and its duration in milliseconds."""
+        ...
+
+
+class TakeRepairWriter(Protocol):
+    def record_repair(self, revision: AudioRevision, wav: bytes) -> None:
+        """Atomically store a repair and the verified complete recording."""
         ...
 
 

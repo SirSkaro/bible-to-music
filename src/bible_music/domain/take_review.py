@@ -158,10 +158,12 @@ def require_review_revisions(
         raise ValueError(
             "The review needs the arrangement revision performed by the take."
         )
-    if take.original_audio.ref != audio_revision:
+    try:
+        take.audio_revision(audio_revision)
+    except KeyError:
         raise ValueError(
             "The review refers to a different audio revision than the take."
-        )
+        ) from None
 
 
 def assess_lyrics(

@@ -12,6 +12,7 @@ from reactivex.subject import BehaviorSubject
 
 from .take_review_gateway_contract import (
     AudioPlayback,
+    AudioRevision,
     AuditionAudio,
     AuditionWindow,
     Finding,
@@ -32,6 +33,7 @@ _OUTCOME_TEXT = {
     "lyric_differences": "Lyric differences",
 }
 _UNRESOLVED_LYRIC_DIFFERENCE = "Unresolved lyric difference"
+_REPAIR_JOIN_CONTEXT_MS = 1000
 
 
 @dataclass(frozen=True)
@@ -43,6 +45,12 @@ class SongPassageRow:
 @dataclass(frozen=True)
 class ReviewRow:
     review_id: str
+    label: str
+
+
+@dataclass(frozen=True)
+class AudioRevisionRow:
+    revision: str
     label: str
 
 
@@ -69,6 +77,12 @@ class TakeReviewVm:
     play_finding_enabled: bool
     export_enabled: bool
     closed: bool
+    audio_revisions: tuple[AudioRevisionRow, ...]
+    selected_audio_revision: Optional[str]
+    repair_joins: tuple[int, ...]
+    repair_join_index: int
+    register_repair_enabled: bool
+    play_repair_join_enabled: bool
 
 
 class _ScreenPhase(Enum):
@@ -91,6 +105,7 @@ class _State:
     history_review_id: Optional[str] = None
     review: Optional[SavedReview] = None
     finding_index: Optional[int] = None
+    repair_join_index: int = 0
     audio: Optional[AuditionAudio] = None
     phase: _ScreenPhase = _ScreenPhase.IDLE
 
@@ -99,13 +114,17 @@ class _State:
         return self.phase is _ScreenPhase.IDLE
 
     @property
+    def can_act_on_take(self) -> bool:
+        return self.idle and self.take is not None and self.take_id == self.take.take_id
+
+    @property
     def can_review(self) -> bool:
-        return (
-            self.idle
-            and self.listener_available
-            and self.take is not None
-            and self.take_id == self.take.take_id
-        )
+        return self.listener_available and self.can_act_on_take
+
+    @property
+    def repair_joins(self) -> tuple[int, ...]:
+        revision = _selected_audio_revision(self.take)
+        return () if revision is None else revision.join_cues_ms
 
     @property
     def findings(self) -> tuple[Finding, ...]:
@@ -149,6 +168,61 @@ class TakeReviewPresenter:
         if state.idle and index in range(len(state.findings)):
             self._state.on_next(replace(state, finding_index=index))
 
+    def select_audio_revision(self, audio_revision: str) -> None:
+        state = self._state.value
+        take = state.take
+        if (
+            take is None
+            or not state.can_act_on_take
+            or audio_revision == take.audio_revision
+        ):
+            return
+        self._perform(
+            "Opening audio revision…",
+            partial(
+                self._gateway.open_take,
+                take.take_id,
+                state.audio,
+                audio_revision=audio_revision,
+            ),
+            self._opened_take,
+        )
+
+    def select_repair_join(self, index: int) -> None:
+        state = self._state.value
+        if state.idle and index in range(len(state.repair_joins)):
+            self._state.on_next(replace(state, repair_join_index=index))
+
+    def register_repair(self, join_text: str, choose_source: Callable[[], str]) -> None:
+        state = self._state.value
+        take = state.take
+        if take is None or not state.can_act_on_take:
+            return
+        try:
+            joins = (
+                tuple(int(part) for part in join_text.split(","))
+                if join_text.strip()
+                else ()
+            )
+        except ValueError:
+            self._show_status(
+                "Enter join times as whole milliseconds separated by commas."
+            )
+            return
+        source = choose_source()
+        if source:
+            self._perform(
+                "Recording repair…",
+                partial(
+                    self._gateway.register_repair,
+                    take.take_id,
+                    take.audio_revision,
+                    source,
+                    joins,
+                ),
+                partial(self._opened_take, status="Repair recorded."),
+            )
+
     def browse(self) -> None:
         self._perform(
             "Loading registered takes…", self._gateway.browse_takes, self._catalog
@@ -190,17 +264,18 @@ class TakeReviewPresenter:
             self._opened_take,
         )
 
-    def _opened_take(self, result: OpenedTake) -> _State:
+    def _opened_take(self, result: OpenedTake, status: str = "Take opened.") -> _State:
         return replace(
             self._state.value,
             take=result.take,
             take_id=result.take.take_id,
             review=None,
             finding_index=None,
+            repair_join_index=0,
             history=result.history,
             history_review_id=None,
             audio=result.audio.audio,
-            status=_audio_status("Take opened.", result.audio.error),
+            status=_audio_status(status, result.audio.error),
         )
 
     def open_saved_review(self) -> None:
@@ -297,6 +372,23 @@ class TakeReviewPresenter:
         if finding is not None and finding.audition_window is not None:
             self._play(finding.audition_window, "Playing audition window.")
 
+    def play_repair_join(self) -> None:
+        state = self._state.value
+        revision = _selected_audio_revision(state.take)
+        if (
+            revision is None
+            or revision.duration_ms is None
+            or not revision.join_cues_ms
+        ):
+            return
+        join = revision.join_cues_ms[state.repair_join_index]
+        window = AuditionWindow(
+            max(0, join - _REPAIR_JOIN_CONTEXT_MS),
+            min(revision.duration_ms, join + _REPAIR_JOIN_CONTEXT_MS),
+            "precise",
+        )
+        self._play(window, "Playing repair join.")
+
     def _play(self, window: Optional[AuditionWindow], status: str) -> None:
         state = self._state.value
         if state.idle and state.audio is not None:
@@ -389,6 +481,30 @@ def _to_view_model(state: _State) -> TakeReviewVm:
         ),
         export_enabled=can_play and state.review is not None,
         closed=state.phase is _ScreenPhase.CLOSED,
+        audio_revisions=() if take is None else _revision_rows(take),
+        selected_audio_revision=None if take is None else take.audio_revision,
+        repair_joins=state.repair_joins,
+        repair_join_index=state.repair_join_index,
+        register_repair_enabled=state.can_act_on_take,
+        play_repair_join_enabled=can_play and bool(state.repair_joins),
+    )
+
+
+def _selected_audio_revision(take: Optional[RegisteredTake]) -> Optional[AudioRevision]:
+    if take is None:
+        return None
+    return next(
+        (item for item in take.audio_revisions if item.revision == take.audio_revision),
+        None,
+    )
+
+
+def _revision_rows(take: RegisteredTake) -> tuple[AudioRevisionRow, ...]:
+    return tuple(
+        AudioRevisionRow(
+            item.revision, f"Repair {position}" if position else "Original"
+        )
+        for position, item in enumerate(take.audio_revisions)
     )
 
 
@@ -440,8 +556,14 @@ def _evidence_text(
     review: Optional[SavedReview],
     finding: Optional[Finding],
 ) -> str:
+    revision = _selected_audio_revision(take)
+    parent = (
+        ()
+        if revision is None or revision.parent_revision is None
+        else (f"Parent audio revision: {revision.parent_revision}",)
+    )
     if review is None:
-        return "" if take is None else "\n".join(_revision_lines(take))
+        return "" if take is None else "\n".join((*_revision_lines(take), *parent))
 
     lines = [f"Outcome: {_OUTCOME_TEXT[review.outcome]}"]
     if finding is not None:
@@ -454,6 +576,7 @@ def _evidence_text(
             "",
             f"Review: {review.review_id}",
             *_revision_lines(review),
+            *parent,
             f"Listener: {review.listener} · {review.evidence_source.replace('_', ' ')}",
             "",
             f"Observed words: {' '.join(review.observed_words)}",

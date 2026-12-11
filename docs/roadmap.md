@@ -12,18 +12,19 @@ The workbench browses registered takes by song passage and shows the arrangement
 
 Take review accounts for intentional echoes and two arranged parts that overlap. It preserves each part’s word order, identifies the vocal part when supported, and shows possible parts when the full mix leaves attribution unclear.[^overlap-review] [Desktop review](decisions/0013-offline-desktop-take-review.md#review-a-registered-take)
 
+The producer can import a repaired WAV as a new audio revision of the same take. Any existing revision of that take can be the parent. The workbench stores the complete recording, lets the producer audition supplied edit joins, and reviews the full mix under its own revision. The producer can switch back to any earlier revision and reopen its review. [Record a repair](decisions/0013-offline-desktop-take-review.md#record-a-repair)
+
 [^overlap-review]: If ambiguous overlaps become a recurring problem, consider a producer-requested second opinion. An LLM could reassess the finding against the arrangement and available evidence. A separate vocal isolation pass could supply new evidence for reviewing each part individually.
 
 ## Follow-on slices
 
 | Stage | Producer outcome |
 | --- | --- |
-| Repair and re-review | Let the take record the repaired WAV as a new audio revision linked to its parent. Review the full mix and audition the edit joins. Reopen the earlier review and audition the original WAV after repair. Add targeted listening when there are labeled pronunciation or other rubric examples to judge it against. |
 | Choose and export a keeper | Compare eligible revisions for the same song passage, audition finalists, and export the exact chosen WAV. |
 | Track and limit storage | Show workspace storage used, remaining capacity under the producer’s limit, and usage by passage plan. Estimate the space needed for generation and repairs, including temporary files. Check the workspace limit and available disk space before starting work, and explain when storage prevents it. |
 | Delete production data | Preview the arrangements, takes, audio revisions, reviews, and keeper selections affected by deleting a passage plan or selected take. Show how much space the deletion would reclaim, preserve audio revisions still needed by other retained records, and require the producer to confirm the deletion. |
 
-Passage planning, arrangement, and generation are a parallel track for producing new songs. [Production workflow](workflows/production.md)
+Add targeted listening when there are labeled pronunciation or other rubric examples to judge it against. Passage planning, arrangement, and generation are a parallel track for producing new songs. [Production workflow](workflows/production.md)
 
 ## Produce songs from a brief
 

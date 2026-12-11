@@ -28,9 +28,10 @@ These are the words the producer and the software use in the **Scripture music p
 | **Echo** | An intentional reuse of some or all of an earlier placement’s Scripture words. The arrangement links the echo to that placement. |
 | **Overlapping vocal parts** | Two lyric placements in different voices arranged to sing in the same part of the performance. Their words stay in order within each voice. The arrangement declares the overlap independently of the echo. |
 | **Chorus / refrain** | A musical role and its placement. A **repeated Scripture chorus** reuses a declared span. A **single terminal chorus** occurs once at the end. A **shared custom refrain** adds explicitly approved words that can recur across songs. Origin, permission and placement are separate facts. |
-| **Take** · aggregate root | One distinct generated performance, linked to the arrangement revision it performed. It owns the recording lineage. |
-| **Audio revision** · entity within a take | One immutable recording of that performance, with a revision identity and a checksum that verifies its bytes. The original has no parent. A local render or regenerated region has a parent in the same take. |
+| **Take** · aggregate root | One distinct generated performance, linked to the arrangement revision it performed. A repair preserves the take, its arrangement revision and its earlier recordings. The producer can repair any existing audio revision of the take. |
+| **Audio revision** · entity within a take | One immutable recording of that performance, with a revision identity and a checksum that verifies its bytes. The original has no parent. Each repair records a full performance WAV with a parent audio revision from the same take, the resulting duration and any supplied repair joins. |
 | **Audio revision reference** · value object | The take identity and revision key together identify one exact audio revision. Listening, audition, and export select by this reference. A review keeps the reference to bind its evidence to that recording. |
+| **Repair join** | An optional producer-supplied time on the repaired audio revision's timeline where edited audio meets the surrounding performance. The producer can audition the audio around the join. A listener finding comes from a separate review of the full mix. |
 
 **In conversation.** “Use my prompt verbatim. Let the artist explore genres. Keep the chorus as written.” A wide creative latitude still leaves two of these decisions fixed. “This repair improved take two” identifies a new revision of the same performance.
 

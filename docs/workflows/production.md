@@ -2,7 +2,7 @@
 
 The producer can enter at planning with a source passage or at review with a take and its arrangement already registered in the workspace. Each generated performance has its own take identity. A repair changes the audio revision that needs review.
 
-The desktop browses registered takes by song passage or opens a take by ID. It shows the take's arrangement and saved reviews for its exact audio revision. Reviewing it saves another assessment for later audition. [Review a registered take](../decisions/0013-offline-desktop-take-review.md#review-a-registered-take)
+The desktop browses registered takes by song passage or opens a take by ID. It shows the arrangement and saved reviews for the selected audio revision. A producer can import a completed repair under any existing revision of that take, audition the supplied joins, and review the full repaired mix. Each assessment stays with the exact recording the listener heard. [Review a registered take](../decisions/0013-offline-desktop-take-review.md#review-a-registered-take) · [Record a repair](../decisions/0013-offline-desktop-take-review.md#record-a-repair)
 
 ```mermaid
 flowchart TD

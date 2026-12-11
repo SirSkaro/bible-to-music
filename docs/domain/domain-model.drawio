@@ -110,13 +110,13 @@
         <mxCell id="take-m1" value="Original performance" parent="take" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#192E39;fontSize=15;fontStyle=1;connectable=0;">
           <mxGeometry as="geometry" x="16" y="116" width="386" height="18" />
         </mxCell>
-        <mxCell id="take-d1" value="One generated recording for an arrangement" parent="take" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#405563;fontSize=14;fontStyle=0;connectable=0;">
+        <mxCell id="take-d1" value="The original audio revision has no parent" parent="take" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#405563;fontSize=14;fontStyle=0;connectable=0;">
           <mxGeometry as="geometry" x="16" y="135" width="386" height="18" />
         </mxCell>
-        <mxCell id="take-m2" value="Revision lineage" parent="take" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#192E39;fontSize=15;fontStyle=1;connectable=0;">
+        <mxCell id="take-m2" value="Repair lineage" parent="take" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#192E39;fontSize=15;fontStyle=1;connectable=0;">
           <mxGeometry as="geometry" x="16" y="160" width="386" height="18" />
         </mxCell>
-        <mxCell id="take-d2" value="Each repair adds a revision linked to its parent" parent="take" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#405563;fontSize=14;fontStyle=0;connectable=0;">
+        <mxCell id="take-d2" value="Parent in the same take and repaired audio duration" parent="take" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#405563;fontSize=14;fontStyle=0;connectable=0;">
           <mxGeometry as="geometry" x="16" y="179" width="386" height="18" />
         </mxCell>
         <mxCell id="take-line" value="" parent="take" vertex="1" style="strokeColor=none;fillColor=#CDDBDA;connectable=0;">
@@ -125,7 +125,7 @@
         <mxCell id="take-behavior" value="Record repair" parent="take" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#135B57;fontSize=15;fontStyle=1;connectable=0;">
           <mxGeometry as="geometry" x="16" y="213" width="386" height="19" />
         </mxCell>
-        <mxCell id="take-invariant" value="Preserve the performance identity.&#10;Retain every earlier audio revision." parent="take" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#192E39;fontSize=15;fontStyle=0;connectable=0;">
+        <mxCell id="take-invariant" value="Preserve the take, arrangement and earlier revisions.&#10;Optional joins lie on the repaired audio timeline." parent="take" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#192E39;fontSize=15;fontStyle=0;connectable=0;">
           <mxGeometry as="geometry" x="16" y="236" width="386" height="39" />
         </mxCell>
         <mxCell id="run" value="" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fillColor=#FFFFFF;strokeColor=#8AA0A6;strokeWidth=1.5;container=1;collapsible=0;recursiveResize=0;">

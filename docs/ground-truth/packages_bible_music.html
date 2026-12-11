@@ -91,6 +91,9 @@
           class queries {
           }
           style queries fill:#99DDFF
+          class register_repair {
+          }
+          style register_repair fill:#99DDFF
           class views {
           }
           style views fill:#99DDFF
@@ -169,6 +172,9 @@
           class wav_export {
           }
           style wav_export fill:#EE8866
+          class wav_import {
+          }
+          style wav_import fill:#EE8866
           class wavpack {
           }
           style wavpack fill:#EE8866
@@ -203,6 +209,7 @@
           get_take --> outbound
           get_take --> queries
           get_take --> views
+          get_take --> take
           list_saved_take_reviews --> take_review_view
           list_saved_take_reviews --> outbound
           list_saved_take_reviews --> queries
@@ -223,6 +230,11 @@
           outbound --> take
           outbound --> take_review
           queries --> take
+          register_repair --> commands
+          register_repair --> errors
+          register_repair --> take_view
+          register_repair --> outbound
+          register_repair --> views
           views --> view_validation
           playback --> take_review_gateway_contract
           take_review --> take_review_presenter
@@ -251,6 +263,7 @@
           desktop --> list_saved_take_reviews
           desktop --> listen_to_take
           desktop --> outbound
+          desktop --> register_repair
           desktop --> playback
           desktop --> take_review
           desktop --> take_review_gateway
@@ -261,6 +274,7 @@
           desktop --> take_reviews
           desktop --> takes
           desktop --> wav_export
+          desktop --> wav_import
           desktop --> wavpack
           take_reviews --> errors
           take_reviews --> arrangement

@@ -38,6 +38,27 @@ def test_open_identifies_the_missing_take() -> None:
         GetTake(lookup)(GetTakeQuery("unknown"))
 
 
+def test_open_selects_a_registered_repair_and_rejects_an_unknown_revision(
+    registered_take: tuple[TakeReviewLookup, ListenerObservation],
+) -> None:
+    lookup, observation = registered_take
+    take, arrangement = lookup.load(observation.audio_revision)
+    repaired = take.record_repair(take.original_audio.ref, "f" * 64, 3000, (800,))
+    repair = repaired.revisions[-1].ref
+    catalog = create_autospec(TakeLookup, instance=True)
+    catalog.find_take_with_arrangement.return_value = (repaired, arrangement)
+    get_take = GetTake(catalog)
+
+    selected = get_take(GetTakeQuery(repair.take_id, repair.revision))
+
+    assert selected.audio_revision == repair.revision
+    assert get_take(GetTakeQuery(repair.take_id)).audio_revision == "original"
+    with pytest.raises(
+        TakeReviewInputNotFound, match="Audio revision 'unknown' was not found"
+    ):
+        get_take(GetTakeQuery(repair.take_id, "unknown"))
+
+
 def test_open_displays_the_arranged_echo_and_overlap(
     registered_take: tuple[TakeReviewLookup, ListenerObservation],
 ) -> None:

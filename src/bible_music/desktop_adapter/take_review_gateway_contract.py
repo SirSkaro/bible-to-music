@@ -24,12 +24,20 @@ class ArrangementPlacement(NamedTuple):
     overlaps_with: Optional[int] = None
 
 
+class AudioRevision(NamedTuple):
+    revision: str
+    parent_revision: Optional[str]
+    join_cues_ms: tuple[int, ...]
+    duration_ms: Optional[int]
+
+
 class RegisteredTake(NamedTuple):
     take_id: str
     audio_revision: str
     arrangement_id: str
     arrangement_revision: str
     placements: tuple[ArrangementPlacement, ...]
+    audio_revisions: tuple[AudioRevision, ...] = ()
 
 
 class ReviewSummary(NamedTuple):
@@ -110,6 +118,17 @@ class TakeReviewGateway(Protocol):
         self,
         take_id: str,
         cached_audio: Optional[AuditionAudio],
+        on_success: Callable[[OpenedTake], None],
+        on_error: Callable[[str], None],
+        audio_revision: Optional[str] = None,
+    ) -> None: ...
+
+    def register_repair(
+        self,
+        take_id: str,
+        parent_revision: str,
+        source: str,
+        join_cues_ms: tuple[int, ...],
         on_success: Callable[[OpenedTake], None],
         on_error: Callable[[str], None],
     ) -> None: ...

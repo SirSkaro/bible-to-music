@@ -5,6 +5,7 @@ from re import fullmatch
 from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (
+    QComboBox,
     QFileDialog,
     QLabel,
     QLineEdit,
@@ -84,6 +85,56 @@ class QtTakeReviewDriver:
         QTest.keyClicks(field, take_id)
         status = self._click("openTake")
         assert status.startswith("Take opened."), status
+
+    def _audio_revisions(self) -> QComboBox:
+        revisions = self._review_window().findChild(QComboBox, "audioRevisions")
+        assert revisions is not None, "The window has no audio revision selector."
+        return revisions
+
+    def register_repair(self, wav: Path, *, joins_ms: tuple[int, ...]) -> str:
+        field = self._review_window().findChild(QLineEdit, "repairJoinTimes")
+        assert field is not None, "The window has no place to enter the repair joins."
+        field.clear()
+        QTest.keyClicks(field, ", ".join(str(position) for position in joins_ms))
+        status = self._choose_file("registerRepair", wav, "getOpenFileName")
+        assert status.startswith("Repair recorded."), status
+        revision = self._audio_revisions().currentData()
+        assert isinstance(revision, str) and revision, revision
+        return revision
+
+    def select_audio_revision(self, revision: str) -> None:
+        revisions = self._audio_revisions()
+        index = revisions.findData(revision)
+        assert index >= 0, f"Audio revision {revision!r} is unavailable."
+        revisions.setCurrentIndex(index)
+        assert self._wait_until(self._button("openTake").isEnabled), self._status()
+        assert f"Audio revision: {revision}" in self.review_evidence().splitlines()
+
+    def expect_parent_audio_revision(self, parent: str) -> None:
+        evidence = self.review_evidence().splitlines()
+        assert f"Parent audio revision: {parent}" in evidence, evidence
+
+    def _repair_joins(self) -> QListWidget:
+        joins = self._review_window().findChild(QListWidget, "repairJoins")
+        assert joins is not None, "The window has no repair joins."
+        return joins
+
+    def expect_repair_joins(self, *joins_ms: int) -> None:
+        joins = self._repair_joins()
+        assert tuple(joins.item(row).text() for row in range(joins.count())) == tuple(
+            f"{position} ms" for position in joins_ms
+        )
+
+    def play_repair_join(self, join_ms: int) -> None:
+        joins = self._repair_joins()
+        (item,) = joins.findItems(f"{join_ms} ms", Qt.MatchFlag.MatchExactly)
+        joins.setCurrentItem(item)
+        status = self._click("playRepairJoin")
+        assert status == "Playing repair join.", status
+
+    def play_take(self) -> None:
+        status = self._click("playTake")
+        assert status == "Playing take.", status
 
     def browse_song_passage(self, *, takes: tuple[str, ...]) -> None:
         status = self._click("browseTakes")

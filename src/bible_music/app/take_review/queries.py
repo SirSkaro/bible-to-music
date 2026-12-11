@@ -28,3 +28,4 @@ class ListSavedTakeReviewsQuery:
 @dataclass(frozen=True)
 class GetTakeQuery:
     take_id: str
+    audio_revision: str | None = None

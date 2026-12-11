@@ -33,10 +33,19 @@
           style AudioPlayback fill:#44BB99
           class AudioRevision {
           }
+          style AudioRevision fill:#44BB99
+          class AudioRevision {
+          }
           style AudioRevision fill:#BBCC33
           class AudioRevisionRef {
           }
           style AudioRevisionRef fill:#BBCC33
+          class AudioRevisionRow {
+          }
+          style AudioRevisionRow fill:#44BB99
+          class AudioRevisionView {
+          }
+          style AudioRevisionView fill:#99DDFF
           class AuditionAudio {
           }
           style AuditionAudio fill:#44BB99
@@ -166,6 +175,9 @@
           class ListenerUnavailable {
           }
           style ListenerUnavailable fill:#AAAA00
+          class LocalRepairWavReader {
+          }
+          style LocalRepairWavReader fill:#EE8866
           class LocalWavExporter {
           }
           style LocalWavExporter fill:#EE8866
@@ -217,12 +229,24 @@
           class QtTakeReviewGateway {
           }
           style QtTakeReviewGateway fill:#44BB99
+          class RegisterRepair {
+          }
+          style RegisterRepair fill:#99DDFF
+          class RegisterRepairCommand {
+          }
+          style RegisterRepairCommand fill:#99DDFF
+          class RegisterRepairPort {
+          }
+          style RegisterRepairPort fill:#99DDFF
           class RegisteredTake {
           }
           style RegisteredTake fill:#44BB99
           class RegisteredTakeCatalog {
           }
           style RegisteredTakeCatalog fill:#99DDFF
+          class RepairWavReader {
+          }
+          style RepairWavReader fill:#99DDFF
           class ReviewOutcome {
           }
           style ReviewOutcome fill:#BBCC33
@@ -307,6 +331,9 @@
           class TakeLookup {
           }
           style TakeLookup fill:#99DDFF
+          class TakeRepairWriter {
+          }
+          style TakeRepairWriter fill:#99DDFF
           class TakeReview {
           }
           style TakeReview fill:#BBCC33
@@ -411,6 +438,7 @@
           TakeReviewStore --|> SavedTakeReviewLookup
           ArrangementPlacementView --|> View
           ArrangementView --|> View
+          AudioRevisionView --|> View
           AuditionAudioView --|> View
           AuditionWindowView --|> View
           BrowseTakesView --|> View
@@ -453,6 +481,7 @@
           Take --> AudioRevision : original_audio
           ExportWavCommand --> AudioRevisionRef : audio_revision
           ListenToTakeCommand --> AudioRevisionRef : audio_revision
+          RegisterRepairCommand --> AudioRevisionRef : parent
           GetAuditionAudioQuery --> AudioRevisionRef : audio_revision
           ListSavedTakeReviewsQuery --> AudioRevisionRef : audio_revision
           AudioRevision --> AudioRevisionRef : ref

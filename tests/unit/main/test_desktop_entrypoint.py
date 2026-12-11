@@ -59,7 +59,9 @@ def test_composition_supplies_the_review_command_when_a_listener_is_configured(
         assert configured_review is None
 
 
-def test_composition_uses_the_same_revision_store_for_audition_and_export() -> None:
+def test_composition_uses_the_same_revision_store_for_repair_audition_and_export() -> (
+    None
+):
     database = Path("production/workspace.sqlite")
     with (
         patch.object(desktop, "connect"),
@@ -69,6 +71,8 @@ def test_composition_uses_the_same_revision_store_for_audition_and_export() -> N
         patch.object(desktop, "QtAudioPlayback") as playback,
         patch.object(desktop, "SqliteTakeStore") as takes,
         patch.object(desktop, "GetAuditionAudio") as audition,
+        patch.object(desktop, "LocalRepairWavReader") as wav_reader,
+        patch.object(desktop, "RegisterRepair") as repair,
         patch.object(desktop, "LocalWavExporter") as exporter,
         patch.object(desktop, "ExportWav") as export,
         patch.object(desktop, "QtTakeReviewGateway") as gateway,
@@ -78,9 +82,13 @@ def test_composition_uses_the_same_revision_store_for_audition_and_export() -> N
         desktop.create_review_window(database)
 
     audition.assert_called_once_with(takes.return_value)
+    repair.assert_called_once_with(
+        takes.return_value, takes.return_value, wav_reader.return_value
+    )
     exporter.assert_called_once_with(database)
     export.assert_called_once_with(takes.return_value, exporter.return_value)
     assert gateway.call_args.kwargs["get_audition_audio"] is audition.return_value
+    assert gateway.call_args.kwargs["register_repair"] is repair.return_value
     assert gateway.call_args.kwargs["export_wav"] is export.return_value
     presenter.assert_called_once_with(gateway.return_value, playback.return_value)
     window.assert_called_once_with(presenter.return_value)

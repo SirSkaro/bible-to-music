@@ -1,6 +1,7 @@
 """Persist registered takes and retrieve their exact arrangements and audio."""
 
 import json
+from collections import defaultdict
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 from hashlib import sha256
@@ -20,12 +21,18 @@ from bible_music.domain.scripture import (
     ScriptureRange,
     SongPassage,
 )
-from bible_music.domain.take import AudioRevisionRef, Take
+from bible_music.domain.take import AudioRevision, AudioRevisionRef, Take
 
 from .audio_codec import AudioCodec, AudioCodecError
 from .sqlite import write_transaction
 
 _WAV_UNAVAILABLE = "WAV unavailable for this audio revision."
+_REPAIR_LINEAGE = """
+    SELECT repair.take_id, repair.revision, repair.parent_revision,
+           repair.duration_ms, repair.join_cues_ms, audio.sha256
+    FROM take_audio_repairs AS repair
+    JOIN take_audio_revisions AS audio USING (take_id, revision)
+"""
 
 
 class SqliteTakeStore:
@@ -41,22 +48,7 @@ class SqliteTakeStore:
         """Store a take and its original WAV against an existing arrangement."""
         original = take.original_audio
         reference = original.ref
-        if sha256(wav).hexdigest() != original.sha256:
-            raise TakeReviewStorageError(
-                "The supplied WAV does not match the take's checksum."
-            )
-        try:
-            payload = self._codec.encode(wav)
-            restored = self._codec.decode(payload)
-        except AudioCodecError as error:
-            raise TakeReviewStorageError(
-                f"Could not encode and verify the WAV for take {reference.take_id!r}."
-            ) from error
-        if restored != wav:
-            raise TakeReviewStorageError(
-                "The restored WAV differs from the supplied WAV."
-            )
-
+        payload = self._verified_payload(original, wav)
         arrangement = take.arrangement_revision
         try:
             with self._connect() as connection, write_transaction(connection):
@@ -73,17 +65,60 @@ class SqliteTakeStore:
                         arrangement.revision,
                     ),
                 )
-                connection.execute(
-                    """
-                    INSERT INTO take_audio_revisions (take_id, revision, sha256, payload)
-                    VALUES (?, ?, ?, ?)
-                    """,
-                    (reference.take_id, reference.revision, original.sha256, payload),
-                )
+                _insert_recording(connection, original, payload)
         except Error as error:
             raise TakeReviewStorageError(
                 f"Could not register take {reference.take_id!r}."
             ) from error
+
+    def record_repair(self, revision: AudioRevision, wav: bytes) -> None:
+        """Atomically append one verified repaired recording and its lineage."""
+        parent = revision.parent
+        reference = revision.ref
+        if parent is None or parent.take_id != reference.take_id:
+            raise TakeReviewStorageError("A repair needs a parent from the same take.")
+        payload = self._verified_payload(revision, wav)
+        try:
+            with self._connect() as connection, write_transaction(connection):
+                if not _registered_parent(connection, parent):
+                    raise TakeReviewStorageError("The repair parent is unavailable.")
+                _insert_recording(connection, revision, payload)
+                connection.execute(
+                    """
+                    INSERT INTO take_audio_repairs (
+                        take_id, revision, parent_revision, duration_ms, join_cues_ms
+                    ) VALUES (?, ?, ?, ?, ?)
+                    """,
+                    (
+                        reference.take_id,
+                        reference.revision,
+                        parent.revision,
+                        revision.duration_ms,
+                        json.dumps(revision.join_cues_ms),
+                    ),
+                )
+        except Error as error:
+            raise TakeReviewStorageError(
+                f"Could not record repair for take {reference.take_id!r}."
+            ) from error
+
+    def _verified_payload(self, revision: AudioRevision, wav: bytes) -> bytes:
+        if sha256(wav).hexdigest() != revision.sha256:
+            raise TakeReviewStorageError(
+                "The supplied WAV does not match the take's checksum."
+            )
+        try:
+            payload = self._codec.encode(wav)
+            restored = self._codec.decode(payload)
+        except AudioCodecError as error:
+            raise TakeReviewStorageError(
+                f"Could not encode and verify the WAV for take {revision.ref.take_id!r}."
+            ) from error
+        if restored != wav:
+            raise TakeReviewStorageError(
+                "The restored WAV differs from the supplied WAV."
+            )
+        return payload
 
     def find_take_with_arrangement(self, take_id: str) -> tuple[Take, Arrangement]:
         try:
@@ -91,7 +126,8 @@ class SqliteTakeStore:
                 row = _find_take_row(connection, take_id)
                 if row is None:
                     raise KeyError(take_id)
-                take = _take(row)
+                repairs = _repair_lineages(connection, take_id)
+                take = _take(row, tuple(repairs[take_id]))
                 return take, _load_arrangement(connection, take.arrangement_revision)
         except Error as error:
             raise TakeReviewStorageError(f"Could not read take {take_id!r}.") from error
@@ -116,7 +152,11 @@ class SqliteTakeStore:
                              arrangement.source_stop, take.take_id
                     """
                 )
-                return tuple((_song_passage(row), _take(row)) for row in rows)
+                repairs = _repair_lineages(connection)
+                return tuple(
+                    (_song_passage(row), _take(row, tuple(repairs[row["take_id"]])))
+                    for row in rows
+                )
         except Error as error:
             raise TakeReviewStorageError("Could not list registered takes.") from error
 
@@ -127,9 +167,9 @@ class SqliteTakeStore:
                 row = _find_take_row(connection, take_id)
                 if row is None:
                     raise KeyError(audio_revision)
-                take = _take(row)
-                if take.original_audio.ref != audio_revision:
-                    raise KeyError(audio_revision)
+                repairs = _repair_lineages(connection, take_id)
+                take = _take(row, tuple(repairs[take_id]))
+                take.audio_revision(audio_revision)
                 return take, _load_arrangement(connection, take.arrangement_revision)
         except Error as error:
             raise TakeReviewStorageError(f"Could not load take {take_id!r}.") from error
@@ -173,12 +213,63 @@ def _find_take_row(connection: Connection, take_id: str) -> Row | None:
     ).fetchone()
 
 
-def _take(row: Row) -> Take:
+def _take(row: Row, repairs: tuple[AudioRevision, ...]) -> Take:
     return Take.reconstitute(
         row["take_id"],
         ArrangementRevision(row["arrangement_id"], row["arrangement_revision"]),
         row["audio_revision"],
         row["sha256"],
+        repairs=repairs,
+    )
+
+
+def _repair_lineages(
+    connection: Connection, take_id: str | None = None
+) -> defaultdict[str, list[AudioRevision]]:
+    where = "" if take_id is None else "WHERE repair.take_id = ?"
+    parameters = () if take_id is None else (take_id,)
+    rows = connection.execute(
+        f"{_REPAIR_LINEAGE} {where} ORDER BY repair.position", parameters
+    )
+    lineages: defaultdict[str, list[AudioRevision]] = defaultdict(list)
+    for row in rows:
+        key = row["take_id"]
+        lineages[key].append(
+            AudioRevision(
+                AudioRevisionRef(key, row["revision"]),
+                row["sha256"],
+                parent=AudioRevisionRef(key, row["parent_revision"]),
+                duration_ms=row["duration_ms"],
+                join_cues_ms=tuple(json.loads(row["join_cues_ms"])),
+            )
+        )
+    return lineages
+
+
+def _registered_parent(connection: Connection, parent: AudioRevisionRef) -> bool:
+    identity = (parent.take_id, parent.revision)
+    (exists,) = connection.execute(
+        """
+        SELECT EXISTS (
+            SELECT 1 FROM registered_takes WHERE take_id = ? AND audio_revision = ?
+            UNION ALL
+            SELECT 1 FROM take_audio_repairs WHERE take_id = ? AND revision = ?
+        )
+        """,
+        (*identity, *identity),
+    ).fetchone()
+    return bool(exists)
+
+
+def _insert_recording(
+    connection: Connection, revision: AudioRevision, payload: bytes
+) -> None:
+    connection.execute(
+        """
+        INSERT INTO take_audio_revisions (take_id, revision, sha256, payload)
+        VALUES (?, ?, ?, ?)
+        """,
+        (revision.ref.take_id, revision.ref.revision, revision.sha256, payload),
     )
 
 

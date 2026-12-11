@@ -6,7 +6,7 @@ import pytest
 
 from bible_music.app.take_review.errors import TakeReviewStorageError
 from bible_music.domain.arrangement import ArrangementRevision
-from bible_music.domain.take import AudioRevisionRef, Take
+from bible_music.domain.take import AudioRevision, AudioRevisionRef, Take
 from bible_music.storage_adapter.audio_codec import AudioCodec, AudioCodecError
 from bible_music.storage_adapter.takes import SqliteTakeStore
 
@@ -60,15 +60,34 @@ def test_registration_rejects_unverifiable_input_before_opening_a_transaction(
         store.register_take(take, b"not a WAV")
 
 
-def test_registration_rejects_an_inexact_codec_round_trip() -> None:
+@pytest.mark.parametrize("restored", [b"different", b"Different"])
+def test_registration_rejects_an_inexact_codec_round_trip(restored: bytes) -> None:
     wav = b"RIFF\x00\x00\x00\x00WAVE"
     take = Take.create(ArrangementRevision("arrangement", "1"), sha256(wav).hexdigest())
     codec = Mock(spec=AudioCodec)
     codec.encode.return_value = b"encoded"
-    codec.decode.return_value = b"different"
+    codec.decode.return_value = restored
     store = SqliteTakeStore(
         Mock(side_effect=AssertionError("Unexpected database access")), codec
     )
 
     with pytest.raises(TakeReviewStorageError, match="The restored WAV differs"):
         store.register_take(take, wav)
+
+
+@pytest.mark.parametrize("parent_take", ["a-take", "z-take"])
+def test_repair_cannot_inherit_from_another_take(parent_take: str) -> None:
+    wav = b"RIFF\x00\x00\x00\x00WAVE"
+    repair = AudioRevision(
+        AudioRevisionRef("this-take", "repair"),
+        sha256(wav).hexdigest(),
+        parent=AudioRevisionRef(parent_take, "original"),
+        duration_ms=1_000,
+    )
+    store = SqliteTakeStore(
+        Mock(side_effect=AssertionError("Unexpected database access")),
+        Mock(spec=AudioCodec),
+    )
+
+    with pytest.raises(TakeReviewStorageError, match="a parent from the same take"):
+        store.record_repair(repair, wav)

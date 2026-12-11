@@ -9,7 +9,11 @@ from typing import Optional
 
 from PySide6.QtCore import QObject, Qt, QThread, Slot
 
-from bible_music.app.take_review.commands import ExportWavCommand, ListenToTakeCommand
+from bible_music.app.take_review.commands import (
+    ExportWavCommand,
+    ListenToTakeCommand,
+    RegisterRepairCommand,
+)
 from bible_music.app.take_review.errors import (
     TakeAudioUnavailable,
     TakeReviewStorageError,
@@ -22,6 +26,7 @@ from bible_music.app.take_review.ports.inbound import (
     GetTakePort,
     ListenToTakePort,
     ListSavedTakeReviewsPort,
+    RegisterRepairPort,
 )
 from bible_music.app.take_review.queries import (
     BrowseTakesQuery,
@@ -42,6 +47,7 @@ from bible_music.domain.take import AudioRevisionRef
 from .take_review_gateway_contract import (
     ArrangementPlacement,
     AudioLoad,
+    AudioRevision,
     AuditionAudio,
     AuditionWindow,
     Finding,
@@ -83,6 +89,8 @@ class QtTakeReviewGateway(QObject):
         browse_takes: BrowseTakesPort,
         list_saved_reviews: ListSavedTakeReviewsPort,
         listen_to_take: Optional[ListenToTakePort] = None,
+        *,
+        register_repair: RegisterRepairPort,
     ) -> None:
         super().__init__()
         self._get_take = get_take
@@ -92,6 +100,7 @@ class QtTakeReviewGateway(QObject):
         self._listen_to_take = listen_to_take
         self._browse_takes = browse_takes
         self._list_saved_reviews = list_saved_reviews
+        self._register_repair = register_repair
         self._task: Optional[_BackgroundTask] = None
 
     def listener_available(self) -> bool:
@@ -114,9 +123,10 @@ class QtTakeReviewGateway(QObject):
         cached_audio: Optional[AuditionAudio],
         on_success: Callable[[OpenedTake], None],
         on_error: Callable[[str], None],
+        audio_revision: Optional[str] = None,
     ) -> None:
         def load() -> OpenedTake:
-            take = self._get_take(GetTakeQuery(take_id))
+            take = self._get_take(GetTakeQuery(take_id, audio_revision))
             revision = AudioRevisionRef(take.take_id, take.audio_revision)
             return OpenedTake(
                 _registered_take(take),
@@ -125,6 +135,27 @@ class QtTakeReviewGateway(QObject):
             )
 
         self._perform(load, on_success, on_error)
+
+    def register_repair(
+        self,
+        take_id: str,
+        parent_revision: str,
+        source: str,
+        join_cues_ms: tuple[int, ...],
+        on_success: Callable[[OpenedTake], None],
+        on_error: Callable[[str], None],
+    ) -> None:
+        def register() -> OpenedTake:
+            parent = AudioRevisionRef(take_id, parent_revision)
+            take = self._register_repair(
+                RegisterRepairCommand(parent, source, join_cues_ms)
+            )
+            revision = AudioRevisionRef(take.take_id, take.audio_revision)
+            return OpenedTake(
+                _registered_take(take), (), self._load_audio(revision, None)
+            )
+
+        self._perform(register, on_success, on_error)
 
     def open_saved_review(
         self,
@@ -283,6 +314,12 @@ def _registered_take(take: TakeView) -> RegisteredTake:
                 overlaps_with=line.overlaps_with,
             )
             for line in take.arrangement.placements
+        ),
+        tuple(
+            AudioRevision(
+                item.revision, item.parent_revision, item.join_cues_ms, item.duration_ms
+            )
+            for item in take.audio_revisions
         ),
     )
 

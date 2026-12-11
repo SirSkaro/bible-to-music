@@ -267,6 +267,10 @@ def test_a_saved_review_and_its_wav_reopen_after_the_workspace_is_upgraded(
     )
     assert restored.findings[0].unresolved is False
     assert takes.read_audio(restored.audio_revision) == wav
+    take, arrangement = takes.load(restored.audio_revision)
+    assert take.original_audio.ref == restored.audio_revision
+    assert take.revisions == (take.original_audio,)
+    assert arrangement.revision == restored.arrangement_revision
 
 
 def test_history_lists_the_exact_audio_revision_newest_first(

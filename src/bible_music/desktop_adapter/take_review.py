@@ -5,6 +5,7 @@ from typing import Optional
 from PySide6.QtCore import QSignalBlocker, Qt
 from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import (
+    QComboBox,
     QFileDialog,
     QHBoxLayout,
     QHeaderView,
@@ -22,6 +23,7 @@ from PySide6.QtWidgets import (
 from reactivex.disposable import SingleAssignmentDisposable
 
 from .take_review_presenter import (
+    AudioRevisionRow,
     ReviewRow,
     SongPassageRow,
     TakeReviewPresenter,
@@ -36,6 +38,9 @@ class TakeReviewWindow(QWidget):
         self._catalog_rows: tuple[SongPassageRow, ...] = ()
         self._history_rows: tuple[ReviewRow, ...] = ()
         self._finding_labels: tuple[str, ...] = ()
+        self._revision_rows: tuple[AudioRevisionRow, ...] = ()
+        self._repair_join_positions: tuple[int, ...] = ()
+        self._selected_audio_revision: Optional[str] = None
         self._catalog_items: dict[str, QTreeWidgetItem] = {}
         self._history_items: dict[str, QListWidgetItem] = {}
 
@@ -73,6 +78,7 @@ class TakeReviewWindow(QWidget):
         saved.addWidget(self._open_saved_button)
 
         self._add_browser(layout)
+        self._add_repair_controls(layout)
 
         self._evidence = QPlainTextEdit()
         self._evidence.setObjectName("reviewEvidence")
@@ -163,6 +169,88 @@ class TakeReviewWindow(QWidget):
         )
         history.addWidget(self._review_history)
 
+    def _add_repair_controls(self, layout: QVBoxLayout) -> None:
+        controls = QHBoxLayout()
+        layout.addLayout(controls)
+        self._revisions = QComboBox()
+        self._revisions.setObjectName("audioRevisions")
+        self._revisions.setAccessibleName("Audio revision")
+        self._revisions.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
+        self._revisions.currentIndexChanged.connect(self._audio_revision_changed)
+        controls.addWidget(QLabel("Audio revision"))
+        controls.addWidget(self._revisions)
+        self._join_times = QLineEdit()
+        self._join_times.setObjectName("repairJoinTimes")
+        self._join_times.setAccessibleName("Join times in milliseconds")
+        self._join_times.setPlaceholderText(
+            "Optional join times in ms, separated by commas"
+        )
+        controls.addWidget(self._join_times)
+        self._register_repair_button = _button("Import repaired WAV…", "registerRepair")
+        self._register_repair_button.clicked.connect(self._register_repair)
+        controls.addWidget(self._register_repair_button)
+
+        join_controls = QHBoxLayout()
+        layout.addLayout(join_controls)
+        self._repair_joins = QListWidget()
+        self._repair_joins.setObjectName("repairJoins")
+        self._repair_joins.setAccessibleName("Repair joins")
+        self._repair_joins.setMaximumHeight(64)
+        self._repair_joins.currentRowChanged.connect(self._presenter.select_repair_join)
+        join_controls.addWidget(self._repair_joins)
+        self._play_repair_join = _button("Play repair join", "playRepairJoin")
+        self._play_repair_join.clicked.connect(self._presenter.play_repair_join)
+        join_controls.addWidget(self._play_repair_join)
+
+    def _render_repair_controls(self, view: TakeReviewVm) -> None:
+        if view.selected_audio_revision != self._selected_audio_revision:
+            self._selected_audio_revision = view.selected_audio_revision
+            self._join_times.clear()
+        with QSignalBlocker(self._revisions):
+            if view.audio_revisions != self._revision_rows:
+                self._revision_rows = view.audio_revisions
+                self._revisions.clear()
+                for row in self._revision_rows:
+                    self._revisions.addItem(row.label, row.revision)
+            self._revisions.setCurrentIndex(
+                self._revisions.findData(view.selected_audio_revision)
+            )
+        with QSignalBlocker(self._repair_joins):
+            if view.repair_joins != self._repair_join_positions:
+                self._repair_join_positions = view.repair_joins
+                self._repair_joins.clear()
+                self._repair_joins.addItems(
+                    [f"{position} ms" for position in view.repair_joins]
+                )
+            self._repair_joins.setCurrentRow(view.repair_join_index)
+
+        has_joins = bool(view.repair_joins)
+        self._repair_joins.setVisible(has_joins)
+        self._play_repair_join.setVisible(has_joins)
+        self._repair_joins.setEnabled(view.idle)
+        self._revisions.setEnabled(
+            view.register_repair_enabled and len(view.audio_revisions) > 1
+        )
+        self._join_times.setEnabled(view.register_repair_enabled)
+        self._register_repair_button.setEnabled(view.register_repair_enabled)
+        self._play_repair_join.setEnabled(view.play_repair_join_enabled)
+
+    def _audio_revision_changed(self, index: int) -> None:
+        revision = self._revisions.itemData(index)
+        if isinstance(revision, str):
+            self._presenter.select_audio_revision(revision)
+
+    def _register_repair(self) -> None:
+        self._presenter.register_repair(
+            self._join_times.text(), self._choose_repair_source
+        )
+
+    def _choose_repair_source(self) -> str:
+        filename, _ = QFileDialog.getOpenFileName(
+            self, "Import repaired WAV", "", "WAV audio (*.wav)"
+        )
+        return filename
+
     def _render(self, view: TakeReviewVm) -> None:
         _set_input_text(self._take_id, view.take_id)
         _set_input_text(self._saved_id, view.saved_review_id)
@@ -174,6 +262,7 @@ class TakeReviewWindow(QWidget):
         self._render_catalog(view.catalog, view.browsed_take_id)
         self._render_history(view.history, view.history_review_id)
         self._render_findings(view.findings, view.finding_index)
+        self._render_repair_controls(view)
 
         for widget in (
             self._open_take_button,

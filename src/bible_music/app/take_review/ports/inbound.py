@@ -1,6 +1,6 @@
 from typing import Protocol
 
-from ..commands import ExportWavCommand, ListenToTakeCommand
+from ..commands import ExportWavCommand, ListenToTakeCommand, RegisterRepairCommand
 from ..queries import (
     BrowseTakesQuery,
     GetAuditionAudioQuery,
@@ -26,7 +26,13 @@ class BrowseTakesPort(Protocol):
 
 class GetTakePort(Protocol):
     def __call__(self, query: GetTakeQuery) -> TakeView:
-        """Read a registered take with its original audio and exact arrangement."""
+        """Read the registered take at the selected revision and its exact arrangement."""
+        ...
+
+
+class RegisterRepairPort(Protocol):
+    def __call__(self, command: RegisterRepairCommand) -> TakeView:
+        """Register a repair WAV under its parent and return the updated take."""
         ...
 
 

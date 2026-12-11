@@ -98,6 +98,39 @@ def test_take_review_locates_a_missing_lead_word_and_accepts_the_repeated_chorus
     )
 
 
+def test_a_repair_gets_its_own_review_against_the_same_arrangement(
+    repeated_chorus_arrangement: Arrangement,
+) -> None:
+    arrangement = repeated_chorus_arrangement
+    take = Take.create(arrangement.revision, "a" * 64)
+    repaired = take.record_repair(take.original_audio.ref, "b" * 64, 3000, ())
+    revision = repaired.revisions[-1].ref
+    observation = ListenerObservation(
+        revision,
+        "recorded listener",
+        EvidenceSource.FULL_MIX,
+        tuple(
+            ObservedWord(word)
+            for word in (
+                "we",
+                "sing",
+                "with",
+                "joy",
+                "give",
+                "thanks",
+                "give",
+                "thanks",
+            )
+        ),
+    )
+
+    review = TakeReview.create(repaired, arrangement, observation)
+
+    assert review.audio_revision == revision
+    assert review.arrangement_revision == arrangement.revision
+    assert review.outcome is ReviewOutcome.MATCH
+
+
 def test_review_compares_lyric_spelling_and_preserves_the_omission_evidence() -> None:
     verse = ScriptureRange("edition", 10, 14)
     arrangement = Arrangement(

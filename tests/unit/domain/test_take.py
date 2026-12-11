@@ -54,3 +54,135 @@ def test_the_take_and_audio_reference_keep_the_original_identity() -> None:
     for value, name, alternative in values:
         with pytest.raises(FrozenInstanceError):
             setattr(value, name, alternative)
+
+
+def test_a_producer_records_a_repair_as_another_revision_of_the_take() -> None:
+    arrangement = ArrangementRevision("arrangement", "1")
+    take = Take.create(arrangement, "e" * 64)
+    original = take.original_audio
+
+    repaired = take.record_repair(original.ref, "f" * 64, 3000, (500, 2300))
+
+    assert take.revisions == (original,)
+    assert repaired.arrangement_revision == arrangement
+    assert repaired.original_audio == original
+    kept_original, revision = repaired.revisions
+    assert kept_original == original
+    assert revision.ref.take_id == original.ref.take_id
+    assert revision.ref != original.ref
+    assert (revision.parent, revision.sha256, revision.join_cues_ms) == (
+        original.ref,
+        "f" * 64,
+        (500, 2300),
+    )
+    assert revision.duration_ms == 3000
+
+
+def test_a_producer_can_keep_two_repairs_of_the_original_and_improve_one() -> None:
+    arrangement = ArrangementRevision("arrangement", "1")
+    initial_id = "-".join(("recorded", "take"))
+    take = Take.reconstitute(initial_id, arrangement, "original", "a" * 64)
+    original = take.original_audio.ref
+    take = take.record_repair(original, "b" * 64, 3000, (0, 2999))
+    first = take.revisions[-1].ref
+    take = take.record_repair(original, "c" * 64, 3000, ())
+    take = take.record_repair(first, "d" * 64, 3000, (500,))
+
+    restored = Take.reconstitute(
+        "recorded-take", arrangement, "original", "a" * 64, take.repairs
+    )
+
+    assert restored.revisions == take.revisions
+    assert tuple(repair.parent for repair in restored.repairs) == (
+        original,
+        original,
+        first,
+    )
+    assert restored.audio_revision(
+        AudioRevisionRef("recorded-take", first.revision)
+    ).join_cues_ms == (0, 2999)
+    with pytest.raises(KeyError):
+        restored.audio_revision(AudioRevisionRef("different-take", first.revision))
+
+
+@pytest.mark.parametrize(
+    "parent",
+    [AudioRevisionRef("take", "missing"), AudioRevisionRef("other", "original")],
+)
+def test_a_repair_needs_a_registered_parent_of_the_same_take(
+    parent: AudioRevisionRef,
+) -> None:
+    take = Take.reconstitute(
+        "take", ArrangementRevision("arrangement", "1"), "original", "a" * 64
+    )
+
+    with pytest.raises(ValueError, match="registered parent revision"):
+        take.record_repair(parent, "b" * 64, 3000, ())
+
+
+@pytest.mark.parametrize(
+    ("reference", "error"),
+    [
+        (AudioRevisionRef("earlier", "repair"), "same take"),
+        (AudioRevisionRef("unrelated", "repair"), "same take"),
+        (AudioRevisionRef("take", "original"), "distinct identity"),
+    ],
+)
+def test_a_take_cannot_reopen_with_foreign_or_duplicate_revisions(
+    reference: AudioRevisionRef,
+    error: str,
+) -> None:
+    parent = AudioRevisionRef("take", "original")
+    repair = AudioRevision(reference, "b" * 64, parent, (), 3000)
+
+    with pytest.raises(ValueError, match=error):
+        Take.reconstitute(
+            "take",
+            ArrangementRevision("arrangement", "1"),
+            "original",
+            "a" * 64,
+            (repair,),
+        )
+
+
+@pytest.mark.parametrize("duration", [None, 0, -1])
+def test_a_repaired_revision_requires_a_playable_duration(duration: int | None) -> None:
+    with pytest.raises(ValueError, match="positive recording duration"):
+        AudioRevision(
+            AudioRevisionRef("take", "repair"),
+            "b" * 64,
+            AudioRevisionRef("take", "original"),
+            (),
+            duration,
+        )
+
+
+@pytest.mark.parametrize("join", [-1, 3000, 3001])
+def test_a_join_cue_must_be_inside_the_repaired_recording(join: int) -> None:
+    take = Take.create(ArrangementRevision("arrangement", "1"), "a" * 64)
+
+    with pytest.raises(ValueError, match="inside the repaired recording"):
+        take.record_repair(take.original_audio.ref, "b" * 64, 3000, (join,))
+
+
+def test_a_short_recording_can_carry_its_first_millisecond_as_a_join_cue() -> None:
+    take = Take.create(ArrangementRevision("arrangement", "1"), "a" * 64)
+
+    repaired = take.record_repair(take.original_audio.ref, "b" * 64, 1, (0,))
+
+    assert repaired.revisions[-1].duration_ms == 1
+    assert repaired.revisions[-1].join_cues_ms == (0,)
+
+
+def test_an_original_revision_has_neither_a_parent_nor_a_repair_join() -> None:
+    reference = AudioRevisionRef("take", "original")
+    with pytest.raises(ValueError, match="Only a repair can have join cues"):
+        AudioRevision(reference, "a" * 64, join_cues_ms=(100,))
+
+    repaired = AudioRevision(
+        reference, "a" * 64, AudioRevisionRef("take", "earlier"), (), 3000
+    )
+    with pytest.raises(
+        ValueError, match="original audio revision cannot have a parent"
+    ):
+        Take(ArrangementRevision("arrangement", "1"), repaired)

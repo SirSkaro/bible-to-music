@@ -4,10 +4,12 @@ from threading import Event
 from unittest.mock import Mock, call
 
 import pytest
-from PySide6.QtCore import Qt, QThread, QTimer
+from PySide6.QtCore import QPersistentModelIndex, Qt, QThread, QTimer
 from PySide6.QtGui import QTextCursor
 from PySide6.QtWidgets import (
     QApplication,
+    QComboBox,
+    QFileDialog,
     QLabel,
     QLineEdit,
     QListWidget,
@@ -61,6 +63,7 @@ from bible_music.desktop_adapter.take_review_gateway_contract import (
     AuditionWindow,
 )
 from bible_music.desktop_adapter.take_review_presenter import (
+    AudioRevisionRow,
     ReviewRow,
     SongPassageRow,
     TakeReviewPresenter,
@@ -190,6 +193,7 @@ def screen(qt_wait: Callable[[Callable[[], bool]], bool]) -> Iterator[Screen]:
         browse_takes=browse_takes,
         list_saved_reviews=list_saved_reviews,
         listen_to_take=listen,
+        register_repair=Mock(),
     )
     window = TakeReviewWindow(TakeReviewPresenter(gateway, playback))
     try:
@@ -710,6 +714,12 @@ def _initial_view() -> TakeReviewVm:
         play_finding_enabled=False,
         export_enabled=False,
         closed=False,
+        audio_revisions=(),
+        selected_audio_revision=None,
+        repair_joins=(),
+        repair_join_index=0,
+        register_repair_enabled=False,
+        play_repair_join_enabled=False,
     )
 
 
@@ -749,6 +759,108 @@ def test_window_applies_view_models_and_forwards_producer_input(
         window.close()
         views.on_next(replace(initial, status="Another update."))
         assert status.text() == "Take opened."
+    finally:
+        window.close()
+
+
+def test_window_shows_revision_choices_and_only_the_selected_revisions_joins(
+    qt_app: QApplication,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    initial = _initial_view()
+    views = BehaviorSubject(initial)
+    presenter = _window_presenter(views)
+    window = TakeReviewWindow(presenter)
+    revisions = window.findChild(QComboBox, "audioRevisions")
+    join_input = window.findChild(QLineEdit, "repairJoinTimes")
+    joins = window.findChild(QListWidget, "repairJoins")
+    register = window.findChild(QPushButton, "registerRepair")
+    play_join = window.findChild(QPushButton, "playRepairJoin")
+    monkeypatch.setattr(
+        QFileDialog, "getOpenFileName", Mock(return_value=("rendered.wav", ""))
+    )
+    window.show()
+    try:
+        assert not register.isEnabled()
+        assert not joins.isVisible()
+        original = AudioRevisionRow("original-audio", "Original")
+        opened = replace(
+            initial,
+            audio_revisions=(original,),
+            selected_audio_revision="original-audio",
+            register_repair_enabled=True,
+        )
+        views.on_next(opened)
+        assert revisions.currentData() == "original-audio"
+        assert not revisions.isEnabled()
+        assert join_input.isEnabled()
+        join_input.setText("800, 2200")
+        first_revision = QPersistentModelIndex(revisions.model().index(0, 0))
+        views.on_next(
+            replace(
+                opened,
+                selected_audio_revision="-".join(("original", "audio")),
+                audio_revisions=tuple([original]),
+            )
+        )
+        assert first_revision.isValid()
+        assert join_input.text() == "800, 2200"
+        register.click()
+        cue_text, choose = presenter.register_repair.call_args.args
+        assert cue_text == "800, 2200"
+        assert choose() == "rendered.wav"
+
+        working = replace(
+            opened,
+            status="Recording repair…",
+            idle=False,
+            register_repair_enabled=False,
+        )
+        views.on_next(working)
+        assert join_input.text() == "800, 2200"
+        assert not register.isEnabled()
+        repaired = replace(
+            opened,
+            audio_revisions=(original, AudioRevisionRow("repair", "Repair 1")),
+            selected_audio_revision="repair",
+            repair_joins=(800, 2200),
+            play_repair_join_enabled=True,
+        )
+        views.on_next(repaired)
+        assert revisions.isEnabled()
+        assert revisions.currentData() == "repair"
+        assert join_input.text() == ""
+        assert joins.isVisible()
+        assert joins.currentItem().text() == "800 ms"
+        presenter.select_audio_revision.assert_not_called()
+        presenter.select_repair_join.assert_not_called()
+
+        joins.setCurrentRow(1)
+        presenter.select_repair_join.assert_called_once_with(1)
+        first_join = QPersistentModelIndex(joins.model().index(0, 0))
+        views.on_next(
+            replace(repaired, repair_joins=tuple([800, 2200]), repair_join_index=1)
+        )
+        assert first_join.isValid()
+        assert joins.currentItem().text() == "2200 ms"
+        play_join.click()
+        presenter.play_repair_join.assert_called_once_with()
+
+        revisions.setCurrentIndex(0)
+        presenter.select_audio_revision.assert_called_once_with("original-audio")
+        views.on_next(
+            replace(
+                repaired,
+                selected_audio_revision="original-audio",
+                repair_joins=(),
+                play_repair_join_enabled=False,
+            )
+        )
+        assert not joins.isVisible()
+        assert joins.count() == 0
+        assert not play_join.isEnabled()
+        views.on_next(initial)
+        assert revisions.count() == 0
     finally:
         window.close()
 

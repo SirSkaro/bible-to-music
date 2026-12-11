@@ -18,6 +18,7 @@ from bible_music.app.take_review.get_take import GetTake
 from bible_music.app.take_review.list_saved_take_reviews import ListSavedTakeReviews
 from bible_music.app.take_review.listen_to_take import ListenToTake
 from bible_music.app.take_review.ports.outbound import BlindListener
+from bible_music.app.take_review.register_repair import RegisterRepair
 from bible_music.desktop_adapter.playback import QtAudioPlayback
 from bible_music.desktop_adapter.take_review import TakeReviewWindow
 from bible_music.desktop_adapter.take_review_gateway import QtTakeReviewGateway
@@ -32,6 +33,7 @@ from bible_music.storage_adapter.sqlite import (
 from bible_music.storage_adapter.take_reviews import SqliteTakeReviewStore
 from bible_music.storage_adapter.takes import SqliteTakeStore
 from bible_music.storage_adapter.wav_export import LocalWavExporter
+from bible_music.storage_adapter.wav_import import LocalRepairWavReader
 from bible_music.storage_adapter.wavpack import WavPackCodec
 
 
@@ -54,6 +56,7 @@ def create_review_window(
         listen_to_take=listen,
         browse_takes=BrowseTakes(takes),
         list_saved_reviews=ListSavedTakeReviews(store),
+        register_repair=RegisterRepair(takes, takes, LocalRepairWavReader()),
     )
     playback = QtAudioPlayback(QMediaPlayer(), QAudioOutput())
     return TakeReviewWindow(TakeReviewPresenter(gateway, playback))

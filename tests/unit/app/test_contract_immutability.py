@@ -12,7 +12,7 @@ from bible_music.app.passage_planning.views import (
     SongBoundaryView,
     WordEndingView,
 )
-from bible_music.app.take_review.commands import ExportWavCommand
+from bible_music.app.take_review.commands import ExportWavCommand, RegisterRepairCommand
 from bible_music.app.take_review.queries import (
     BrowseTakesQuery,
     GetAuditionAudioQuery,
@@ -23,6 +23,7 @@ from bible_music.app.take_review.queries import (
 from bible_music.app.take_review.views import (
     ArrangementPlacementView,
     ArrangementView,
+    AudioRevisionView,
     AuditionAudioView,
     AuditionWindowView,
     BrowseTakesView,
@@ -85,6 +86,7 @@ SUMMARY = SavedTakeReviewSummaryView(
         ),
         (ArrangementView(()), "placements"),
         (ArrangementPlacementView("chorus", "lead", ("sing",), True), "repeat"),
+        (AudioRevisionView("repair", "original", (1000,), 3000), "join_cues_ms"),
         (GetSavedTakeReviewQuery("review"), "review_id"),
         (GetAuditionAudioQuery(AudioRevisionRef("take", "audio")), "audio_revision"),
         (AuditionAudioView("take", "audio", b"WAV"), "wav"),
@@ -94,6 +96,10 @@ SUMMARY = SavedTakeReviewSummaryView(
         ),
         (SavedTakeReviewsView((SUMMARY,)), "reviews"),
         (SUMMARY, "review_id"),
+        (
+            RegisterRepairCommand(AudioRevisionRef("take", "audio"), "repair.wav", ()),
+            "source",
+        ),
         (
             ExportWavCommand(AudioRevisionRef("take", "audio"), "copy.wav"),
             "destination",
@@ -133,12 +139,14 @@ SUMMARY = SavedTakeReviewSummaryView(
         "take-view",
         "arrangement-view",
         "placement-view",
+        "audio-revision-view",
         "get-saved-query",
         "audition-audio-query",
         "audition-audio-view",
         "history-query",
         "history-view",
         "review-summary-view",
+        "register-repair-command",
         "export-command",
         "export-view",
         "window-view",

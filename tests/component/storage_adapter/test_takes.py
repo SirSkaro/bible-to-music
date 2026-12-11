@@ -254,7 +254,7 @@ def test_browsing_lists_takes_by_the_passage_of_their_exact_arrangement_revision
     "audio",
     [AudioRevisionRef("first", "audio-two"), AudioRevisionRef("second", "audio-one")],
 )
-def test_take_lookup_requires_both_take_identity_and_original_audio_revision(
+def test_take_lookup_requires_both_take_identity_and_audio_revision(
     store: SqliteTakeStore, audio: AudioRevisionRef
 ) -> None:
     with pytest.raises(KeyError):
@@ -262,6 +262,77 @@ def test_take_lookup_requires_both_take_identity_and_original_audio_revision(
 
     with pytest.raises(TakeAudioUnavailable, match="WAV unavailable"):
         store.read_audio(audio)
+
+
+def test_repair_reopens_both_exact_recordings_and_the_join_cues(
+    store: SqliteTakeStore, recorded_wav: bytes
+) -> None:
+    original_ref = AudioRevisionRef("first", "audio-one")
+    take, arrangement = store.load(original_ref)
+    repaired_wav = (
+        Path(__file__).parents[2] / "fixtures/replays/terminal-chorus/take.wav"
+    ).read_bytes()
+    repaired = take.record_repair(
+        original_ref, sha256(repaired_wav).hexdigest(), 2_000, (100, 200)
+    )
+    repair = repaired.revisions[-1]
+
+    store.record_repair(repair, repaired_wav)
+
+    assert store.load(repair.ref) == (repaired, arrangement)
+    assert store.load(original_ref) == (repaired, arrangement)
+    assert store.find_take_with_arrangement("first") == (repaired, arrangement)
+    assert store.list_registered_takes() == ((arrangement.song_passage, repaired),)
+    assert store.read_audio(repair.ref) == repaired_wav
+    assert store.read_audio(original_ref) == recorded_wav
+
+
+def test_repair_metadata_failure_rolls_back_the_recording_and_allows_retry(
+    connection: Connection, store: SqliteTakeStore, recorded_wav: bytes
+) -> None:
+    original = AudioRevisionRef("first", "audio-one")
+    take, arrangement = store.load(original)
+    repaired = take.record_repair(original, WAV_DIGEST, 2_850, (100, 200))
+    repair = repaired.revisions[-1]
+    connection.executescript("""
+        CREATE TRIGGER reject_repair BEFORE INSERT ON take_audio_repairs
+        BEGIN SELECT RAISE(ABORT, 'cannot store repair metadata'); END;
+        """)
+
+    with pytest.raises(TakeReviewStorageError, match="Could not record repair"):
+        store.record_repair(repair, recorded_wav)
+
+    assert store.load(original) == (take, arrangement)
+    with pytest.raises(TakeAudioUnavailable, match="WAV unavailable"):
+        store.read_audio(repair.ref)
+
+    connection.execute("DROP TRIGGER reject_repair")
+    store.record_repair(repair, recorded_wav)
+    assert store.load(repair.ref) == (repaired, arrangement)
+    assert store.read_audio(repair.ref) == recorded_wav
+
+
+def test_independent_repairs_append_to_the_same_take_and_preserve_each_parent(
+    store: SqliteTakeStore, recorded_wav: bytes
+) -> None:
+    original = AudioRevisionRef("first", "audio-one")
+    take, _ = store.load(original)
+    first_branch = take.record_repair(original, WAV_DIGEST, 2_850, (100,))
+    first = first_branch.revisions[-1]
+    sibling = take.record_repair(original, WAV_DIGEST, 2_850, (200,)).revisions[-1]
+    second = first_branch.record_repair(first.ref, WAV_DIGEST, 2_850, (300,)).revisions[
+        -1
+    ]
+
+    with pytest.raises(TakeReviewStorageError, match="repair parent is unavailable"):
+        store.record_repair(second, recorded_wav)
+
+    store.record_repair(first, recorded_wav)
+    store.record_repair(sibling, recorded_wav)
+    store.record_repair(second, recorded_wav)
+
+    reopened, _ = store.load(second.ref)
+    assert reopened.revisions == (take.original_audio, first, sibling, second)
 
 
 def test_audio_read_rejects_wav_bytes_that_no_longer_match_the_digest(
