@@ -103,10 +103,52 @@ class SavedReviewResult(NamedTuple):
     history: Optional[tuple[ReviewSummary, ...]]
 
 
+class Rubric(NamedTuple):
+    name: str
+    revision: str
+    criteria: str
+
+
+class RubricJudgment(NamedTuple):
+    rubric: Rubric
+    eligible: bool
+    score: Optional[int]
+    reason: str
+    full_mix_heard: bool
+    joins_heard: bool
+    cite_blind_review: bool
+
+
+class Finalist(NamedTuple):
+    review_id: str
+    take_id: str
+    audio_revision: str
+    score: int
+    reason: str
+
+
+class Finalists(NamedTuple):
+    rubric: Rubric
+    entries: tuple[Finalist, ...]
+    keeper: Optional[Finalist]
+
+
+class KeeperSelection(NamedTuple):
+    rubrics: tuple[Rubric, ...]
+    saved: Optional[Finalists]
+
+
+class FinalistComparison(NamedTuple):
+    finalists: Finalists
+    selection: KeeperSelection
+
+
 class TakeReviewGateway(Protocol):
     """Run one operation at a time and complete it on the presentation thread."""
 
     def listener_available(self) -> bool: ...
+
+    def keepers_available(self) -> bool: ...
 
     def browse_takes(
         self,
@@ -154,6 +196,57 @@ class TakeReviewGateway(Protocol):
         self,
         take_id: str,
         audio_revision: str,
+        destination: str,
+        on_success: Callable[[str], None],
+        on_error: Callable[[str], None],
+    ) -> None: ...
+
+    def record_rubric_review(
+        self,
+        take: RegisteredTake,
+        judgment: RubricJudgment,
+        blind_review_id: Optional[str],
+        on_success: Callable[[Rubric], None],
+        on_error: Callable[[str], None],
+    ) -> None: ...
+
+    def get_keeper_selection(
+        self,
+        take: RegisteredTake,
+        on_success: Callable[[KeeperSelection], None],
+        on_error: Callable[[str], None],
+    ) -> None: ...
+
+    def compare_finalists(
+        self,
+        take: RegisteredTake,
+        rubric_name: str,
+        rubric_revision: str,
+        count: int,
+        on_success: Callable[[FinalistComparison], None],
+        on_error: Callable[[str], None],
+    ) -> None: ...
+
+    def audition_finalist(
+        self,
+        finalist: Finalist,
+        cached_audio: Optional[AuditionAudio],
+        on_success: Callable[[AudioLoad], None],
+        on_error: Callable[[str], None],
+    ) -> None: ...
+
+    def choose_keeper(
+        self,
+        finalist: Finalist,
+        review_ids: tuple[str, ...],
+        on_success: Callable[[Finalists], None],
+        on_error: Callable[[str], None],
+    ) -> None: ...
+
+    def export_keeper(
+        self,
+        take: RegisteredTake,
+        keeper: Finalist,
         destination: str,
         on_success: Callable[[str], None],
         on_error: Callable[[str], None],

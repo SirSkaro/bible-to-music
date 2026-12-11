@@ -143,3 +143,38 @@ class TakeReviewView(View):
     observed_words: tuple[ObservedWordView, ...]
     outcome: ReviewOutcomeView
     findings: tuple[FindingView, ...]
+
+
+@dataclass(frozen=True)
+class ProducerRubricView(View):
+    name: str
+    revision: str
+    criteria: str
+
+
+@dataclass(frozen=True)
+class RubricReviewView(View):
+    review_id: str
+    take_id: str
+    audio_revision: str
+    arrangement_id: str
+    arrangement_revision: str
+    rubric: ProducerRubricView
+    eligible: bool
+    score: int | None
+    reason: str
+    blind_review_id: str | None
+    created_at: str
+
+
+@dataclass(frozen=True)
+class FinalistListView(View):
+    rubric: ProducerRubricView
+    finalists: tuple[RubricReviewView, ...]
+    keeper: RubricReviewView | None
+
+
+@dataclass(frozen=True)
+class KeeperSelectionView(View):
+    rubrics: tuple[ProducerRubricView, ...]
+    saved: FinalistListView | None

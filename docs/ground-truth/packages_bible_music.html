@@ -61,6 +61,9 @@
           class get_take {
           }
           style get_take fill:#99DDFF
+          class keeper_selection {
+          }
+          style keeper_selection fill:#99DDFF
           class list_saved_take_reviews {
           }
           style list_saved_take_reviews fill:#99DDFF
@@ -73,6 +76,9 @@
           class browse_takes_view {
           }
           style browse_takes_view fill:#99DDFF
+          class finalist_views {
+          }
+          style finalist_views fill:#99DDFF
           class take_review_view {
           }
           style take_review_view fill:#99DDFF
@@ -103,6 +109,9 @@
           class desktop_adapter {
           }
           style desktop_adapter fill:#44BB99
+          class keeper_controls {
+          }
+          style keeper_controls fill:#44BB99
           class playback {
           }
           style playback fill:#44BB99
@@ -124,12 +133,18 @@
           class arrangement {
           }
           style arrangement fill:#BBCC33
+          class finalist_list {
+          }
+          style finalist_list fill:#BBCC33
           class overlapping_lyrics {
           }
           style overlapping_lyrics fill:#BBCC33
           class passage_plan {
           }
           style passage_plan fill:#BBCC33
+          class rubric_review {
+          }
+          style rubric_review fill:#BBCC33
           class scripture {
           }
           style scripture fill:#BBCC33
@@ -160,6 +175,9 @@
           class audio_codec {
           }
           style audio_codec fill:#EE8866
+          class finalists {
+          }
+          style finalists fill:#EE8866
           class sqlite {
           }
           style sqlite fill:#EE8866
@@ -210,6 +228,18 @@
           get_take --> queries
           get_take --> views
           get_take --> take
+          keeper_selection --> commands
+          keeper_selection --> errors
+          keeper_selection --> finalist_views
+          keeper_selection --> inbound
+          keeper_selection --> outbound
+          keeper_selection --> queries
+          keeper_selection --> views
+          keeper_selection --> arrangement
+          keeper_selection --> finalist_list
+          keeper_selection --> rubric_review
+          keeper_selection --> take
+          keeper_selection --> take_review
           list_saved_take_reviews --> take_review_view
           list_saved_take_reviews --> outbound
           list_saved_take_reviews --> queries
@@ -222,10 +252,14 @@
           listen_to_take --> take_review
           browse_takes_view --> scripture
           browse_takes_view --> take
+          finalist_views --> finalist_list
+          finalist_views --> rubric_review
           take_review_view --> take_review
           take_view --> arrangement
           take_view --> take
           outbound --> arrangement
+          outbound --> finalist_list
+          outbound --> rubric_review
           outbound --> scripture
           outbound --> take
           outbound --> take_review
@@ -236,7 +270,10 @@
           register_repair --> outbound
           register_repair --> views
           views --> view_validation
+          keeper_controls --> take_review_gateway_contract
+          keeper_controls --> take_review_presenter
           playback --> take_review_gateway_contract
+          take_review --> keeper_controls
           take_review --> take_review_presenter
           take_review_gateway --> commands
           take_review_gateway --> errors
@@ -247,8 +284,15 @@
           take_review_gateway --> take
           take_review_presenter --> take_review_gateway_contract
           arrangement --> scripture
+          finalist_list --> rubric_review
+          finalist_list --> scripture
+          finalist_list --> take
           overlapping_lyrics --> arrangement
           passage_plan --> scripture
+          rubric_review --> arrangement
+          rubric_review --> scripture
+          rubric_review --> take
+          rubric_review --> take_review
           take --> arrangement
           take_review --> arrangement
           take_review --> overlapping_lyrics
@@ -260,6 +304,7 @@
           desktop --> get_audition_audio
           desktop --> get_saved_take_review
           desktop --> get_take
+          desktop --> keeper_selection
           desktop --> list_saved_take_reviews
           desktop --> listen_to_take
           desktop --> outbound
@@ -270,12 +315,20 @@
           desktop --> take_review_presenter
           desktop --> runtime
           desktop --> whisper
+          desktop --> finalists
           desktop --> sqlite
           desktop --> take_reviews
           desktop --> takes
           desktop --> wav_export
           desktop --> wav_import
           desktop --> wavpack
+          finalists --> errors
+          finalists --> arrangement
+          finalists --> finalist_list
+          finalists --> rubric_review
+          finalists --> scripture
+          finalists --> take
+          finalists --> sqlite
           take_reviews --> errors
           take_reviews --> arrangement
           take_reviews --> take

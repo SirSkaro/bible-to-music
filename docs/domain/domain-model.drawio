@@ -194,7 +194,7 @@
         <mxCell id="finalists-m2" value="Producer’s keeper" parent="finalists" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#192E39;fontSize=15;fontStyle=1;connectable=0;">
           <mxGeometry as="geometry" x="16" y="160" width="386" height="18" />
         </mxCell>
-        <mxCell id="finalists-d2" value="0..1 selected finalist, recorded by revision" parent="finalists" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#405563;fontSize=14;fontStyle=0;connectable=0;">
+        <mxCell id="finalists-d2" value="0..1 chosen revision saved with its finalist list" parent="finalists" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#405563;fontSize=14;fontStyle=0;connectable=0;">
           <mxGeometry as="geometry" x="16" y="179" width="386" height="18" />
         </mxCell>
         <mxCell id="finalists-line" value="" parent="finalists" vertex="1" style="strokeColor=none;fillColor=#CDDBDA;connectable=0;">
@@ -203,7 +203,7 @@
         <mxCell id="finalists-behavior" value="Rank finalists / choose keeper" parent="finalists" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#135B57;fontSize=15;fontStyle=1;connectable=0;">
           <mxGeometry as="geometry" x="16" y="213" width="386" height="19" />
         </mxCell>
-        <mxCell id="finalists-invariant" value="Use one entry per distinct take. Compare&#10;under the same rubric and honor the choice." parent="finalists" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#192E39;fontSize=15;fontStyle=0;connectable=0;">
+        <mxCell id="finalists-invariant" value="Use one entry per distinct take. Preserve the&#10;shortlist and the producer’s exact choice." parent="finalists" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#192E39;fontSize=15;fontStyle=0;connectable=0;">
           <mxGeometry as="geometry" x="16" y="236" width="386" height="39" />
         </mxCell>
         <mxCell id="review" value="" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fillColor=#FFFFFF;strokeColor=#8AA0A6;strokeWidth=1.5;container=1;collapsible=0;recursiveResize=0;">
@@ -218,10 +218,10 @@
         <mxCell id="review-name" value="Take review" parent="review" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#192E39;fontSize=26;fontStyle=1;connectable=0;">
           <mxGeometry as="geometry" x="16" y="24" width="388" height="34" />
         </mxCell>
-        <mxCell id="review-m0" value="«value object»   Listener observation" parent="review" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#192E39;fontSize=15;fontStyle=1;connectable=0;">
+        <mxCell id="review-m0" value="Listener observation / rubric judgment" parent="review" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#192E39;fontSize=15;fontStyle=1;connectable=0;">
           <mxGeometry as="geometry" x="16" y="72" width="386" height="18" />
         </mxCell>
-        <mxCell id="review-d0" value="Blind or targeted, with evidence source" parent="review" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#405563;fontSize=14;fontStyle=0;connectable=0;">
+        <mxCell id="review-d0" value="Blind words or producer listening evidence" parent="review" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#405563;fontSize=14;fontStyle=0;connectable=0;">
           <mxGeometry as="geometry" x="16" y="91" width="386" height="18" />
         </mxCell>
         <mxCell id="review-m1" value="«value object»   Finding" parent="review" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#192E39;fontSize=15;fontStyle=1;connectable=0;">
@@ -242,7 +242,7 @@
         <mxCell id="review-behavior" value="Assess audio revision" parent="review" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#135B57;fontSize=15;fontStyle=1;connectable=0;">
           <mxGeometry as="geometry" x="16" y="213" width="386" height="19" />
         </mxCell>
-        <mxCell id="review-invariant" value="Bind evidence to one revision and arrangement.&#10;Require UTC creation time. Keep any rubric revision." parent="review" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#192E39;fontSize=15;fontStyle=0;connectable=0;">
+        <mxCell id="review-invariant" value="Bind evidence to exact audio and arrangement.&#10;Record the rubric and eligibility when judged." parent="review" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#192E39;fontSize=15;fontStyle=0;connectable=0;">
           <mxGeometry as="geometry" x="16" y="236" width="386" height="39" />
         </mxCell>
         <mxCell id="arrangement-plan" parent="1" edge="1" source="arrangement" target="plan" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=0;endArrow=open;endFill=0;endSize=9;strokeWidth=1.6;strokeColor=#476B71;orthogonalLoop=1;exitX=0;exitY=0.53;exitPerimeter=0;entryX=1;entryY=0.53;entryPerimeter=0;">

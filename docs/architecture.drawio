@@ -130,7 +130,7 @@
         <mxCell id="dip-audio-detail" value="LocalRepairWavReader implements RepairWavReader. LocalWavExporter implements WavExporter. WhisperListener implements BlindListener." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
           <mxGeometry x="1108" y="630" width="358" height="77" as="geometry" />
         </mxCell>
-        <mxCell id="dip-storage-detail" value="SqliteTakeStore verifies exact WAVs and records repairs through TakeRepairWriter. SqliteTakeReviewStore provides SavedTakeReviewHistory." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
+        <mxCell id="dip-storage-detail" value="SqliteTakeStore verifies WAVs and records repairs. SqliteTakeReviewStore provides review history. SqliteFinalistStore implements rubric review and keeper ports." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
           <mxGeometry x="1108" y="711" width="358" height="77" as="geometry" />
         </mxCell>
         <mxCell id="dip-main" value="main wires the implementations" style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=1;" parent="1" vertex="1">
@@ -181,14 +181,14 @@
         <mxCell id="playback-contract-import" style="endArrow=block;endFill=1;strokeWidth=2;strokeColor=#284B70;exitX=1;exitY=0.5;entryX=0;entryY=0.75;" parent="1" source="desktop-playback" target="desktop-contract" edge="1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="desktop-inward" value="The gateway imports application inbound ports and translates their results into presenter records. Import Linter enforces the presenter’s isolation from the application, domain, and concrete desktop collaborators." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
+        <mxCell id="desktop-inward" value="The gateway imports application inbound ports and translates their results into presenter records. KeeperControls uses the same presenter and presentation contracts. Import Linter keeps the presenter isolated from concrete collaborators." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
           <mxGeometry x="1500" y="695" width="430" height="94" as="geometry" />
         </mxCell>
       </root>
     </mxGraphModel>
   </diagram>
   <diagram id="review-flow" name="Offline take review (runtime)">
-    <mxGraphModel dx="952" dy="825" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="0" page="1" pageScale="1" pageWidth="1300" pageHeight="1590" background="#FFFFFF" math="0" shadow="0">
+    <mxGraphModel dx="952" dy="825" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="0" page="1" pageScale="1" pageWidth="1300" pageHeight="1890" background="#FFFFFF" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -198,7 +198,7 @@
         <mxCell id="subtitle" value="Bible Music · Arrows show requests and desktop updates." style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;fontColor=#173746;connectable=0;fontSize=18;" parent="1" vertex="1">
           <mxGeometry x="40" y="72" width="1204" height="30" as="geometry" />
         </mxCell>
-        <mxCell id="runtime-window" value="&lt;b&gt;TakeReviewWindow&lt;/b&gt;&lt;br&gt;Select a revision, inspect findings, and import repairs." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
+        <mxCell id="runtime-window" value="&lt;b&gt;TakeReviewWindow&lt;/b&gt;&lt;br&gt;Review a revision, import a repair, or compare finalists." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
           <mxGeometry x="40" y="126" width="230" height="94" as="geometry" />
         </mxCell>
         <mxCell id="runtime-presenter" value="&lt;b&gt;TakeReviewPresenter&lt;/b&gt;&lt;br&gt;Track the selected finding and play its window on the verified WAV." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
@@ -207,7 +207,7 @@
         <mxCell id="runtime-gateway" value="&lt;b&gt;QtTakeReviewGateway&lt;/b&gt;&lt;br&gt;Run blocking calls on a worker and deliver results on the GUI thread." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
           <mxGeometry x="635" y="126" width="275" height="94" as="geometry" />
         </mxCell>
-        <mxCell id="runtime-app-ports" value="&lt;b&gt;Application inbound ports&lt;/b&gt;&lt;br&gt;Return take, repair, review, audition, and export results." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#8474AA;fillColor=#EDE9F7;" parent="1" vertex="1">
+        <mxCell id="runtime-app-ports" value="&lt;b&gt;Application inbound ports&lt;/b&gt;&lt;br&gt;Return review, repair, audition, finalist and keeper results." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#8474AA;fillColor=#EDE9F7;" parent="1" vertex="1">
           <mxGeometry x="984" y="126" width="260" height="94" as="geometry" />
         </mxCell>
         <mxCell id="runtime-window-action" style="endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;exitX=1;exitY=0.36;entryX=0;entryY=0.36;" parent="1" source="runtime-window" target="runtime-presenter" edge="1">
@@ -439,6 +439,48 @@
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="repair-to-records" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" source="repair-adapters" target="repair-records" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="keepers-0" value="&lt;b&gt;Record a rubric review or compare finalists&lt;/b&gt;&lt;br&gt;Judge a complete mix, select a rubric, and audition a finalist." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
+          <mxGeometry x="40" y="1574" width="230" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="keepers-1" value="&lt;b&gt;Rubric review and finalist list&lt;/b&gt;&lt;br&gt;Compare eligible reviews for one song passage and one rubric revision." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#8474AA;fillColor=#EDE9F7;" parent="1" vertex="1">
+          <mxGeometry x="334" y="1574" width="235" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="keepers-2" value="&lt;b&gt;SqliteFinalistStore&lt;/b&gt;&lt;br&gt;Save a new review, or load the current judgments in registered take order." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#519481;fillColor=#E2F2ED;" parent="1" vertex="1">
+          <mxGeometry x="635" y="1574" width="275" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="keepers-3" value="&lt;b&gt;SQLite&lt;/b&gt;&lt;br&gt;Producer rubric criteria and immutable reviews with exact recording references." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#86999C;fillColor=#F1F4F4;" parent="1" vertex="1">
+          <mxGeometry x="984" y="1574" width="260" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="keepers-arrow-0" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" source="keepers-0" target="keepers-1" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="keepers-arrow-1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" source="keepers-1" target="keepers-2" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="keepers-arrow-2" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" source="keepers-2" target="keepers-3" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="keeper-export-0" value="&lt;b&gt;Choose or export keeper&lt;/b&gt;&lt;br&gt;Choose the auditioned revision from the displayed list." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
+          <mxGeometry x="40" y="1714" width="230" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="keeper-export-1" value="&lt;b&gt;ChooseKeeper / ExportKeeper&lt;/b&gt;&lt;br&gt;Save the offered list and selection. Resolve export from the saved keeper." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#8474AA;fillColor=#EDE9F7;" parent="1" vertex="1">
+          <mxGeometry x="334" y="1714" width="235" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="keeper-export-2" value="&lt;b&gt;Finalist store / verified audio&lt;/b&gt;&lt;br&gt;Restore the choice, verify the exact WAV and write the requested copy." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#519481;fillColor=#E2F2ED;" parent="1" vertex="1">
+          <mxGeometry x="635" y="1714" width="275" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="keeper-export-3" value="&lt;b&gt;SQLite and WAV copy&lt;/b&gt;&lt;br&gt;Preserve ordered review IDs and the chosen revision." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#86999C;fillColor=#F1F4F4;" parent="1" vertex="1">
+          <mxGeometry x="984" y="1714" width="260" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="keeper-export-arrow-0" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" source="keeper-export-0" target="keeper-export-1" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="keeper-export-arrow-1" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" source="keeper-export-1" target="keeper-export-2" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="keeper-export-arrow-2" style="edgeStyle=orthogonalEdgeStyle;rounded=1;endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" source="keeper-export-2" target="keeper-export-3" edge="1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
       </root>

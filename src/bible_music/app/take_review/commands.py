@@ -21,3 +21,30 @@ class RegisterRepairCommand:
 class ExportWavCommand:
     audio_revision: AudioRevisionRef
     destination: str
+
+
+@dataclass(frozen=True)
+class RecordRubricReviewCommand:
+    audio_revision: AudioRevisionRef
+    rubric_name: str
+    rubric_revision: str
+    criteria: str
+    eligible: bool
+    score: int | None
+    reason: str
+    full_mix_heard: bool
+    joins_heard: bool
+    blind_review_id: str | None = None
+
+
+@dataclass(frozen=True)
+class ChooseKeeperCommand:
+    audio_revision: AudioRevisionRef
+    review_ids: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class ExportKeeperCommand:
+    audio_revision: AudioRevisionRef
+    destination: str
+    expected_keeper: AudioRevisionRef | None = None

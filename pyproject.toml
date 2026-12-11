@@ -97,6 +97,7 @@ max-complexity = 10
 # Cosmic Ray 8.9.0 mutates type unions as binary operations.
 "src/bible_music/domain/take_review.py" = ["UP045"]
 "src/bible_music/app/take_review/ports/outbound.py" = ["UP045"]
+"src/bible_music/desktop_adapter/keeper_controls.py" = ["UP045"]
 "src/bible_music/desktop_adapter/playback.py" = ["UP045"]
 "src/bible_music/desktop_adapter/take_review.py" = ["UP045"]
 "src/bible_music/desktop_adapter/take_review_gateway.py" = ["UP045"]
@@ -148,6 +149,7 @@ forbidden_modules = [
     "bible_music.app.take_review.list_saved_take_reviews",
     "bible_music.app.take_review.listen_to_take",
     "bible_music.app.take_review.get_take",
+    "bible_music.app.take_review.keeper_selection",
 ]
 
 [[tool.importlinter.contracts]]

@@ -91,6 +91,15 @@
           class BrowseTakesView {
           }
           style BrowseTakesView fill:#99DDFF
+          class ChooseKeeper {
+          }
+          style ChooseKeeper fill:#99DDFF
+          class ChooseKeeperCommand {
+          }
+          style ChooseKeeperCommand fill:#99DDFF
+          class ChooseKeeperPort {
+          }
+          style ChooseKeeperPort fill:#99DDFF
           class EvidenceSource {
           }
           style EvidenceSource fill:#BBCC33
@@ -103,6 +112,15 @@
           class ExpectedWordView {
           }
           style ExpectedWordView fill:#99DDFF
+          class ExportKeeper {
+          }
+          style ExportKeeper fill:#99DDFF
+          class ExportKeeperCommand {
+          }
+          style ExportKeeperCommand fill:#99DDFF
+          class ExportKeeperPort {
+          }
+          style ExportKeeperPort fill:#99DDFF
           class ExportWav {
           }
           style ExportWav fill:#99DDFF
@@ -115,6 +133,21 @@
           class ExportWavView {
           }
           style ExportWavView fill:#99DDFF
+          class Finalist {
+          }
+          style Finalist fill:#44BB99
+          class FinalistComparison {
+          }
+          style FinalistComparison fill:#44BB99
+          class FinalistList {
+          }
+          style FinalistList fill:#BBCC33
+          class FinalistListView {
+          }
+          style FinalistListView fill:#99DDFF
+          class Finalists {
+          }
+          style Finalists fill:#44BB99
           class Finding {
           }
           style Finding fill:#44BB99
@@ -133,6 +166,24 @@
           class GetAuditionAudioQuery {
           }
           style GetAuditionAudioQuery fill:#99DDFF
+          class GetFinalists {
+          }
+          style GetFinalists fill:#99DDFF
+          class GetFinalistsPort {
+          }
+          style GetFinalistsPort fill:#99DDFF
+          class GetFinalistsQuery {
+          }
+          style GetFinalistsQuery fill:#99DDFF
+          class GetKeeperSelection {
+          }
+          style GetKeeperSelection fill:#99DDFF
+          class GetKeeperSelectionPort {
+          }
+          style GetKeeperSelectionPort fill:#99DDFF
+          class GetKeeperSelectionQuery {
+          }
+          style GetKeeperSelectionQuery fill:#99DDFF
           class GetSavedTakeReview {
           }
           style GetSavedTakeReview fill:#99DDFF
@@ -151,6 +202,24 @@
           class GetTakeQuery {
           }
           style GetTakeQuery fill:#99DDFF
+          class KeeperControls {
+          }
+          style KeeperControls fill:#44BB99
+          class KeeperPaneVm {
+          }
+          style KeeperPaneVm fill:#44BB99
+          class KeeperSelection {
+          }
+          style KeeperSelection fill:#44BB99
+          class KeeperSelectionView {
+          }
+          style KeeperSelectionView fill:#99DDFF
+          class KeeperWriter {
+          }
+          style KeeperWriter fill:#99DDFF
+          class Keepers {
+          }
+          style Keepers fill:#44BB99
           class ListSavedTakeReviews {
           }
           style ListSavedTakeReviews fill:#99DDFF
@@ -223,12 +292,27 @@
           class PreviewPassageQuery {
           }
           style PreviewPassageQuery fill:#99DDFF
+          class ProducerRubric {
+          }
+          style ProducerRubric fill:#BBCC33
+          class ProducerRubricView {
+          }
+          style ProducerRubricView fill:#99DDFF
           class QtAudioPlayback {
           }
           style QtAudioPlayback fill:#44BB99
           class QtTakeReviewGateway {
           }
           style QtTakeReviewGateway fill:#44BB99
+          class RecordRubricReview {
+          }
+          style RecordRubricReview fill:#99DDFF
+          class RecordRubricReviewCommand {
+          }
+          style RecordRubricReviewCommand fill:#99DDFF
+          class RecordRubricReviewPort {
+          }
+          style RecordRubricReviewPort fill:#99DDFF
           class RegisterRepair {
           }
           style RegisterRepair fill:#99DDFF
@@ -259,6 +343,27 @@
           class ReviewSummary {
           }
           style ReviewSummary fill:#44BB99
+          class Rubric {
+          }
+          style Rubric fill:#44BB99
+          class RubricJudgment {
+          }
+          style RubricJudgment fill:#44BB99
+          class RubricReview {
+          }
+          style RubricReview fill:#BBCC33
+          class RubricReviewReader {
+          }
+          style RubricReviewReader fill:#99DDFF
+          class RubricReviewView {
+          }
+          style RubricReviewView fill:#99DDFF
+          class RubricReviewWriter {
+          }
+          style RubricReviewWriter fill:#99DDFF
+          class SavedKeeperLookup {
+          }
+          style SavedKeeperLookup fill:#99DDFF
           class SavedReview {
           }
           style SavedReview fill:#44BB99
@@ -316,6 +421,9 @@
           class SongPassageTakesView {
           }
           style SongPassageTakesView fill:#99DDFF
+          class SqliteFinalistStore {
+          }
+          style SqliteFinalistStore fill:#EE8866
           class SqliteTakeReviewStore {
           }
           style SqliteTakeReviewStore fill:#EE8866
@@ -444,8 +552,12 @@
           BrowseTakesView --|> View
           ExpectedWordView --|> View
           ExportWavView --|> View
+          FinalistListView --|> View
           FindingView --|> View
+          KeeperSelectionView --|> View
           ObservedWordView --|> View
+          ProducerRubricView --|> View
+          RubricReviewView --|> View
           SavedTakeReviewSummaryView --|> View
           SavedTakeReviewsView --|> View
           SongPassageTakesView --|> View
@@ -455,15 +567,24 @@
           PassagePlanPreviewView --> ScriptureRangeView : source
           SongBoundaryView --> ScriptureWordView : before
           ScriptureWordView --> WordEndingView : ending
+          Keepers --> ChooseKeeperPort : choose_keeper
+          Keepers --> ExportKeeperPort : export_keeper
+          Keepers --> GetFinalistsPort : get_finalists
+          Keepers --> GetKeeperSelectionPort : get_keeper_selection
+          Keepers --> RecordRubricReviewPort : record_rubric_review
           TakeView --> ArrangementView : arrangement
           SavedTakeReviewSummaryView --> EvidenceSourceView : evidence_source
           TakeReviewView --> EvidenceSourceView : evidence_source
+          FinalistListView --> ProducerRubricView : rubric
+          RubricReviewView --> ProducerRubricView : rubric
           SavedTakeReviewSummaryView --> ReviewOutcomeView : outcome
           TakeReviewView --> ReviewOutcomeView : outcome
           AuditionWindowView --> TimingPrecisionView : precision
           ObservedWordView --> TimingPrecisionView : precision
+          TakeReviewVm --> KeeperPaneVm : keepers
           _State --> _ScreenPhase : phase
           Arrangement --> ArrangementRevision : revision
+          RubricReview --> ArrangementRevision : arrangement_revision
           Take --> ArrangementRevision : arrangement_revision
           TakeReview --> ArrangementRevision : arrangement_revision
           BoundaryConflict --> BoundaryConflictKind : kind
@@ -472,18 +593,28 @@
           PreviewPassageQuery --> SongBoundaryPolicy : policy
           PassagePlan --> SongBoundaryPolicy : policy
           ScriptureWord --> WordEnding : ending
+          FinalistList --> ProducerRubric : rubric
+          RubricReview --> ProducerRubric : rubric
           SongPassage --> PassagePlanRevision : plan_revision
           LyricPlacement --> ScriptureRange : source
           PassagePlan --> ScriptureRange : source
           PassagePlanPreview --> ScriptureRange : source
           SongPassage --> ScriptureRange : scripture
           Arrangement --> SongPassage : song_passage
+          FinalistList --> SongPassage : song_passage
+          RubricReview --> SongPassage : song_passage
           Take --> AudioRevision : original_audio
+          ChooseKeeperCommand --> AudioRevisionRef : audio_revision
+          ExportKeeperCommand --> AudioRevisionRef : audio_revision
           ExportWavCommand --> AudioRevisionRef : audio_revision
           ListenToTakeCommand --> AudioRevisionRef : audio_revision
+          RecordRubricReviewCommand --> AudioRevisionRef : audio_revision
           RegisterRepairCommand --> AudioRevisionRef : parent
           GetAuditionAudioQuery --> AudioRevisionRef : audio_revision
+          GetFinalistsQuery --> AudioRevisionRef : audio_revision
+          GetKeeperSelectionQuery --> AudioRevisionRef : audio_revision
           ListSavedTakeReviewsQuery --> AudioRevisionRef : audio_revision
+          RubricReview --> AudioRevisionRef : audio_revision
           AudioRevision --> AudioRevisionRef : ref
           ListenerObservation --> AudioRevisionRef : audio_revision
           ListenerObservation --> EvidenceSource : source

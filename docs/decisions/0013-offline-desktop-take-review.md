@@ -28,6 +28,12 @@ The producer selects the audio revision they edited, enters any joins on the new
 
 The workbench opens the new revision on success. **Play repair join** auditions the verified WAV for up to one second on each side of the selected join. Use **Review selected take** to listen to the entire new mix and save its own review. Each revision retains its own review history when the producer switches recordings or reopens the workspace. [Repair and reopen acceptance scenario](../../tests/acceptance/main/test_repair_take.py)
 
+## Choose and export a keeper
+
+Open a take and expand **Keeper selection**. Enter a rubric name, revision, and criteria or pick a saved rubric. Listen to the whole selected recording and audition its supplied repair joins. Confirm the listening, record eligibility and your reason, and score eligible revisions from 0 to 100 using the same rubric. **Save rubric review** records a new review of that exact recording. You can cite its open blind review as evidence when available.
+
+**Compare finalists** ranks eligible revisions for the open take’s song passage and the selected rubric. The strongest revision from each take can earn a slot. **Audition finalist** plays the exact recording. **Choose as keeper** saves the displayed shortlist and the selected finalist. **Export keeper…** exports the saved choice for the open song passage, including after a restart or a new comparison. [Ranking](0004-song-passages-and-creative-authority.md) · [Persistence](0010-local-sqlite-persistence.md) · [Keeper acceptance scenario](../../tests/acceptance/main/test_choose_keeper.py)
+
 ## Workspace audio
 
 The producer chooses the workspace database location. The storage adapter keeps recordings in SQLite as opaque payloads encoded with its lossless codec. Close the workbench before moving or copying the database. Test workspaces and evaluation sets can be seeded with takes, recordings, arrangements, and optional saved reviews. A populated workspace in the prototype storage format requires a fresh database. [ADR 0010](0010-local-sqlite-persistence.md) · [ADR 0017](0017-lossless-wavpack-storage.md)

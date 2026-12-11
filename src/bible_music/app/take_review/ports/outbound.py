@@ -1,6 +1,8 @@
 from typing import Optional, Protocol
 
 from bible_music.domain.arrangement import Arrangement
+from bible_music.domain.finalist_list import FinalistList
+from bible_music.domain.rubric_review import ProducerRubric, RubricReview
 from bible_music.domain.scripture import SongPassage
 from bible_music.domain.take import AudioRevision, AudioRevisionRef, Take
 from bible_music.domain.take_review import (
@@ -82,3 +84,27 @@ class TakeReviewStore(SavedTakeReviewLookup, Protocol):
     def save_if_absent(self, review: TakeReview) -> TakeReview:
         """Atomically record or return the review under its ID, or raise TakeReviewStorageError."""
         ...
+
+
+class RubricReviewWriter(Protocol):
+    def save_review(self, review: RubricReview) -> None: ...
+
+
+class RubricReviewReader(Protocol):
+    def list_rubrics(self, song_passage: SongPassage) -> tuple[ProducerRubric, ...]: ...
+
+    def current_reviews(
+        self, song_passage: SongPassage, rubric: ProducerRubric
+    ) -> tuple[RubricReview, ...]:
+        """Read current judgments in original take and audio revision order."""
+        ...
+
+    def find_review(self, review_id: str) -> RubricReview | None: ...
+
+
+class KeeperWriter(Protocol):
+    def save_keeper(self, finalists: FinalistList) -> None: ...
+
+
+class SavedKeeperLookup(Protocol):
+    def find_keeper(self, song_passage: SongPassage) -> FinalistList | None: ...

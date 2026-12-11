@@ -35,6 +35,7 @@ A passing gate saves the cache atomically. Every session checks the clean baseli
 | A producer moves the closed workspace database and opens a saved review | Audition its finding and export a byte-for-byte copy of that audio revision. |
 | A producer fixes the prompt but delegates genre and receives a conflicting proposal | Preserve the prompt verbatim and surface the conflict before dispatch. |
 | Three distinct takes in genre A outrank every take in genre B for this song | All three places go to A. Another song passage has its own list. |
+| A producer chooses the second-ranked finalist and later gives its repaired audio revision a higher score | A fresh comparison shows the repair. The saved finalist list keeps the evidence and exact original revision the producer auditioned. Reopening the workspace and exporting the keeper returns that original WAV. |
 | $6 is settled and $1 reserved under a $10 cap, then two workers each reserve $3 | Only one succeeds. Available budget becomes $0. |
 | A paid submission times out, or the app restarts after it saved a provider job ID | Reconcile an uncertain submission or poll the existing job. A restart alone consumes no additional funds or attempts. |
 | A producer repairs a suspect phrase in a finalist | The original review stays bound to the original. The new render needs its own completed review to qualify. |

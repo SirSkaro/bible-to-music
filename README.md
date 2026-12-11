@@ -56,6 +56,8 @@ Click **Browse takes** to find registered takes by song passage. Open a take fro
 
 To record a repair, open the take and select the **Audio revision** you edited. Enter any join positions in milliseconds on the repaired recording, separated by commas, then choose **Import repaired WAV…** and select the complete WAV. The workbench opens the new revision. Select each join and click **Play repair join**, then use **Review selected take** to review the full mix. Use the revision picker to return to the original or compare another repair and its saved reviews.
 
+To choose a keeper, open **Keeper selection** from a registered take. Save a rubric review for each recording you’ve auditioned, then use **Compare finalists** to see eligible revisions for that song passage under the same rubric. Audition the finalists, choose a keeper, and use **Export keeper…** to save its exact WAV. [Keeper workflow](docs/decisions/0013-offline-desktop-take-review.md#choose-and-export-a-keeper)
+
 To move or back up a workspace, close the workbench and move or copy its SQLite file. Open the copied or moved database with `--database` as usual. Use **Export WAV…** from an open review to save a copy of its exact audio revision to a location you choose. Set up [WavPack](#wavpack-setup) to open recordings. If your test workspace contains recordings in the prototype storage format, start with a fresh database. [Workspace audio](docs/decisions/0013-offline-desktop-take-review.md#workspace-audio)
 
 ## Listen to one original WAV

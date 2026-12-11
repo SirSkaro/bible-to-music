@@ -1,0 +1,288 @@
+from dataclasses import FrozenInstanceError, replace
+from datetime import UTC, datetime, timedelta, timezone
+
+import pytest
+
+from bible_music.domain.arrangement import Arrangement, LyricPlacement
+from bible_music.domain.finalist_list import FinalistList
+from bible_music.domain.rubric_review import ProducerRubric, RubricReview
+from bible_music.domain.scripture import (
+    PassagePlanRevision,
+    ScriptureRange,
+    SongPassage,
+)
+from bible_music.domain.take import AudioRevisionRef, Take
+from bible_music.domain.take_review import (
+    EvidenceSource,
+    ListenerObservation,
+    TakeReview,
+)
+
+pytestmark = [pytest.mark.unit, pytest.mark.q2]
+
+PASSAGE = SongPassage(PassagePlanRevision("plan", "1"), ScriptureRange("edition", 0, 1))
+RUBRIC = ProducerRubric(
+    "Scripture memory", "1", "Require clear lyrics. Prefer a singable chorus."
+)
+DATE = datetime(2026, 12, 11, tzinfo=UTC)
+
+
+def arrangement_for(passage: SongPassage = PASSAGE) -> Arrangement:
+    return Arrangement.create(
+        "1", passage, ("sing",), (LyricPlacement("chorus", "lead", passage.scripture),)
+    )
+
+
+def reviewed_take(
+    score: int | None, passage: SongPassage = PASSAGE, rubric: ProducerRubric = RUBRIC
+) -> RubricReview:
+    arrangement = arrangement_for(passage)
+    take = Take.create(arrangement.revision, "a" * 64)
+    return RubricReview.create(
+        take=take,
+        arrangement=arrangement,
+        audio_revision=take.original_audio.ref,
+        rubric=rubric,
+        eligible=score is not None,
+        score=score,
+        reason="I assessed the chorus against my rubric.",
+        full_mix_heard=True,
+    )
+
+
+def test_a_fresh_comparison_ranks_one_revision_per_take_and_keeps_ties_visible() -> (
+    None
+):
+    original = reviewed_take(74)
+    repair = replace(
+        original,
+        audio_revision=AudioRevisionRef(original.audio_revision.take_id, "repair"),
+        score=96,
+    )
+    earlier = reviewed_take(96)
+    later = reviewed_take(96)
+    next_take = reviewed_take(87)
+    disqualified = reviewed_take(None)
+    reviews = (disqualified, earlier, original, repair, later, next_take)
+
+    finalists = FinalistList.create(replace(PASSAGE), replace(RUBRIC), reviews)
+    chosen = finalists.choose_keeper(repair.audio_revision)
+
+    assert finalists.finalists == (earlier, repair, later)
+    assert finalists.keeper is None
+    assert chosen.list_id == finalists.list_id
+    assert chosen.keeper == repair.audio_revision
+    assert chosen.finalists == (earlier, repair, later)
+    assert FinalistList.create(PASSAGE, RUBRIC, reviews, 1).finalists == (earlier,)
+    assert FinalistList.create(PASSAGE, RUBRIC, reviews, 4).finalists == (
+        earlier,
+        repair,
+        later,
+        next_take,
+    )
+    assert FinalistList.create(PASSAGE, RUBRIC, (disqualified,)).finalists == ()
+
+
+@pytest.mark.parametrize("count", [-1, 0])
+def test_a_comparison_needs_a_positive_requested_count(count: int) -> None:
+    with pytest.raises(ValueError, match="at least one"):
+        FinalistList.create(PASSAGE, RUBRIC, (), count)
+
+
+@pytest.mark.parametrize(
+    ("passage", "rubric"),
+    [
+        (SongPassage(PassagePlanRevision("plan", "2"), PASSAGE.scripture), RUBRIC),
+        (PASSAGE, replace(RUBRIC, revision="2")),
+        (PASSAGE, replace(RUBRIC, criteria="A different scoring rule.")),
+    ],
+)
+def test_a_comparison_enforces_comparable_rubric_and_passage(
+    passage: SongPassage, rubric: ProducerRubric
+) -> None:
+    with pytest.raises(ValueError, match="same song passage and rubric revision"):
+        FinalistList.create(PASSAGE, RUBRIC, (reviewed_take(80, passage, rubric),))
+
+
+def test_restoring_a_finalist_list_preserves_the_audition_order_and_choice() -> None:
+    earlier, later = reviewed_take(80), reviewed_take(80)
+    restored = FinalistList.reconstitute(
+        "list-1", PASSAGE, RUBRIC, (later, earlier), earlier.audio_revision
+    )
+
+    assert restored.list_id == "list-1"
+    assert restored.song_passage == PASSAGE
+    assert restored.rubric == RUBRIC
+    assert restored.finalists == (later, earlier)
+    assert restored.keeper == earlier.audio_revision
+    with pytest.raises(FrozenInstanceError):
+        restored.keeper = later.audio_revision
+    with pytest.raises(ValueError, match="exact audio revisions"):
+        restored.choose_keeper(
+            AudioRevisionRef(earlier.audio_revision.take_id, "repair")
+        )
+
+
+def test_a_saved_list_rejects_invalid_entries() -> None:
+    eligible, better = reviewed_take(80), reviewed_take(90)
+    with pytest.raises(ValueError, match="descending score"):
+        FinalistList.reconstitute("list", PASSAGE, RUBRIC, (eligible, better), None)
+    with pytest.raises(ValueError, match="only one finalist slot"):
+        FinalistList.reconstitute("list", PASSAGE, RUBRIC, (eligible, eligible), None)
+    with pytest.raises(ValueError, match="ineligible recording"):
+        FinalistList.reconstitute("list", PASSAGE, RUBRIC, (reviewed_take(None),), None)
+    with pytest.raises(ValueError, match="same song passage and rubric"):
+        FinalistList.reconstitute(
+            "list",
+            PASSAGE,
+            RUBRIC,
+            (reviewed_take(80, rubric=replace(RUBRIC, name="Other")),),
+            None,
+        )
+
+
+@pytest.mark.parametrize("field", ["name", "revision", "criteria"])
+def test_a_producer_rubric_needs_a_name_revision_and_criteria(field: str) -> None:
+    with pytest.raises(ValueError, match="name, revision, and listening criteria"):
+        replace(RUBRIC, **{field: "  "})
+    with pytest.raises(FrozenInstanceError):
+        setattr(RUBRIC, field, "other")
+
+
+@pytest.mark.parametrize(
+    ("eligible", "score", "reason", "message"),
+    [
+        (True, 88, " ", "reason"),
+        (True, None, "Audible lyrics.", "whole-number score"),
+        (True, -1, "Audible lyrics.", "whole-number score"),
+        (True, 101, "Audible lyrics.", "whole-number score"),
+        (True, True, "Audible lyrics.", "whole-number score"),
+        (True, 87.5, "Audible lyrics.", "whole-number score"),
+        (False, 0, "Unclear lyrics.", "no ranking score"),
+    ],
+)
+def test_judgments_separate_eligibility_from_a_comparable_score(
+    eligible: bool, score: int | float | None, reason: str, message: str
+) -> None:
+    baseline = reviewed_take(80)
+    with pytest.raises(ValueError, match=message):
+        RubricReview.reconstitute(
+            "judgment",
+            PASSAGE,
+            baseline.audio_revision,
+            baseline.arrangement_revision,
+            RUBRIC,
+            eligible,
+            score,
+            reason,
+            None,
+            DATE,
+        )
+
+
+@pytest.mark.parametrize("score", [0, 100])
+def test_reopening_a_judgment_preserves_its_exact_identity_and_evidence(
+    score: int,
+) -> None:
+    original = reviewed_take(score)
+    saved = RubricReview.reconstitute(
+        "judgment",
+        PASSAGE,
+        original.audio_revision,
+        original.arrangement_revision,
+        RUBRIC,
+        True,
+        score,
+        "Lyrics were clear.",
+        "support",
+        DATE,
+    )
+
+    assert saved.review_id == "judgment"
+    assert saved.song_passage == PASSAGE
+    assert saved.audio_revision == original.audio_revision
+    assert saved.arrangement_revision == original.arrangement_revision
+    assert saved.rubric == RUBRIC
+    assert saved.eligible is True
+    assert saved.score == score
+    assert saved.reason == "Lyrics were clear."
+    assert saved.blind_review_id == "support"
+    assert saved.created_at == DATE
+    with pytest.raises(FrozenInstanceError):
+        saved.reason = "a different reason"
+    with pytest.raises(ValueError, match="UTC"):
+        replace(saved, created_at=DATE.astimezone(timezone(timedelta(hours=1))))
+    with pytest.raises(ValueError, match="UTC"):
+        replace(saved, created_at=DATE.replace(tzinfo=None))
+
+
+def test_a_repair_needs_its_own_full_mix_and_join_audition() -> None:
+    arrangement = arrangement_for()
+    take = Take.create(arrangement.revision, "a" * 64)
+    original = take.original_audio.ref
+    repaired = take.record_repair(original, "b" * 64, 3000, (800,))
+    child = repaired.repairs[0].ref
+
+    def review(full_mix_heard: bool, **audition: bool) -> RubricReview:
+        return RubricReview.create(
+            take=repaired,
+            arrangement=arrangement,
+            audio_revision=child,
+            rubric=RUBRIC,
+            eligible=True,
+            score=88,
+            reason="Clearer lyrics.",
+            full_mix_heard=full_mix_heard,
+            **audition,
+        )
+
+    with pytest.raises(ValueError, match="complete mix"):
+        review(False, joins_heard=True)
+    with pytest.raises(ValueError, match="repair joins"):
+        review(True)
+    accepted = review(True, joins_heard=True)
+    assert accepted.audio_revision == child
+    assert accepted.arrangement_revision == arrangement.revision
+    assert accepted.created_at.utcoffset() == timedelta(0)
+    assert review(True, joins_heard=True).review_id != accepted.review_id
+
+
+def test_blind_evidence_must_cite_the_same_recording_and_arrangement() -> None:
+    arrangement = arrangement_for()
+    take = Take.create(arrangement.revision, "a" * 64)
+    revision = take.original_audio.ref
+    blind = TakeReview.create(
+        take,
+        arrangement,
+        ListenerObservation(revision, "Whisper", EvidenceSource.FULL_MIX, ()),
+    )
+    repaired = take.record_repair(revision, "b" * 64, 3000, ())
+    child = repaired.repairs[0].ref
+
+    def review(audio: AudioRevisionRef, evidence: TakeReview | None) -> RubricReview:
+        return RubricReview.create(
+            take=repaired,
+            arrangement=arrangement,
+            audio_revision=audio,
+            rubric=RUBRIC,
+            eligible=False,
+            score=None,
+            reason="The chorus is unclear.",
+            full_mix_heard=True,
+            blind_review=evidence,
+        )
+
+    evidence = replace(
+        blind,
+        arrangement_revision=replace(blind.arrangement_revision),
+        observation=replace(blind.observation, audio_revision=replace(revision)),
+    )
+    assert review(revision, evidence).blind_review_id == blind.review_id
+    assert review(child, None).blind_review_id is None
+    with pytest.raises(ValueError, match="same audio and arrangement"):
+        review(child, blind)
+    unexpected = replace(blind, arrangement_revision=arrangement_for().revision)
+    with pytest.raises(ValueError, match="same audio and arrangement"):
+        review(revision, unexpected)
+    with pytest.raises(ValueError, match="different audio revision"):
+        review(AudioRevisionRef(take.original_audio.ref.take_id, "unregistered"), None)

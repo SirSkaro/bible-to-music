@@ -1,9 +1,18 @@
 from typing import Protocol
 
-from ..commands import ExportWavCommand, ListenToTakeCommand, RegisterRepairCommand
+from ..commands import (
+    ChooseKeeperCommand,
+    ExportKeeperCommand,
+    ExportWavCommand,
+    ListenToTakeCommand,
+    RecordRubricReviewCommand,
+    RegisterRepairCommand,
+)
 from ..queries import (
     BrowseTakesQuery,
     GetAuditionAudioQuery,
+    GetFinalistsQuery,
+    GetKeeperSelectionQuery,
     GetSavedTakeReviewQuery,
     GetTakeQuery,
     ListSavedTakeReviewsQuery,
@@ -12,6 +21,9 @@ from ..views import (
     AuditionAudioView,
     BrowseTakesView,
     ExportWavView,
+    FinalistListView,
+    KeeperSelectionView,
+    RubricReviewView,
     SavedTakeReviewsView,
     TakeReviewView,
     TakeView,
@@ -64,3 +76,23 @@ class ExportWavPort(Protocol):
     def __call__(self, command: ExportWavCommand) -> ExportWavView:
         """Export an exact audio revision to the producer's chosen path."""
         ...
+
+
+class RecordRubricReviewPort(Protocol):
+    def __call__(self, command: RecordRubricReviewCommand) -> RubricReviewView: ...
+
+
+class GetFinalistsPort(Protocol):
+    def __call__(self, query: GetFinalistsQuery) -> FinalistListView: ...
+
+
+class GetKeeperSelectionPort(Protocol):
+    def __call__(self, query: GetKeeperSelectionQuery) -> KeeperSelectionView: ...
+
+
+class ChooseKeeperPort(Protocol):
+    def __call__(self, command: ChooseKeeperCommand) -> FinalistListView: ...
+
+
+class ExportKeeperPort(Protocol):
+    def __call__(self, command: ExportKeeperCommand) -> ExportWavView: ...

@@ -20,6 +20,7 @@ _MIGRATIONS = (
     "0010_require_review_creation_dates.sql",
     "0011_store_overlapping_vocals.sql",
     "0012_store_repair_lineage.sql",
+    "0013_store_finalists.sql",
 )
 
 

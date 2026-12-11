@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
 )
 from reactivex.disposable import SingleAssignmentDisposable
 
+from .keeper_controls import KeeperControls
 from .take_review_presenter import (
     AudioRevisionRow,
     ReviewRow,
@@ -43,9 +44,11 @@ class TakeReviewWindow(QWidget):
         self._selected_audio_revision: Optional[str] = None
         self._catalog_items: dict[str, QTreeWidgetItem] = {}
         self._history_items: dict[str, QListWidgetItem] = {}
+        self._keeper_controls: Optional[KeeperControls] = None
 
         self.setWindowTitle("Bible Music · Take Review")
         layout = QVBoxLayout(self)
+        self._layout = layout
         takes = QHBoxLayout()
         layout.addLayout(takes)
         self._take_id = QLineEdit()
@@ -110,6 +113,10 @@ class TakeReviewWindow(QWidget):
             self._export_button,
         ):
             player.addWidget(button)
+        self._show_keepers = _button("Keeper selection", "showKeeperSelection")
+        self._show_keepers.setCheckable(True)
+        self._show_keepers.toggled.connect(self._toggle_keepers)
+        player.addWidget(self._show_keepers)
         self._status = QLabel()
         self._status.setObjectName("reviewStatus")
         self._status.setTextFormat(Qt.TextFormat.PlainText)
@@ -280,10 +287,30 @@ class TakeReviewWindow(QWidget):
         self._open_history_button.setEnabled(view.open_history_enabled)
         self._play_take.setEnabled(view.play_take_enabled)
         self._play_finding.setEnabled(view.play_finding_enabled)
-        self._stop.setEnabled(view.play_take_enabled)
+        self._stop.setEnabled(
+            view.play_take_enabled or view.keepers.can_act_on_finalist
+        )
         self._export_button.setEnabled(view.export_enabled)
+        self._show_keepers.setVisible(view.keepers.available)
+        self._show_keepers.setEnabled(
+            view.keepers.can_compare or (view.idle and self._show_keepers.isChecked())
+        )
+        if self._keeper_controls is not None:
+            self._keeper_controls.render(view.keepers)
         if view.closed:
             self.close()
+
+    def _toggle_keepers(self, shown: bool) -> None:
+        if self._keeper_controls is None:
+            self._keeper_controls = KeeperControls(self._presenter)
+            self._layout.insertWidget(
+                self._layout.indexOf(self._status), self._keeper_controls
+            )
+        self._keeper_controls.setVisible(shown)
+        if shown:
+            available = self.screen().availableGeometry().size()
+            self.resize(self.size().expandedTo(self.sizeHint()).boundedTo(available))
+            self._presenter.show_keeper_selection()
 
     def _render_catalog(
         self, rows: tuple[SongPassageRow, ...], selected_id: Optional[str]

@@ -66,8 +66,8 @@ def test_composition_uses_the_same_revision_store_for_repair_audition_and_export
     with (
         patch.object(desktop, "connect"),
         patch.object(desktop, "initialize_schema"),
-        patch.object(desktop, "QAudioOutput"),
-        patch.object(desktop, "QMediaPlayer"),
+        patch.object(desktop, "QAudioOutput") as output,
+        patch.object(desktop, "QMediaPlayer") as media,
         patch.object(desktop, "QtAudioPlayback") as playback,
         patch.object(desktop, "SqliteTakeStore") as takes,
         patch.object(desktop, "GetAuditionAudio") as audition,
@@ -92,6 +92,55 @@ def test_composition_uses_the_same_revision_store_for_repair_audition_and_export
     assert gateway.call_args.kwargs["export_wav"] is export.return_value
     presenter.assert_called_once_with(gateway.return_value, playback.return_value)
     window.assert_called_once_with(presenter.return_value)
+    gateway.return_value.setParent.assert_called_once_with(window.return_value)
+    playback.return_value.setParent.assert_called_once_with(window.return_value)
+    media.return_value.setParent.assert_called_once_with(playback.return_value)
+    output.return_value.setParent.assert_called_once_with(media.return_value)
+
+
+def test_composition_shares_keeper_storage_and_the_verified_export_path() -> None:
+    database = Path("production/workspace.sqlite")
+    with (
+        patch.object(desktop, "connect") as connect,
+        patch.object(desktop, "initialize_schema"),
+        patch.object(desktop, "QAudioOutput"),
+        patch.object(desktop, "QMediaPlayer"),
+        patch.object(desktop, "QtAudioPlayback"),
+        patch.object(desktop, "SqliteTakeStore") as takes,
+        patch.object(desktop, "SqliteTakeReviewStore") as blind,
+        patch.object(desktop, "SqliteFinalistStore") as finalists,
+        patch.object(desktop, "RecordRubricReview") as record,
+        patch.object(desktop, "GetKeeperSelection") as read,
+        patch.object(desktop, "GetFinalists") as compare,
+        patch.object(desktop, "ChooseKeeper") as choose,
+        patch.object(desktop, "ExportKeeper") as export_keeper,
+        patch.object(desktop, "ExportWav") as export_wav,
+        patch.object(desktop, "QtTakeReviewGateway") as gateway,
+        patch.object(desktop, "TakeReviewWindow"),
+    ):
+        desktop.create_review_window(database)
+
+    connect.assert_called_once_with(database)
+    record.assert_called_once_with(
+        takes.return_value, blind.return_value, finalists.return_value
+    )
+    read.assert_called_once_with(
+        takes.return_value, finalists.return_value, finalists.return_value
+    )
+    compare.assert_called_once_with(takes.return_value, finalists.return_value)
+    choose.assert_called_once_with(
+        takes.return_value, finalists.return_value, finalists.return_value
+    )
+    export_keeper.assert_called_once_with(
+        takes.return_value, finalists.return_value, export_wav.return_value
+    )
+    assert gateway.call_args.kwargs["keepers"] == desktop.Keepers(
+        record_rubric_review=record.return_value,
+        get_keeper_selection=read.return_value,
+        get_finalists=compare.return_value,
+        choose_keeper=choose.return_value,
+        export_keeper=export_keeper.return_value,
+    )
 
 
 @pytest.mark.parametrize(

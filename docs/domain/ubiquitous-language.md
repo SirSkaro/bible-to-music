@@ -46,13 +46,13 @@ These are the words the producer and the software use in the **Scripture music p
 | **Extra lyrics** | Words the listener heard at a point where the arrangement had no words. |
 | **Unresolved lyric difference** | A located region where several equally plausible alignments disagree about which words match or which singer could have sung an observed word. The finding preserves the arranged and heard words, includes an audition window when supported, and makes the review inconclusive. |
 | **Audition window** | The interval to play to check a finding. Specify its bounds and precision when supported. With unknown timing, the finding remains available for a whole-take audition. |
-| **Producer rubric** | Producer-authored, versioned listening criteria. It distinguishes eligibility rules from ranking preferences and records cues and acceptable counterexamples. Teaching examples and held-out answers have different uses. |
-| **Take review** · aggregate root | An assessment of one exact audio revision against the expected arrangement. It owns the observation and findings, orders findings as they occur in the performance, and records the rubric revision, eligibility and ranking evidence when scored. It has a required UTC creation timestamp. |
-| **Finalist list** · aggregate root | The ranked eligible revisions for one song passage under one rubric revision. It owns the shortlist and the producer’s keeper choice. The list can contain fewer than the requested N. |
+| **Producer rubric** | Producer-authored, versioned listening criteria. It distinguishes eligibility from ranking preferences. The offline workflow uses a whole-number score from 0 to 100 for eligible recordings, with higher scores ranking first. A rubric name and revision identify fixed criteria for assigning those scores. |
+| **Take review** · aggregate root | An immutable assessment of one exact audio revision against the expected arrangement, with a required UTC creation timestamp. A blind lyric review records the listener observation and findings in performance order. A producer’s rubric review records a reason, eligibility and any ranking score under one rubric revision. It may cite the blind review of that recording. A new rubric review supersedes the earlier judgment for that audio revision and rubric in future comparisons. |
+| **Finalist list** · aggregate root | The ranked eligible revisions for one song passage under one rubric revision. It owns the shortlist and the producer’s keeper choice. The list can contain fewer than the requested N. Saving a keeper preserves the exact shortlist and review identities that informed the choice. |
 | **Finalist** | A role earned by an eligible audio revision. Across all treatments, at most one revision from each distinct take may occupy a slot. |
 | **Keeper** | The role of the exact finalist revision the producer selected for export. Keep the producer’s choice even when it differs from the first-ranked recording. |
 
-**In conversation.** “The first three eligible takes were all in the same genre. I chose the second because I could hear every word.” That is a valid shortlist and a valid keeper choice.
+**In conversation.** “The first three eligible takes were all in the same genre. I chose the second because I could hear every word. Its repair now ranks first. I can still export the original performance I chose.”
 
 ## Running production
 

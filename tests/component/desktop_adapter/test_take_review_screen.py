@@ -4,7 +4,14 @@ from threading import Event
 from unittest.mock import Mock, call
 
 import pytest
-from PySide6.QtCore import QPersistentModelIndex, Qt, QThread, QTimer
+from PySide6.QtCore import (
+    QCoreApplication,
+    QEvent,
+    QPersistentModelIndex,
+    Qt,
+    QThread,
+    QTimer,
+)
 from PySide6.QtGui import QTextCursor
 from PySide6.QtWidgets import (
     QApplication,
@@ -64,6 +71,7 @@ from bible_music.desktop_adapter.take_review_gateway_contract import (
 )
 from bible_music.desktop_adapter.take_review_presenter import (
     AudioRevisionRow,
+    KeeperPaneVm,
     ReviewRow,
     SongPassageRow,
     TakeReviewPresenter,
@@ -196,6 +204,7 @@ def screen(qt_wait: Callable[[Callable[[], bool]], bool]) -> Iterator[Screen]:
         register_repair=Mock(),
     )
     window = TakeReviewWindow(TakeReviewPresenter(gateway, playback))
+    gateway.setParent(window)
     try:
         yield Screen(
             window,
@@ -209,7 +218,10 @@ def screen(qt_wait: Callable[[Callable[[], bool]], bool]) -> Iterator[Screen]:
             qt_wait,
         )
     finally:
-        window.close()
+        if not window.close():
+            assert qt_wait(lambda: not window.isVisible())
+        window.deleteLater()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
 
 @pytest.fixture
@@ -720,6 +732,22 @@ def _initial_view() -> TakeReviewVm:
         repair_join_index=0,
         register_repair_enabled=False,
         play_repair_join_enabled=False,
+        keepers=KeeperPaneVm(
+            available=False,
+            audio_reference=None,
+            can_compare=False,
+            can_review=False,
+            can_cite_blind_review=False,
+            has_repair_joins=False,
+            rubrics=(),
+            finalist_rubric="",
+            finalist_labels=(),
+            finalist_index=None,
+            finalist_evidence="",
+            can_act_on_finalist=False,
+            keeper_label="",
+            can_export=False,
+        ),
     )
 
 

@@ -15,16 +15,24 @@ from bible_music.app.take_review.export_wav import ExportWav
 from bible_music.app.take_review.get_audition_audio import GetAuditionAudio
 from bible_music.app.take_review.get_saved_take_review import GetSavedTakeReview
 from bible_music.app.take_review.get_take import GetTake
+from bible_music.app.take_review.keeper_selection import (
+    ChooseKeeper,
+    ExportKeeper,
+    GetFinalists,
+    GetKeeperSelection,
+    RecordRubricReview,
+)
 from bible_music.app.take_review.list_saved_take_reviews import ListSavedTakeReviews
 from bible_music.app.take_review.listen_to_take import ListenToTake
 from bible_music.app.take_review.ports.outbound import BlindListener
 from bible_music.app.take_review.register_repair import RegisterRepair
 from bible_music.desktop_adapter.playback import QtAudioPlayback
 from bible_music.desktop_adapter.take_review import TakeReviewWindow
-from bible_music.desktop_adapter.take_review_gateway import QtTakeReviewGateway
+from bible_music.desktop_adapter.take_review_gateway import Keepers, QtTakeReviewGateway
 from bible_music.desktop_adapter.take_review_presenter import TakeReviewPresenter
 from bible_music.listener_adapter.runtime import MODEL_DIRECTORY, load_whisper
 from bible_music.listener_adapter.whisper import WhisperListener
+from bible_music.storage_adapter.finalists import SqliteFinalistStore
 from bible_music.storage_adapter.sqlite import (
     UnsupportedSchemaVersion,
     connect,
@@ -43,6 +51,8 @@ def create_review_window(
     connection = partial(connect, database)
     store = SqliteTakeReviewStore(connection)
     takes = SqliteTakeStore(connection, WavPackCodec())
+    finalists = SqliteFinalistStore(connection)
+    export = ExportWav(takes, LocalWavExporter(database))
     listen = None
     if listener is not None:
         listen = ListenToTake(takes, takes, listener, store)
@@ -52,14 +62,28 @@ def create_review_window(
         get_take=GetTake(takes),
         get_saved=GetSavedTakeReview(store),
         get_audition_audio=GetAuditionAudio(takes),
-        export_wav=ExportWav(takes, LocalWavExporter(database)),
+        export_wav=export,
         listen_to_take=listen,
         browse_takes=BrowseTakes(takes),
         list_saved_reviews=ListSavedTakeReviews(store),
         register_repair=RegisterRepair(takes, takes, LocalRepairWavReader()),
+        keepers=Keepers(
+            record_rubric_review=RecordRubricReview(takes, store, finalists),
+            choose_keeper=ChooseKeeper(takes, finalists, finalists),
+            export_keeper=ExportKeeper(takes, finalists, export),
+            get_keeper_selection=GetKeeperSelection(takes, finalists, finalists),
+            get_finalists=GetFinalists(takes, finalists),
+        ),
     )
-    playback = QtAudioPlayback(QMediaPlayer(), QAudioOutput())
-    return TakeReviewWindow(TakeReviewPresenter(gateway, playback))
+    media = QMediaPlayer()
+    output = QAudioOutput()
+    playback = QtAudioPlayback(media, output)
+    window = TakeReviewWindow(TakeReviewPresenter(gateway, playback))
+    gateway.setParent(window)
+    playback.setParent(window)
+    media.setParent(playback)
+    output.setParent(media)
+    return window
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:

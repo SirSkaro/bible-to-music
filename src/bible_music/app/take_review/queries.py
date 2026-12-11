@@ -29,3 +29,16 @@ class ListSavedTakeReviewsQuery:
 class GetTakeQuery:
     take_id: str
     audio_revision: str | None = None
+
+
+@dataclass(frozen=True)
+class GetKeeperSelectionQuery:
+    audio_revision: AudioRevisionRef
+
+
+@dataclass(frozen=True)
+class GetFinalistsQuery:
+    audio_revision: AudioRevisionRef
+    rubric_name: str
+    rubric_revision: str
+    count: int = 3

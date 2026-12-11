@@ -12,10 +12,18 @@ from bible_music.app.passage_planning.views import (
     SongBoundaryView,
     WordEndingView,
 )
-from bible_music.app.take_review.commands import ExportWavCommand, RegisterRepairCommand
+from bible_music.app.take_review.commands import (
+    ChooseKeeperCommand,
+    ExportKeeperCommand,
+    ExportWavCommand,
+    RecordRubricReviewCommand,
+    RegisterRepairCommand,
+)
 from bible_music.app.take_review.queries import (
     BrowseTakesQuery,
     GetAuditionAudioQuery,
+    GetFinalistsQuery,
+    GetKeeperSelectionQuery,
     GetSavedTakeReviewQuery,
     GetTakeQuery,
     ListSavedTakeReviewsQuery,
@@ -30,9 +38,13 @@ from bible_music.app.take_review.views import (
     EvidenceSourceView,
     ExpectedWordView,
     ExportWavView,
+    FinalistListView,
     FindingView,
+    KeeperSelectionView,
     ObservedWordView,
+    ProducerRubricView,
     ReviewOutcomeView,
+    RubricReviewView,
     SavedTakeReviewSummaryView,
     SavedTakeReviewsView,
     SongPassageTakesView,
@@ -55,6 +67,21 @@ SUMMARY = SavedTakeReviewSummaryView(
     "listener",
     EvidenceSourceView.FULL_MIX,
     ReviewOutcomeView.MATCH,
+    "2026-01-01T12:30:00.000000+00:00",
+)
+AUDIO = AudioRevisionRef("take", "audio")
+RUBRIC = ProducerRubricView("Memory", "1", "Prefer clear words.")
+RUBRIC_REVIEW = RubricReviewView(
+    "rubric-review",
+    "take",
+    "audio",
+    "arrangement",
+    "v1",
+    RUBRIC,
+    True,
+    80,
+    "Clear chorus.",
+    None,
     "2026-01-01T12:30:00.000000+00:00",
 )
 
@@ -124,6 +151,28 @@ SUMMARY = SavedTakeReviewSummaryView(
             ),
             "review_id",
         ),
+        (ChooseKeeperCommand(AUDIO, ("rubric-review",)), "audio_revision"),
+        (ExportKeeperCommand(AUDIO, "keeper.wav"), "destination"),
+        (
+            RecordRubricReviewCommand(
+                AUDIO,
+                "Memory",
+                "1",
+                "Prefer clear words.",
+                True,
+                80,
+                "Clear chorus.",
+                True,
+                False,
+            ),
+            "reason",
+        ),
+        (GetFinalistsQuery(AUDIO, "Memory", "1"), "count"),
+        (GetKeeperSelectionQuery(AUDIO), "audio_revision"),
+        (RUBRIC, "criteria"),
+        (RUBRIC_REVIEW, "score"),
+        (FinalistListView(RUBRIC, (RUBRIC_REVIEW,), RUBRIC_REVIEW), "keeper"),
+        (KeeperSelectionView((RUBRIC,), None), "saved"),
     ],
     ids=[
         "preview-query",
@@ -154,6 +203,15 @@ SUMMARY = SavedTakeReviewSummaryView(
         "finding-view",
         "observed-word-view",
         "review-view",
+        "choose-keeper-command",
+        "export-keeper-command",
+        "record-rubric-review-command",
+        "finalists-query",
+        "keeper-selection-query",
+        "producer-rubric-view",
+        "rubric-review-view",
+        "finalist-list-view",
+        "keeper-selection-view",
     ],
 )
 def test_a_caller_cannot_modify_a_request_or_view(value: object, field: str) -> None:

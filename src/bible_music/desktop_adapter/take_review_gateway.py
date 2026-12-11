@@ -4,14 +4,18 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable
+from dataclasses import dataclass
 from functools import partial
 from typing import Optional
 
 from PySide6.QtCore import QObject, Qt, QThread, Slot
 
 from bible_music.app.take_review.commands import (
+    ChooseKeeperCommand,
+    ExportKeeperCommand,
     ExportWavCommand,
     ListenToTakeCommand,
+    RecordRubricReviewCommand,
     RegisterRepairCommand,
 )
 from bible_music.app.take_review.errors import (
@@ -20,17 +24,24 @@ from bible_music.app.take_review.errors import (
 )
 from bible_music.app.take_review.ports.inbound import (
     BrowseTakesPort,
+    ChooseKeeperPort,
+    ExportKeeperPort,
     ExportWavPort,
     GetAuditionAudioPort,
+    GetFinalistsPort,
+    GetKeeperSelectionPort,
     GetSavedTakeReviewPort,
     GetTakePort,
     ListenToTakePort,
     ListSavedTakeReviewsPort,
+    RecordRubricReviewPort,
     RegisterRepairPort,
 )
 from bible_music.app.take_review.queries import (
     BrowseTakesQuery,
     GetAuditionAudioQuery,
+    GetFinalistsQuery,
+    GetKeeperSelectionQuery,
     GetSavedTakeReviewQuery,
     GetTakeQuery,
     ListSavedTakeReviewsQuery,
@@ -38,6 +49,10 @@ from bible_music.app.take_review.queries import (
 from bible_music.app.take_review.views import (
     AuditionWindowView,
     BrowseTakesView,
+    FinalistListView,
+    KeeperSelectionView,
+    ProducerRubricView,
+    RubricReviewView,
     SavedTakeReviewSummaryView,
     TakeReviewView,
     TakeView,
@@ -50,17 +65,32 @@ from .take_review_gateway_contract import (
     AudioRevision,
     AuditionAudio,
     AuditionWindow,
+    Finalist,
+    FinalistComparison,
+    Finalists,
     Finding,
+    KeeperSelection,
     OpenedReview,
     OpenedTake,
     RegisteredTake,
     ReviewSummary,
+    Rubric,
+    RubricJudgment,
     SavedReview,
     SavedReviewResult,
     SongPassageTakes,
 )
 
 _LOG = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class Keepers:
+    record_rubric_review: RecordRubricReviewPort
+    choose_keeper: ChooseKeeperPort
+    export_keeper: ExportKeeperPort
+    get_keeper_selection: GetKeeperSelectionPort
+    get_finalists: GetFinalistsPort
 
 
 class _BackgroundTask(QThread):
@@ -91,6 +121,7 @@ class QtTakeReviewGateway(QObject):
         listen_to_take: Optional[ListenToTakePort] = None,
         *,
         register_repair: RegisterRepairPort,
+        keepers: Optional[Keepers] = None,
     ) -> None:
         super().__init__()
         self._get_take = get_take
@@ -101,10 +132,14 @@ class QtTakeReviewGateway(QObject):
         self._browse_takes = browse_takes
         self._list_saved_reviews = list_saved_reviews
         self._register_repair = register_repair
+        self._keepers = keepers
         self._task: Optional[_BackgroundTask] = None
 
     def listener_available(self) -> bool:
         return self._listen_to_take is not None
+
+    def keepers_available(self) -> bool:
+        return self._keepers is not None
 
     def browse_takes(
         self,
@@ -218,6 +253,123 @@ class QtTakeReviewGateway(QObject):
             on_error,
         )
 
+    def record_rubric_review(
+        self,
+        take: RegisteredTake,
+        judgment: RubricJudgment,
+        blind_review_id: Optional[str],
+        on_success: Callable[[Rubric], None],
+        on_error: Callable[[str], None],
+    ) -> None:
+        name, revision, criteria = judgment.rubric
+        command = RecordRubricReviewCommand(
+            AudioRevisionRef(take.take_id, take.audio_revision),
+            name,
+            revision,
+            criteria,
+            judgment.eligible,
+            judgment.score,
+            judgment.reason,
+            judgment.full_mix_heard,
+            judgment.joins_heard,
+            blind_review_id,
+        )
+        self._perform(
+            lambda: _rubric(self._keeper_ports.record_rubric_review(command).rubric),
+            on_success,
+            on_error,
+        )
+
+    def get_keeper_selection(
+        self,
+        take: RegisteredTake,
+        on_success: Callable[[KeeperSelection], None],
+        on_error: Callable[[str], None],
+    ) -> None:
+        revision = AudioRevisionRef(take.take_id, take.audio_revision)
+        self._perform(
+            lambda: self._load_keeper_selection(revision), on_success, on_error
+        )
+
+    def compare_finalists(
+        self,
+        take: RegisteredTake,
+        rubric_name: str,
+        rubric_revision: str,
+        count: int,
+        on_success: Callable[[FinalistComparison], None],
+        on_error: Callable[[str], None],
+    ) -> None:
+        revision = AudioRevisionRef(take.take_id, take.audio_revision)
+
+        def compare() -> FinalistComparison:
+            query = GetFinalistsQuery(revision, rubric_name, rubric_revision, count)
+            return FinalistComparison(
+                _finalists(self._keeper_ports.get_finalists(query)),
+                self._load_keeper_selection(revision),
+            )
+
+        self._perform(compare, on_success, on_error)
+
+    def audition_finalist(
+        self,
+        finalist: Finalist,
+        cached_audio: Optional[AuditionAudio],
+        on_success: Callable[[AudioLoad], None],
+        on_error: Callable[[str], None],
+    ) -> None:
+        revision = AudioRevisionRef(finalist.take_id, finalist.audio_revision)
+        self._perform(
+            lambda: self._load_audio(revision, cached_audio), on_success, on_error
+        )
+
+    def choose_keeper(
+        self,
+        finalist: Finalist,
+        review_ids: tuple[str, ...],
+        on_success: Callable[[Finalists], None],
+        on_error: Callable[[str], None],
+    ) -> None:
+        command = ChooseKeeperCommand(
+            AudioRevisionRef(finalist.take_id, finalist.audio_revision), review_ids
+        )
+        self._perform(
+            lambda: _finalists(self._keeper_ports.choose_keeper(command)),
+            on_success,
+            on_error,
+        )
+
+    def export_keeper(
+        self,
+        take: RegisteredTake,
+        keeper: Finalist,
+        destination: str,
+        on_success: Callable[[str], None],
+        on_error: Callable[[str], None],
+    ) -> None:
+        command = ExportKeeperCommand(
+            AudioRevisionRef(take.take_id, take.audio_revision),
+            destination,
+            AudioRevisionRef(keeper.take_id, keeper.audio_revision),
+        )
+        self._perform(
+            lambda: self._keeper_ports.export_keeper(command).destination,
+            on_success,
+            on_error,
+        )
+
+    @property
+    def _keeper_ports(self) -> Keepers:
+        if self._keepers is None:
+            raise LookupError("Keeper selection is unavailable.")
+        return self._keepers
+
+    def _load_keeper_selection(self, revision: AudioRevisionRef) -> KeeperSelection:
+        view = self._keeper_ports.get_keeper_selection(
+            GetKeeperSelectionQuery(revision)
+        )
+        return _keeper_selection(view)
+
     def _perform[Result](
         self,
         operation: Callable[[], Result],
@@ -295,6 +447,33 @@ def _song_passage_takes(browse: BrowseTakesView) -> tuple[SongPassageTakes, ...]
             passage.take_ids,
         )
         for passage in browse.passages
+    )
+
+
+def _rubric(view: ProducerRubricView) -> Rubric:
+    return Rubric(view.name, view.revision, view.criteria)
+
+
+def _finalist(view: RubricReviewView) -> Finalist:
+    if view.score is None:
+        raise ValueError("A finalist needs a ranking score.")
+    return Finalist(
+        view.review_id, view.take_id, view.audio_revision, view.score, view.reason
+    )
+
+
+def _finalists(view: FinalistListView) -> Finalists:
+    return Finalists(
+        _rubric(view.rubric),
+        tuple(_finalist(item) for item in view.finalists),
+        None if view.keeper is None else _finalist(view.keeper),
+    )
+
+
+def _keeper_selection(view: KeeperSelectionView) -> KeeperSelection:
+    return KeeperSelection(
+        tuple(_rubric(item) for item in view.rubrics),
+        None if view.saved is None else _finalists(view.saved),
     )
 
 

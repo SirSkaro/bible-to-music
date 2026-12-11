@@ -2,9 +2,10 @@ from collections.abc import Callable
 from pathlib import Path
 from re import fullmatch
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QCoreApplication, QEvent, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (
+    QCheckBox,
     QComboBox,
     QFileDialog,
     QLabel,
@@ -12,6 +13,8 @@ from PySide6.QtWidgets import (
     QListWidget,
     QPlainTextEdit,
     QPushButton,
+    QScrollArea,
+    QSpinBox,
     QTreeWidget,
     QWidget,
 )
@@ -47,6 +50,8 @@ class QtTakeReviewDriver:
             if not window.close():
                 assert self._wait_until(lambda: not window.isVisible()), self._status()
             self._window = None
+            window.deleteLater()
+            QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
     def restart(self) -> None:
         self.close()
@@ -67,6 +72,9 @@ class QtTakeReviewDriver:
         button = self._button(action)
         assert button is not None, f"The window has no {action} action."
         assert button.isEnabled(), (button.text(), self._status())
+        pane = self._review_window().findChild(QScrollArea, "keeperControls")
+        if pane is not None and pane.isAncestorOf(button):
+            pane.ensureWidgetVisible(button)
         QTest.mouseClick(button, Qt.MouseButton.LeftButton)
         assert self._wait_until(self._button("openTake").isEnabled), self._status()
         return self._status()
@@ -207,6 +215,51 @@ class QtTakeReviewDriver:
     def export_wav(self, destination: Path) -> None:
         status = self._choose_file("exportWav", destination, "getSaveFileName")
         assert status.startswith("WAV exported."), status
+
+    def compare_under_rubric(self, name: str, revision: str, criteria: str) -> None:
+        self._click("showKeeperSelection")
+        window = self._review_window()
+        window.findChild(QLineEdit, "rubricName").setText(name)
+        window.findChild(QLineEdit, "rubricRevision").setText(revision)
+        window.findChild(QPlainTextEdit, "rubricCriteria").setPlainText(criteria)
+
+    def judge_selected_revision(
+        self, score: int, reason: str, *, checked_joins: bool = False
+    ) -> None:
+        window = self._review_window()
+        window.findChild(QSpinBox, "rubricScore").setValue(score)
+        window.findChild(QPlainTextEdit, "rubricReason").setPlainText(reason)
+        window.findChild(QCheckBox, "fullMixAuditioned").setChecked(True)
+        window.findChild(QCheckBox, "repairJoinsAuditioned").setChecked(checked_joins)
+        status = self._click("recordRubricReview")
+        assert status.startswith("Rubric review saved."), status
+
+    def compare_finalists(self) -> None:
+        status = self._click("compareFinalists")
+        assert status.startswith("Finalists listed."), status
+
+    def expect_finalists(self, *expected: tuple[str, str, int]) -> None:
+        rows = self._review_window().findChild(QListWidget, "finalistList")
+        assert tuple(rows.item(i).text() for i in range(rows.count())) == tuple(
+            f"{take} · {revision} · {score}/100" for take, revision, score in expected
+        )
+
+    def audition_finalist(self, position: int) -> None:
+        rows = self._review_window().findChild(QListWidget, "finalistList")
+        rows.setCurrentRow(position - 1)
+        assert self._click("auditionFinalist").startswith("Playing finalist.")
+
+    def choose_finalist_as_keeper(self) -> None:
+        status = self._click("chooseKeeper")
+        assert status.startswith("Keeper saved."), status
+
+    def expect_keeper(self, take: str, revision: str, score: int) -> None:
+        keeper = self._review_window().findChild(QLabel, "savedKeeper")
+        assert keeper.text() == f"Keeper · {take} · {revision} · {score}/100"
+
+    def export_keeper(self, destination: Path) -> None:
+        status = self._choose_file("exportKeeper", destination, "getSaveFileName")
+        assert status.startswith("Keeper exported."), status
 
     def review_evidence(self) -> str:
         evidence = self._review_window().findChild(QPlainTextEdit, "reviewEvidence")
