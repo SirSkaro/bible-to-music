@@ -10,6 +10,8 @@
 
 Set justified thresholds under `tool.bible-music.verification` in `pyproject.toml`. The most specific setting wins. Use `mutation-overrides` keyed by repository-relative Python file path, then `mutation-package-overrides` keyed by top-level package name, then `minimum-kill-percent`. Record the reason with each override. Keep the README and AGENTS.md in sync when changing the default.
 
+Local killing-test history is opt-in. It records a test node ID by source path and mutated source fingerprint. A historical test must pass alone on the current clean source before it can serve as a probe. Only a fresh assertion failure in that test's call phase can confirm a kill on the fast path. Other outcomes run the owning package tests in a fresh process with the usual timeout. The package still passes its clean baseline, and history leaves the mutant inventory, scoring, and floors intact. The default gate preserves normal suite order for every mutant because isolated execution can change test behavior.
+
 ## Acceptance examples to implement
 
 | Given and when | Expected producer-visible outcome |

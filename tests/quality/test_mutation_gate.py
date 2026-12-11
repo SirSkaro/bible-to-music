@@ -188,6 +188,8 @@ def test_package_mutation_workers_overlap_in_separate_source_copies(
 
     monkeypatch.setattr(mutation, "ROOT", tmp_path)
     monkeypatch.setattr(mutation.sys, "argv", ["mutation", "domain"])
+    monkeypatch.delenv("BIBLE_MUSIC_MUTATION_HISTORY", raising=False)
+    monkeypatch.delenv("BIBLE_MUSIC_MUTATION_REPORT", raising=False)
     monkeypatch.setattr(mutation.os, "process_cpu_count", lambda: 2)
     monkeypatch.setattr(mutation.subprocess, "run", init_worker)
     monkeypatch.setattr(mutation.subprocess, "check_output", report)
@@ -197,3 +199,61 @@ def test_package_mutation_workers_overlap_in_separate_source_copies(
     assert f"{initializer}: 1/1 confirmed kills" in output
     assert f"{REVIEW}: 1/1 confirmed kills" in output
     assert (tmp_path / REVIEW).read_text() == "original = True\n"
+
+
+def test_mutation_history_confirms_a_kill_and_falls_back_after_a_test_edit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    source = tmp_path / REVIEW
+    source.parent.mkdir(parents=True)
+    source.with_name("__init__.py").touch()
+    source.parent.parent.joinpath("__init__.py").touch()
+    source.write_text("def answer() -> bool:\n    return True\n", encoding="utf-8")
+    tests = tmp_path / "tests/unit/domain"
+    tests.mkdir(parents=True)
+    test_file = tests / "test_answer.py"
+    test_file.write_text(
+        "import pytest\nfrom bible_music.domain.take_review import answer\n\n"
+        "@pytest.mark.unit\ndef test_answer() -> None:\n    assert answer()\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "pyproject.toml").write_text(
+        "[tool.bible-music.verification]\nminimum-kill-percent = 100\n",
+        encoding="utf-8",
+    )
+    history = tmp_path / "history.json"
+    monkeypatch.setattr(mutation, "ROOT", tmp_path)
+    monkeypatch.setattr(mutation.sys, "argv", ["mutation", "domain"])
+    monkeypatch.setenv("BIBLE_MUSIC_MUTATION_HISTORY", str(history))
+    monkeypatch.delenv("BIBLE_MUSIC_MUTATION_REPORT", raising=False)
+
+    assert mutation.main() == 0
+    assert "0 history hits" in capsys.readouterr().out
+    assert mutation.main() == 0
+    assert "1 history hits" in capsys.readouterr().out
+
+    test_file.write_text(
+        "import pytest\nfrom bible_music.domain.take_review import answer\n\n"
+        "@pytest.mark.unit\ndef test_answer() -> None:\n"
+        "    assert isinstance(answer(), bool)\n\n"
+        "@pytest.mark.unit\ndef test_replacement() -> None:\n    assert answer()\n",
+        encoding="utf-8",
+    )
+    assert mutation.main() == 0
+    assert "0 history hits" in capsys.readouterr().out
+    assert mutation.main() == 0
+    assert "1 history hits" in capsys.readouterr().out
+
+    # The remembered test now depends on state set by an earlier test. Its
+    # isolated failure says nothing about the mutation.
+    test_file.write_text(
+        "import pytest\n\nprepared = False\n\n"
+        "@pytest.mark.unit\ndef test_answer() -> None:\n"
+        "    global prepared\n    prepared = True\n\n"
+        "@pytest.mark.unit\ndef test_replacement() -> None:\n    assert prepared\n",
+        encoding="utf-8",
+    )
+    assert mutation.main() == 1
+    output = capsys.readouterr().out
+    assert "0 history hits" in output
+    assert f"{REVIEW}: 0/1 confirmed kills" in output
