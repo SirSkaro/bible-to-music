@@ -124,15 +124,15 @@ bash scripts/verify.sh --nfr portfolio,architecture
 
 `--nfr` explicitly selects standalone checks. Add `--scope`, `--quadrant`, or `--acceptance` to run selected pytest cases too. Package lint checks the package source and its owned test directories. Architecture combines the repository-wide pytest contracts with Import Linter. The portfolio also uses the full repository.
 
-The mutation gate runs up to four Cosmic Ray workers, capped by the CPUs available to the process. Each file gets a fresh temporary copy of the source and tests and its own session. In both full and focused runs, the default checks each mutant with the unit and component tests for its owning package. The runner reports per-file copy, baseline, history check, and Cosmic Ray timings, plus total mutation time. Survivors and untested mutants earn zero, incomplete runs fail, and declaration-only files with zero generated mutants are reported separately. The default mutation floor is 95% per covered file. A file override takes precedence over a package override, which takes precedence over the default. The default McCabe complexity cap is 10 per function.
+The mutation gate runs up to four Cosmic Ray workers, capped by the CPUs available to the process. Each file gets a fresh temporary copy of the source and tests and its own session. In both full and focused runs, the default checks each mutant with the unit and component tests for its owning package. The runner reports per-file copy, baseline, mutant inventory, cache restore, and test timings, plus total mutation time. Survivors and untested mutants earn zero, incomplete runs fail, and declaration-only files with zero generated mutants are reported separately. The default mutation floor is 95% per covered file. A file override takes precedence over a package override, which takes precedence over the default. The default McCabe complexity cap is 10 per function.
 
-To try local killing-test history, use the same history path for successive runs.
+Use the same local history path for successive runs to reuse confirmed kills.
 
 ```sh
 BIBLE_MUSIC_MUTATION_HISTORY=.pytest_cache/bible-music-mutation.json bash scripts/verify.sh
 ```
 
-The first run records the tests whose assertions killed mutants. Later runs check that the historical test passes in isolation on clean code and try it on the current mutant. A matching assertion failure is a fresh kill. A missing, passing, or unusable historical test falls back to the normal package suite. The mutant inventory and thresholds apply in both modes. Keep the default invocation for evidence that depends on the normal test order. Set `BIBLE_MUSIC_MUTATION_REPORT` to a local file path to export the individual Cosmic Ray results for comparison.
+The first passing run records confirmed kills. Later runs reuse them only when the source and test trees, verification code and settings, and recorded toolchain and environment match. Every run checks the clean package baseline and generates the current mutant inventory. Survivors, incomplete results, and cache misses run the full package tests. The report shows cached and fresh verdict counts. Omit the history setting to rerun every mutant. Set `BIBLE_MUSIC_MUTATION_REPORT` to a local file path to export the individual results for comparison.
 
 The current package mutation floors are 98% for `domain`, 97% for `app`, and 95% for `storage_adapter`. Set and explain overrides in `pyproject.toml`. These examples show how to tighten the checks for individual files.
 

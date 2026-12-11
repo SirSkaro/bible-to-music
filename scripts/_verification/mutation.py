@@ -25,16 +25,19 @@ from .config import (
     package_test_paths,
     source_packages,
 )
-from .mutation_pytest import (
-    CANDIDATES_FILE,
-    FULL_TIMEOUT,
-    HISTORY_HIT,
-    KILLING_TEST,
-    PROBE_TIMEOUT,
-    PYTEST_OPTIONS,
+from .mutation_cache import (
+    CACHE_HIT,
     PYTEST_STATUS,
-    probe,
+    copy_inputs,
+    fingerprint_inputs,
+    load_cached_kills,
+    mutation_key,
+    restore_cached_kills,
+    save_cached_kills,
 )
+
+PYTEST_OPTIONS = ("-qx", "-p", "no:cacheprovider", "-m", "unit or component")
+FULL_TIMEOUT = 10
 
 
 class MutationResult(TypedDict):
@@ -62,99 +65,25 @@ MAY_HAVE_NO_MUTANTS = frozenset(
 )
 MAX_WORKERS = 4
 
-type History = dict[str, dict[str, str]]
 
-
-def load_history(path: Path) -> History:
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        return {}
-    except (OSError, ValueError) as error:
-        print(f"Ignoring mutation history at {path}: {error}", file=sys.stderr)
-        return {}
-    if not isinstance(data, dict):
-        return {}
-    return {
-        module: {key: node for key, node in entries.items() if isinstance(node, str)}
-        for module, entries in data.items()
-        if isinstance(entries, dict)
-    }
-
-
-def save_history(path: Path, history: History, report: str) -> None:
-    refreshed: History = {}
-    for line in report.splitlines():
-        job, result = json.loads(line)
-        (mutation,) = job["mutations"]
-        entries = refreshed.setdefault(mutation["module_path"], {})
-        if pytest_status(result) != "killed":
-            continue
-        output_lines = result["output"].splitlines()
-        if len(output_lines) >= 2 and output_lines[-2].startswith(KILLING_TEST):
-            digest, nodeid = json.loads(output_lines[-2].removeprefix(KILLING_TEST))
-            entries[digest] = nodeid
-    try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with TemporaryDirectory(dir=path.parent) as directory:
-            output = Path(directory) / path.name
-            output.write_text(json.dumps(history | refreshed), encoding="utf-8")
-            output.replace(path)
-    except OSError as error:
-        print(f"Could not save mutation history at {path}: {error}", file=sys.stderr)
-
-
-def history_command(
-    scope: Path,
-    workspace: Path,
-    test_paths: tuple[str, ...],
-    env: dict[str, str],
-    history: Mapping[str, str],
-) -> tuple[str, int]:
-    runner = Path(__file__).with_name("mutation_pytest.py")
-    entrypoint = workspace / runner.name
-    shutil.copy2(runner, entrypoint)
-    eligible = set()
-    for nodeid in set(history.values()):
-        test_file = Path(nodeid.partition("::")[0])
-        if ".." not in test_file.parts and any(
-            test_file.is_relative_to(path) for path in test_paths
-        ):
-            if probe(nodeid, clean=True, workspace=workspace, env=env):
-                eligible.add(nodeid)
-    candidates = {key: node for key, node in history.items() if node in eligible}
-    if not candidates:
-        return (
-            shlex.join(
-                (sys.executable, str(entrypoint), "record", str(scope), *test_paths)
-            ),
-            FULL_TIMEOUT,
-        )
-    (workspace / CANDIDATES_FILE).write_text(json.dumps(candidates), encoding="utf-8")
-    return (
-        shlex.join(
-            (sys.executable, str(entrypoint), "history", str(scope), *test_paths)
-        ),
-        PROBE_TIMEOUT + FULL_TIMEOUT + 2,
-    )
-
-
-def mutation_command(
-    scope: Path,
-    workspace: Path,
-    test_paths: tuple[str, ...],
-    env: dict[str, str],
-    history: Mapping[str, str] | None,
-) -> tuple[str, int]:
-    if history is not None:
-        return history_command(scope, workspace, test_paths, env, history)
+def mutation_command(test_paths: tuple[str, ...]) -> str:
     pytest_args = [*PYTEST_OPTIONS, *test_paths]
     # Cosmic Ray calls any nonzero status or timeout a kill. Record pytest's actual verdict.
     test_code = (
         f"import pytest; status = pytest.main({pytest_args!r}); "
         f"print({PYTEST_STATUS!r} + str(int(status))); raise SystemExit(status)"
     )
-    return shlex.join((sys.executable, "-c", test_code)), FULL_TIMEOUT
+    return shlex.join((sys.executable, "-c", test_code))
+
+
+def confirmed_kills(report: str) -> dict[str, str]:
+    kills = {}
+    for line in report.splitlines():
+        job, result = json.loads(line)
+        if pytest_status(result) == "killed" and isinstance(result["diff"], str):
+            (mutation,) = job["mutations"]
+            kills[mutation_key(mutation)] = result["diff"]
+    return kills
 
 
 def pytest_status(result: MutationResult | None) -> str:
@@ -220,20 +149,13 @@ def score_report(
 
 def run_mutations(
     scope: Path,
+    root: Path,
     workspace: Path,
     test_paths: tuple[str, ...],
-    history: Mapping[str, str] | None,
+    cached_kills: Mapping[str, str],
 ) -> str:
     started = perf_counter()
-    shutil.copytree(
-        ROOT / "src", workspace / "src", ignore=shutil.ignore_patterns("__pycache__")
-    )
-    shutil.copytree(
-        ROOT / "tests",
-        workspace / "tests",
-        ignore=shutil.ignore_patterns("__pycache__"),
-    )
-    shutil.copy2(ROOT / "pyproject.toml", workspace)
+    copy_inputs(root, workspace)
     copied = perf_counter()
     env = {
         **os.environ,
@@ -241,8 +163,7 @@ def run_mutations(
         "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
     }
     env.pop("PYTEST_ADDOPTS", None)
-    if history is not None:
-        env.pop("PYTHONPYCACHEPREFIX", None)
+    env.pop("PYTHONPYCACHEPREFIX", None)
     try:
         subprocess.run(
             [sys.executable, "-m", "pytest", *PYTEST_OPTIONS, *test_paths],
@@ -258,20 +179,16 @@ def run_mutations(
         raise
 
     baseline_done = perf_counter()
-    if history is not None:
-        # The baseline's test bytecode is reusable. Source bytecode for the file
-        # about to be mutated could hide an edit with the same timestamp and size.
-        cache = workspace / scope.parent / "__pycache__"
-        for compiled in cache.glob(f"{scope.stem}.*.pyc"):
-            compiled.unlink()
-        env["PYTHONDONTWRITEBYTECODE"] = "1"
-    test_command, timeout = mutation_command(scope, workspace, test_paths, env, history)
+    # An edit with the same timestamp and size could otherwise reuse clean bytecode.
+    cache = workspace / scope.parent / "__pycache__"
+    for compiled in cache.glob(f"{scope.stem}.*.pyc"):
+        compiled.unlink()
     config = workspace / "mutation.toml"
     config.write_text(
         "[cosmic-ray]\n"
         f"module-path = {json.dumps(scope.as_posix())}\n"
-        f"test-command = {json.dumps(test_command, ensure_ascii=False)}\n"
-        f"timeout = {timeout}.0\n"
+        f"test-command = {json.dumps(mutation_command(test_paths), ensure_ascii=False)}\n"
+        f"timeout = {FULL_TIMEOUT}.0\n"
         "[cosmic-ray.distributor]\n"
         'name = "local"\n',
         encoding="utf-8",
@@ -283,13 +200,17 @@ def run_mutations(
             "Install the project's dev dependencies in the active Python environment."
         )
     execution_started = perf_counter()
-    for action in ("init", "exec"):
-        subprocess.run(
-            [cosmic_ray, action, config.name, session],
-            cwd=workspace,
-            env=env,
-            check=True,
-        )
+    subprocess.run(
+        [cosmic_ray, "init", config.name, session], cwd=workspace, env=env, check=True
+    )
+    inventory_done = perf_counter()
+    reused = (
+        restore_cached_kills(workspace / session, cached_kills) if cached_kills else 0
+    )
+    restored = perf_counter()
+    subprocess.run(
+        [cosmic_ray, "exec", config.name, session], cwd=workspace, env=env, check=True
+    )
     execution_done = perf_counter()
     report = subprocess.check_output(
         [cosmic_ray, "dump", session], cwd=workspace, env=env, text=True
@@ -297,20 +218,24 @@ def run_mutations(
     print(
         f"{scope}: {len(report.splitlines())} mutants in {perf_counter() - started:.2f}s "
         f"(copy {copied - started:.2f}s, baseline {baseline_done - copied:.2f}s, "
-        f"history checks {execution_started - baseline_done:.2f}s, "
-        f"Cosmic Ray {execution_done - execution_started:.2f}s, "
-        f"{report.count(HISTORY_HIT)} history hits)",
+        f"inventory {inventory_done - execution_started:.2f}s, "
+        f"cache {restored - inventory_done:.2f}s, "
+        f"Cosmic Ray tests {execution_done - restored:.2f}s, "
+        f"{reused} cached kills)",
         flush=True,
     )
     return report
 
 
 def run_file(
-    module: Path, test_paths: tuple[str, ...], *, history: History | None
+    module: Path,
+    test_paths: tuple[str, ...],
+    *,
+    root: Path,
+    cached_kills: Mapping[str, str],
 ) -> str:
     with TemporaryDirectory(prefix="bible-music-mutations-") as directory:
-        previous = None if history is None else history.get(module.as_posix(), {})
-        return run_mutations(module, Path(directory), test_paths, previous)
+        return run_mutations(module, root, Path(directory), test_paths, cached_kills)
 
 
 def main() -> int:
@@ -327,12 +252,24 @@ def main() -> int:
         "--history",
         type=Path,
         default=os.environ.get("BIBLE_MUSIC_MUTATION_HISTORY") or None,
-        help="learn and retry killing tests using a local history file",
+        help="reuse confirmed kills from a matching local history file",
     )
     args = parser.parse_args()
-    modules = mutation_modules(ROOT)
+    if args.history is None:
+        return run_gate(parser, args, ROOT)
+    with TemporaryDirectory(prefix="bible-music-mutation-inputs-") as directory:
+        snapshot = Path(directory)
+        copy_inputs(ROOT, snapshot)
+        return run_gate(parser, args, snapshot)
+
+
+def run_gate(
+    parser: argparse.ArgumentParser, args: argparse.Namespace, root: Path
+) -> int:
+    packages = source_packages(root)
+    modules = mutation_modules(root)
     try:
-        settings = load_verification_settings(ROOT)
+        settings = load_verification_settings(root)
     except (KeyError, ValueError) as error:
         parser.error(str(error))
 
@@ -351,8 +288,9 @@ def main() -> int:
         for module in modules
         if module.relative_to(SOURCE_PACKAGE).parts[0] in selected
     }
-    history = load_history(args.history) if args.history is not None else None
-    report = run_packages(selected, expected, history)
+    fingerprint = fingerprint_inputs(root) if args.history is not None else None
+    cached_kills = load_cached_kills(args.history, fingerprint) if fingerprint else {}
+    report = run_packages(root, selected, expected, cached_kills)
     if report is None:
         return 1
     if args.report is not None:
@@ -360,31 +298,41 @@ def main() -> int:
     passed = score_report(
         report, expected, MAY_HAVE_NO_MUTANTS, minimum_for=settings.mutation_floor_for
     )
-    if passed and history is not None:
-        save_history(args.history, history, report)
+    if fingerprint:
+        hits = report.count(json.dumps(f"{CACHE_HIT}\n{PYTEST_STATUS}1\n"))
+        print(
+            f"Mutation evidence: {hits} cached kills, {len(report.splitlines()) - hits} fresh verdicts"
+        )
+        if passed:
+            save_cached_kills(
+                args.history, fingerprint, cached_kills | confirmed_kills(report)
+            )
     return 0 if passed else 1
 
 
 def run_packages(
-    packages: tuple[str, ...], expected: Set[Path], history: History | None
+    root: Path,
+    packages: tuple[str, ...],
+    expected: Set[Path],
+    cached_kills: Mapping[str, str],
 ) -> str | None:
     tests_by_file = {}
     for package in packages:
         scope = SOURCE_PACKAGE / package
         if not any(module.is_relative_to(scope) for module in expected):
             continue
-        paths = package_test_paths(ROOT, package, ("unit", "component"))
+        paths = package_test_paths(root, package, ("unit", "component"))
         if not paths:
             print(f"{package}: no package-local unit or component test directories.")
             return None
         print(f"Mutating {package} with {', '.join(paths)}", flush=True)
         # Match Cosmic Ray's package discovery, including any mutable initializers.
-        for filename in glob(f"{scope}/**/*.py", root_dir=ROOT, recursive=True):
+        for filename in glob(f"{scope}/**/*.py", root_dir=root, recursive=True):
             tests_by_file[Path(filename)] = paths
 
     # Start larger files early to reduce the time spent waiting for the final worker.
     files = sorted(
-        tests_by_file, key=lambda path: (-(ROOT / path).stat().st_size, path)
+        tests_by_file, key=lambda path: (-(root / path).stat().st_size, path)
     )
     workers = min(MAX_WORKERS, os.process_cpu_count() or 1)
     print(
@@ -393,7 +341,7 @@ def run_packages(
     started = perf_counter()
     with ThreadPoolExecutor(max_workers=workers) as executor:
         reports = executor.map(
-            partial(run_file, history=history),
+            partial(run_file, root=root, cached_kills=cached_kills),
             files,
             (tests_by_file[module] for module in files),
         )

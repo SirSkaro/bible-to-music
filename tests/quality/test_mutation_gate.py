@@ -201,59 +201,56 @@ def test_package_mutation_workers_overlap_in_separate_source_copies(
     assert (tmp_path / REVIEW).read_text() == "original = True\n"
 
 
-def test_mutation_history_confirms_a_kill_and_falls_back_after_a_test_edit(
+def test_mutation_history_reuses_only_confirmed_kills_for_the_same_inputs(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     source = tmp_path / REVIEW
     source.parent.mkdir(parents=True)
     source.with_name("__init__.py").touch()
     source.parent.parent.joinpath("__init__.py").touch()
-    source.write_text("def answer() -> bool:\n    return True\n", encoding="utf-8")
+    source.write_text(
+        "def answer() -> bool:\n    return True\n\n"
+        "def unused() -> bool:\n    return True\n",
+        encoding="utf-8",
+    )
+    policy = source.with_name("policy.txt")
+    policy.write_text("strict", encoding="utf-8")
     tests = tmp_path / "tests/unit/domain"
     tests.mkdir(parents=True)
     test_file = tests / "test_answer.py"
     test_file.write_text(
-        "import pytest\nfrom bible_music.domain.take_review import answer\n\n"
-        "@pytest.mark.unit\ndef test_answer() -> None:\n    assert answer()\n",
+        "from pathlib import Path\n\nimport pytest\n"
+        "from bible_music.domain import take_review\n\n"
+        "@pytest.mark.unit\ndef test_answer() -> None:\n"
+        "    policy = Path(take_review.__file__).with_name('policy.txt')\n"
+        "    assert take_review.answer() or policy.read_text() == 'permissive'\n",
         encoding="utf-8",
     )
     (tmp_path / "pyproject.toml").write_text(
-        "[tool.bible-music.verification]\nminimum-kill-percent = 100\n",
+        "[tool.bible-music.verification]\nminimum-kill-percent = 50\n",
         encoding="utf-8",
     )
     history = tmp_path / "history.json"
+    report = tmp_path / "report.jsonl"
     monkeypatch.setattr(mutation, "ROOT", tmp_path)
     monkeypatch.setattr(mutation.sys, "argv", ["mutation", "domain"])
     monkeypatch.setenv("BIBLE_MUSIC_MUTATION_HISTORY", str(history))
-    monkeypatch.delenv("BIBLE_MUSIC_MUTATION_REPORT", raising=False)
+    monkeypatch.setenv("BIBLE_MUSIC_MUTATION_REPORT", str(report))
 
     assert mutation.main() == 0
-    assert "0 history hits" in capsys.readouterr().out
-    assert mutation.main() == 0
-    assert "1 history hits" in capsys.readouterr().out
+    assert "0 cached kills" in capsys.readouterr().out
 
-    test_file.write_text(
-        "import pytest\nfrom bible_music.domain.take_review import answer\n\n"
-        "@pytest.mark.unit\ndef test_answer() -> None:\n"
-        "    assert isinstance(answer(), bool)\n\n"
-        "@pytest.mark.unit\ndef test_replacement() -> None:\n    assert answer()\n",
-        encoding="utf-8",
+    (tmp_path / "README.md").write_text(
+        "A documentation-only edit.\n", encoding="utf-8"
     )
     assert mutation.main() == 0
-    assert "0 history hits" in capsys.readouterr().out
-    assert mutation.main() == 0
-    assert "1 history hits" in capsys.readouterr().out
+    assert "1 cached kills" in capsys.readouterr().out
+    results = [json.loads(line)[1] for line in report.read_text().splitlines()]
+    assert sum("MUTATION_CACHE_HIT" in result["output"] for result in results) == 1
+    assert sum(result["test_outcome"] == "survived" for result in results) == 1
 
-    # The remembered test now depends on state set by an earlier test. Its
-    # isolated failure says nothing about the mutation.
-    test_file.write_text(
-        "import pytest\n\nprepared = False\n\n"
-        "@pytest.mark.unit\ndef test_answer() -> None:\n"
-        "    global prepared\n    prepared = True\n\n"
-        "@pytest.mark.unit\ndef test_replacement() -> None:\n    assert prepared\n",
-        encoding="utf-8",
-    )
+    policy.write_text("permissive", encoding="utf-8")
     assert mutation.main() == 1
     output = capsys.readouterr().out
-    assert "0 history hits" in output
-    assert f"{REVIEW}: 0/1 confirmed kills" in output
+    assert "0 cached kills" in output
+    assert f"{REVIEW}: 0/2 confirmed kills" in output
