@@ -57,6 +57,8 @@ Run the full offline gate before declaring a feature done.
 bash scripts/verify.sh
 ```
 
+For repeated local runs, set `BIBLE_MUSIC_MUTATION_HISTORY=.pytest_cache/bible-music-mutation.json` before the command to reuse confirmed kills with matching mutant, source file and killing-test evidence. The standard invocation executes every mutant. [Mutation history usage and limits](README.md#offline-verification)
+
 Prefer the lowest test scope that can prove the behavior. Mark pytest cases by execution group and Marick quadrant. App unit tests can exercise one use case with real domain policy and outbound doubles. Set up prerequisites through fixtures or port doubles. Storage component tests that need SQL use a fresh in-memory SQLite database. [ADR 0012](docs/decisions/0012-test-scope-and-quadrants.md)
 
 Use these commands for focused verification.

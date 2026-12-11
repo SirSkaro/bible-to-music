@@ -27,14 +27,17 @@ from .config import (
 )
 from .mutation_cache import (
     CACHE_HIT,
-    PYTEST_STATUS,
+    CachedKill,
+    HistoryInputs,
     copy_inputs,
     fingerprint_inputs,
     load_cached_kills,
     mutation_key,
     restore_cached_kills,
     save_cached_kills,
+    test_file_digest,
 )
+from .mutation_pytest import PYTEST_STATUS, killing_test
 
 PYTEST_OPTIONS = ("-qx", "-p", "no:cacheprovider", "-m", "unit or component")
 FULL_TIMEOUT = 10
@@ -66,8 +69,16 @@ MAY_HAVE_NO_MUTANTS = frozenset(
 MAX_WORKERS = 4
 
 
-def mutation_command(test_paths: tuple[str, ...]) -> str:
+def mutation_command(
+    workspace: Path, test_paths: tuple[str, ...], *, record_killing_test: bool
+) -> str:
     pytest_args = [*PYTEST_OPTIONS, *test_paths]
+    if record_killing_test:
+        shutil.copy2(Path(__file__).with_name("mutation_pytest.py"), workspace)
+        test_code = (
+            f"from mutation_pytest import main; raise SystemExit(main({pytest_args!r}))"
+        )
+        return shlex.join((sys.executable, "-c", test_code))
     # Cosmic Ray calls any nonzero status or timeout a kill. Record pytest's actual verdict.
     test_code = (
         f"import pytest; status = pytest.main({pytest_args!r}); "
@@ -76,13 +87,28 @@ def mutation_command(test_paths: tuple[str, ...]) -> str:
     return shlex.join((sys.executable, "-c", test_code))
 
 
-def confirmed_kills(report: str) -> dict[str, str]:
+def confirmed_kills(report: str, inputs: HistoryInputs) -> dict[str, CachedKill]:
     kills = {}
     for line in report.splitlines():
         job, result = json.loads(line)
-        if pytest_status(result) == "killed" and isinstance(result["diff"], str):
-            (mutation,) = job["mutations"]
-            kills[mutation_key(mutation)] = result["diff"]
+        if pytest_status(result) != "killed" or not isinstance(result["diff"], str):
+            continue
+        output = result["output"]
+        if output.startswith(f"{CACHE_HIT}\n"):
+            continue
+        (mutation,) = job["mutations"]
+        module = mutation["module_path"]
+        kill = CachedKill(
+            diff=result["diff"],
+            module=module,
+            source_digest=inputs.files[module],
+            snapshot=inputs.snapshot,
+        )
+        if (nodeid := killing_test(output)) and (
+            digest := test_file_digest(inputs, nodeid)
+        ):
+            kill.update(test_nodeid=nodeid, test_digest=digest)
+        kills[mutation_key(mutation)] = kill
     return kills
 
 
@@ -152,7 +178,7 @@ def run_mutations(
     root: Path,
     workspace: Path,
     test_paths: tuple[str, ...],
-    cached_kills: Mapping[str, str],
+    cached_kills: Mapping[str, CachedKill] | None,
 ) -> str:
     started = perf_counter()
     copy_inputs(root, workspace)
@@ -183,11 +209,14 @@ def run_mutations(
     cache = workspace / scope.parent / "__pycache__"
     for compiled in cache.glob(f"{scope.stem}.*.pyc"):
         compiled.unlink()
+    test_command = mutation_command(
+        workspace, test_paths, record_killing_test=cached_kills is not None
+    )
     config = workspace / "mutation.toml"
     config.write_text(
         "[cosmic-ray]\n"
         f"module-path = {json.dumps(scope.as_posix())}\n"
-        f"test-command = {json.dumps(mutation_command(test_paths), ensure_ascii=False)}\n"
+        f"test-command = {json.dumps(test_command, ensure_ascii=False)}\n"
         f"timeout = {FULL_TIMEOUT}.0\n"
         "[cosmic-ray.distributor]\n"
         'name = "local"\n',
@@ -232,7 +261,7 @@ def run_file(
     test_paths: tuple[str, ...],
     *,
     root: Path,
-    cached_kills: Mapping[str, str],
+    cached_kills: Mapping[str, CachedKill] | None,
 ) -> str:
     with TemporaryDirectory(prefix="bible-music-mutations-") as directory:
         return run_mutations(module, root, Path(directory), test_paths, cached_kills)
@@ -288,8 +317,8 @@ def run_gate(
         for module in modules
         if module.relative_to(SOURCE_PACKAGE).parts[0] in selected
     }
-    fingerprint = fingerprint_inputs(root) if args.history is not None else None
-    cached_kills = load_cached_kills(args.history, fingerprint) if fingerprint else {}
+    inputs = fingerprint_inputs(root) if args.history is not None else None
+    cached_kills = load_cached_kills(args.history, inputs) if inputs else None
     report = run_packages(root, selected, expected, cached_kills)
     if report is None:
         return 1
@@ -298,14 +327,14 @@ def run_gate(
     passed = score_report(
         report, expected, MAY_HAVE_NO_MUTANTS, minimum_for=settings.mutation_floor_for
     )
-    if fingerprint:
+    if inputs is not None and cached_kills is not None:
         hits = report.count(json.dumps(f"{CACHE_HIT}\n{PYTEST_STATUS}1\n"))
         print(
             f"Mutation evidence: {hits} cached kills, {len(report.splitlines()) - hits} fresh verdicts"
         )
         if passed:
             save_cached_kills(
-                args.history, fingerprint, cached_kills | confirmed_kills(report)
+                args.history, inputs, cached_kills | confirmed_kills(report, inputs)
             )
     return 0 if passed else 1
 
@@ -314,7 +343,7 @@ def run_packages(
     root: Path,
     packages: tuple[str, ...],
     expected: Set[Path],
-    cached_kills: Mapping[str, str],
+    cached_kills: Mapping[str, CachedKill] | None,
 ) -> str | None:
     tests_by_file = {}
     for package in packages:

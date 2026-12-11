@@ -132,7 +132,9 @@ Use the same local history path for successive runs to reuse confirmed kills.
 BIBLE_MUSIC_MUTATION_HISTORY=.pytest_cache/bible-music-mutation.json bash scripts/verify.sh
 ```
 
-The first passing run records confirmed kills. Later runs reuse them only when the source and test trees, verification code and settings, and recorded toolchain and environment match. Every run checks the clean package baseline and generates the current mutant inventory. Survivors, incomplete results, and cache misses run the full package tests. The report shows cached and fresh verdict counts. Omit the history setting to rerun every mutant. Set `BIBLE_MUSIC_MUTATION_REPORT` to a local file path to export the individual results for comparison.
+The first passing run records confirmed kills and the pytest test that failed when available. Later runs can reuse a kill when the mutant, its source file, and the killing test's file match. Kills without an identified test require the same source and test snapshot. Changes to shared pytest configuration, package initializers, non-Python inputs in the snapshot, verification code, or the recorded toolchain and environment invalidate all cached kills. The rule assumes that other dependency changes rarely flip a kill. [PIT incremental analysis](https://pitest.org/quickstart/incremental_analysis/)
+
+Every run checks the clean package baseline and generates the current mutant inventory. Survivors, incomplete results, and cache misses follow the ordinary mutation path. The report shows cached and fresh verdict counts. Omit the history setting to execute every mutant. Set `BIBLE_MUSIC_MUTATION_REPORT` to a local file path to export the individual results for comparison.
 
 The current package mutation floors are 98% for `domain`, 97% for `app`, and 95% for `storage_adapter`. Set and explain overrides in `pyproject.toml`. These examples show how to tighten the checks for individual files.
 

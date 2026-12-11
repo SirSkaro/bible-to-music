@@ -201,7 +201,7 @@ def test_package_mutation_workers_overlap_in_separate_source_copies(
     assert (tmp_path / REVIEW).read_text() == "original = True\n"
 
 
-def test_mutation_history_reuses_only_confirmed_kills_for_the_same_inputs(
+def test_mutation_history_reruns_the_edited_source_and_reuses_an_unchanged_kill(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     source = tmp_path / REVIEW
@@ -209,9 +209,12 @@ def test_mutation_history_reuses_only_confirmed_kills_for_the_same_inputs(
     source.with_name("__init__.py").touch()
     source.parent.parent.joinpath("__init__.py").touch()
     source.write_text(
-        "def answer() -> bool:\n    return True\n\n"
+        'def answer() -> tuple[str, bool]:\n    return "first", True\n\n'
         "def unused() -> bool:\n    return True\n",
         encoding="utf-8",
+    )
+    (tmp_path / PLAN).write_text(
+        "def planned() -> bool:\n    return True\n", encoding="utf-8"
     )
     policy = source.with_name("policy.txt")
     policy.write_text("strict", encoding="utf-8")
@@ -223,7 +226,12 @@ def test_mutation_history_reuses_only_confirmed_kills_for_the_same_inputs(
         "from bible_music.domain import take_review\n\n"
         "@pytest.mark.unit\ndef test_answer() -> None:\n"
         "    policy = Path(take_review.__file__).with_name('policy.txt')\n"
-        "    assert take_review.answer() or policy.read_text() == 'permissive'\n",
+        "    assert take_review.answer()[1] or policy.read_text() == 'permissive'\n",
+        encoding="utf-8",
+    )
+    (tests / "test_planned.py").write_text(
+        "import pytest\nfrom bible_music.domain.passage_plan import planned\n\n"
+        "@pytest.mark.unit\ndef test_planned() -> None:\n    assert planned()\n",
         encoding="utf-8",
     )
     (tmp_path / "pyproject.toml").write_text(
@@ -237,20 +245,60 @@ def test_mutation_history_reuses_only_confirmed_kills_for_the_same_inputs(
     monkeypatch.setenv("BIBLE_MUSIC_MUTATION_HISTORY", str(history))
     monkeypatch.setenv("BIBLE_MUSIC_MUTATION_REPORT", str(report))
 
+    def verdicts() -> dict[tuple[Path, int], tuple[str, str, bool]]:
+        reported = {}
+        for line in report.read_text(encoding="utf-8").splitlines():
+            job, result = json.loads(line)
+            (specification,) = job["mutations"]
+            location = (
+                Path(specification["module_path"]),
+                specification["start_pos"][0],
+            )
+            reported[location] = (
+                json.dumps(specification, sort_keys=True),
+                result["test_outcome"],
+                result["output"].startswith("MUTATION_CACHE_HIT\n"),
+            )
+        return reported
+
     assert mutation.main() == 0
-    assert "0 cached kills" in capsys.readouterr().out
+    assert "0 cached kills, 3 fresh verdicts" in capsys.readouterr().out
 
     (tmp_path / "README.md").write_text(
         "A documentation-only edit.\n", encoding="utf-8"
     )
     assert mutation.main() == 0
-    assert "1 cached kills" in capsys.readouterr().out
-    results = [json.loads(line)[1] for line in report.read_text().splitlines()]
-    assert sum("MUTATION_CACHE_HIT" in result["output"] for result in results) == 1
-    assert sum(result["test_outcome"] == "survived" for result in results) == 1
+    assert "2 cached kills, 1 fresh verdicts" in capsys.readouterr().out
+    before = verdicts()
+    assert before[(REVIEW, 2)][1:] == ("killed", True)
+    assert before[(REVIEW, 5)][1:] == ("survived", False)
 
+    source.write_text(
+        source.read_text(encoding="utf-8").replace('"first"', '"other"'),
+        encoding="utf-8",
+    )
+    assert mutation.main() == 0
+    assert "1 cached kills, 2 fresh verdicts" in capsys.readouterr().out
+    after = verdicts()
+    assert after[(REVIEW, 2)] == (before[(REVIEW, 2)][0], "killed", False)
+    assert after[(PLAN, 2)] == before[(PLAN, 2)]
+
+    original_test = test_file.read_text(encoding="utf-8")
+    test_file.write_text(
+        original_test.replace(
+            "assert take_review.answer()[1]",
+            "assert isinstance(take_review.answer()[1], bool)",
+        ),
+        encoding="utf-8",
+    )
+    assert mutation.main() == 1
+    output = capsys.readouterr().out
+    assert "1 cached kills, 2 fresh verdicts" in output
+    assert verdicts()[(REVIEW, 2)] == (before[(REVIEW, 2)][0], "survived", False)
+
+    test_file.write_text(original_test, encoding="utf-8")
     policy.write_text("permissive", encoding="utf-8")
     assert mutation.main() == 1
     output = capsys.readouterr().out
-    assert "0 cached kills" in output
+    assert "0 cached kills, 3 fresh verdicts" in output
     assert f"{REVIEW}: 0/2 confirmed kills" in output
