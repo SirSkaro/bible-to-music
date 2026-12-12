@@ -9,12 +9,17 @@ pytestmark = [pytest.mark.nfr, pytest.mark.q4]
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def run_verify(*args: str) -> subprocess.CompletedProcess[str]:
+def run_verify(
+    *args: str, verbose: bool = True, log_directory: Path | None = None
+) -> subprocess.CompletedProcess[str]:
+    reporting = ("--verbose",) if verbose else ()
+    temp_environment = {"TMPDIR": str(log_directory)} if log_directory else {}
     return subprocess.run(
-        ["bash", "scripts/verify.sh", *args],
+        ["bash", "scripts/verify.sh", *reporting, *args],
         cwd=ROOT,
         env={
             **os.environ,
+            **temp_environment,
             "PATH": os.pathsep.join(
                 (str(Path(sys.executable).parent), os.environ["PATH"])
             ),
@@ -23,6 +28,20 @@ def run_verify(*args: str) -> subprocess.CompletedProcess[str]:
         text=True,
         check=False,
     )
+
+
+def test_verification_summarizes_success_and_keeps_the_console_log(
+    tmp_path: Path,
+) -> None:
+    result = run_verify(
+        "--package", "main", "--scope", "unit", verbose=False, log_directory=tmp_path
+    )
+
+    assert result.returncode == 0, (result.stdout, result.stderr)
+    (log,) = tmp_path.iterdir()
+    assert result.stdout.splitlines() == [f"Verification passed. Log: {log}"]
+    assert not result.stderr
+    assert "test_desktop_entrypoint.py" in log.read_text(encoding="utf-8")
 
 
 def test_package_scope_and_quadrant_narrow_the_test_run_together() -> None:
@@ -64,8 +83,15 @@ def test_architecture_runs_pytest_contracts_and_import_linter() -> None:
     assert "confirmed kills" not in result.stdout
 
 
-def test_unknown_package_fails_with_a_usage_error() -> None:
-    result = run_verify("--package", "domain_typo")
+def test_verification_preserves_a_failure_status_and_logs_the_diagnostic(
+    tmp_path: Path,
+) -> None:
+    result = run_verify(
+        "--package", "domain_typo", verbose=False, log_directory=tmp_path
+    )
 
     assert result.returncode == 2
-    assert "domain_typo" in result.stderr
+    (log,) = tmp_path.iterdir()
+    assert not result.stdout
+    assert result.stderr.splitlines() == [f"Verification failed (exit 2). Log: {log}"]
+    assert "invalid choice: 'domain_typo'" in log.read_text(encoding="utf-8")

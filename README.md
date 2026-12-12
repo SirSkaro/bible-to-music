@@ -112,6 +112,8 @@ py -3.13 -m venv .venv
 
 Complete the [WavPack setup](#wavpack-setup), then run `bash scripts/verify.sh` with no arguments for the full offline gate. It runs all pytest cases and checks the test portfolio, lint, architecture, and mutation scores. Any failed step exits nonzero. Use `--help` for the available selectors. [Lint policy](docs/decisions/0009-python-lint-rules.md) · [Test scopes and quadrants](docs/decisions/0012-test-scope-and-quadrants.md)
 
+The command prints a one-line result with the path to its full console log in the system temporary directory. Put `--verbose` first to stream the full output, for example `bash scripts/verify.sh --verbose --nfr mutation`.
+
 The portfolio check collects the full suite even when the gate selects only some groups to execute. Every case needs one execution-group marker and one quadrant marker. The balance uses the total unit, component, and functional cases, with a 70% unit floor, a 25% component ceiling, and a 5% functional ceiling. Configure these limits under `tool.bible-music.verification.test-portfolio` in `pyproject.toml`.
 
 Use `--package` to select tests owned by a top-level Python package. `--scope` accepts `unit`, `component`, `functional`, and `nfr`. `--quadrant` accepts `q1` through `q4`. `--acceptance` selects producer-facing scenarios with the `acceptance` marker. Values within a comma-separated list mean **or**. Separate filters combine with **and**. The desktop functional cases use Qt offscreen and a temporary file-backed review database.
