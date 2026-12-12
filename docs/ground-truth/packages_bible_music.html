@@ -112,6 +112,9 @@
           class keeper_controls {
           }
           style keeper_controls fill:#44BB99
+          class keeper_presenter {
+          }
+          style keeper_presenter fill:#44BB99
           class playback {
           }
           style playback fill:#44BB99
@@ -270,8 +273,9 @@
           register_repair --> outbound
           register_repair --> views
           views --> view_validation
+          keeper_controls --> keeper_presenter
           keeper_controls --> take_review_gateway_contract
-          keeper_controls --> take_review_presenter
+          keeper_presenter --> take_review_gateway_contract
           playback --> take_review_gateway_contract
           take_review --> keeper_controls
           take_review --> take_review_presenter
@@ -282,6 +286,7 @@
           take_review_gateway --> views
           take_review_gateway --> take_review_gateway_contract
           take_review_gateway --> take
+          take_review_presenter --> keeper_presenter
           take_review_presenter --> take_review_gateway_contract
           arrangement --> scripture
           finalist_list --> rubric_review

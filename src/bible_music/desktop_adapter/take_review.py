@@ -302,7 +302,7 @@ class TakeReviewWindow(QWidget):
 
     def _toggle_keepers(self, shown: bool) -> None:
         if self._keeper_controls is None:
-            self._keeper_controls = KeeperControls(self._presenter)
+            self._keeper_controls = KeeperControls(self._presenter.keepers)
             self._layout.insertWidget(
                 self._layout.indexOf(self._status), self._keeper_controls
             )
@@ -310,7 +310,7 @@ class TakeReviewWindow(QWidget):
         if shown:
             available = self.screen().availableGeometry().size()
             self.resize(self.size().expandedTo(self.sizeHint()).boundedTo(available))
-            self._presenter.show_keeper_selection()
+            self._presenter.keepers.show_keeper_selection()
 
     def _render_catalog(
         self, rows: tuple[SongPassageRow, ...], selected_id: Optional[str]

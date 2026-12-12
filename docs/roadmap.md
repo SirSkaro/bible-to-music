@@ -22,13 +22,26 @@ The producer can review recordings under a versioned rubric, compare and auditio
 
 | Stage | Producer outcome |
 | --- | --- |
-| Track and limit storage | Show workspace storage used, remaining capacity under the producer’s limit, and usage by passage plan. Estimate the space needed for generation and repairs, including temporary files. Check the workspace limit and available disk space before starting work, and explain when storage prevents it. |
-| Delete production data | Preview the arrangements, takes, audio revisions, reviews, and keeper selections affected by deleting a passage plan or selected take. Show how much space the deletion would reclaim, preserve audio revisions still needed by other retained records, and require the producer to confirm the deletion. |
+| Storage-aware production | Show managed recording usage and reservations by workspace and passage plan, remaining capacity under the producer’s workspace limit, and available disk space. Check estimated capacity before generation or repair and retain completed work that exceeds its estimate. |
+| Delete production data | Let the producer explicitly delete data they made, including a selected take or a passage plan. Preview dependent arrangements, takes, audio revisions, reviews and saved finalist lists. Show the space the operation would make reusable and require confirmation. |
+| Clean up a song passage | After choosing a keeper, preview removing the other takes for that song passage. The producer can retain the keeper’s take alone or every take in the saved finalist list. Keep the retained takes’ complete revision histories so the producer can revisit the choice. |
+
+### Storage-aware production
+
+The workspace limit governs admission to new work. Estimated storage includes the recordings an operation may return and the temporary files it needs. Reserve estimated capacity across outstanding operations so two requests cannot both assume the same headroom. Show the producer how much capacity is in use, reserved, or available before they start work. Disk headroom is a separate measure because the filesystem must accommodate database writes and scratch files while the operation runs.
+
+An admitted operation can produce a larger recording than estimated. Save the completed recording when disk space allows, account for its actual encoded size, release its reservation, and show any overage. Pause new work that needs storage until the producer frees space or raises the limit. If the recording cannot be saved, keep the operation and any known provider result reference visible for recovery. Resume retrieval under the original operation where the provider supports it. Retrying a save must not submit another paid request. [Production and recovery workflow](workflows/production.md#storage-aware-production)
+
+### Deletion and passage cleanup
+
+Explicit deletion starts with data the producer selects. Audio belongs to its audio revision. Deleting a take includes its recordings and revision history, and the preview explains the effects on reviews and saved selections. The producer can deliberately delete a keeper through this workflow. A take shared by a retained selection, or an arrangement shared by a retained take, must be accounted for before deletion proceeds.
+
+Passage cleanup starts with a retention choice for one song passage. **Keep the keeper’s take** retains that take and all of its audio revisions. **Keep the saved finalists’ takes** also retains the other takes in the saved finalist list, even if the live ranking has since changed. Preview which takes, reviews and saved selections would be affected and how much recording storage would be freed. After reopening the workspace, the producer can audition a retained finalist, switch keepers, and export the exact chosen WAV. [Production workflow](workflows/production.md#deletion-and-passage-cleanup)
 
 Add targeted listening when there are labeled pronunciation or other rubric examples to judge it against. Passage planning, arrangement, and generation are a parallel track for producing new songs. [Production workflow](workflows/production.md)
 
 ## Produce songs from a brief
 
-The user can ask for a source passage in a specific translation with a single chorus at the end or a repeated chorus. The automated producer preserves those choices and handles the decisions the user delegates, such as song boundaries, genre, and the generation prompt. It validates the passage plan and arrangements, generates takes, and reviews each candidate on its exact audio revision. It can repair a take or try another performance within the run's spend and attempt limits and the workspace storage limit.
+The user can ask for a source passage in a specific translation with a single chorus at the end or a repeated chorus. The automated producer preserves those choices and handles the decisions the user delegates, such as song boundaries, genre, and the generation prompt. It validates the passage plan and arrangements, generates takes, and reviews each candidate on its exact audio revision. Before starting another performance or repair, it checks the applicable spend, attempt, and storage limits.
 
 The completed run presents eligible finalists for each song passage. The user can audition them, choose a keeper, and export the exact WAV. If a limit is reached, the run returns the eligible finalists it has and explains why it stopped. [Creative authority](decisions/0004-song-passages-and-creative-authority.md) · [Production workflow](workflows/production.md)

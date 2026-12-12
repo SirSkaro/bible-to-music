@@ -21,12 +21,12 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .keeper_presenter import KeeperPaneVm, KeeperPresenter
 from .take_review_gateway_contract import Rubric, RubricJudgment
-from .take_review_presenter import KeeperPaneVm, TakeReviewPresenter
 
 
 class KeeperControls(QScrollArea):
-    def __init__(self, presenter: TakeReviewPresenter) -> None:
+    def __init__(self, presenter: KeeperPresenter) -> None:
         super().__init__()
         self._presenter = presenter
         self._rubrics: tuple[Rubric, ...] = ()

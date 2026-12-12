@@ -10,23 +10,17 @@ from typing import Optional, Union
 from reactivex import Observable, operators
 from reactivex.subject import BehaviorSubject
 
+from .keeper_presenter import KeeperContext, KeeperPaneVm, KeeperPresenter
 from .take_review_gateway_contract import (
-    AudioLoad,
     AudioPlayback,
     AudioRevision,
     AuditionAudio,
     AuditionWindow,
-    Finalist,
-    FinalistComparison,
-    Finalists,
     Finding,
-    KeeperSelection,
     OpenedReview,
     OpenedTake,
     RegisteredTake,
     ReviewSummary,
-    Rubric,
-    RubricJudgment,
     SavedReview,
     SavedReviewResult,
     SongPassageTakes,
@@ -59,24 +53,6 @@ class ReviewRow:
 class AudioRevisionRow:
     revision: str
     label: str
-
-
-@dataclass(frozen=True)
-class KeeperPaneVm:
-    available: bool
-    audio_reference: Optional[tuple[str, str]]
-    can_compare: bool
-    can_review: bool
-    can_cite_blind_review: bool
-    has_repair_joins: bool
-    rubrics: tuple[Rubric, ...]
-    finalist_rubric: str
-    finalist_labels: tuple[str, ...]
-    finalist_index: Optional[int]
-    finalist_evidence: str
-    can_act_on_finalist: bool
-    keeper_label: str
-    can_export: bool
 
 
 @dataclass(frozen=True)
@@ -121,7 +97,6 @@ class _ScreenPhase(Enum):
 @dataclass(frozen=True)
 class _State:
     listener_available: bool
-    keepers_available: bool
     take_id: str = ""
     saved_review_id: str = ""
     status: str = ""
@@ -135,10 +110,6 @@ class _State:
     repair_join_index: int = 0
     audio: Optional[AuditionAudio] = None
     phase: _ScreenPhase = _ScreenPhase.IDLE
-    rubric_options: tuple[Rubric, ...] = ()
-    finalists: Optional[Finalists] = None
-    finalist_index: Optional[int] = None
-    keeper: Optional[Finalist] = None
 
     @property
     def idle(self) -> bool:
@@ -151,16 +122,6 @@ class _State:
     @property
     def can_review(self) -> bool:
         return self.listener_available and self.can_act_on_take
-
-    @property
-    def comparing_take(self) -> Optional[RegisteredTake]:
-        return self.take if self.keepers_available and self.can_act_on_take else None
-
-    @property
-    def selected_finalist(self) -> Optional[Finalist]:
-        if self.finalists is None or self.finalist_index is None:
-            return None
-        return self.finalists.entries[self.finalist_index]
 
     @property
     def repair_joins(self) -> tuple[int, ...]:
@@ -184,18 +145,48 @@ class TakeReviewPresenter:
     def __init__(self, gateway: TakeReviewGateway, playback: AudioPlayback) -> None:
         self._gateway = gateway
         self._playback = playback
-        self._state = BehaviorSubject(
-            _State(
-                gateway.listener_available(),
-                keepers_available=bool(gateway.keepers_available()),
+        self._state = BehaviorSubject(_State(gateway.listener_available()))
+        self._keepers = KeeperPresenter(
+            gateway,
+            playback,
+            self._keeper_context,
+            self._perform_keeper_operation,
+            self._refresh_view,
+        )
+        self._vm = self._state.pipe(
+            operators.map(
+                lambda state: _to_view_model(
+                    state, self._keepers.view(_keeper_context(state))
+                )
             )
         )
-        self._vm = self._state.pipe(operators.map(_to_view_model))
         playback.on_error(self._show_status)
 
     @property
     def vm(self) -> Observable[TakeReviewVm]:
         return self._vm
+
+    @property
+    def keepers(self) -> KeeperPresenter:
+        return self._keepers
+
+    def _keeper_context(self) -> KeeperContext:
+        return _keeper_context(self._state.value)
+
+    def _perform_keeper_operation[Result](
+        self,
+        status: str,
+        operation: Callable[[Callable[[Result], None], Callable[[str], None]], None],
+        apply: Callable[[Result], str],
+    ) -> None:
+        self._perform(
+            status,
+            operation,
+            lambda result: replace(self._state.value, status=apply(result)),
+        )
+
+    def _refresh_view(self) -> None:
+        self._state.on_next(self._state.value)
 
     def take_id_edited(self, text: str) -> None:
         self._state.on_next(replace(self._state.value, take_id=text))
@@ -311,6 +302,7 @@ class TakeReviewPresenter:
         )
 
     def _opened_take(self, result: OpenedTake, status: str = "Take opened.") -> _State:
+        self._keepers.reset()
         return replace(
             self._state.value,
             take=result.take,
@@ -322,10 +314,6 @@ class TakeReviewPresenter:
             history_review_id=None,
             audio=result.audio.audio,
             status=_audio_status(status, result.audio.error),
-            rubric_options=(),
-            finalists=None,
-            finalist_index=None,
-            keeper=None,
         )
 
     def open_saved_review(self) -> None:
@@ -372,15 +360,12 @@ class TakeReviewPresenter:
         if take is not None and _reviewed_performance(take) != _reviewed_performance(
             review
         ):
+            self._keepers.reset()
             state = replace(
                 state,
                 take=None,
                 history=(),
                 history_review_id=None,
-                rubric_options=(),
-                finalists=None,
-                finalist_index=None,
-                keeper=None,
             )
         return replace(
             state,
@@ -422,147 +407,6 @@ class TakeReviewPresenter:
 
     def _exported_wav(self, destination: str) -> _State:
         return replace(self._state.value, status=f"WAV exported. {destination}")
-
-    def show_keeper_selection(self) -> None:
-        take = self._state.value.comparing_take
-        if take is not None:
-            self._perform(
-                "Opening keeper selection…",
-                partial(self._gateway.get_keeper_selection, take),
-                self._keeper_selection,
-            )
-
-    def _keeper_selection(self, selection: KeeperSelection) -> _State:
-        saved = selection.saved
-        return replace(
-            self._state.value,
-            rubric_options=selection.rubrics,
-            finalists=saved,
-            finalist_index=None,
-            keeper=None if saved is None else saved.keeper,
-            status="Keeper selection opened.",
-        )
-
-    def record_rubric_review(self, judgment: RubricJudgment) -> None:
-        state = self._state.value
-        take = state.comparing_take
-        if take is not None and state.audio is not None:
-            supporting_review = (
-                _supporting_blind_review(state) if judgment.cite_blind_review else None
-            )
-            self._perform(
-                "Saving rubric review…",
-                partial(
-                    self._gateway.record_rubric_review,
-                    take,
-                    judgment,
-                    supporting_review,
-                ),
-                self._saved_rubric_review,
-            )
-
-    def _saved_rubric_review(self, rubric: Rubric) -> _State:
-        state = self._state.value
-        return replace(
-            state,
-            rubric_options=tuple(dict.fromkeys((*state.rubric_options, rubric))),
-            finalists=None,
-            finalist_index=None,
-            status="Rubric review saved.",
-        )
-
-    def compare_finalists(
-        self, rubric_name: str, rubric_revision: str, count: int
-    ) -> None:
-        take = self._state.value.comparing_take
-        if take is not None:
-            self._perform(
-                "Comparing finalists…",
-                partial(
-                    self._gateway.compare_finalists,
-                    take,
-                    rubric_name,
-                    rubric_revision,
-                    count,
-                ),
-                self._compared_finalists,
-            )
-
-    def _compared_finalists(self, comparison: FinalistComparison) -> _State:
-        state = self._keeper_selection(comparison.selection)
-        finalists = comparison.finalists
-        return replace(
-            state,
-            finalists=finalists,
-            status="Finalists listed."
-            if finalists.entries
-            else "No eligible revisions for this rubric.",
-        )
-
-    def select_finalist(self, index: int) -> None:
-        state = self._state.value
-        finalists = state.finalists
-        if state.idle and finalists is not None:
-            selected = index if index in range(len(finalists.entries)) else None
-            self._state.on_next(replace(state, finalist_index=selected))
-
-    def audition_finalist(self) -> None:
-        state = self._state.value
-        finalist = state.selected_finalist
-        if state.comparing_take is not None and finalist is not None:
-            self._perform(
-                "Opening finalist audio…",
-                partial(self._gateway.audition_finalist, finalist, state.audio),
-                self._play_finalist,
-            )
-
-    def _play_finalist(self, audio: AudioLoad) -> _State:
-        state = self._state.value
-        if audio.audio is None:
-            return replace(state, status=audio.error)
-        self._playback.play(audio.audio.wav, None)
-        return replace(state, status="Playing finalist.")
-
-    def choose_keeper(self) -> None:
-        state = self._state.value
-        finalists = state.finalists
-        finalist = state.selected_finalist
-        if (
-            state.comparing_take is not None
-            and finalists is not None
-            and finalist is not None
-        ):
-            review_ids = tuple(item.review_id for item in finalists.entries)
-            self._perform(
-                "Saving keeper…",
-                partial(self._gateway.choose_keeper, finalist, review_ids),
-                self._saved_keeper,
-            )
-
-    def _saved_keeper(self, finalists: Finalists) -> _State:
-        return replace(
-            self._state.value,
-            finalists=finalists,
-            keeper=finalists.keeper,
-            status="Keeper saved.",
-        )
-
-    def export_keeper(self, choose_destination: Callable[[], str]) -> None:
-        state = self._state.value
-        take = state.comparing_take
-        keeper = state.keeper
-        if take is None or keeper is None:
-            return
-        destination = choose_destination()
-        if destination:
-            self._perform(
-                "Exporting keeper…",
-                partial(self._gateway.export_keeper, take, keeper, destination),
-                self._exported_keeper,
-            )
-
-    def _exported_keeper(self, destination: str) -> _State:
-        return replace(self._state.value, status=f"Keeper exported. {destination}")
 
     def play_take(self) -> None:
         self._play(None, "Playing take.")
@@ -649,7 +493,18 @@ class TakeReviewPresenter:
         self._state.on_next(replace(self._state.value, status=message))
 
 
-def _to_view_model(state: _State) -> TakeReviewVm:
+def _keeper_context(state: _State) -> KeeperContext:
+    return KeeperContext(
+        take=state.take,
+        audio=state.audio,
+        blind_review_id=state.review.review_id if state.review and state.take else None,
+        has_repair_joins=bool(state.repair_joins),
+        idle=state.idle,
+        can_act_on_take=state.can_act_on_take,
+    )
+
+
+def _to_view_model(state: _State, keepers: KeeperPaneVm) -> TakeReviewVm:
     take = state.take
     finding = state.selected_finding
     can_play = state.idle and state.audio is not None
@@ -687,47 +542,7 @@ def _to_view_model(state: _State) -> TakeReviewVm:
         repair_join_index=state.repair_join_index,
         register_repair_enabled=state.can_act_on_take,
         play_repair_join_enabled=can_play and bool(state.repair_joins),
-        keepers=_keeper_view(state),
-    )
-
-
-def _supporting_blind_review(state: _State) -> Optional[str]:
-    review, take = state.review, state.take
-    return review.review_id if review is not None and take is not None else None
-
-
-def _finalist_description(finalist: Finalist) -> str:
-    return f"{finalist.take_id} · {finalist.audio_revision} · {finalist.score}/100"
-
-
-def _keeper_view(state: _State) -> KeeperPaneVm:
-    finalists = state.finalists
-    take = state.take
-    entries = () if finalists is None else finalists.entries
-    selected, saved = state.selected_finalist, state.keeper
-    can_compare = state.comparing_take is not None
-    rubric_label = ""
-    if finalists is not None:
-        list_label = "Saved shortlist" if finalists.keeper is not None else "Comparison"
-        rubric = finalists.rubric
-        rubric_label = f"{list_label} · {rubric.name} · revision {rubric.revision}"
-    return KeeperPaneVm(
-        available=state.keepers_available,
-        audio_reference=None if take is None else (take.take_id, take.audio_revision),
-        can_compare=can_compare,
-        can_review=can_compare and state.audio is not None,
-        can_cite_blind_review=_supporting_blind_review(state) is not None,
-        has_repair_joins=bool(state.repair_joins),
-        rubrics=state.rubric_options,
-        finalist_rubric=rubric_label,
-        finalist_labels=tuple(_finalist_description(item) for item in entries),
-        finalist_index=state.finalist_index,
-        finalist_evidence="" if selected is None else selected.reason,
-        can_act_on_finalist=can_compare and selected is not None,
-        keeper_label="No keeper shown for this song passage."
-        if saved is None
-        else (f"Keeper · {_finalist_description(saved)}"),
-        can_export=can_compare and saved is not None,
+        keepers=keepers,
     )
 
 

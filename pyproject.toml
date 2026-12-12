@@ -98,6 +98,7 @@ max-complexity = 10
 "src/bible_music/domain/take_review.py" = ["UP045"]
 "src/bible_music/app/take_review/ports/outbound.py" = ["UP045"]
 "src/bible_music/desktop_adapter/keeper_controls.py" = ["UP045"]
+"src/bible_music/desktop_adapter/keeper_presenter.py" = ["UP045"]
 "src/bible_music/desktop_adapter/playback.py" = ["UP045"]
 "src/bible_music/desktop_adapter/take_review.py" = ["UP045"]
 "src/bible_music/desktop_adapter/take_review_gateway.py" = ["UP045"]
@@ -153,9 +154,12 @@ forbidden_modules = [
 ]
 
 [[tool.importlinter.contracts]]
-name = "The take review presenter depends on presentation contracts"
+name = "The take review presenters depend on presentation contracts"
 type = "forbidden"
-source_modules = ["bible_music.desktop_adapter.take_review_presenter"]
+source_modules = [
+    "bible_music.desktop_adapter.take_review_presenter",
+    "bible_music.desktop_adapter.keeper_presenter",
+]
 forbidden_modules = [
     "bible_music.app", "bible_music.domain",
     "bible_music.desktop_adapter.take_review", "bible_music.desktop_adapter.take_review_gateway",
