@@ -7,12 +7,15 @@ from ..commands import (
     ListenToTakeCommand,
     RecordRubricReviewCommand,
     RegisterRepairCommand,
+    RegisterTakeCommand,
+    SetRecordingLimitCommand,
 )
 from ..queries import (
     BrowseTakesQuery,
     GetAuditionAudioQuery,
     GetFinalistsQuery,
     GetKeeperSelectionQuery,
+    GetRecordingStorageQuery,
     GetSavedTakeReviewQuery,
     GetTakeQuery,
     ListSavedTakeReviewsQuery,
@@ -23,6 +26,7 @@ from ..views import (
     ExportWavView,
     FinalistListView,
     KeeperSelectionView,
+    RecordingStorageView,
     RubricReviewView,
     SavedTakeReviewsView,
     TakeReviewView,
@@ -36,6 +40,14 @@ class BrowseTakesPort(Protocol):
         ...
 
 
+class GetRecordingStoragePort(Protocol):
+    def __call__(self, query: GetRecordingStorageQuery) -> RecordingStorageView: ...
+
+
+class SetRecordingLimitPort(Protocol):
+    def __call__(self, command: SetRecordingLimitCommand) -> RecordingStorageView: ...
+
+
 class GetTakePort(Protocol):
     def __call__(self, query: GetTakeQuery) -> TakeView:
         """Read the registered take at the selected revision and its exact arrangement."""
@@ -45,6 +57,12 @@ class GetTakePort(Protocol):
 class RegisterRepairPort(Protocol):
     def __call__(self, command: RegisterRepairCommand) -> TakeView:
         """Register a repair WAV under its parent and return the updated take."""
+        ...
+
+
+class RegisterTakePort(Protocol):
+    def __call__(self, command: RegisterTakeCommand) -> TakeView:
+        """Register a new take from a complete WAV of the specified arrangement."""
         ...
 
 

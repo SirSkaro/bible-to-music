@@ -6,6 +6,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import (
     QHBoxLayout,
+    QInputDialog,
     QLabel,
     QListWidget,
     QListWidgetItem,
@@ -19,7 +20,17 @@ from bible_music.app.passage_planning.errors import PassageStorageError
 from bible_music.app.passage_planning.ports.inbound import ListPassagesPort
 from bible_music.app.passage_planning.queries import ListPassagesQuery
 from bible_music.app.passage_planning.views import SavedPassageView, ScriptureRangeView
-from bible_music.app.take_review.queries import BrowseTakesQuery
+from bible_music.app.take_review.commands import SetRecordingLimitCommand
+from bible_music.app.take_review.errors import TakeReviewStorageError
+from bible_music.app.take_review.ports.inbound import (
+    GetRecordingStoragePort,
+    SetRecordingLimitPort,
+)
+from bible_music.app.take_review.queries import (
+    BrowseTakesQuery,
+    GetRecordingStorageQuery,
+)
+from bible_music.app.take_review.views import RecordingStorageView
 from bible_music.domain.scripture import (
     PassagePlanRevision,
     ScriptureRange,
@@ -38,12 +49,18 @@ class PassagesWindow(QWidget):
         new_passage: PassagePlanner,
         edition_label: Callable[[str], str],
         range_label: Callable[[ScriptureRangeView], str],
+        *,
+        recording_storage: GetRecordingStoragePort,
+        set_recording_limit: SetRecordingLimitPort,
     ) -> None:
         super().__init__()
         self._list_passages = list_passages
         self._create_review = create_review
         self._edition_label = edition_label
         self._range_label = range_label
+        self._get_recording_storage = recording_storage
+        self._set_recording_limit = set_recording_limit
+        self._recording_storage: RecordingStorageView | None = None
         self._review: TakeReviewWindow | None = None
         self._closing = False
         self._passages: dict[PassagePlanRevision, SavedPassageView] = {}
@@ -52,6 +69,7 @@ class PassagesWindow(QWidget):
         layout = QVBoxLayout(self)
         self._pages = QStackedWidget()
         layout.addWidget(self._pages)
+        self._add_recording_storage(layout)
         self._status = QLabel()
         self._status.setObjectName("passagesStatus")
         self._status.setTextFormat(Qt.TextFormat.PlainText)
@@ -105,6 +123,9 @@ class PassagesWindow(QWidget):
         self._source_heading = QLabel()
         self._source_heading.setTextFormat(Qt.TextFormat.PlainText)
         layout.addWidget(self._source_heading)
+        self._source_recording_usage = QLabel()
+        self._source_recording_usage.setObjectName("passageRecordingUsage")
+        layout.addWidget(self._source_recording_usage)
         self._songs = _list("songPassages", "Song passages")
         self._songs.itemActivated.connect(self._open_song)
         layout.addWidget(self._songs)
@@ -123,6 +144,7 @@ class PassagesWindow(QWidget):
         page.reset()
 
     def _refresh_passages(self) -> None:
+        self._refresh_recording_storage()
         try:
             passages = self._list_passages(ListPassagesQuery()).passages
         except PassageStorageError as error:
@@ -159,6 +181,7 @@ class PassagesWindow(QWidget):
         self._source_heading.setText(
             f"{saved.reference} · {self._edition_label(saved.edition_id)}"
         )
+        self._show_passage_recording_usage(saved)
         self._songs.clear()
         for number, song in enumerate(saved.song_passages, start=1):
             scripture = ScriptureRangeView(saved.edition_id, song.start, song.stop)
@@ -170,6 +193,83 @@ class PassagesWindow(QWidget):
             )
         self._songs.setCurrentRow(selected_row)
         self._pages.setCurrentWidget(self._detail)
+
+    def _add_recording_storage(self, layout: QVBoxLayout) -> None:
+        controls = QHBoxLayout()
+        layout.addLayout(controls)
+        self._workspace_recording_usage = QLabel()
+        self._workspace_recording_usage.setObjectName("workspaceRecordingUsage")
+        self._workspace_recording_usage.setWordWrap(True)
+        controls.addWidget(self._workspace_recording_usage, stretch=1)
+        limit = _button("Recording limit…", "setRecordingLimit")
+        limit.clicked.connect(self._edit_recording_limit)
+        controls.addWidget(limit)
+
+    def _refresh_recording_storage(self) -> None:
+        try:
+            self._show_recording_storage(
+                self._get_recording_storage(GetRecordingStorageQuery())
+            )
+        except TakeReviewStorageError as error:
+            self._recording_storage = None
+            self._workspace_recording_usage.setText(str(error))
+
+    def _edit_recording_limit(self) -> None:
+        limit = self._recording_storage.limit_bytes if self._recording_storage else None
+        text, accepted = QInputDialog.getText(
+            self,
+            "Workspace recording limit",
+            "Enter a limit in bytes. Leave blank for unlimited recording storage.",
+            text="" if limit is None else str(limit),
+        )
+        if not accepted:
+            return
+        try:
+            limit_bytes = int(text) if text.strip() else None
+        except ValueError:
+            self._show_error("Enter the recording limit as a whole number of bytes.")
+            return
+        try:
+            self._show_recording_storage(
+                self._set_recording_limit(SetRecordingLimitCommand(limit_bytes))
+            )
+            self._status.hide()
+        except (ValueError, TakeReviewStorageError) as error:
+            self._show_error(str(error))
+
+    def _show_error(self, message: str) -> None:
+        self._status.setText(message)
+        self._status.show()
+
+    def _show_recording_storage(self, storage: RecordingStorageView) -> None:
+        self._recording_storage = storage
+        measurements = [f"Recordings · {storage.used_bytes:,} bytes used"]
+        if storage.limit_bytes is None:
+            measurements.append("No recording limit")
+        else:
+            measurements.append(f"{storage.limit_bytes:,} byte limit")
+            if storage.overage_bytes:
+                measurements.append(f"{storage.overage_bytes:,} bytes over")
+            elif storage.remaining_bytes is not None:
+                measurements.append(f"{storage.remaining_bytes:,} bytes available")
+        if storage.free_disk_bytes is not None:
+            measurements.append(f"{storage.free_disk_bytes:,} bytes free on disk")
+        self._workspace_recording_usage.setText(" · ".join(measurements))
+
+    def _show_passage_recording_usage(self, saved: SavedPassageView) -> None:
+        storage = self._recording_storage
+        if storage is None:
+            self._source_recording_usage.setText("Recording usage unavailable.")
+            return
+        used = next(
+            (
+                plan.used_bytes
+                for plan in storage.passage_plans
+                if (plan.plan_id, plan.plan_revision) == (saved.plan_id, saved.revision)
+            ),
+            0,
+        )
+        self._source_recording_usage.setText(f"Recordings · {used:,} bytes used")
 
     def _open_song(self) -> None:
         item = self._songs.currentItem()

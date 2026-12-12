@@ -11,6 +11,12 @@
         <mxCell id="subtitle" value="Scripture music production  /  Domain model" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#405563;fontSize=21;fontStyle=0;connectable=0;">
           <mxGeometry as="geometry" x="40" y="73" width="870" height="26" />
         </mxCell>
+        <mxCell id="recording-limit-title" value="Workspace recording limit" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#135B57;fontSize=16;fontStyle=1;connectable=0;">
+          <mxGeometry as="geometry" x="1102" y="34" width="418" height="21" />
+        </mxCell>
+        <mxCell id="recording-limit-rule" value="Start a new take while usage is below a set limit.&#10;Save an admitted take if it crosses the limit." parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#405563;fontSize=15;fontStyle=0;connectable=0;">
+          <mxGeometry as="geometry" x="1102" y="57" width="418" height="42" />
+        </mxCell>
         <mxCell id="plan" value="" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fillColor=#FFFFFF;strokeColor=#8AA0A6;strokeWidth=1.5;container=1;collapsible=0;recursiveResize=0;">
           <mxGeometry as="geometry" x="40" y="130" width="418" height="290" />
         </mxCell>

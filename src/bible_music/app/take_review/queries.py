@@ -15,6 +15,11 @@ class BrowseTakesQuery:
 
 
 @dataclass(frozen=True)
+class GetRecordingStorageQuery:
+    """Report the workspace's recording usage, limit, and free disk space."""
+
+
+@dataclass(frozen=True)
 class GetSavedTakeReviewQuery:
     review_id: str
 

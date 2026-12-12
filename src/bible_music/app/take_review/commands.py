@@ -2,12 +2,24 @@
 
 from dataclasses import dataclass
 
+from bible_music.domain.arrangement import ArrangementRevision
 from bible_music.domain.take import AudioRevisionRef
 
 
 @dataclass(frozen=True)
 class ListenToTakeCommand:
     audio_revision: AudioRevisionRef
+
+
+@dataclass(frozen=True)
+class RegisterTakeCommand:
+    arrangement: ArrangementRevision
+    source: str
+
+
+@dataclass(frozen=True)
+class SetRecordingLimitCommand:
+    limit_bytes: int | None
 
 
 @dataclass(frozen=True)

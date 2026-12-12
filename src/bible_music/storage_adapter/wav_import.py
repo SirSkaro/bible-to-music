@@ -13,18 +13,18 @@ _FORMAT_EXTENSION = Struct("<HHIH")
 _RF64_DATA_SIZE = 0xFFFFFFFF
 
 
-class LocalRepairWavReader:
+class LocalWavReader:
     def read(self, source: str) -> tuple[bytes, int]:
         try:
             wav = Path(source).read_bytes()
         except OSError as error:
             raise ValueError(
-                f"Could not read the repaired WAV at {source!r}: {error.strerror}"
+                f"Could not read the WAV at {source!r}: {error.strerror}"
             ) from error
         try:
             return wav, _duration_ms(wav)
         except (ValueError, StructError) as error:
-            raise ValueError(f"Invalid repaired WAV at {source!r}: {error}") from error
+            raise ValueError(f"Invalid WAV at {source!r}: {error}") from error
 
 
 def _duration_ms(wav: bytes) -> int:

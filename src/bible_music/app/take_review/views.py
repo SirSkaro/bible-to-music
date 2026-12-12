@@ -22,6 +22,23 @@ class BrowseTakesView(View):
 
 
 @dataclass(frozen=True)
+class PassageRecordingUsageView(View):
+    plan_id: str
+    plan_revision: str
+    used_bytes: int
+
+
+@dataclass(frozen=True)
+class RecordingStorageView(View):
+    used_bytes: int
+    limit_bytes: int | None
+    remaining_bytes: int | None
+    overage_bytes: int
+    free_disk_bytes: int | None
+    passage_plans: tuple[PassageRecordingUsageView, ...]
+
+
+@dataclass(frozen=True)
 class ArrangementPlacementView(View):
     section: str
     voice: str

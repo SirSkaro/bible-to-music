@@ -4,7 +4,10 @@ from unittest.mock import Mock
 import pytest
 from PySide6.QtCore import QThread
 
-from bible_music.app.take_review.commands import RegisterRepairCommand
+from bible_music.app.take_review.commands import (
+    RegisterRepairCommand,
+    RegisterTakeCommand,
+)
 from bible_music.app.take_review.ports.inbound import (
     BrowseTakesPort,
     ExportWavPort,
@@ -12,6 +15,7 @@ from bible_music.app.take_review.ports.inbound import (
     GetTakePort,
     ListSavedTakeReviewsPort,
     RegisterRepairPort,
+    RegisterTakePort,
 )
 from bible_music.app.take_review.queries import (
     GetAuditionAudioQuery,
@@ -41,6 +45,7 @@ from bible_music.desktop_adapter.take_review_gateway_contract import (
     OpenedTake,
     SavedReview,
 )
+from bible_music.domain.arrangement import ArrangementRevision
 from bible_music.domain.take import AudioRevisionRef
 
 pytestmark = [pytest.mark.component, pytest.mark.q2]
@@ -106,6 +111,7 @@ def test_saved_review_gateway_returns_evidence_and_exact_audio_on_the_gui_thread
         browse_takes=Mock(spec_set=BrowseTakesPort),
         list_saved_reviews=Mock(spec_set=ListSavedTakeReviewsPort),
         register_repair=Mock(),
+        register_take=Mock(),
     )
 
     gateway.open_saved_review(
@@ -179,6 +185,7 @@ def test_repair_gateway_opens_the_verified_child_revision(
         browse_takes=Mock(spec_set=BrowseTakesPort),
         list_saved_reviews=Mock(spec_set=ListSavedTakeReviewsPort),
         register_repair=register,
+        register_take=Mock(),
     )
     opened: list[OpenedTake] = []
     failed: list[str] = []
@@ -203,4 +210,47 @@ def test_repair_gateway_opens_the_verified_child_revision(
         "repair", "original", (800, 2200), 3000
     )
     assert result.audio.audio == AuditionAudio("take-id", "repair", b"repair WAV")
+    assert result.history == ()
+
+
+def test_imported_take_gateway_opens_the_verified_original_revision(
+    qt_wait: Callable[[Callable[[], bool]], bool],
+) -> None:
+    register = Mock(
+        spec_set=RegisterTakePort,
+        return_value=TakeView(
+            "new-take", "original", "arrangement", "2", ArrangementView(())
+        ),
+    )
+    get_audio = Mock(
+        spec_set=GetAuditionAudioPort,
+        return_value=AuditionAudioView("new-take", "original", b"take WAV"),
+    )
+    gateway = QtTakeReviewGateway(
+        Mock(spec_set=GetTakePort),
+        Mock(),
+        get_audio,
+        Mock(spec_set=ExportWavPort),
+        browse_takes=Mock(spec_set=BrowseTakesPort),
+        list_saved_reviews=Mock(spec_set=ListSavedTakeReviewsPort),
+        register_repair=Mock(),
+        register_take=register,
+    )
+    opened: list[OpenedTake] = []
+    failed: list[str] = []
+
+    gateway.register_take(
+        "arrangement", "2", "performance.wav", opened.append, failed.append
+    )
+
+    assert qt_wait(lambda: bool(opened or failed))
+    assert failed == []
+    register.assert_called_once_with(
+        RegisterTakeCommand(ArrangementRevision("arrangement", "2"), "performance.wav")
+    )
+    get_audio.assert_called_once_with(
+        GetAuditionAudioQuery(AudioRevisionRef("new-take", "original"))
+    )
+    (result,) = opened
+    assert result.audio.audio == AuditionAudio("new-take", "original", b"take WAV")
     assert result.history == ()

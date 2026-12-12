@@ -7,6 +7,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (
     QComboBox,
     QFileDialog,
+    QInputDialog,
     QLabel,
     QLineEdit,
     QListWidget,
@@ -65,6 +66,72 @@ class QtPassagesDriver:
 
     def open_existing_takes(self) -> None:
         self._click("existingTakes")
+
+    def set_recording_limit(self, limit_bytes: int) -> None:
+        def entered_limit(*args: object, **kwargs: object) -> tuple[str, bool]:
+            return str(limit_bytes), True
+
+        with self._monkeypatch.context() as dialog:
+            dialog.setattr(QInputDialog, "getText", entered_limit)
+            self._click("setRecordingLimit")
+
+    def expect_recording_usage(
+        self, used_bytes: int, limit_bytes: int, overage_bytes: int = 0
+    ) -> None:
+        assert self._window is not None
+        usage = self._window.findChild(QLabel, "workspaceRecordingUsage")
+        assert usage is not None and usage.isVisible()
+        assert f"{used_bytes:,} bytes used" in usage.text()
+        assert f"{limit_bytes:,} byte limit" in usage.text()
+        if overage_bytes:
+            assert f"{overage_bytes:,} bytes over" in usage.text()
+
+    def open_registered_take(self, take_id: str) -> None:
+        assert self._window is not None
+        browser = self._window.findChild(QTreeWidget, "takeBrowser")
+        assert self._wait_until(
+            lambda: bool(
+                browser.findItems(
+                    take_id, Qt.MatchFlag.MatchExactly | Qt.MatchFlag.MatchRecursive
+                )
+            )
+        )
+        (take,) = browser.findItems(
+            take_id, Qt.MatchFlag.MatchExactly | Qt.MatchFlag.MatchRecursive
+        )
+        browser.setCurrentItem(take)
+        self._click("openBrowsedTake")
+        self._expect_review_status("Take opened.")
+
+    def import_take(self, source: Path) -> str:
+        self._choose_take_wav(source)
+        self._expect_review_status("Take recorded.")
+        assert self._window is not None
+        return self._window.findChild(QLineEdit, "takeId").text()
+
+    def expect_take_import_blocked(self, source: Path) -> None:
+        self._choose_take_wav(source)
+        self._expect_review_status("Workspace recording limit reached")
+
+    def audition_open_take(self, wav: bytes) -> None:
+        self._click("playTake")
+        self._expect_review_status("Playing take.")
+        assert self._window is not None
+        recording = self._window.findChild(QMediaPlayer).sourceDevice()
+        assert isinstance(recording, QBuffer) and bytes(recording.data()) == wav
+
+    def _choose_take_wav(self, source: Path) -> None:
+        def selected_wav(*args: object) -> tuple[str, str]:
+            return str(source), ""
+
+        with self._monkeypatch.context() as chooser:
+            chooser.setattr(QFileDialog, "getOpenFileName", selected_wav)
+            self._click("registerTake")
+
+    def _expect_review_status(self, message: str) -> None:
+        assert self._window is not None
+        status = self._window.findChild(QLabel, "reviewStatus")
+        assert self._wait_until(lambda: message in status.text()), status.text()
 
     def _click(self, name: str) -> None:
         button = self._button(name)

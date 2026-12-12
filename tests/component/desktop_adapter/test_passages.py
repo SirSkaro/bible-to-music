@@ -3,7 +3,13 @@ from dataclasses import replace
 from unittest.mock import Mock
 
 import pytest
-from PySide6.QtWidgets import QApplication, QLabel, QListWidget, QPushButton
+from PySide6.QtWidgets import (
+    QApplication,
+    QInputDialog,
+    QLabel,
+    QListWidget,
+    QPushButton,
+)
 
 from bible_music.app.passage_planning.errors import PassageStorageError
 from bible_music.app.passage_planning.queries import ListPassagesQuery
@@ -12,7 +18,13 @@ from bible_music.app.passage_planning.views import (
     SavedPassageView,
     SavedSongPassageView,
 )
+from bible_music.app.take_review.commands import SetRecordingLimitCommand
+from bible_music.app.take_review.errors import TakeReviewStorageError
 from bible_music.app.take_review.queries import BrowseTakesQuery
+from bible_music.app.take_review.views import (
+    PassageRecordingUsageView,
+    RecordingStorageView,
+)
 from bible_music.desktop_adapter.passage_planner import PassagePlanner
 from bible_music.desktop_adapter.passages import PassagesWindow
 from bible_music.desktop_adapter.take_review import TakeReviewWindow
@@ -58,6 +70,20 @@ class Workspace:
         self.browse_finished: Callable[[], None] | None = None
         self.hold_browse = False
         self.review: TakeReviewWindow | None = None
+        self.recording_storage = Mock(
+            return_value=RecordingStorageView(
+                180,
+                200,
+                20,
+                0,
+                5000,
+                (
+                    PassageRecordingUsageView("plan", "0", 10),
+                    PassageRecordingUsageView("plan", "1", 104),
+                ),
+            )
+        )
+        self.set_recording_limit = Mock()
 
     def list_passages(self, query: ListPassagesQuery) -> ListPassagesView:
         if self.unavailable:
@@ -100,6 +126,8 @@ def workspace_screen(
         planner,
         lambda edition: f"Label for {edition}",
         lambda range_: f"Range {range_.start}–{range_.stop}",
+        recording_storage=workspace.recording_storage,
+        set_recording_limit=workspace.set_recording_limit,
     )
     screen.show()
     try:
@@ -123,6 +151,15 @@ def test_producer_opens_a_song_passage_with_its_exact_saved_plan_revision(
     )
 
     screen.findChild(QPushButton, "openSourcePassage").click()
+    workspace_usage = screen.findChild(QLabel, "workspaceRecordingUsage")
+    assert workspace_usage.wordWrap()
+    assert "180 bytes used" in workspace_usage.text()
+    assert "20 bytes available" in workspace_usage.text()
+    assert "5,000 bytes free on disk" in workspace_usage.text()
+    assert (
+        screen.findChild(QLabel, "passageRecordingUsage").text()
+        == "Recordings · 104 bytes used"
+    )
     songs = screen.findChild(QListWidget, "songPassages")
     assert songs.currentRow() == 0
     assert songs.item(0).text() == "Song passage 1 · Range 5–16 · Keeper selected"
@@ -166,6 +203,19 @@ def test_existing_takes_excludes_exact_song_passages_with_saved_plans(
     assert screen.findChild(QLabel, "passagesHeading").isVisible()
 
 
+def test_passage_with_no_recordings_shows_zero_bytes(
+    workspace_screen: tuple[PassagesWindow, Workspace],
+) -> None:
+    screen, _ = workspace_screen
+    screen.findChild(QListWidget, "sourcePassages").setCurrentRow(1)
+    screen.findChild(QPushButton, "openSourcePassage").click()
+
+    assert (
+        screen.findChild(QLabel, "passageRecordingUsage").text()
+        == "Recordings · 0 bytes used"
+    )
+
+
 def test_producer_sees_keeper_progress_after_returning_from_review(
     workspace_screen: tuple[PassagesWindow, Workspace],
     qt_wait: Callable[[Callable[[], bool]], bool],
@@ -203,6 +253,84 @@ def test_producer_sees_a_workspace_read_failure_and_can_return_to_passages(
     workspace.unavailable = False
     screen.show_home()
     assert not status.isVisible()
+
+
+def test_recording_limit_dialog_preserves_the_limit_until_a_valid_save(
+    workspace_screen: tuple[PassagesWindow, Workspace], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    screen, workspace = workspace_screen
+    edit = screen.findChild(QPushButton, "setRecordingLimit")
+    status = screen.findChild(QLabel, "passagesStatus")
+    usage = screen.findChild(QLabel, "workspaceRecordingUsage")
+    answers = Mock(
+        side_effect=[
+            ("250", False),
+            ("a hundred", True),
+            ("90", True),
+            ("", True),
+            ("", False),
+        ]
+    )
+    monkeypatch.setattr(QInputDialog, "getText", answers)
+
+    edit.click()
+    assert answers.call_args.kwargs["text"] == "200"
+    workspace.set_recording_limit.assert_not_called()
+    edit.click()
+    assert status.isVisible()
+    assert status.text() == "Enter the recording limit as a whole number of bytes."
+    workspace.set_recording_limit.assert_not_called()
+
+    workspace.set_recording_limit.side_effect = TakeReviewStorageError(
+        "Could not save limit."
+    )
+    edit.click()
+    workspace.set_recording_limit.assert_called_once_with(SetRecordingLimitCommand(90))
+    assert status.text() == "Could not save limit."
+    assert "200 byte limit" in usage.text()
+
+    workspace.set_recording_limit.side_effect = None
+    workspace.set_recording_limit.return_value = RecordingStorageView(
+        180, None, None, 0, None, ()
+    )
+    edit.click()
+    assert workspace.set_recording_limit.call_args.args == (
+        SetRecordingLimitCommand(None),
+    )
+    assert not status.isVisible()
+    assert usage.text() == "Recordings · 180 bytes used · No recording limit"
+    edit.click()
+    assert answers.call_args.kwargs["text"] == ""
+
+
+def test_passages_shows_the_overage_after_saving_an_admitted_take(
+    workspace_screen: tuple[PassagesWindow, Workspace],
+) -> None:
+    screen, workspace = workspace_screen
+    workspace.recording_storage.return_value = RecordingStorageView(
+        220, 200, 0, 20, 5000, ()
+    )
+    screen.show_home()
+    assert "20 bytes over" in screen.findChild(QLabel, "workspaceRecordingUsage").text()
+
+
+def test_recording_usage_failure_still_allows_opening_a_passage(
+    workspace_screen: tuple[PassagesWindow, Workspace],
+) -> None:
+    screen, workspace = workspace_screen
+    workspace.recording_storage.side_effect = TakeReviewStorageError(
+        "Could not read usage."
+    )
+    screen.show_home()
+    assert (
+        screen.findChild(QLabel, "workspaceRecordingUsage").text()
+        == "Could not read usage."
+    )
+    screen.findChild(QPushButton, "openSourcePassage").click()
+    assert (
+        screen.findChild(QLabel, "passageRecordingUsage").text()
+        == "Recording usage unavailable."
+    )
 
 
 def test_closing_workspace_waits_for_the_open_review(

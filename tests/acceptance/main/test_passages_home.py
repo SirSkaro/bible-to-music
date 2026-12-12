@@ -4,8 +4,9 @@ from pathlib import Path
 import pytest
 
 from bible_music.storage_adapter.sqlite import connect, write_transaction
+from bible_music.storage_adapter.wavpack import WavPackCodec
 
-from .conftest import TERMINAL_WAV
+from .conftest import REPEATED_WAV, TERMINAL_WAV
 from .passages_scenario import PassagesScenario
 from .qt_passages_driver import QtPassagesDriver
 
@@ -33,6 +34,34 @@ def test_producer_opens_existing_takes_from_passages(
     producer.expect_passages_home()
     producer.open_existing_takes()
     producer.expect_takes("repeated-chorus", "terminal-chorus")
+
+
+def test_producer_records_a_take_with_one_byte_to_spare_and_sees_the_overage(
+    producer_browsing_passages: PassagesScenario, registered_choruses: None
+) -> None:
+    codec = WavPackCodec()
+    take_bytes = len(codec.encode(REPEATED_WAV.read_bytes()))
+    used_bytes = take_bytes + len(codec.encode(TERMINAL_WAV.read_bytes()))
+    limit_bytes = used_bytes + 1
+
+    producer = producer_browsing_passages
+    producer.open_workspace()
+    producer.set_recording_limit(limit_bytes)
+    producer.expect_recording_usage(used_bytes, limit_bytes)
+    producer.open_existing_takes()
+    producer.open_registered_take("repeated-chorus")
+    new_take = producer.import_take(REPEATED_WAV)
+    assert new_take and new_take != "repeated-chorus"
+    producer.expect_take_import_blocked(REPEATED_WAV)
+
+    producer.restart()
+    producer.expect_recording_usage(
+        used_bytes + take_bytes, limit_bytes, take_bytes - 1
+    )
+    producer.open_existing_takes()
+    producer.expect_takes("repeated-chorus", "terminal-chorus", new_take)
+    producer.open_registered_take(new_take)
+    producer.audition_open_take(REPEATED_WAV.read_bytes())
 
 
 @pytest.fixture

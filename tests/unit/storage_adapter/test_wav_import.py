@@ -3,7 +3,7 @@ from struct import pack
 
 import pytest
 
-from bible_music.storage_adapter.wav_import import LocalRepairWavReader
+from bible_music.storage_adapter.wav_import import LocalWavReader
 
 pytestmark = [pytest.mark.unit, pytest.mark.q1]
 
@@ -66,7 +66,7 @@ def test_repair_reader_preserves_wav_bytes_and_calculates_duration(
     )
     path.write_bytes(wav)
 
-    assert LocalRepairWavReader().read(str(path)) == (wav, 1062)
+    assert LocalWavReader().read(str(path)) == (wav, 1062)
 
 
 @pytest.mark.parametrize(
@@ -97,7 +97,7 @@ def test_repair_reader_measures_wav_formats_used_for_mixing(
     path = tmp_path / "render.wav"
     path.write_bytes(wav)
 
-    assert LocalRepairWavReader().read(str(path)) == (wav, 1000)
+    assert LocalWavReader().read(str(path)) == (wav, 1000)
 
 
 @pytest.mark.parametrize(
@@ -186,11 +186,11 @@ def test_repair_reader_rejects_malformed_or_unsupported_wavs(
     path.write_bytes(wav)
 
     with pytest.raises(ValueError, match=reason):
-        LocalRepairWavReader().read(str(path))
+        LocalWavReader().read(str(path))
 
 
 def test_repair_reader_explains_an_unreadable_file(tmp_path: Path) -> None:
     path = tmp_path / "missing.wav"
 
-    with pytest.raises(ValueError, match="Could not read the repaired WAV"):
-        LocalRepairWavReader().read(str(path))
+    with pytest.raises(ValueError, match="Could not read the WAV"):
+        LocalWavReader().read(str(path))

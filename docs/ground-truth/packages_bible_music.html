@@ -97,6 +97,9 @@
           class finalist_views {
           }
           style finalist_views fill:#99DDFF
+          class recording_storage {
+          }
+          style recording_storage fill:#99DDFF
           class take_review_view {
           }
           style take_review_view fill:#99DDFF
@@ -115,9 +118,15 @@
           class queries {
           }
           style queries fill:#99DDFF
+          class recording_storage {
+          }
+          style recording_storage fill:#99DDFF
           class register_repair {
           }
           style register_repair fill:#99DDFF
+          class register_take {
+          }
+          style register_take fill:#99DDFF
           class views {
           }
           style views fill:#99DDFF
@@ -169,6 +178,9 @@
           class passage_plan {
           }
           style passage_plan fill:#BBCC33
+          class recording_storage {
+          }
+          style recording_storage fill:#BBCC33
           class rubric_review {
           }
           style rubric_review fill:#BBCC33
@@ -214,6 +226,9 @@
           class passages {
           }
           style passages fill:#FFAABB
+          class recording_storage {
+          }
+          style recording_storage fill:#FFAABB
           class sqlite {
           }
           style sqlite fill:#FFAABB
@@ -267,6 +282,7 @@
           browse_takes --> outbound
           browse_takes --> queries
           browse_takes --> views
+          commands --> arrangement
           commands --> take
           export_wav --> commands
           export_wav --> outbound
@@ -310,22 +326,36 @@
           browse_takes_view --> take
           finalist_views --> finalist_list
           finalist_views --> rubric_review
+          recording_storage --> recording_storage
           take_review_view --> take_review
           take_view --> arrangement
           take_view --> take
           outbound --> arrangement
           outbound --> finalist_list
+          outbound --> recording_storage
           outbound --> rubric_review
           outbound --> scripture
           outbound --> take
           outbound --> take_review
           queries --> scripture
           queries --> take
+          recording_storage --> commands
+          recording_storage --> recording_storage
+          recording_storage --> outbound
+          recording_storage --> queries
+          recording_storage --> views
+          recording_storage --> recording_storage
           register_repair --> commands
           register_repair --> errors
           register_repair --> take_view
           register_repair --> outbound
           register_repair --> views
+          register_take --> commands
+          register_take --> errors
+          register_take --> take_view
+          register_take --> outbound
+          register_take --> views
+          register_take --> take
           views --> view_validation
           keeper_controls --> keeper_presenter
           keeper_controls --> take_review_gateway_contract
@@ -340,7 +370,11 @@
           passages --> inbound
           passages --> queries
           passages --> views
+          passages --> commands
+          passages --> errors
+          passages --> inbound
           passages --> queries
+          passages --> views
           passages --> passage_planner
           passages --> take_review
           passages --> scripture
@@ -353,6 +387,7 @@
           take_review_gateway --> queries
           take_review_gateway --> views
           take_review_gateway --> take_review_gateway_contract
+          take_review_gateway --> arrangement
           take_review_gateway --> take
           take_review_presenter --> keeper_presenter
           take_review_presenter --> take_review_gateway_contract
@@ -362,6 +397,7 @@
           finalist_list --> take
           overlapping_lyrics --> arrangement
           passage_plan --> scripture
+          recording_storage --> scripture
           rubric_review --> arrangement
           rubric_review --> scripture
           rubric_review --> take
@@ -386,7 +422,9 @@
           desktop --> listen_to_take
           desktop --> outbound
           desktop --> queries
+          desktop --> recording_storage
           desktop --> register_repair
+          desktop --> register_take
           desktop --> passage_planner
           desktop --> passages
           desktop --> playback
@@ -399,6 +437,7 @@
           desktop --> web
           desktop --> finalists
           desktop --> passages
+          desktop --> recording_storage
           desktop --> sqlite
           desktop --> take_reviews
           desktop --> takes
@@ -418,6 +457,10 @@
           passages --> passage_plan
           passages --> scripture
           passages --> sqlite
+          recording_storage --> errors
+          recording_storage --> recording_storage
+          recording_storage --> scripture
+          recording_storage --> sqlite
           take_reviews --> errors
           take_reviews --> arrangement
           take_reviews --> take

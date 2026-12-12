@@ -82,7 +82,7 @@ class TakeReviewVm:
     selected_audio_revision: Optional[str]
     repair_joins: tuple[int, ...]
     repair_join_index: int
-    register_repair_enabled: bool
+    can_act_on_take: bool
     play_repair_join_enabled: bool
     keepers: KeeperPaneVm
 
@@ -259,6 +259,39 @@ class TakeReviewPresenter:
                 ),
                 partial(self._opened_take, status="Repair recorded."),
             )
+
+    def register_take(self, choose_source: Callable[[], str]) -> None:
+        state = self._state.value
+        take = state.take
+        if take is None or not state.can_act_on_take:
+            return
+        source = choose_source()
+        if source:
+            self._perform(
+                "Recording take…",
+                partial(
+                    self._gateway.register_take,
+                    take.arrangement_id,
+                    take.arrangement_revision,
+                    source,
+                ),
+                partial(self._recorded_take, take.take_id),
+            )
+
+    def _recorded_take(self, previous_take_id: str, result: OpenedTake) -> _State:
+        opened = self._opened_take(result, status="Take recorded.")
+        return replace(
+            opened,
+            catalog=tuple(
+                replace(
+                    row, take_ids=tuple(sorted((*row.take_ids, result.take.take_id)))
+                )
+                if previous_take_id in row.take_ids
+                else row
+                for row in opened.catalog
+            ),
+            browsed_take_id=None,
+        )
 
     def browse(self) -> None:
         self._perform(
@@ -540,7 +573,7 @@ def _to_view_model(state: _State, keepers: KeeperPaneVm) -> TakeReviewVm:
         selected_audio_revision=None if take is None else take.audio_revision,
         repair_joins=state.repair_joins,
         repair_join_index=state.repair_join_index,
-        register_repair_enabled=state.can_act_on_take,
+        can_act_on_take=state.can_act_on_take,
         play_repair_join_enabled=can_play and bool(state.repair_joins),
         keepers=keepers,
     )

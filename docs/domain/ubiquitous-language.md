@@ -18,7 +18,7 @@ These are the words the producer and the software use in the **Scripture music p
 
 **In conversation.** “Let the artist divide Titus into song passages. Keep this cut fixed. Permit a semicolon only if it also ends the verse.” Both conditions apply at that cut. The same test applies when a producer draws every boundary by hand.
 
-In the planned Scripture input workflow, the producer supplies the text of the source passage as ordered verses with their Scripture references. The workbench uses that text for word positions and ending facts. The artist arranges an approved song passage and links its lyric placements to the words the producer supplied. [Production workflow](../workflows/production.md#supply-and-plan-the-source-passage)
+In the planned Scripture input workflow, the producer pastes the entire source passage. The workbench maps the paste to ordered verses and uses the supplied text for word positions and ending facts. The artist receives an approved song passage from the workbench and links its lyric placements to those words. [Production workflow](../workflows/production.md#supply-and-plan-the-source-passage)
 
 ## Directing and recording
 
@@ -30,7 +30,7 @@ In the planned Scripture input workflow, the producer supplies the text of the s
 | **Echo** | An intentional reuse of some or all of an earlier placement’s Scripture words. The arrangement links the echo to that placement. |
 | **Overlapping vocal parts** | Two lyric placements in different voices arranged to sing in the same part of the performance. Their words stay in order within each voice. The arrangement declares the overlap independently of the echo. |
 | **Chorus / refrain** | A musical role and its placement. A **repeated Scripture chorus** reuses a declared span. A **single terminal chorus** occurs once at the end. A **shared custom refrain** adds explicitly approved words that can recur across songs. Origin, permission and placement are separate facts. |
-| **Take** · aggregate root | One distinct generated performance, linked to the arrangement revision it performed. A repair preserves the take, its arrangement revision and its earlier recordings. The producer can repair any existing audio revision of the take. |
+| **Take** · aggregate root | One distinct full performance, linked to the arrangement revision it performed. A repair preserves the take, its arrangement revision and its earlier recordings. The producer can repair any existing audio revision of the take. |
 | **Audio revision** · entity within a take | One immutable recording of that performance, with a revision identity and a checksum that verifies its bytes. The original has no parent. Each repair records a full performance WAV with a parent audio revision from the same take, the resulting duration and any supplied repair joins. |
 | **Audio revision reference** · value object | The take identity and revision key together identify one exact audio revision. Listening, audition, and export select by this reference. A review keeps the reference to bind its evidence to that recording. |
 | **Repair join** | An optional producer-supplied time on the repaired audio revision's timeline where edited audio meets the surrounding performance. The producer can audition the audio around the join. A listener finding comes from a separate review of the full mix. |
@@ -66,5 +66,7 @@ In the planned Scripture input workflow, the producer supplies the text of the s
 | **Cost reservation** | The conservative maximum held for an operation before submission. Settlement records the actual charge and releases unused funds. Unknown submission status keeps the reservation outstanding. |
 | **Generation attempt** | One requested full performance for a song passage. A request for two full performances needs two slots. An accepted attempt can yield no usable take. |
 | **Repair allowance** | A bound on repair iterations for a take. A region regeneration uses this allowance and any applicable budget. A fresh full performance uses another generation attempt. |
+| **Recording usage** | The total encoded bytes of the workspace's stored audio revisions, including original recordings and repairs. A saved passage plan shows the usage attributable to its exact plan revision. |
+| **Workspace recording limit** · value object | An optional byte threshold for starting a new take. With a limit set, usage must be strictly below it at admission. A take admitted below the limit may finish above it. |
 
 The six aggregate boundaries are a starting model for the producer’s invariants. The editable drawing shows structural references between them. Workflow branches live separately. [Editable domain model](domain-model.drawio) · [Production workflow](../workflows/production.md) · [Eric Evans, Domain-Driven Design Reference, mirrored copy](https://studylib.net/doc/26315235/ddd-reference-2015-03)

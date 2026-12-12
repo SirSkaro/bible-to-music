@@ -72,6 +72,7 @@ def review_window(exporter: Mock) -> Iterator[TakeReviewWindow]:
         browse_takes=Mock(),
         list_saved_reviews=Mock(),
         register_repair=Mock(),
+        register_take=Mock(),
     )
     window = TakeReviewWindow(TakeReviewPresenter(gateway, Mock()))
     try:

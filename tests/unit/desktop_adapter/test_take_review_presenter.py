@@ -113,6 +113,58 @@ def test_blank_take_id_prompts_for_an_identity() -> None:
     gateway.open_take.assert_not_called()
 
 
+def test_producer_imports_a_new_take_for_the_open_arrangement() -> None:
+    gateway = Mock(spec_set=TakeReviewGateway)
+    gateway.listener_available.return_value = False
+    presenter = TakeReviewPresenter(gateway, Mock(spec_set=AudioPlayback))
+    views: list[TakeReviewVm] = []
+    presenter.vm.subscribe(views.append)
+    choose_source = Mock(return_value="performance.wav")
+
+    presenter.register_take(choose_source)
+    choose_source.assert_not_called()
+    presenter.browse()
+    gateway.browse_takes.call_args.args[0](
+        (
+            SongPassageTakes("plan-1", "1", "edition", 0, 8, ("first-take",)),
+            SongPassageTakes("plan-1", "1", "edition", 8, 16, ("other-song",)),
+        )
+    )
+    presenter.select_browsed_take("first-take")
+    presenter.open_browsed_take()
+    arrangement = RegisteredTake("first-take", "original", "arrangement", "2", ())
+    gateway.open_take.call_args.args[2](OpenedTake(arrangement, (), AudioLoad(None)))
+    presenter.take_id_edited("a different take")
+    presenter.register_take(choose_source)
+    choose_source.assert_not_called()
+    presenter.take_id_edited("first-take")
+
+    presenter.register_take(lambda: "")
+    gateway.register_take.assert_not_called()
+    presenter.register_take(choose_source)
+    arrangement_id, revision, wav, completed, failed = (
+        gateway.register_take.call_args.args
+    )
+    assert (arrangement_id, revision, wav) == ("arrangement", "2", "performance.wav")
+    failed("Workspace recording limit reached.")
+    assert views[-1].status == "Workspace recording limit reached."
+    assert views[-1].take_id == "first-take"
+
+    presenter.register_take(choose_source)
+    completed = gateway.register_take.call_args.args[-2]
+    take = arrangement._replace(take_id="second-take", audio_revision="second-audio")
+    audio = AuditionAudio("second-take", "second-audio", b"verified WAV")
+    completed(OpenedTake(take, (), AudioLoad(audio)))
+
+    assert views[-1].status == "Take recorded."
+    assert views[-1].take_id == "second-take"
+    assert [row.take_ids for row in views[-1].catalog] == [
+        ("first-take", "second-take"),
+        ("other-song",),
+    ]
+    assert views[-1].play_take_enabled
+
+
 def test_the_producer_can_record_a_repair_with_the_listener_disabled() -> None:
     gateway = Mock(spec_set=TakeReviewGateway)
     gateway.listener_available.return_value = False
@@ -123,20 +175,20 @@ def test_the_producer_can_record_a_repair_with_the_listener_disabled() -> None:
 
     presenter.register_repair("", choose_source)
     choose_source.assert_not_called()
-    assert not views[-1].register_repair_enabled
+    assert not views[-1].can_act_on_take
 
     presenter.take_id_edited("take-1")
     presenter.open_take()
     original = AudioRevision("original", None, (), None)
     take = RegisteredTake("take-1", "original", "arrangement", "1", (), (original,))
     gateway.open_take.call_args.args[2](OpenedTake(take, (), AudioLoad(None)))
-    assert views[-1].register_repair_enabled
+    assert views[-1].can_act_on_take
     assert not views[-1].review_selected_enabled
 
     presenter.take_id_edited("unsaved-take-id")
     presenter.register_repair("", choose_source)
     choose_source.assert_not_called()
-    assert not views[-1].register_repair_enabled
+    assert not views[-1].can_act_on_take
     presenter.take_id_edited("take-1")
 
     presenter.register_repair("800, no time", choose_source)
@@ -149,10 +201,10 @@ def test_the_producer_can_record_a_repair_with_the_listener_disabled() -> None:
     take_id, parent, source, cues, _, failed = gateway.register_repair.call_args.args
     assert (take_id, parent, source, cues) == ("take-1", "original", "render.wav", ())
     assert views[-1].status == "Recording repair…"
-    assert not views[-1].register_repair_enabled
+    assert not views[-1].can_act_on_take
     failed("The repaired WAV could not be recorded.")
     assert views[-1].selected_audio_revision == "original"
-    assert views[-1].register_repair_enabled
+    assert views[-1].can_act_on_take
     assert views[-1].status == "The repaired WAV could not be recorded."
 
     presenter.register_repair("800, 2200", choose_source)

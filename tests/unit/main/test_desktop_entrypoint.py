@@ -52,6 +52,10 @@ def test_opening_a_saved_passage_can_label_ranges_without_the_original_edition()
         patch.object(desktop, "connect"),
         patch.object(desktop, "initialize_schema"),
         patch.object(desktop, "PassagePlanner"),
+        patch.object(desktop, "SqliteRecordingStorage") as storage,
+        patch.object(desktop, "LocalWorkspaceDiskSpace") as disk,
+        patch.object(desktop, "GetRecordingStorage") as get_storage,
+        patch.object(desktop, "SetRecordingLimit") as set_limit,
         patch.object(desktop, "PassagesWindow") as window,
     ):
         desktop.create_workspace_window(Path("work.sqlite"))
@@ -59,6 +63,11 @@ def test_opening_a_saved_passage_can_label_ranges_without_the_original_edition()
     range_label = window.call_args.args[-1]
     assert range_label(ScriptureRangeView("legacy", 20, 32)) == "Words 21–32"
     assert range_label(ScriptureRangeView("legacy", 21, 32)) == "Words 22–32"
+    disk.assert_called_once_with(Path("work.sqlite"))
+    get_storage.assert_called_once_with(storage.return_value, disk.return_value)
+    set_limit.assert_called_once_with(storage.return_value, disk.return_value)
+    assert window.call_args.kwargs["recording_storage"] is get_storage.return_value
+    assert window.call_args.kwargs["set_recording_limit"] is set_limit.return_value
 
 
 @pytest.mark.parametrize("listener_enabled", [True, False])
@@ -99,8 +108,10 @@ def test_composition_uses_the_same_revision_store_for_repair_audition_and_export
         patch.object(desktop, "QMediaPlayer") as media,
         patch.object(desktop, "QtAudioPlayback") as playback,
         patch.object(desktop, "SqliteTakeStore") as takes,
+        patch.object(desktop, "SqliteRecordingStorage") as storage,
         patch.object(desktop, "GetAuditionAudio") as audition,
-        patch.object(desktop, "LocalRepairWavReader") as wav_reader,
+        patch.object(desktop, "LocalWavReader") as wav_reader,
+        patch.object(desktop, "RegisterTake") as register_take,
         patch.object(desktop, "RegisterRepair") as repair,
         patch.object(desktop, "LocalWavExporter") as exporter,
         patch.object(desktop, "ExportWav") as export,
@@ -114,10 +125,17 @@ def test_composition_uses_the_same_revision_store_for_repair_audition_and_export
     repair.assert_called_once_with(
         takes.return_value, takes.return_value, wav_reader.return_value
     )
+    register_take.assert_called_once_with(
+        storage.return_value,
+        takes.return_value,
+        takes.return_value,
+        wav_reader.return_value,
+    )
     exporter.assert_called_once_with(database)
     export.assert_called_once_with(takes.return_value, exporter.return_value)
     assert gateway.call_args.kwargs["get_audition_audio"] is audition.return_value
     assert gateway.call_args.kwargs["register_repair"] is repair.return_value
+    assert gateway.call_args.kwargs["register_take"] is register_take.return_value
     assert gateway.call_args.kwargs["export_wav"] is export.return_value
     presenter.assert_called_once_with(gateway.return_value, playback.return_value)
     window.assert_called_once_with(presenter.return_value)

@@ -10,6 +10,10 @@ The desktop opens to saved source passages ordered by production activity. Each 
 
 **New passage** resolves a Scripture range against the bundled offline World English Bible Classic edition. The producer can preview and pin cuts, see conflicts at the pinned cuts or final source endpoint, and save a valid plan to the workspace. [Passage planning decision and examples](decisions/0004-song-passages-and-creative-authority.md)
 
+### Storage-aware production
+
+Passages shows the workspace's stored recording bytes, free disk space, and available capacity or overage under an optional **Recording limit**. A saved source passage shows the recording usage for its exact plan revision. The producer can open a take and use **Import new take WAV…** for another performance of its arrangement. One free byte under the limit is enough to start. The workspace saves the admitted take and pauses new takes when usage reaches or exceeds the limit. [Storage-aware production](workflows/production.md#storage-aware-production)
+
 ### Offline take review
 
 The workspace database holds recordings with their takes and reviews. New recordings use lossless WavPack in SQLite. The workbench can reopen and audition an exact WAV after the closed database moves and export it from a saved review. [Workspace audio](decisions/0013-offline-desktop-take-review.md#workspace-audio) · [Lossless storage](decisions/0017-lossless-wavpack-storage.md)
@@ -28,16 +32,9 @@ The producer can review recordings under a versioned rubric, compare and auditio
 
 | Stage | Producer outcome |
 | --- | --- |
-| Producer-supplied Scripture | Choose NASB 1995, ESV 2016, or LSB and enter a reference. The workbench validates the reference offline using one shared index of standard book, chapter, and verse numbering. The producer supplies the selected passage verse by verse, and the artist creates an arrangement for each approved song passage. This replaces the bundled Bible text. [Production workflow](workflows/production.md#supply-and-plan-the-source-passage) |
-| Storage-aware production | Show managed recording usage and reservations by workspace and passage plan, remaining capacity under the producer’s workspace limit, and available disk space. Check estimated capacity before generation or repair and retain completed work that exceeds its estimate. |
+| Producer-supplied Scripture | Choose NASB 1995, ESV 2016, or LSB, enter a reference such as `Titus`, and paste the whole source passage at once. The workbench maps the text to verses, validates coverage offline, and gives the artist each approved song passage to arrange. The producer obtains any permissions needed for their intended use. This replaces bundled text as the source for new production. [Production workflow](workflows/production.md#supply-and-plan-the-source-passage) |
 | Delete production data | Let the producer explicitly delete data they made, including a selected take or a passage plan. Preview dependent arrangements, takes, audio revisions, reviews and saved finalist lists. Show the space the operation would make reusable and require confirmation. |
 | Clean up a song passage | After choosing a keeper, preview removing the other takes for that song passage. The producer can retain the keeper’s take alone or every take in the saved finalist list. Keep the retained takes’ complete revision histories so the producer can revisit the choice. |
-
-### Storage-aware production
-
-The workspace limit governs admission to new work. Estimated storage includes the recordings an operation may return and the temporary files it needs. Reserve estimated capacity across outstanding operations so two requests cannot both assume the same headroom. Show the producer how much capacity is in use, reserved, or available before they start work. Disk headroom is a separate measure because the filesystem must accommodate database writes and scratch files while the operation runs.
-
-An admitted operation can produce a larger recording than estimated. Save the completed recording when disk space allows, account for its actual encoded size, release its reservation, and show any overage. Pause new work that needs storage until the producer frees space or raises the limit. If the recording cannot be saved, keep the operation and any known provider result reference visible for recovery. Resume retrieval under the original operation where the provider supports it. Retrying a save must not submit another paid request. [Production and recovery workflow](workflows/production.md#storage-aware-production)
 
 ### Deletion and passage cleanup
 
@@ -49,6 +46,6 @@ Add targeted listening when there are labeled pronunciation or other rubric exam
 
 ## Produce songs from a brief
 
-The user can ask for a source passage in a specific translation with a single chorus at the end or a repeated chorus. The automated producer preserves those choices and handles the decisions the user delegates, such as song boundaries, genre, and the generation prompt. It validates the passage plan and arrangements, generates takes, and reviews each candidate on its exact audio revision. Before starting another performance or repair, it checks the applicable spend, attempt, and storage limits.
+The user supplies the Scripture text for the source passage and can ask for a single chorus at the end or a repeated chorus. The automated producer preserves those choices and handles the decisions the user delegates, such as song boundaries, genre, and the generation prompt. It validates the passage plan and arrangements, generates takes, and reviews each candidate on its exact audio revision. Before starting a new take, it checks the spend, attempt, and workspace recording limits. Repair follows the repair allowance and applicable spend limit.
 
 The completed run presents eligible finalists for each song passage. The user can audition them, choose a keeper, and export the exact WAV. If a limit is reached, the run returns the eligible finalists it has and explains why it stopped. [Creative authority](decisions/0004-song-passages-and-creative-authority.md) · [Production workflow](workflows/production.md)

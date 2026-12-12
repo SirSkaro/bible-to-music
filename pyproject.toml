@@ -153,6 +153,8 @@ forbidden_modules = [
     "bible_music.app.take_review.listen_to_take",
     "bible_music.app.take_review.get_take",
     "bible_music.app.take_review.keeper_selection",
+    "bible_music.app.take_review.recording_storage",
+    "bible_music.app.take_review.register_take",
 ]
 
 [[tool.importlinter.contracts]]
