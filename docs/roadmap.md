@@ -22,9 +22,16 @@ The producer can review recordings under a versioned rubric, compare and auditio
 
 | Stage | Producer outcome |
 | --- | --- |
+| Passages home | Open the desktop workbench to a list of saved source passages and a **New passage** action. Resume planning or auditioning from the source passage. |
 | Storage-aware production | Show managed recording usage and reservations by workspace and passage plan, remaining capacity under the producer’s workspace limit, and available disk space. Check estimated capacity before generation or repair and retain completed work that exceeds its estimate. |
 | Delete production data | Let the producer explicitly delete data they made, including a selected take or a passage plan. Preview dependent arrangements, takes, audio revisions, reviews and saved finalist lists. Show the space the operation would make reusable and require confirmation. |
 | Clean up a song passage | After choosing a keeper, preview removing the other takes for that song passage. The producer can retain the keeper’s take alone or every take in the saved finalist list. Keep the retained takes’ complete revision histories so the producer can revisit the choice. |
+
+### Passages home
+
+When the producer opens a workspace, show its saved source passages in order of most recently worked on. Each entry shows the Scripture reference, translation and edition, and a short progress summary such as **1 of 2 song passages has a keeper**. Opening a source passage shows its passage plan and song passages. Within each song passage, the producer can browse takes, reopen reviews, and audition or export the keeper’s exact audio revision.
+
+**New passage** lets the producer choose a translation, edition, and Scripture range, then opens the passage plan for the resolved source passage. This extends the passage-boundary preview to the desktop and gives the existing take-review workflow a route from the home screen.
 
 ### Storage-aware production
 
