@@ -4,9 +4,21 @@ The producer can enter at planning with a source passage or at review with a tak
 
 The desktop browses registered takes by song passage or opens a take by ID. It shows the arrangement and saved reviews for the selected audio revision. A producer can import a completed repair under any existing revision of that take, audition the supplied joins, and review the full repaired mix. Each assessment stays with the exact recording the listener heard. [Review a registered take](../decisions/0013-offline-desktop-take-review.md#review-a-registered-take) · [Record a repair](../decisions/0013-offline-desktop-take-review.md#record-a-repair)
 
+## Supply and plan the source passage
+
+In the planned workflow, the producer selects NASB 1995, ESV 2016, or LSB and enters a Scripture reference. The workbench validates the reference using one shared index of standard book, chapter, and verse numbering. The producer supplies the exact text for each verse in the selected range. The workbench checks that every expected verse is supplied once before using its wording and punctuation to preview and validate song boundaries.
+
+Once the producer approves the passage plan, the artist uses each approved song passage to create its arrangement under the producer’s creative direction. The arrangement links its lyric placements to the supplied text, so planning, arrangement, and review can trace the same words. [Passage planning decision](../decisions/0004-song-passages-and-creative-authority.md)
+
+## Produce, review, and choose
+
 ```mermaid
 flowchart TD
-    P[Validate passage plan] --> A[Approve arrangement]
+    S[Producer selects edition and reference] --> V[Workbench validates reference]
+    V --> T[Producer supplies verse text]
+    T --> P[Validate boundaries and approve passage plan]
+    P --> C[Artist creates arrangement]
+    C --> A[Producer approves arrangement]
     A --> B{Spend, attempts, and storage available?}
     B -->|Yes| G[Generate take]
     B -->|No| F[Rank eligible recordings]
@@ -25,6 +37,8 @@ flowchart TD
 
 | Decision | What the producer sees |
 | --- | --- |
+| The reference is outside the shared index | The invalid book, chapter, verse, or range to correct. |
+| The supplied verses fail the coverage check | The missing, repeated, or out-of-range verse references to correct before previewing boundaries. |
 | A pinned or terminal cut conflicts with the policy | The edition, offending position and constraints, with legal neighboring choices where available. The producer can revise the range, break or policy before generation. |
 | The provider may have accepted a timed-out operation | A pending operation with its reservation. The workbench polls the known job, reconciles the request, or leaves it for human reconciliation. |
 | A targeted check finds a questionable word | The actual mix or vocal evidence, revision, uncertainty and a playable phrase when timing is available. Approximate and inferred locations are identified. |

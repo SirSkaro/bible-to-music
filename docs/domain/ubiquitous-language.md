@@ -18,6 +18,8 @@ These are the words the producer and the software use in the **Scripture music p
 
 **In conversation.** “Let the artist divide Titus into song passages. Keep this cut fixed. Permit a semicolon only if it also ends the verse.” Both conditions apply at that cut. The same test applies when a producer draws every boundary by hand.
 
+In the planned Scripture input workflow, the producer supplies the text of the source passage as ordered verses with their Scripture references. The workbench uses that text for word positions and ending facts. The artist arranges an approved song passage and links its lyric placements to the words the producer supplied. [Production workflow](../workflows/production.md#supply-and-plan-the-source-passage)
+
 ## Directing and recording
 
 | Term | Meaning in this project |

@@ -28,6 +28,7 @@ The producer can review recordings under a versioned rubric, compare and auditio
 
 | Stage | Producer outcome |
 | --- | --- |
+| Producer-supplied Scripture | Choose NASB 1995, ESV 2016, or LSB and enter a reference. The workbench validates the reference offline using one shared index of standard book, chapter, and verse numbering. The producer supplies the selected passage verse by verse, and the artist creates an arrangement for each approved song passage. This replaces the bundled Bible text. [Production workflow](workflows/production.md#supply-and-plan-the-source-passage) |
 | Storage-aware production | Show managed recording usage and reservations by workspace and passage plan, remaining capacity under the producer’s workspace limit, and available disk space. Check estimated capacity before generation or repair and retain completed work that exceeds its estimate. |
 | Delete production data | Let the producer explicitly delete data they made, including a selected take or a passage plan. Preview dependent arrangements, takes, audio revisions, reviews and saved finalist lists. Show the space the operation would make reusable and require confirmation. |
 | Clean up a song passage | After choosing a keeper, preview removing the other takes for that song passage. The producer can retain the keeper’s take alone or every take in the saved finalist list. Keep the retained takes’ complete revision histories so the producer can revisit the choice. |
