@@ -126,6 +126,18 @@ class TakeReviewWindow(QWidget):
         self._view_subscription.disposable = presenter.vm.subscribe(self._render)
         self.resize(self.sizeHint().boundedTo(self.screen().availableGeometry().size()))
 
+    def browse(self) -> None:
+        self._presenter.browse()
+
+    def restrict_to_catalog(self) -> None:
+        for widget in (
+            self._take_id,
+            self._open_take_button,
+            self._saved_id,
+            self._open_saved_button,
+        ):
+            widget.hide()
+
     def _add_browser(self, layout: QVBoxLayout) -> None:
         browser = QHBoxLayout()
         layout.addLayout(browser)
@@ -288,7 +300,9 @@ class TakeReviewWindow(QWidget):
         self._play_take.setEnabled(view.play_take_enabled)
         self._play_finding.setEnabled(view.play_finding_enabled)
         self._stop.setEnabled(
-            view.play_take_enabled or view.keepers.can_act_on_finalist
+            view.play_take_enabled
+            or view.keepers.can_act_on_finalist
+            or view.keepers.can_act_on_keeper
         )
         self._export_button.setEnabled(view.export_enabled)
         self._show_keepers.setVisible(view.keepers.available)

@@ -2,12 +2,16 @@
 
 from dataclasses import dataclass
 
+from bible_music.domain.scripture import SongPassage
 from bible_music.domain.take import AudioRevisionRef
 
 
 @dataclass(frozen=True)
 class BrowseTakesQuery:
     """List registered takes grouped by song passage."""
+
+    song_passage: SongPassage | None = None
+    exclude_song_passages: frozenset[SongPassage] = frozenset()
 
 
 @dataclass(frozen=True)

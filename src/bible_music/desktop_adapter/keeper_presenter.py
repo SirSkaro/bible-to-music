@@ -45,7 +45,7 @@ class KeeperPaneVm:
     finalist_evidence: str
     can_act_on_finalist: bool
     keeper_label: str
-    can_export: bool
+    can_act_on_keeper: bool
 
 
 class RunKeeperOperation(Protocol):
@@ -174,20 +174,25 @@ class KeeperPresenter:
             self._refresh_view()
 
     def audition_finalist(self) -> None:
+        self._audition(self._state.selected_finalist, "finalist")
+
+    def audition_keeper(self) -> None:
+        self._audition(self._state.keeper, "keeper")
+
+    def _audition(self, selection: Optional[Finalist], role: str) -> None:
         context = self._context()
-        finalist = self._state.selected_finalist
-        if self._comparing_take(context) is not None and finalist is not None:
+        if self._comparing_take(context) is not None and selection is not None:
             self._perform(
-                "Opening finalist audio…",
-                partial(self._gateway.audition_finalist, finalist, context.audio),
-                self._play_finalist,
+                f"Opening {role} audio…",
+                partial(self._gateway.audition_finalist, selection, context.audio),
+                partial(self._play_audio, status=f"Playing {role}."),
             )
 
-    def _play_finalist(self, audio: AudioLoad) -> str:
+    def _play_audio(self, audio: AudioLoad, status: str) -> str:
         if audio.audio is None:
             return audio.error
         self._playback.play(audio.audio.wav, None)
-        return "Playing finalist."
+        return status
 
     def choose_keeper(self) -> None:
         finalists, finalist = self._state.finalists, self._state.selected_finalist
@@ -255,7 +260,7 @@ class KeeperPresenter:
             keeper_label="No keeper shown for this song passage."
             if saved is None
             else f"Keeper · {_finalist_description(saved)}",
-            can_export=can_compare and saved is not None,
+            can_act_on_keeper=can_compare and saved is not None,
         )
 
 

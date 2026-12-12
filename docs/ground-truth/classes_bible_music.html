@@ -21,10 +21,10 @@
           style ArrangementView fill:#99DDFF
           class AudioCodec {
           }
-          style AudioCodec fill:#EE8866
+          style AudioCodec fill:#FFAABB
           class AudioCodecError {
           }
-          style AudioCodecError fill:#EE8866
+          style AudioCodecError fill:#FFAABB
           class AudioLoad {
           }
           style AudioLoad fill:#44BB99
@@ -202,6 +202,9 @@
           class GetTakeQuery {
           }
           style GetTakeQuery fill:#99DDFF
+          class InvalidPassagePlan {
+          }
+          style InvalidPassagePlan fill:#BBCC33
           class KeeperContext {
           }
           style KeeperContext fill:#44BB99
@@ -226,6 +229,18 @@
           class Keepers {
           }
           style Keepers fill:#44BB99
+          class ListPassages {
+          }
+          style ListPassages fill:#99DDFF
+          class ListPassagesPort {
+          }
+          style ListPassagesPort fill:#99DDFF
+          class ListPassagesQuery {
+          }
+          style ListPassagesQuery fill:#99DDFF
+          class ListPassagesView {
+          }
+          style ListPassagesView fill:#99DDFF
           class ListSavedTakeReviews {
           }
           style ListSavedTakeReviews fill:#99DDFF
@@ -252,10 +267,10 @@
           style ListenerUnavailable fill:#AAAA00
           class LocalRepairWavReader {
           }
-          style LocalRepairWavReader fill:#EE8866
+          style LocalRepairWavReader fill:#FFAABB
           class LocalWavExporter {
           }
-          style LocalWavExporter fill:#EE8866
+          style LocalWavExporter fill:#FFAABB
           class LyricPlacement {
           }
           style LyricPlacement fill:#BBCC33
@@ -277,6 +292,12 @@
           class PassagePlan {
           }
           style PassagePlan fill:#BBCC33
+          class PassagePlanApproval {
+          }
+          style PassagePlanApproval fill:#BBCC33
+          class PassagePlanCatalog {
+          }
+          style PassagePlanCatalog fill:#99DDFF
           class PassagePlanPreview {
           }
           style PassagePlanPreview fill:#BBCC33
@@ -286,9 +307,24 @@
           class PassagePlanRevision {
           }
           style PassagePlanRevision fill:#BBCC33
+          class PassagePlanWriter {
+          }
+          style PassagePlanWriter fill:#99DDFF
+          class PassagePlanner {
+          }
+          style PassagePlanner fill:#44BB99
+          class PassageStorageError {
+          }
+          style PassageStorageError fill:#99DDFF
+          class PassagesWindow {
+          }
+          style PassagesWindow fill:#44BB99
           class PermittedEnding {
           }
           style PermittedEnding fill:#BBCC33
+          class PlannedSongPassage {
+          }
+          style PlannedSongPassage fill:#BBCC33
           class PreviewPassage {
           }
           style PreviewPassage fill:#99DDFF
@@ -370,15 +406,30 @@
           class RunKeeperOperation {
           }
           style RunKeeperOperation fill:#44BB99
+          class SavePassage {
+          }
+          style SavePassage fill:#99DDFF
+          class SavePassageCommand {
+          }
+          style SavePassageCommand fill:#99DDFF
+          class SavePassagePort {
+          }
+          style SavePassagePort fill:#99DDFF
           class SavedKeeperLookup {
           }
           style SavedKeeperLookup fill:#99DDFF
+          class SavedPassageView {
+          }
+          style SavedPassageView fill:#99DDFF
           class SavedReview {
           }
           style SavedReview fill:#44BB99
           class SavedReviewResult {
           }
           style SavedReviewResult fill:#44BB99
+          class SavedSongPassageView {
+          }
+          style SavedSongPassageView fill:#99DDFF
           class SavedTakeReviewHistory {
           }
           style SavedTakeReviewHistory fill:#99DDFF
@@ -432,13 +483,16 @@
           style SongPassageTakesView fill:#99DDFF
           class SqliteFinalistStore {
           }
-          style SqliteFinalistStore fill:#EE8866
+          style SqliteFinalistStore fill:#FFAABB
+          class SqlitePassageStore {
+          }
+          style SqlitePassageStore fill:#FFAABB
           class SqliteTakeReviewStore {
           }
-          style SqliteTakeReviewStore fill:#EE8866
+          style SqliteTakeReviewStore fill:#FFAABB
           class SqliteTakeStore {
           }
-          style SqliteTakeStore fill:#EE8866
+          style SqliteTakeStore fill:#FFAABB
           class Take {
           }
           style Take fill:#BBCC33
@@ -501,7 +555,7 @@
           style TranscriptionWord fill:#AAAA00
           class UnsupportedSchemaVersion {
           }
-          style UnsupportedSchemaVersion fill:#EE8866
+          style UnsupportedSchemaVersion fill:#FFAABB
           class VerifiedTakeAudio {
           }
           style VerifiedTakeAudio fill:#99DDFF
@@ -516,7 +570,7 @@
           style WavExporter fill:#99DDFF
           class WavPackCodec {
           }
-          style WavPackCodec fill:#EE8866
+          style WavPackCodec fill:#FFAABB
           class WhisperListener {
           }
           style WhisperListener fill:#AAAA00
@@ -529,6 +583,9 @@
           class WordEndingView {
           }
           style WordEndingView fill:#99DDFF
+          class WorldEnglishBible {
+          }
+          style WorldEnglishBible fill:#EE8866
           class _AlignmentPaths {
           }
           style _AlignmentPaths fill:#BBCC33
@@ -551,7 +608,10 @@
           }
           style _Step fill:#BBCC33
           BoundaryConflictView --|> View
+          ListPassagesView --|> View
           PassagePlanPreviewView --|> View
+          SavedPassageView --|> View
+          SavedSongPassageView --|> View
           ScriptureRangeView --|> View
           ScriptureWordView --|> View
           SongBoundaryView --|> View
@@ -602,8 +662,10 @@
           BoundaryConflict --> BoundaryConflictKind : kind
           SongBoundaryPolicy --> PermittedEnding : ending
           SongBoundary --> ScriptureWord : before
+          SavePassageCommand --> SongBoundaryPolicy : policy
           PreviewPassageQuery --> SongBoundaryPolicy : policy
           PassagePlan --> SongBoundaryPolicy : policy
+          PlannedSongPassage --> WordEnding : ending
           ScriptureWord --> WordEnding : ending
           FinalistList --> ProducerRubric : rubric
           RubricReview --> ProducerRubric : rubric
@@ -611,6 +673,7 @@
           LyricPlacement --> ScriptureRange : source
           PassagePlan --> ScriptureRange : source
           PassagePlanPreview --> ScriptureRange : source
+          PlannedSongPassage --> ScriptureRange : scripture
           SongPassage --> ScriptureRange : scripture
           Arrangement --> SongPassage : song_passage
           FinalistList --> SongPassage : song_passage
@@ -635,6 +698,7 @@
           AuditionWindow --> TimeSpan : timing
           AuditionWindow --> TimingPrecision : precision
           ObservedWord --> TimingPrecision : precision
+          PassagePlanPreview --o InvalidPassagePlan : preview
   
        </div>
   </body>

@@ -14,7 +14,7 @@ These are the words the producer and the software use in the **Scripture music p
 | **Song passage** | The contiguous part assigned to one song. It may equal the entire source passage. An arrangement identifies it by passage-plan identity, immutable plan revision and Scripture range. |
 | **Song boundary** | The position immediately after a whole word at which a song ends. The next word starts the next song passage at an internal cut. A **pinned boundary** is a cut the producer has fixed. |
 | **Song boundary policy** | One choice of permitted endings, optionally intersected with a verse-end requirement. A verse end can fall in the middle of a sentence. |
-| **Passage plan** · aggregate root | Owns a source passage, its boundary policy, pins and ordered song passages. Approving a revision requires exact coverage in source order and legal endings, including the fixed end of the source. Older approved revisions remain addressable. |
+| **Passage plan** · aggregate root | Owns a source passage, its boundary policy, pins and ordered song passages. An approved revision records the source reference and each song passage’s ending facts. Approval requires exact coverage in source order and legal endings, including the fixed end of the source. Older approved revisions remain addressable. |
 
 **In conversation.** “Let the artist divide Titus into song passages. Keep this cut fixed. Permit a semicolon only if it also ends the verse.” Both conditions apply at that cut. The same test applies when a producer draws every boundary by hand.
 

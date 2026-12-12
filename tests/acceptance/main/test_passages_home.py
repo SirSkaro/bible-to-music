@@ -1,0 +1,115 @@
+from collections.abc import Callable, Iterator
+from pathlib import Path
+
+import pytest
+
+from bible_music.storage_adapter.sqlite import connect, write_transaction
+
+from .conftest import TERMINAL_WAV
+from .passages_scenario import PassagesScenario
+from .qt_passages_driver import QtPassagesDriver
+
+pytestmark = [pytest.mark.acceptance, pytest.mark.functional, pytest.mark.q2]
+
+
+@pytest.fixture
+def producer_browsing_passages(
+    review_database: Path,
+    qt_wait: Callable[[Callable[[], bool]], bool],
+    monkeypatch: pytest.MonkeyPatch,
+) -> Iterator[PassagesScenario]:
+    driver = QtPassagesDriver(review_database, qt_wait, monkeypatch)
+    try:
+        yield driver
+    finally:
+        driver.close()
+
+
+def test_producer_opens_existing_takes_from_passages(
+    producer_browsing_passages: PassagesScenario, registered_choruses: None
+) -> None:
+    producer = producer_browsing_passages
+    producer.open_workspace()
+    producer.expect_passages_home()
+    producer.open_existing_takes()
+    producer.expect_takes("repeated-chorus", "terminal-chorus")
+
+
+@pytest.fixture
+def saved_passage_with_keeper(review_database: Path, registered_choruses: None) -> None:
+    with connect(review_database) as connection, write_transaction(connection):
+        connection.executescript("""
+            INSERT INTO passage_plans (
+                plan_id, plan_revision, edition, source_reference, source_start,
+                source_stop, permitted_ending, require_verse_end
+            ) VALUES ('synthetic-plan', '1', 'synthetic-edition-1', 'Example 1:1–2',
+                      10, 19, 'ANY_WORD', 0);
+            INSERT INTO planned_song_passages (
+                plan_id, plan_revision, source_start, source_stop, ending,
+                verse_end, pinned
+            ) VALUES ('synthetic-plan', '1', 10, 16, 'SENTENCE', 1, 1),
+                     ('synthetic-plan', '1', 16, 19, 'SENTENCE', 1, 0);
+            INSERT INTO arrangement_revisions
+            SELECT 'older-plan-arrangement', revision, plan_id, 'prior', edition,
+                   source_start, source_stop, scripture_words
+            FROM arrangement_revisions WHERE arrangement_id = 'terminal-chorus';
+            INSERT INTO registered_takes (take_id, audio_revision, arrangement_id, arrangement_revision)
+            VALUES ('take-from-older-plan', 'original', 'older-plan-arrangement', '1');
+            INSERT INTO take_audio_revisions (take_id, revision, sha256, payload)
+            SELECT 'take-from-older-plan', revision, sha256, payload
+            FROM take_audio_revisions WHERE take_id = 'terminal-chorus';
+            INSERT INTO take_audio_revisions (take_id, revision, sha256, payload)
+            SELECT 'repeated-chorus', 'repaired', sha256, payload
+            FROM take_audio_revisions WHERE take_id = 'terminal-chorus';
+            INSERT INTO take_audio_repairs (take_id, revision, parent_revision, duration_ms, join_cues_ms)
+            VALUES ('repeated-chorus', 'repaired', 'original', 2500, '[]');
+            INSERT INTO producer_rubrics VALUES ('Learn the words', '1', 'Clear words');
+            INSERT INTO rubric_reviews (
+                review_id, take_id, audio_revision, arrangement_id, arrangement_revision,
+                rubric_name, rubric_revision, eligible, score, reason, created_at
+            ) VALUES ('chosen-review', 'repeated-chorus', 'repaired', 'repeated-chorus',
+                      '1', 'Learn the words', '1', 1, 80, 'Clear words',
+                      '2025-01-01T00:00:00.000000+00:00');
+            INSERT INTO saved_finalist_lists (
+                list_id, plan_id, plan_revision, edition, source_start, source_stop,
+                rubric_name, rubric_revision, keeper_review_id
+            ) VALUES ('shortlist', 'synthetic-plan', '1', 'synthetic-edition-1', 10, 16,
+                      'Learn the words', '1', 'chosen-review');
+            INSERT INTO saved_finalists VALUES ('shortlist', 0, 'chosen-review');
+            """)
+
+
+def test_producer_reopens_a_source_passage_and_auditions_the_saved_keeper(
+    producer_browsing_passages: PassagesScenario,
+    saved_passage_with_keeper: None,
+    tmp_path: Path,
+) -> None:
+    producer = producer_browsing_passages
+    producer.open_workspace()
+    producer.expect_saved_passage("Example 1:1–2", "Keepers selected · 1 of 2")
+    producer.restart()
+    producer.open_source_passage("Example 1:1–2")
+    producer.open_song_passage(1)
+    producer.expect_takes("repeated-chorus", "terminal-chorus")
+    repaired_wav = TERMINAL_WAV.read_bytes()
+    producer.audition_keeper("repeated-chorus", "repaired", 80, repaired_wav)
+    keeper = tmp_path / "keeper.wav"
+    producer.export_keeper(keeper)
+    assert keeper.read_bytes() == repaired_wav
+
+
+def test_producer_plans_a_passage_in_the_local_bible_edition(
+    producer_browsing_passages: PassagesScenario,
+) -> None:
+    producer = producer_browsing_passages
+    edition = "World English Bible · Classic"
+    producer.open_workspace()
+    producer.start_passage(edition, "Titus 4")
+    producer.expect_passage_error("was not found")
+    producer.restart()
+    producer.start_passage(edition, "Titus 1:1")
+    producer.expect_passage_error("Source endpoint")
+    producer.allow_any_word()
+    producer.save_passage()
+    producer.restart()
+    producer.expect_saved_passage("Titus 1:1", "Keepers selected · 0 of 1")

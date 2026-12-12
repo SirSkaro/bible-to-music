@@ -271,7 +271,13 @@ def test_the_producer_opens_a_registered_take_from_its_song_passage(
         (SongPassageTakesView("plan", "2", "edition", 9, 16, (TAKE.take_id,)),)
     )
     screen.list_saved_reviews.return_value = SavedTakeReviewsView(())
-    screen.click_and_wait("browseTakes", "Takes listed.")
+    screen.window.restrict_to_catalog()
+    assert screen.take_id().isHidden()
+    assert screen.saved_id().isHidden()
+    assert screen.button("openTake").isHidden()
+    assert screen.button("openSavedReview").isHidden()
+    screen.window.browse()
+    screen.wait_for_status("Takes listed.")
 
     group = screen.catalog().topLevelItem(0)
     label = "edition · words 10–16 · plan (revision 2)"
@@ -746,7 +752,7 @@ def _initial_view() -> TakeReviewVm:
             finalist_evidence="",
             can_act_on_finalist=False,
             keeper_label="",
-            can_export=False,
+            can_act_on_keeper=False,
         ),
     )
 

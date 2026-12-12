@@ -4,7 +4,13 @@
 
 The desktop workbench opens a registered take by ID from SQLite. A deliberate review uses local Whisper large-v2 on CPU. The blind listener receives the verified WAV and a neutral ID, and the app compares the observed words with the arranged placements. It reports uniquely located omissions, substitutions, and unplanned lyrics. An inconclusive review can still show clear findings and the arranged and heard lyrics for each unresolved difference that can be located. [Try the offline review screen](../README.md#try-the-offline-take-review-screen)
 
-Passage-boundary preview is also available through the application layer. It validates proposed and pinned cuts, including the final endpoint. [Passage planning decision and examples](decisions/0004-song-passages-and-creative-authority.md)
+### Passages home
+
+The desktop opens to saved source passages ordered by production activity. Each entry shows the Scripture reference, translation and edition, and progress such as **Keepers selected · 1 of 2**. Open a source passage to see its song passages, then browse takes and reopen reviews or the saved keeper. **Existing takes** provides access to takes without a matching saved plan.
+
+**New passage** resolves a Scripture range against the bundled offline World English Bible Classic edition. The producer can preview and pin cuts, see conflicts at the pinned cuts or final source endpoint, and save a valid plan to the workspace. [Passage planning decision and examples](decisions/0004-song-passages-and-creative-authority.md)
+
+### Offline take review
 
 The workspace database holds recordings with their takes and reviews. New recordings use lossless WavPack in SQLite. The workbench can reopen and audition an exact WAV after the closed database moves and export it from a saved review. [Workspace audio](decisions/0013-offline-desktop-take-review.md#workspace-audio) · [Lossless storage](decisions/0017-lossless-wavpack-storage.md)
 
@@ -22,16 +28,9 @@ The producer can review recordings under a versioned rubric, compare and auditio
 
 | Stage | Producer outcome |
 | --- | --- |
-| Passages home | Open the desktop workbench to a list of saved source passages and a **New passage** action. Resume planning or auditioning from the source passage. |
 | Storage-aware production | Show managed recording usage and reservations by workspace and passage plan, remaining capacity under the producer’s workspace limit, and available disk space. Check estimated capacity before generation or repair and retain completed work that exceeds its estimate. |
 | Delete production data | Let the producer explicitly delete data they made, including a selected take or a passage plan. Preview dependent arrangements, takes, audio revisions, reviews and saved finalist lists. Show the space the operation would make reusable and require confirmation. |
 | Clean up a song passage | After choosing a keeper, preview removing the other takes for that song passage. The producer can retain the keeper’s take alone or every take in the saved finalist list. Keep the retained takes’ complete revision histories so the producer can revisit the choice. |
-
-### Passages home
-
-When the producer opens a workspace, show its saved source passages in order of most recently worked on. Each entry shows the Scripture reference, translation and edition, and a short progress summary such as **1 of 2 song passages has a keeper**. Opening a source passage shows its passage plan and song passages. Within each song passage, the producer can browse takes, reopen reviews, and audition or export the keeper’s exact audio revision.
-
-**New passage** lets the producer choose a translation, edition, and Scripture range, then opens the passage plan for the resolved source passage. This extends the passage-boundary preview to the desktop and gives the existing take-review workflow a route from the home screen.
 
 ### Storage-aware production
 

@@ -82,6 +82,7 @@ from .take_review_gateway_contract import (
 )
 
 _LOG = logging.getLogger(__name__)
+_ALL_REGISTERED_TAKES = BrowseTakesQuery()
 
 
 @dataclass(frozen=True)
@@ -122,6 +123,7 @@ class QtTakeReviewGateway(QObject):
         *,
         register_repair: RegisterRepairPort,
         keepers: Optional[Keepers] = None,
+        browse_query: BrowseTakesQuery = _ALL_REGISTERED_TAKES,
     ) -> None:
         super().__init__()
         self._get_take = get_take
@@ -130,6 +132,7 @@ class QtTakeReviewGateway(QObject):
         self._export_wav = export_wav
         self._listen_to_take = listen_to_take
         self._browse_takes = browse_takes
+        self._browse_query = browse_query
         self._list_saved_reviews = list_saved_reviews
         self._register_repair = register_repair
         self._keepers = keepers
@@ -147,7 +150,7 @@ class QtTakeReviewGateway(QObject):
         on_error: Callable[[str], None],
     ) -> None:
         self._perform(
-            lambda: _song_passage_takes(self._browse_takes(BrowseTakesQuery())),
+            lambda: _song_passage_takes(self._browse_takes(self._browse_query)),
             on_success,
             on_error,
         )

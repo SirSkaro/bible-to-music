@@ -129,6 +129,9 @@ class KeeperControls(QScrollArea):
         reopen = _button("Open saved selection", "openKeeperSelection")
         reopen.clicked.connect(self._presenter.show_keeper_selection)
         keeper_actions.addWidget(reopen)
+        self._audition_keeper = _button("Audition keeper", "auditionKeeper")
+        self._audition_keeper.clicked.connect(self._presenter.audition_keeper)
+        keeper_actions.addWidget(self._audition_keeper)
         self._export = _button("Export keeper…", "exportKeeper")
         self._export.clicked.connect(self._export_keeper)
         keeper_actions.addWidget(self._export)
@@ -152,7 +155,8 @@ class KeeperControls(QScrollArea):
         self._render_saved_rubrics(view.rubrics)
         self._render_finalists(view)
         self._keeper.setText(view.keeper_label)
-        self._export.setEnabled(view.can_export)
+        self._audition_keeper.setEnabled(view.can_act_on_keeper)
+        self._export.setEnabled(view.can_act_on_keeper)
 
     def _render_saved_rubrics(self, options: tuple[Rubric, ...]) -> None:
         if options == self._rubrics:

@@ -27,6 +27,7 @@ dev = [
 where = ["src"]
 
 [tool.setuptools.package-data]
+"bible_music.scripture_adapter" = ["eng-web_vpl.txt.gz"]
 "bible_music.storage_adapter" = ["migrations/*.sql"]
 
 [tool.pytest.ini_options]
@@ -117,7 +118,7 @@ include_external_packages = true
 name = "The composition root wires independent adapters around the application and domain"
 type = "layers"
 containers = ["bible_music"]
-layers = ["main", "desktop_adapter | listener_adapter | storage_adapter", "app", "domain"]
+layers = ["main", "desktop_adapter | listener_adapter | scripture_adapter | storage_adapter", "app", "domain"]
 
 [[tool.importlinter.contracts]]
 name = "Qt stays in the desktop driver and composition root"
@@ -125,6 +126,7 @@ type = "forbidden"
 source_modules = [
     "bible_music.app", "bible_music.domain",
     "bible_music.storage_adapter", "bible_music.listener_adapter",
+    "bible_music.scripture_adapter",
 ]
 forbidden_modules = ["PySide6"]
 
@@ -133,7 +135,7 @@ name = "The Whisper SDK stays behind the listener adapter"
 type = "forbidden"
 source_modules = [
     "bible_music.app", "bible_music.domain", "bible_music.desktop_adapter",
-    "bible_music.storage_adapter", "bible_music.main",
+    "bible_music.storage_adapter", "bible_music.scripture_adapter", "bible_music.main",
 ]
 forbidden_modules = ["faster_whisper"]
 allow_indirect_imports = true
@@ -171,7 +173,8 @@ name = "RxPY stays in the desktop adapter"
 type = "forbidden"
 source_modules = [
     "bible_music.app", "bible_music.domain", "bible_music.main",
-    "bible_music.listener_adapter", "bible_music.storage_adapter",
+    "bible_music.listener_adapter", "bible_music.scripture_adapter",
+    "bible_music.storage_adapter",
 ]
 forbidden_modules = ["reactivex"]
 allow_indirect_imports = true

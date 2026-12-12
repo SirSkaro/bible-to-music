@@ -4,6 +4,7 @@ from unittest.mock import Mock, patch
 
 import pytest
 
+from bible_music.app.passage_planning.views import ScriptureRangeView
 from bible_music.main import desktop
 from bible_music.storage_adapter.sqlite import UnsupportedSchemaVersion
 
@@ -30,6 +31,34 @@ def test_desktop_entrypoint_rejects_the_retired_replay_option(
         desktop.main(["--database", "reviews.sqlite", "--replay", "replay.json"])
 
     assert "unrecognized arguments: --replay" in capsys.readouterr().err
+
+
+def test_desktop_entrypoint_opens_passages_for_the_selected_workspace() -> None:
+    with (
+        patch.object(desktop, "QApplication") as application,
+        patch.object(desktop, "create_workspace_window") as workspace,
+    ):
+        application.return_value.exec.return_value = 0
+        assert desktop.main(["--database", "work.sqlite"]) == 0
+
+    assert workspace.call_args.args == (Path("work.sqlite"),)
+    workspace.return_value.show.assert_called_once_with()
+
+
+def test_opening_a_saved_passage_can_label_ranges_without_the_original_edition() -> (
+    None
+):
+    with (
+        patch.object(desktop, "connect"),
+        patch.object(desktop, "initialize_schema"),
+        patch.object(desktop, "PassagePlanner"),
+        patch.object(desktop, "PassagesWindow") as window,
+    ):
+        desktop.create_workspace_window(Path("work.sqlite"))
+
+    range_label = window.call_args.args[-1]
+    assert range_label(ScriptureRangeView("legacy", 20, 32)) == "Words 21–32"
+    assert range_label(ScriptureRangeView("legacy", 21, 32)) == "Words 22–32"
 
 
 @pytest.mark.parametrize("listener_enabled", [True, False])
@@ -92,6 +121,7 @@ def test_composition_uses_the_same_revision_store_for_repair_audition_and_export
     assert gateway.call_args.kwargs["export_wav"] is export.return_value
     presenter.assert_called_once_with(gateway.return_value, playback.return_value)
     window.assert_called_once_with(presenter.return_value)
+    window.return_value.restrict_to_catalog.assert_not_called()
     gateway.return_value.setParent.assert_called_once_with(window.return_value)
     playback.return_value.setParent.assert_called_once_with(window.return_value)
     media.return_value.setParent.assert_called_once_with(playback.return_value)

@@ -1,4 +1,4 @@
-from dataclasses import FrozenInstanceError
+from dataclasses import FrozenInstanceError, replace
 
 import pytest
 
@@ -6,7 +6,9 @@ from bible_music.domain.passage_plan import (
     BibleEdition,
     BoundaryConflictKind,
     PassagePlan,
+    PassagePlanApproval,
     PermittedEnding,
+    PlannedSongPassage,
     ScriptureWord,
     SongBoundaryPolicy,
     WordEnding,
@@ -346,3 +348,135 @@ def test_the_plan_and_preview_keep_immutable_positions_and_conflict_evidence(
     for value, field, alternative in values:
         with pytest.raises(FrozenInstanceError):
             setattr(value, field, alternative)
+
+
+def test_approving_a_passage_plan_binds_its_pins_and_song_passages_to_a_revision(
+    edition: BibleEdition,
+) -> None:
+    source = ScriptureRange(edition.id, 0, 21)
+    plan = PassagePlan.create(
+        edition,
+        source,
+        "1:1–1:4",
+        SongBoundaryPolicy(PermittedEnding.SENTENCE_OR_SEMICOLON),
+        pins=frozenset({8}),
+        cuts=frozenset({12}),
+    )
+
+    assert plan.plan_id
+    assert plan.approval is not None and plan.approval.revision
+    assert plan.approval.reference == "1:1–1:4"
+    assert plan.pins == frozenset({8})
+    assert tuple(song.scripture for song in plan.approval.song_passages) == (
+        ScriptureRange(edition.id, 0, 8),
+        ScriptureRange(edition.id, 8, 12),
+        ScriptureRange(edition.id, 12, 21),
+    )
+    assert tuple(
+        (song.ending, song.verse_end) for song in plan.approval.song_passages
+    ) == (
+        (WordEnding.SEMICOLON, True),
+        (WordEnding.SENTENCE, False),
+        (WordEnding.SENTENCE, True),
+    )
+
+
+@pytest.fixture
+def approved_plan(edition: BibleEdition) -> PassagePlan:
+    return PassagePlan.create(
+        edition,
+        ScriptureRange(edition.id, 0, 21),
+        "1:1–1:4",
+        SongBoundaryPolicy(PermittedEnding.SENTENCE_OR_SEMICOLON),
+        pins=frozenset({8}),
+    )
+
+
+def test_a_reopened_passage_plan_preserves_its_identity_and_approved_songs(
+    approved_plan: PassagePlan,
+) -> None:
+    approval = approved_plan.approval
+    assert approval is not None
+    reopened = PassagePlan.reconstitute(
+        approved_plan.plan_id,
+        approved_plan.source,
+        approved_plan.policy,
+        approved_plan.pins,
+        approval,
+    )
+
+    assert reopened == approved_plan
+    for value, field, alternative in (
+        (approval, "revision", "other"),
+        (approval.song_passages[0], "verse_end", False),
+    ):
+        with pytest.raises(FrozenInstanceError):
+            setattr(value, field, alternative)
+
+
+@pytest.mark.parametrize(
+    ("reference", "revision"),
+    [("", "recorded-revision"), ("1:1–1:4", "")],
+)
+def test_a_reopened_passage_plan_requires_its_source_label_and_revision(
+    approved_plan: PassagePlan, reference: str, revision: str
+) -> None:
+    approval = approved_plan.approval
+    assert approval is not None
+    with pytest.raises(ValueError, match="revision and source reference"):
+        PassagePlan.reconstitute(
+            approved_plan.plan_id,
+            approved_plan.source,
+            approved_plan.policy,
+            approved_plan.pins,
+            PassagePlanApproval(revision, reference, approval.song_passages),
+        )
+
+
+def test_a_reopened_passage_plan_rejects_a_gap_in_the_recorded_partition(
+    approved_plan: PassagePlan,
+) -> None:
+    approval = approved_plan.approval
+    assert approval is not None
+    first, last = approval.song_passages
+    damaged_last = PlannedSongPassage(
+        ScriptureRange("synthetic", 9, 21), last.ending, last.verse_end
+    )
+    with pytest.raises(ValueError, match="cover the source passage once in order"):
+        PassagePlan.reconstitute(
+            approved_plan.plan_id,
+            approved_plan.source,
+            approved_plan.policy,
+            approved_plan.pins,
+            replace(approval, song_passages=(first, damaged_last)),
+        )
+
+
+def test_a_reopened_passage_plan_rejects_a_pin_outside_its_internal_cuts(
+    approved_plan: PassagePlan,
+) -> None:
+    approval = approved_plan.approval
+    assert approval is not None
+    with pytest.raises(ValueError, match="Pinned boundaries"):
+        PassagePlan.reconstitute(
+            approved_plan.plan_id,
+            approved_plan.source,
+            approved_plan.policy,
+            frozenset({21}),
+            approval,
+        )
+
+
+def test_a_reopened_passage_plan_checks_the_ending_facts_against_its_policy(
+    approved_plan: PassagePlan,
+) -> None:
+    approval = approved_plan.approval
+    assert approval is not None
+    with pytest.raises(ValueError, match="permitted ending"):
+        PassagePlan.reconstitute(
+            approved_plan.plan_id,
+            approved_plan.source,
+            SongBoundaryPolicy(PermittedEnding.SENTENCE),
+            approved_plan.pins,
+            approval,
+        )

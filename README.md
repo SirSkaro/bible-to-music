@@ -39,24 +39,26 @@ The workbench is a Python modular monolith using Clean Architecture and ports an
 | --- | --- |
 | Domain | Validates a passage plan, preserves an arrangement’s permitted lyrics, accounts for reservations and selects eligible finalists. Plain Python expresses these rules. |
 | Application | Coordinates review, repair, generation and audition. Defines narrow ports for reading Scripture, generating audio, listening, rendering and persistence. Chooses when to use each one. |
-| Adapters | `desktop_adapter` provides the PySide6 review screen, `listener_adapter` translates local Whisper results, and `storage_adapter` owns SQLite persistence, audio compression, verified WAV reads, and export writes. |
-| Composition root | `bible_music.main.desktop` wires the desktop, review use cases, the local listener, and workspace storage. Durable execution can use LangGraph when paid-job recovery or a paused audition gives it a concrete job. |
+| Adapters | `desktop_adapter` provides the PySide6 workbench, `scripture_adapter` resolves references in the offline Bible edition, `listener_adapter` translates local Whisper results, and `storage_adapter` owns SQLite persistence and verified audio. |
+| Composition root | `bible_music.main.desktop` wires the desktop, passage planning and review use cases, local Scripture lookup and listener, and workspace storage. Durable execution can use LangGraph when paid-job recovery or a paused audition gives it a concrete job. |
 
 The storage adapter reconstitutes aggregates from SQLite by identity or exact revision reference. It restores compressed recordings and verifies the original WAV bytes against the recording's checksum. The desktop reads audition audio through an application query and plays it from memory. [Review inputs and playback](docs/decisions/0013-offline-desktop-take-review.md) · [Aggregate lifecycle](docs/decisions/0016-explicit-aggregate-lifecycle.md) · [Audio compression](docs/decisions/0017-lossless-wavpack-storage.md)
 
 ## Try the offline take-review screen
 
-Use a SQLite database with a registered take or a saved review. The launcher initializes a new database with an empty schema. In PyCharm, use the project’s `.venv/bin/python` interpreter and the **Offline Take Review** configuration, which opens `.bible-music-demo.sqlite`. Set the path to your database in the configuration or pass it to the launcher from the project root.
+The launcher opens the SQLite workspace you choose and initializes it if the file is new. To audition recordings immediately, use a workspace with registered takes or a saved review. In PyCharm, use the project’s `.venv/bin/python` interpreter and the **Offline Take Review** configuration, which opens `.bible-music-demo.sqlite`. Set the path to your database in the configuration or pass it to the launcher from the project root.
 
 ```sh
 .venv/bin/bible-music --database path/to/workspace.sqlite
 ```
 
-Click **Browse takes** to find registered takes by song passage. Open a take from the list to see its arrangement and review history for the selected audio revision. Each review shows when it was created in UTC, with the newest reviews first. Open a review from that history to read its findings in performance order. You can also open a take or saved review directly by ID. The workbench loads the exact recording and enables playback when it is ready. [Desktop review](docs/decisions/0013-offline-desktop-take-review.md)
+The workspace opens to **Passages**. Choose **New passage**, select the local Bible edition and enter a Scripture range. Preview the plan, pin any cuts you want, and save it after resolving boundary conflicts. Open a saved source passage and choose one of its song passages to see its takes. Choose **Existing takes** for recordings registered without a saved source passage. [Offline Scripture edition](docs/scripture-editions.md) · [Passage planning](docs/decisions/0004-song-passages-and-creative-authority.md) · [Desktop review](docs/decisions/0013-offline-desktop-take-review.md)
+
+Open a take from the list to see its arrangement and review history for the selected audio revision. Each review shows when it was created in UTC, with the newest reviews first. Open a review from that history to read its findings in performance order. Under **Existing takes**, you can also open a take or saved review directly by ID. The workbench loads the exact recording and enables playback when it is ready. [Desktop review](docs/decisions/0013-offline-desktop-take-review.md)
 
 To record a repair, open the take and select the **Audio revision** you edited. Enter any join positions in milliseconds on the repaired recording, separated by commas, then choose **Import repaired WAV…** and select the complete WAV. The workbench opens the new revision. Select each join and click **Play repair join**, then use **Review selected take** to review the full mix. Use the revision picker to return to the original or compare another repair and its saved reviews.
 
-To choose a keeper, open **Keeper selection** from a registered take. Save a rubric review for each recording you’ve auditioned, then use **Compare finalists** to see eligible revisions for that song passage under the same rubric. Audition the finalists, choose a keeper, and use **Export keeper…** to save its exact WAV. [Keeper workflow](docs/decisions/0013-offline-desktop-take-review.md#choose-and-export-a-keeper)
+To choose a keeper, open **Keeper selection** from a registered take. Save a rubric review for each recording you’ve auditioned, then use **Compare finalists** to see eligible revisions for that song passage under the same rubric. Audition the finalists and choose a keeper. **Audition keeper** and **Export keeper…** use the exact audio revision you chose. [Keeper workflow](docs/decisions/0013-offline-desktop-take-review.md#choose-and-export-a-keeper)
 
 To move or back up a workspace, close the workbench and move or copy its SQLite file. Open the copied or moved database with `--database` as usual. Use **Export WAV…** from an open review to save a copy of its exact audio revision to a location you choose. Set up [WavPack](#wavpack-setup) to open recordings. If your test workspace contains recordings in the prototype storage format, start with a fresh database. [Workspace audio](docs/decisions/0013-offline-desktop-take-review.md#workspace-audio)
 
@@ -75,9 +77,9 @@ HF_HOME="$PWD/.models/huggingface" .venv/bin/hf download Systran/faster-whisper-
 
 Faster-whisper 1.2.1 uses an audio decoding argument that PyAV 19 removed. The pinned PyAV wheel for Apple Silicon requires macOS 14 or later. [PyAV release notes](https://github.com/PyAV-Org/PyAV/releases/tag/v19.0.0) · [PyAV 18.1.1 release files](https://pypi.org/project/av/18.1.1/#files)
 
-1. Open the database containing the take you want to review. Enter its ID and click **Open take**.
+1. Open the database containing the take you want to review. Open its source and song passage from **Passages**. For a take registered without a saved plan, choose **Existing takes** and open it from the list or enter its ID.
 2. Click **Review selected take** to run the listener. The workbench saves the review and shows its ID. Select a finding to compare the arranged and heard lyrics. Click **Play audition window** to hear the words bracketing an omission or the words heard in a substitution or extra-lyrics finding. If timing is unavailable, use **Play take**. Compare what you hear with your own notes. [Listening evaluation](docs/workflows/listener-evaluation.md)
-3. After relaunch, use **Open saved review** with the review ID to read the same evidence and audition the registered WAV. Opening a saved review works without the listener checkpoint.
+3. After relaunch, select the review in the take’s history to read the same evidence and audition the registered WAV. From **Existing takes**, you can also use **Open saved review** with the review ID. Opening a saved review works without the listener checkpoint.
 
 ## Offline use cases
 

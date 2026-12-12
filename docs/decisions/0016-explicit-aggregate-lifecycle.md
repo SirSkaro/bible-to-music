@@ -6,7 +6,7 @@
 
 **Persistence boundary.** Production callers use named factories to construct roots. Only `storage_adapter` calls `reconstitute` in production. The application supplies an identity or an exact revision reference through its lookup port. The SQLite adapter maps rows to domain values and supplies the complete stored state. Recorded observations can drive offline examples through the listener port, and acceptance fixtures can provision their known SQLite starting state. [ADR 0010](0010-local-sqlite-persistence.md) · [ADR 0011](0011-port-contracts.md) · [ADR 0014](0014-acceptance-test-driven-development.md)
 
-**Scope.** Apply the persisted lifecycle to `Take`, `Arrangement`, the blind `TakeReview`, the producer’s `RubricReview`, and `FinalistList`. Passage planning currently previews boundaries without persisting an approved plan. Apply the persisted lifecycle when approved plans gain storage. Keep value object constructors available for callers assembling immutable references and values.
+**Scope.** Apply the persisted lifecycle to `PassagePlan`, `Take`, `Arrangement`, the blind `TakeReview`, the producer’s `RubricReview`, and `FinalistList`. Passage planning can preview boundaries before approval. Saving an approved plan assigns its identity and revision and preserves its exact partition. Keep value object constructors available for callers assembling immutable references and values.
 
 **Reason.** The call site says which lifecycle transition is happening. Allocating a new identity stays separate from loading recorded state. A take review can reopen with the findings the producer saw even after assessment policy changes. Keeping the distinction in the domain API also makes it possible to verify who can reconstitute production state.
 

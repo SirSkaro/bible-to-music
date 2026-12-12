@@ -365,6 +365,27 @@ def test_finalist_remains_visible_when_its_recording_is_unavailable(
     assert workspace.find(QListWidget, "finalistList").count() == 2
 
 
+def test_producer_can_audition_the_saved_keeper_without_selecting_a_finalist(
+    workspace: Workspace,
+) -> None:
+    workspace.get_audio.side_effect = TakeAudioUnavailable("WAV unavailable.")
+    workspace.open_take()
+    workspace.open_rubric_panel()
+    assert not workspace.find(QPushButton, "auditionKeeper").isEnabled()
+    workspace.get_selection.return_value = KeeperSelectionView((RUBRIC,), CHOICE)
+    workspace.click("openKeeperSelection", "Keeper selection opened.")
+    assert not workspace.find(QPushButton, "auditionFinalist").isEnabled()
+    workspace.get_audio.side_effect = _audio
+
+    workspace.click("auditionKeeper", "Playing keeper.")
+
+    workspace.get_audio.assert_called_with(GetAuditionAudioQuery(FINALIST_REVISION))
+    workspace.playback.play.assert_called_once_with(b"WAV for finalist-repair", None)
+    workspace.playback.stop.reset_mock()
+    workspace.click("stopPlayback", "Playing keeper.")
+    workspace.playback.stop.assert_called_once_with()
+
+
 def test_producer_sees_when_a_rubric_has_no_eligible_revisions(
     workspace: Workspace,
 ) -> None:

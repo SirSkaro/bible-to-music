@@ -13,3 +13,8 @@ class PreviewPassageQuery:
     policy: SongBoundaryPolicy
     pins: frozenset[int] = frozenset()
     cuts: frozenset[int] = frozenset()
+
+
+@dataclass(frozen=True)
+class ListPassagesQuery:
+    """List saved source passages in the workspace."""

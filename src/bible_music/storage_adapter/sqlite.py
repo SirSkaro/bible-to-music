@@ -21,6 +21,7 @@ _MIGRATIONS = (
     "0011_store_overlapping_vocals.sql",
     "0012_store_repair_lineage.sql",
     "0013_store_finalists.sql",
+    "0014_store_passage_plans.sql",
 )
 
 

@@ -13,12 +13,27 @@
           class passage_planning {
           }
           style passage_planning fill:#99DDFF
+          class _scripture {
+          }
+          style _scripture fill:#99DDFF
+          class commands {
+          }
+          style commands fill:#99DDFF
+          class errors {
+          }
+          style errors fill:#99DDFF
+          class list_passages {
+          }
+          style list_passages fill:#99DDFF
           class mapping {
           }
           style mapping fill:#99DDFF
           class passage_preview {
           }
           style passage_preview fill:#99DDFF
+          class saved_passage {
+          }
+          style saved_passage fill:#99DDFF
           class ports {
           }
           style ports fill:#99DDFF
@@ -34,6 +49,9 @@
           class queries {
           }
           style queries fill:#99DDFF
+          class save_passage {
+          }
+          style save_passage fill:#99DDFF
           class views {
           }
           style views fill:#99DDFF
@@ -115,6 +133,12 @@
           class keeper_presenter {
           }
           style keeper_presenter fill:#44BB99
+          class passage_planner {
+          }
+          style passage_planner fill:#44BB99
+          class passages {
+          }
+          style passages fill:#44BB99
           class playback {
           }
           style playback fill:#44BB99
@@ -172,43 +196,72 @@
           class desktop {
           }
           style desktop fill:#EEDD88
+          class scripture_adapter {
+          }
+          style scripture_adapter fill:#EE8866
+          class web {
+          }
+          style web fill:#EE8866
           class storage_adapter {
           }
-          style storage_adapter fill:#EE8866
+          style storage_adapter fill:#FFAABB
           class audio_codec {
           }
-          style audio_codec fill:#EE8866
+          style audio_codec fill:#FFAABB
           class finalists {
           }
-          style finalists fill:#EE8866
+          style finalists fill:#FFAABB
+          class passages {
+          }
+          style passages fill:#FFAABB
           class sqlite {
           }
-          style sqlite fill:#EE8866
+          style sqlite fill:#FFAABB
           class take_reviews {
           }
-          style take_reviews fill:#EE8866
+          style take_reviews fill:#FFAABB
           class takes {
           }
-          style takes fill:#EE8866
+          style takes fill:#FFAABB
           class wav_export {
           }
-          style wav_export fill:#EE8866
+          style wav_export fill:#FFAABB
           class wav_import {
           }
-          style wav_import fill:#EE8866
+          style wav_import fill:#FFAABB
           class wavpack {
           }
-          style wavpack fill:#EE8866
+          style wavpack fill:#FFAABB
+          _scripture --> errors
+          _scripture --> outbound
+          _scripture --> passage_plan
+          _scripture --> scripture
+          commands --> passage_plan
+          errors --> passage_plan
+          list_passages --> saved_passage
+          list_passages --> outbound
+          list_passages --> queries
+          list_passages --> views
           passage_preview --> passage_plan
           passage_preview --> scripture
+          saved_passage --> passage_plan
+          saved_passage --> scripture
           outbound --> passage_plan
           outbound --> scripture
+          preview_passage --> _scripture
+          preview_passage --> errors
           preview_passage --> passage_preview
           preview_passage --> outbound
           preview_passage --> queries
           preview_passage --> views
           preview_passage --> passage_plan
           queries --> passage_plan
+          save_passage --> _scripture
+          save_passage --> commands
+          save_passage --> saved_passage
+          save_passage --> outbound
+          save_passage --> views
+          save_passage --> passage_plan
           views --> view_validation
           browse_takes --> browse_takes_view
           browse_takes --> outbound
@@ -266,6 +319,7 @@
           outbound --> scripture
           outbound --> take
           outbound --> take_review
+          queries --> scripture
           queries --> take
           register_repair --> commands
           register_repair --> errors
@@ -276,6 +330,20 @@
           keeper_controls --> keeper_presenter
           keeper_controls --> take_review_gateway_contract
           keeper_presenter --> take_review_gateway_contract
+          passage_planner --> commands
+          passage_planner --> errors
+          passage_planner --> inbound
+          passage_planner --> queries
+          passage_planner --> views
+          passage_planner --> passage_plan
+          passages --> errors
+          passages --> inbound
+          passages --> queries
+          passages --> views
+          passages --> queries
+          passages --> passage_planner
+          passages --> take_review
+          passages --> scripture
           playback --> take_review_gateway_contract
           take_review --> keeper_controls
           take_review --> take_review_presenter
@@ -304,6 +372,10 @@
           take_review --> take
           runtime --> whisper
           whisper --> take_review
+          desktop --> list_passages
+          desktop --> preview_passage
+          desktop --> save_passage
+          desktop --> views
           desktop --> browse_takes
           desktop --> export_wav
           desktop --> get_audition_audio
@@ -313,20 +385,28 @@
           desktop --> list_saved_take_reviews
           desktop --> listen_to_take
           desktop --> outbound
+          desktop --> queries
           desktop --> register_repair
+          desktop --> passage_planner
+          desktop --> passages
           desktop --> playback
           desktop --> take_review
           desktop --> take_review_gateway
           desktop --> take_review_presenter
+          desktop --> scripture
           desktop --> runtime
           desktop --> whisper
+          desktop --> web
           desktop --> finalists
+          desktop --> passages
           desktop --> sqlite
           desktop --> take_reviews
           desktop --> takes
           desktop --> wav_export
           desktop --> wav_import
           desktop --> wavpack
+          web --> passage_plan
+          web --> scripture
           finalists --> errors
           finalists --> arrangement
           finalists --> finalist_list
@@ -334,6 +414,10 @@
           finalists --> scripture
           finalists --> take
           finalists --> sqlite
+          passages --> errors
+          passages --> passage_plan
+          passages --> scripture
+          passages --> sqlite
           take_reviews --> errors
           take_reviews --> arrangement
           take_reviews --> take

@@ -10,6 +10,7 @@ PACKAGE = ROOT / "src" / "bible_music"
 ROOT_TYPES = {
     "bible_music.domain.arrangement.Arrangement",
     "bible_music.domain.finalist_list.FinalistList",
+    "bible_music.domain.passage_plan.PassagePlan",
     "bible_music.domain.rubric_review.RubricReview",
     "bible_music.domain.take.Take",
     "bible_music.domain.take_review.TakeReview",

@@ -2,11 +2,18 @@ from dataclasses import FrozenInstanceError
 
 import pytest
 
-from bible_music.app.passage_planning.queries import PreviewPassageQuery
+from bible_music.app.passage_planning.commands import SavePassageCommand
+from bible_music.app.passage_planning.queries import (
+    ListPassagesQuery,
+    PreviewPassageQuery,
+)
 from bible_music.app.passage_planning.views import (
     BoundaryConflictKindView,
     BoundaryConflictView,
+    ListPassagesView,
     PassagePlanPreviewView,
+    SavedPassageView,
+    SavedSongPassageView,
     ScriptureRangeView,
     ScriptureWordView,
     SongBoundaryView,
@@ -103,7 +110,18 @@ RUBRIC_REVIEW = RubricReviewView(
             PassagePlanPreviewView(SOURCE, frozenset(), (BOUNDARY,), (SOURCE,), ()),
             "source",
         ),
-        (BrowseTakesQuery(), "passage"),
+        (
+            SavePassageCommand(
+                "synthetic", "1:1", SongBoundaryPolicy(PermittedEnding.SENTENCE)
+            ),
+            "reference",
+        ),
+        (ListPassagesQuery(), "filter"),
+        (ListPassagesView(()), "passages"),
+        (SavedPassageView("plan", "1", "synthetic", "1:1", 0, 1, ()), "reference"),
+        (SavedSongPassageView(0, 1, True), "has_keeper"),
+        (BrowseTakesQuery(), "song_passage"),
+        (BrowseTakesQuery(), "exclude_song_passages"),
         (BrowseTakesView((PASSAGE_WITH_TAKES,)), "passages"),
         (PASSAGE_WITH_TAKES, "take_ids"),
         (GetTakeQuery("take"), "take_id"),
@@ -181,7 +199,13 @@ RUBRIC_REVIEW = RubricReviewView(
         "boundary-view",
         "conflict-view",
         "preview-view",
+        "save-passage-command",
+        "list-passages-query",
+        "list-passages-view",
+        "saved-passage-view",
+        "saved-song-passage-view",
         "browse-query",
+        "browse-exclusions-query",
         "browse-view",
         "song-passage-takes-view",
         "get-take-query",

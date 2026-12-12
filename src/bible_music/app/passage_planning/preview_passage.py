@@ -1,13 +1,11 @@
-from bible_music.domain.passage_plan import PassagePlan
+from bible_music.domain.passage_plan import preview_source_passage
 
+from ._scripture import _resolve_passage
+from .errors import PassageNotFound as PassageNotFound
 from .mapping.passage_preview import to_passage_plan_preview_view
 from .ports.outbound import ScriptureLookup
 from .queries import PreviewPassageQuery
 from .views import PassagePlanPreviewView
-
-
-class PassageNotFound(LookupError):
-    """The requested passage could not be resolved in the selected edition."""
 
 
 class PreviewPassage:
@@ -16,11 +14,11 @@ class PreviewPassage:
 
     def __call__(self, query: PreviewPassageQuery) -> PassagePlanPreviewView:
         """Preview a plan with cuts expressed as word positions in the selected edition."""
-        try:
-            edition, source = self._scripture.resolve(query.edition_id, query.reference)
-        except KeyError:
-            raise PassageNotFound(
-                f"Passage {query.reference!r} was not found in Bible edition {query.edition_id!r}."
-            ) from None
-        plan = PassagePlan(query.plan_id, source, query.policy, query.pins)
-        return to_passage_plan_preview_view(plan.preview(edition, query.cuts))
+        edition, source = _resolve_passage(
+            self._scripture, query.edition_id, query.reference
+        )
+        return to_passage_plan_preview_view(
+            preview_source_passage(
+                edition, source, query.policy, query.pins, query.cuts
+            )
+        )

@@ -1,0 +1,1 @@
+"""Offline Scripture edition providers."""

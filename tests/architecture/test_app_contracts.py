@@ -22,6 +22,11 @@ from bible_music.app.take_review.get_take import GetTake
 from bible_music.app.take_review.queries import GetTakeQuery
 from bible_music.app.take_review.views import TakeReviewView
 from bible_music.domain.passage_plan import PermittedEnding, SongBoundaryPolicy
+from bible_music.domain.scripture import (
+    PassagePlanRevision,
+    ScriptureRange,
+    SongPassage,
+)
 from bible_music.domain.take import AudioRevisionRef, Take
 
 APPLICATIONS = (passage_planning_app, take_review_app)
@@ -30,7 +35,14 @@ VIEW_SCALARS = (*REQUEST_SCALARS, bytes)
 VALUE_CONTAINERS = (tuple, frozenset, Union, UnionType)
 OUTBOUND_SCALARS = (*VIEW_SCALARS, float, complex)
 REQUEST_DOMAIN_VALUES = frozenset(
-    {AudioRevisionRef, PermittedEnding, SongBoundaryPolicy}
+    {
+        AudioRevisionRef,
+        PassagePlanRevision,
+        PermittedEnding,
+        ScriptureRange,
+        SongBoundaryPolicy,
+        SongPassage,
+    }
 )
 
 pytestmark = [pytest.mark.nfr, pytest.mark.q4]

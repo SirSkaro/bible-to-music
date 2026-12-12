@@ -71,7 +71,7 @@ def test_sqlite_requires_a_review_creation_date(
             """)
 
 
-@pytest.mark.parametrize("version", [-1, 14])
+@pytest.mark.parametrize("version", [-1, 15])
 def test_an_incompatible_version_is_rejected_before_startup_writes(
     connection: sqlite3.Connection, version: int
 ) -> None:

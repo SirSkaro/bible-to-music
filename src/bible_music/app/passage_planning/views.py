@@ -57,3 +57,26 @@ class PassagePlanPreviewView(View):
     legal_cuts: tuple[SongBoundaryView, ...]
     song_passages: tuple[ScriptureRangeView, ...]
     conflicts: tuple[BoundaryConflictView, ...]
+
+
+@dataclass(frozen=True)
+class SavedSongPassageView(View):
+    start: int
+    stop: int
+    has_keeper: bool
+
+
+@dataclass(frozen=True)
+class SavedPassageView(View):
+    plan_id: str
+    revision: str
+    edition_id: str
+    reference: str
+    start: int
+    stop: int
+    song_passages: tuple[SavedSongPassageView, ...]
+
+
+@dataclass(frozen=True)
+class ListPassagesView(View):
+    passages: tuple[SavedPassageView, ...]

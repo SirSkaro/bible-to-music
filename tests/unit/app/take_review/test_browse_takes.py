@@ -57,3 +57,79 @@ def test_an_empty_catalog_has_no_song_passages() -> None:
     catalog.list_registered_takes.return_value = ()
 
     assert BrowseTakes(catalog)(BrowseTakesQuery()) == BrowseTakesView(())
+
+
+def test_opening_a_song_passage_lists_only_takes_from_its_exact_plan_revision() -> None:
+    scripture = ScriptureRange("synthetic", 10, 16)
+    passage = SongPassage(PassagePlanRevision("plan", "2"), scripture)
+    digest = sha256(b"WAV").hexdigest()
+    catalog = create_autospec(RegisteredTakeCatalog, instance=True)
+    catalog.list_registered_takes.return_value = tuple(
+        (
+            song_passage,
+            Take(
+                ArrangementRevision(take_id, "1"),
+                AudioRevision(AudioRevisionRef(take_id, "original"), digest),
+            ),
+        )
+        for song_passage, take_id in (
+            (passage, "second-plan-revision"),
+            (SongPassage(PassagePlanRevision("plan", "1"), scripture), "older-take"),
+            (SongPassage(PassagePlanRevision("other", "2"), scripture), "other-plan"),
+            (
+                SongPassage(passage.plan_revision, ScriptureRange("synthetic", 16, 21)),
+                "other-song-passage",
+            ),
+            (
+                SongPassage(
+                    passage.plan_revision, ScriptureRange("other-edition", 10, 16)
+                ),
+                "other-edition",
+            ),
+        )
+    )
+
+    requested = SongPassage(
+        PassagePlanRevision("plan", "2"), ScriptureRange("synthetic", 10, 16)
+    )
+    result = BrowseTakes(catalog)(BrowseTakesQuery(song_passage=requested))
+
+    assert result == BrowseTakesView(
+        (
+            SongPassageTakesView(
+                "plan", "2", "synthetic", 10, 16, ("second-plan-revision",)
+            ),
+        )
+    )
+
+
+def test_existing_takes_includes_only_takes_outside_saved_song_passages() -> None:
+    scripture = ScriptureRange("synthetic", 10, 16)
+    saved = SongPassage(PassagePlanRevision("plan", "2"), scripture)
+    earlier = SongPassage(PassagePlanRevision("plan", "1"), scripture)
+    digest = sha256(b"WAV").hexdigest()
+    catalog = create_autospec(RegisteredTakeCatalog, instance=True)
+    catalog.list_registered_takes.return_value = (
+        (
+            saved,
+            Take(
+                ArrangementRevision("saved", "1"),
+                AudioRevision(AudioRevisionRef("saved-take", "original"), digest),
+            ),
+        ),
+        (
+            earlier,
+            Take(
+                ArrangementRevision("earlier", "1"),
+                AudioRevision(AudioRevisionRef("earlier-take", "original"), digest),
+            ),
+        ),
+    )
+
+    result = BrowseTakes(catalog)(
+        BrowseTakesQuery(exclude_song_passages=frozenset({saved}))
+    )
+
+    assert result == BrowseTakesView(
+        (SongPassageTakesView("plan", "1", "synthetic", 10, 16, ("earlier-take",)),)
+    )

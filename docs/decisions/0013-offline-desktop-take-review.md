@@ -6,7 +6,9 @@
 
 ## Review a registered take
 
-**Browse takes** lists registered takes grouped by passage plan ID and revision, Bible edition, and Scripture word range. Opening a take from the browser or by ID shows its original recording and exact arrangement revision with the ordered lyrics, sections, voices, and markers for repeats, echoes, and overlaps. The audio revision picker opens any registered recording of the take. The history query reads summaries for the selected take ID and audio revision. History shows each review's UTC creation time, newest first. Review IDs break ties. Browsing takes and reopening saved reviews work with the listener disabled.
+The **Passages** screen lists saved source passages by last production activity. Opening a song passage scopes the take browser to its plan revision, Bible edition, and Scripture word range. **Existing takes** opens registered takes whose exact song passage has no saved plan. [Passages acceptance examples](../../tests/acceptance/main/test_passages_home.py)
+
+Opening a take from the browser or by ID shows its original recording and exact arrangement revision with the ordered lyrics, sections, voices, and markers for repeats, echoes, and overlaps. The audio revision picker opens any registered recording of the take. The history query reads summaries for the selected take ID and audio revision. History shows each review's UTC creation time, newest first. Review IDs break ties. Browsing takes and reopening saved reviews work with the listener disabled.
 
 **Review selected take** asks `ListenToTake` to load that take and its arrangement for the exact audio revision. The use case checks the revision references and passes the verified WAV bytes and a neutral ID through the blind-listener port. The optional local Whisper adapter reports ordered words, estimated word times, and listener provenance. [Listener setup](../../README.md#listen-to-one-original-wav)
 
@@ -32,7 +34,7 @@ The workbench opens the new revision on success. **Play repair join** auditions 
 
 Open a take and expand **Keeper selection**. Enter a rubric name, revision, and criteria or pick a saved rubric. Listen to the whole selected recording and audition its supplied repair joins. Confirm the listening, record eligibility and your reason, and score eligible revisions from 0 to 100 using the same rubric. **Save rubric review** records a new review of that exact recording. You can cite its open blind review as evidence when available.
 
-**Compare finalists** ranks eligible revisions for the open take’s song passage and the selected rubric. The strongest revision from each take can earn a slot. **Audition finalist** plays the exact recording. **Choose as keeper** saves the displayed shortlist and the selected finalist. **Export keeper…** exports the saved choice for the open song passage, including after a restart or a new comparison. [Ranking](0004-song-passages-and-creative-authority.md) · [Persistence](0010-local-sqlite-persistence.md) · [Keeper acceptance scenario](../../tests/acceptance/main/test_choose_keeper.py)
+**Compare finalists** ranks eligible revisions for the open take’s song passage and the selected rubric. The strongest revision from each take can earn a slot. **Audition finalist** plays the exact recording. **Choose as keeper** saves the displayed shortlist and the selected finalist. **Audition keeper** plays the saved choice for that song passage. **Export keeper…** exports the same exact revision after a restart or a new comparison. [Ranking](0004-song-passages-and-creative-authority.md) · [Persistence](0010-local-sqlite-persistence.md) · [Keeper acceptance scenario](../../tests/acceptance/main/test_choose_keeper.py)
 
 ## Workspace audio
 
