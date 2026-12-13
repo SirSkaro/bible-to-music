@@ -1,0 +1,10 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="Mutation Tests" type="ShConfigurationType">
+    <option name="SCRIPT_TEXT" value="PATH=&quot;$PWD/.venv/bin:$PATH&quot; bash scripts/verify.sh --nfr mutation" />
+    <option name="SCRIPT_WORKING_DIRECTORY" value="$PROJECT_DIR$" />
+    <option name="EXECUTE_IN_TERMINAL" value="false" />
+    <option name="EXECUTE_SCRIPT_FILE" value="false" />
+    <envs />
+    <method v="2" />
+  </configuration>
+</component>
