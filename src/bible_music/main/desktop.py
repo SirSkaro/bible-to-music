@@ -13,7 +13,6 @@ from PySide6.QtWidgets import QApplication
 from bible_music.app.passage_planning.list_passages import ListPassages
 from bible_music.app.passage_planning.preview_passage import PreviewPassage
 from bible_music.app.passage_planning.save_passage import SavePassage
-from bible_music.app.passage_planning.views import ScriptureRangeView
 from bible_music.app.take_review.browse_takes import BrowseTakes
 from bible_music.app.take_review.export_wav import ExportWav
 from bible_music.app.take_review.get_audition_audio import GetAuditionAudio
@@ -41,13 +40,10 @@ from bible_music.desktop_adapter.playback import QtAudioPlayback
 from bible_music.desktop_adapter.take_review import TakeReviewWindow
 from bible_music.desktop_adapter.take_review_gateway import Keepers, QtTakeReviewGateway
 from bible_music.desktop_adapter.take_review_presenter import TakeReviewPresenter
-from bible_music.domain.scripture import ScriptureRange
+from bible_music.domain.scripture_parsing import GreedyScriptureParser
 from bible_music.listener_adapter.runtime import MODEL_DIRECTORY, load_whisper
 from bible_music.listener_adapter.whisper import WhisperListener
-from bible_music.scripture_adapter.web import (
-    WORLD_ENGLISH_BIBLE_EDITION_ID,
-    WorldEnglishBible,
-)
+from bible_music.scripture_adapter.catalog import ScriptureReferenceIndex
 from bible_music.storage_adapter.finalists import SqliteFinalistStore
 from bible_music.storage_adapter.passages import SqlitePassageStore
 from bible_music.storage_adapter.recording_storage import (
@@ -125,25 +121,15 @@ def create_workspace_window(
     store = SqlitePassageStore(connection)
     storage = SqliteRecordingStorage(connection)
     disk = LocalWorkspaceDiskSpace(database)
-    scripture = WorldEnglishBible()
-    editions = {WORLD_ENGLISH_BIBLE_EDITION_ID: "World English Bible · Classic"}
-
-    def range_label(passage: ScriptureRangeView) -> str:
-        scripture_range = ScriptureRange(passage.edition, passage.start, passage.stop)
-        try:
-            return scripture.reference_for(passage.edition, scripture_range)
-        except KeyError:
-            return f"Words {passage.start + 1}–{passage.stop}"
-
+    scripture = ScriptureReferenceIndex()
+    parser = GreedyScriptureParser()
     planner = PassagePlanner(
-        PreviewPassage(scripture), SavePassage(scripture, store), editions, range_label
+        PreviewPassage(scripture, parser), SavePassage(scripture, parser, store)
     )
     return PassagesWindow(
         ListPassages(store),
         partial(_wire_review, database, listener),
         planner,
-        lambda edition: editions.get(edition, edition),
-        range_label,
         recording_storage=GetRecordingStorage(storage, disk),
         set_recording_limit=SetRecordingLimit(storage, disk),
     )

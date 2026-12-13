@@ -33,10 +33,6 @@ def test_upgraded_workspace_counts_all_stored_revisions_and_saves_its_limit(
     )
     with write_transaction(connection):
         connection.executescript("""
-            INSERT INTO passage_plans VALUES
-                ('plan', 'approved', 'edition', 'Example 1:1', 0, 1, 'ANY_WORD', 0);
-            INSERT INTO planned_song_passages VALUES
-                ('plan', 'approved', 0, 1, 'SENTENCE', 1, 0);
             INSERT INTO arrangement_revisions VALUES
                 ('arrangement', '1', 'plan', 'approved', 'edition', 0, 1, '["sing"]'),
                 ('arrangement', '2', 'plan', 'earlier', 'edition', 0, 1, '["sing"]');
@@ -52,6 +48,16 @@ def test_upgraded_workspace_counts_all_stored_revisions_and_saves_its_limit(
             """)
 
     initialize_schema(connection)
+    with write_transaction(connection):
+        connection.executescript("""
+            INSERT INTO passage_plans (
+                plan_id, plan_revision, edition, source_reference, source_start,
+                source_stop, permitted_ending, require_verse_end, translation,
+                source_text, source_words
+            ) VALUES ('plan', 'approved', 'edition', 'Example 1:1', 0, 1, 'ANY_WORD', 0,
+                      'Studio translation', '1 sing.', '[["sing.", "Example 1:1", "SENTENCE", true]]');
+            INSERT INTO planned_song_passages VALUES ('plan', 'approved', 0, 1, 'SENTENCE', 1, 0);
+            """)
     store = SqliteRecordingStorage(lambda: nullcontext(connection))
     by_passage_plan = ((PassagePlanRevision("plan", "approved"), 8),)
 

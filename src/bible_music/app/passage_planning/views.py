@@ -25,6 +25,13 @@ class ScriptureRangeView(View):
     edition: str
     start: int
     stop: int
+    reference: str
+
+
+@dataclass(frozen=True)
+class VerseView(View):
+    reference: str
+    text: str
 
 
 @dataclass(frozen=True)
@@ -57,6 +64,7 @@ class PassagePlanPreviewView(View):
     legal_cuts: tuple[SongBoundaryView, ...]
     song_passages: tuple[ScriptureRangeView, ...]
     conflicts: tuple[BoundaryConflictView, ...]
+    verses: tuple[VerseView, ...]
 
 
 @dataclass(frozen=True)
@@ -64,6 +72,8 @@ class SavedSongPassageView(View):
     start: int
     stop: int
     has_keeper: bool
+    reference: str
+    text: str
 
 
 @dataclass(frozen=True)
@@ -72,6 +82,7 @@ class SavedPassageView(View):
     revision: str
     edition_id: str
     reference: str
+    translation: str
     start: int
     stop: int
     song_passages: tuple[SavedSongPassageView, ...]

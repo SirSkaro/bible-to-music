@@ -4,7 +4,6 @@ from unittest.mock import Mock, patch
 
 import pytest
 
-from bible_music.app.passage_planning.views import ScriptureRangeView
 from bible_music.main import desktop
 from bible_music.storage_adapter.sqlite import UnsupportedSchemaVersion
 
@@ -45,9 +44,7 @@ def test_desktop_entrypoint_opens_passages_for_the_selected_workspace() -> None:
     workspace.return_value.show.assert_called_once_with()
 
 
-def test_opening_a_saved_passage_can_label_ranges_without_the_original_edition() -> (
-    None
-):
+def test_workspace_uses_the_selected_database_for_recording_usage_and_limits() -> None:
     with (
         patch.object(desktop, "connect"),
         patch.object(desktop, "initialize_schema"),
@@ -60,9 +57,6 @@ def test_opening_a_saved_passage_can_label_ranges_without_the_original_edition()
     ):
         desktop.create_workspace_window(Path("work.sqlite"))
 
-    range_label = window.call_args.args[-1]
-    assert range_label(ScriptureRangeView("legacy", 20, 32)) == "Words 21–32"
-    assert range_label(ScriptureRangeView("legacy", 21, 32)) == "Words 22–32"
     disk.assert_called_once_with(Path("work.sqlite"))
     get_storage.assert_called_once_with(storage.return_value, disk.return_value)
     set_limit.assert_called_once_with(storage.return_value, disk.return_value)

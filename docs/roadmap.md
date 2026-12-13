@@ -6,9 +6,9 @@ The desktop workbench opens a registered take by ID from SQLite. A deliberate re
 
 ### Passages home
 
-The desktop opens to saved source passages ordered by production activity. Each entry shows the Scripture reference, translation and edition, and progress such as **Keepers selected · 1 of 2**. Open a source passage to see its song passages, then browse takes and reopen reviews or the saved keeper. **Existing takes** provides access to takes without a matching saved plan.
+The desktop opens to saved source passages ordered by production activity. Each entry shows the Scripture reference, the producer’s translation label, and progress such as **Keepers selected · 1 of 2**. Open a source passage to read the text of its song passages, then browse takes and reopen reviews or the saved keeper. **Existing takes** provides access to takes without a matching saved plan.
 
-**New passage** resolves a Scripture range against the bundled offline World English Bible Classic edition. The producer can preview and pin cuts, see conflicts at the pinned cuts or final source endpoint, and save a valid plan to the workspace. [Passage planning decision and examples](decisions/0004-song-passages-and-creative-authority.md)
+In **New passage**, the producer types a translation label and Scripture reference and pastes the whole source passage with verse numbers. The workbench resolves the reference offline and shows the mapped verses for inspection. The producer can edit the paste, pin song cuts, and see conflicts at pinned cuts or the final source endpoint. An approved plan saves the paste and its mapped word positions. [Production workflow](workflows/production.md#supply-and-plan-the-source-passage)
 
 ### Storage-aware production
 
@@ -32,7 +32,6 @@ The producer can review recordings under a versioned rubric, compare and auditio
 
 | Stage | Producer outcome |
 | --- | --- |
-| Producer-supplied Scripture | Choose NASB 1995, ESV 2016, or LSB, enter a reference such as `Titus`, and paste the whole source passage at once. The workbench maps the text to verses, validates coverage offline, and gives the artist each approved song passage to arrange. The producer obtains any permissions needed for their intended use. This replaces bundled text as the source for new production. [Production workflow](workflows/production.md#supply-and-plan-the-source-passage) |
 | Delete production data | Let the producer explicitly delete data they made, including a selected take or a passage plan. Preview dependent arrangements, takes, audio revisions, reviews and saved finalist lists. Show the space the operation would make reusable and require confirmation. |
 | Clean up a song passage | After choosing a keeper, preview removing the other takes for that song passage. The producer can retain the keeper’s take alone or every take in the saved finalist list. Keep the retained takes’ complete revision histories so the producer can revisit the choice. |
 

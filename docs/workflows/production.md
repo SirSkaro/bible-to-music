@@ -6,11 +6,11 @@ The desktop browses registered takes by song passage or opens a take by ID. It s
 
 ## Supply and plan the source passage
 
-In the planned workflow, the producer selects NASB 1995, ESV 2016, or LSB, enters a Scripture reference, and pastes the whole source passage into one field. The producer obtains any permissions needed for their intended use. The selected edition records which text the producer supplied.
+In **New passage**, the producer types a translation label such as `NASB 1995`, enters a Scripture reference, and pastes the whole source passage into one field. The producer obtains any permissions needed for their intended use. Include verse numbers and remove footnotes and headings before pasting. [Paste formats](../scripture-editions.md#paste-format)
 
-The workbench validates the reference offline using one shared index of standard book, chapter, and verse numbering. It reads chapter and verse markers in the paste, preserves the wording and punctuation, and checks that each expected verse appears exactly once in order. For `Titus`, the producer sees **Titus 1:1–3:15 · 46 verses** when the whole book is present. If a marker is missing or ambiguous, the preview points to the part that needs correction before planning can continue.
+The workbench validates the reference offline using one shared index of book, chapter, and verse numbering. It scans forward to the first match for each expected verse number, including when the numbers restart at a new chapter. If it cannot find an expected marker, it shows the verse to correct. For `Titus`, the preview shows **Titus 1:1–3:15 · 46 verses** and the text matched to each verse. The producer can edit the paste and preview it again, then pin the song cuts they want.
 
-The workspace saves the supplied text with the approved passage plan revision. The workbench gives the artist the exact text and source spans of each approved song passage, along with the producer’s creative direction. The arrangement links its lyric placements to those spans, so planning, arrangement, and review can trace the same words. [Passage planning decision](../decisions/0004-song-passages-and-creative-authority.md)
+The workspace saves the translation label, paste and verse-to-word mapping with the approved passage plan revision. Reopening a saved plan shows the words of each approved song passage. The arrangement workflow will use those words and spans to identify the origin of each lyric placement. [Passage planning decision](../decisions/0004-song-passages-and-creative-authority.md) · [Desktop acceptance example](../../tests/acceptance/main/test_passages_home.py)
 
 ## Produce, review, and choose
 
@@ -41,7 +41,7 @@ flowchart TD
 | Decision | What the producer sees |
 | --- | --- |
 | The reference is outside the shared index | The invalid book, chapter, verse, or range to correct. |
-| The pasted text cannot be mapped to the selected range | The missing or ambiguous markers, or missing, repeated, out-of-order, or out-of-range verse references to correct before previewing boundaries. |
+| The parser cannot find an expected verse or its text | The verse that needs a marker or wording. The producer can fix the paste and preview again. |
 | A pinned or terminal cut conflicts with the policy | The edition, offending position and constraints, with legal neighboring choices where available. The producer can revise the range, break or policy before generation. |
 | The provider may have accepted a timed-out operation | A pending operation with its reservation. The workbench polls the known job, reconciles the request, or leaves it for human reconciliation. |
 | A targeted check finds a questionable word | The actual mix or vocal evidence, revision, uncertainty and a playable phrase when timing is available. Approximate and inferred locations are identified. |

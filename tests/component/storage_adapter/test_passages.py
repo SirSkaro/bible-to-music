@@ -33,6 +33,8 @@ def _plan(reference: str) -> PassagePlan:
         reference,
         SongBoundaryPolicy(PermittedEnding.SENTENCE_OR_SEMICOLON),
         frozenset({1}),
+        translation="Studio translation",
+        pasted_text="1 Sing;\nremember. ",
     )
 
 

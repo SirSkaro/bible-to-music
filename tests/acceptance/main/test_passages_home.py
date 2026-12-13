@@ -65,9 +65,20 @@ def saved_passage_with_keeper(review_database: Path, registered_choruses: None) 
         connection.executescript("""
             INSERT INTO passage_plans (
                 plan_id, plan_revision, edition, source_reference, source_start,
-                source_stop, permitted_ending, require_verse_end
+                source_stop, permitted_ending, require_verse_end, translation,
+                source_text, source_words
             ) VALUES ('synthetic-plan', '1', 'synthetic-edition-1', 'Example 1:1–2',
-                      10, 19, 'ANY_WORD', 0);
+                      10, 19, 'ANY_WORD', 0, 'Synthetic translation',
+                      '1 We sing with joy give thanks. 2 Begin again today.',
+                      '[ ["We", "Example 1:1", "OTHER", false],
+                         ["sing", "Example 1:1", "OTHER", false],
+                         ["with", "Example 1:1", "OTHER", false],
+                         ["joy", "Example 1:1", "OTHER", false],
+                         ["give", "Example 1:1", "OTHER", false],
+                         ["thanks.", "Example 1:1", "SENTENCE", true],
+                         ["Begin", "Example 1:2", "OTHER", false],
+                         ["again", "Example 1:2", "OTHER", false],
+                         ["today.", "Example 1:2", "SENTENCE", true] ]');
             INSERT INTO planned_song_passages (
                 plan_id, plan_revision, source_start, source_stop, ending,
                 verse_end, pinned
@@ -122,18 +133,59 @@ def test_producer_reopens_a_source_passage_and_auditions_the_saved_keeper(
     assert keeper.read_bytes() == repaired_wav
 
 
-def test_producer_plans_a_passage_in_the_local_bible_edition(
+def test_producer_corrects_and_saves_a_plan_for_a_whole_pasted_passage(
     producer_browsing_passages: PassagesScenario,
 ) -> None:
     producer = producer_browsing_passages
-    edition = "World English Bible · Classic"
     producer.open_workspace()
-    producer.start_passage(edition, "Titus 4")
+    producer.start_passage(
+        "Studio edition 2026",
+        "Titus 1:15–2:2",
+        "15 At dawn the singers gathered\n1 then the bells rang. 2 The choir waited.",
+    )
+    producer.preview_passage()
+    producer.expect_passage_error("Expected verse Titus 1:16")
+    producer.paste_source_passage(
+        "15 At dawn the singers gathered 16 beside the river;\n"
+        "1 then the bells rang. 2 The choir waited."
+    )
+    producer.allow_semicolons()
+    producer.preview_passage()
+    producer.expect_passage_preview("Titus 1:15–2:2 · 4 verses")
+    producer.expect_passage_preview("Titus 1:16  beside the river;")
+    producer.pin_cut_after("river;")
+    producer.preview_passage()
+    producer.save_passage()
+
+    producer.restart()
+    producer.expect_saved_passage("Titus 1:15–2:2 · Studio edition 2026", "0 of 2")
+    producer.open_source_passage("Titus 1:15–2:2")
+    producer.expect_song_passage(
+        1, "Titus 1:15–16", "At dawn the singers gathered beside the river;"
+    )
+    producer.expect_song_passage(
+        2, "Titus 2:1–2", "then the bells rang. The choir waited."
+    )
+
+
+def test_producer_previews_a_reference_and_the_supplied_source_endpoint(
+    producer_browsing_passages: PassagesScenario,
+) -> None:
+    producer = producer_browsing_passages
+    producer.open_workspace()
+    producer.start_passage(
+        "Studio edition 2026", "Titus 4", "1 At dawn the singers gathered"
+    )
+    producer.preview_passage()
     producer.expect_passage_error("was not found")
     producer.restart()
-    producer.start_passage(edition, "Titus 1:1")
+    producer.start_passage(
+        "Studio edition 2026", "Titus 1:1", "1 At dawn the singers gathered"
+    )
+    producer.preview_passage()
     producer.expect_passage_error("Source endpoint")
     producer.allow_any_word()
+    producer.preview_passage()
     producer.save_passage()
     producer.restart()
     producer.expect_saved_passage("Titus 1:1", "Keepers selected · 0 of 1")

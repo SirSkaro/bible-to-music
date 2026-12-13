@@ -1,3 +1,5 @@
+from itertools import groupby
+
 from bible_music.domain.passage_plan import (
     BoundaryConflict,
     BoundaryConflictKind,
@@ -15,8 +17,10 @@ from ..views import (
     ScriptureRangeView,
     ScriptureWordView,
     SongBoundaryView,
+    VerseView,
     WordEndingView,
 )
+from .scripture import scripture_reference
 
 _ENDINGS = {
     WordEnding.OTHER: WordEndingView.OTHER,
@@ -30,19 +34,37 @@ _CONFLICT_KINDS = {
 }
 
 
-def to_passage_plan_preview_view(preview: PassagePlanPreview) -> PassagePlanPreviewView:
+def to_passage_plan_preview_view(
+    preview: PassagePlanPreview, words: tuple[ScriptureWord, ...]
+) -> PassagePlanPreviewView:
     """Project the song passages and the boundary evidence behind the preview."""
     return PassagePlanPreviewView(
-        source=_range_view(preview.source),
+        source=_range_view(preview.source, words),
         pins=frozenset(preview.pins),
         legal_cuts=tuple(_boundary_view(cut) for cut in preview.legal_cuts),
-        song_passages=tuple(_range_view(passage) for passage in preview.song_passages),
+        song_passages=tuple(
+            _range_view(passage, words) for passage in preview.song_passages
+        ),
         conflicts=tuple(_conflict_view(conflict) for conflict in preview.conflicts),
+        verses=tuple(
+            VerseView(verse, " ".join(word.text for word in verse_words))
+            for verse, verse_words in groupby(
+                words[preview.source.start : preview.source.stop],
+                lambda word: word.verse,
+            )
+        ),
     )
 
 
-def _range_view(passage: ScriptureRange) -> ScriptureRangeView:
-    return ScriptureRangeView(passage.edition, passage.start, passage.stop)
+def _range_view(
+    passage: ScriptureRange, words: tuple[ScriptureWord, ...]
+) -> ScriptureRangeView:
+    return ScriptureRangeView(
+        passage.edition,
+        passage.start,
+        passage.stop,
+        scripture_reference(words, passage.start, passage.stop),
+    )
 
 
 def _word_view(word: ScriptureWord) -> ScriptureWordView:

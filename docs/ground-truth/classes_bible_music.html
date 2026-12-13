@@ -211,9 +211,15 @@
           class GetTakeQuery {
           }
           style GetTakeQuery fill:#99DDFF
+          class GreedyScriptureParser {
+          }
+          style GreedyScriptureParser fill:#BBCC33
           class InvalidPassagePlan {
           }
           style InvalidPassagePlan fill:#BBCC33
+          class InvalidScripturePaste {
+          }
+          style InvalidScripturePaste fill:#BBCC33
           class KeeperContext {
           }
           style KeeperContext fill:#44BB99
@@ -475,12 +481,21 @@
           class ScriptureLookup {
           }
           style ScriptureLookup fill:#99DDFF
+          class ScriptureParsingStrategy {
+          }
+          style ScriptureParsingStrategy fill:#BBCC33
           class ScriptureRange {
           }
           style ScriptureRange fill:#BBCC33
           class ScriptureRangeView {
           }
           style ScriptureRangeView fill:#99DDFF
+          class ScriptureReferenceIndex {
+          }
+          style ScriptureReferenceIndex fill:#EE8866
+          class ScriptureText {
+          }
+          style ScriptureText fill:#BBCC33
           class ScriptureWord {
           }
           style ScriptureWord fill:#BBCC33
@@ -598,6 +613,12 @@
           class VerifiedTakeAudio {
           }
           style VerifiedTakeAudio fill:#99DDFF
+          class VerseReference {
+          }
+          style VerseReference fill:#BBCC33
+          class VerseView {
+          }
+          style VerseView fill:#99DDFF
           class View {
           }
           style View fill:#99DDFF
@@ -628,9 +649,6 @@
           class WorkspaceRecordingStorage {
           }
           style WorkspaceRecordingStorage fill:#BBCC33
-          class WorldEnglishBible {
-          }
-          style WorldEnglishBible fill:#EE8866
           class _AlignmentPaths {
           }
           style _AlignmentPaths fill:#BBCC33
@@ -660,6 +678,7 @@
           ScriptureRangeView --|> View
           ScriptureWordView --|> View
           SongBoundaryView --|> View
+          VerseView --|> View
           TakeReviewStore --|> SavedTakeReviewLookup
           ArrangementPlacementView --|> View
           ArrangementView --|> View
@@ -708,12 +727,9 @@
           TakeReview --> ArrangementRevision : arrangement_revision
           BoundaryConflict --> BoundaryConflictKind : kind
           SongBoundaryPolicy --> PermittedEnding : ending
-          SongBoundary --> ScriptureWord : before
           SavePassageCommand --> SongBoundaryPolicy : policy
           PreviewPassageQuery --> SongBoundaryPolicy : policy
           PassagePlan --> SongBoundaryPolicy : policy
-          PlannedSongPassage --> WordEnding : ending
-          ScriptureWord --> WordEnding : ending
           WorkspaceRecordingStorage --> RecordingLimit : limit
           FinalistList --> ProducerRubric : rubric
           RubricReview --> ProducerRubric : rubric
@@ -723,9 +739,13 @@
           PassagePlanPreview --> ScriptureRange : source
           PlannedSongPassage --> ScriptureRange : scripture
           SongPassage --> ScriptureRange : scripture
+          PassagePlanApproval --> ScriptureText : scripture
+          SongBoundary --> ScriptureWord : before
           Arrangement --> SongPassage : song_passage
           FinalistList --> SongPassage : song_passage
           RubricReview --> SongPassage : song_passage
+          PlannedSongPassage --> WordEnding : ending
+          ScriptureWord --> WordEnding : ending
           Take --> AudioRevision : original_audio
           ChooseKeeperCommand --> AudioRevisionRef : audio_revision
           ExportKeeperCommand --> AudioRevisionRef : audio_revision

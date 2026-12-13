@@ -182,30 +182,65 @@ class QtPassagesDriver:
             self._click("exportKeeper")
             assert self._wait_until(destination.is_file)
 
-    def start_passage(self, edition: str, reference: str) -> None:
+    def start_passage(self, translation: str, reference: str, text: str) -> None:
         self._click("newPassage")
         assert self._window is not None
-        editions = self._window.findChild(QComboBox, "scriptureEdition")
-        assert editions.findText(edition) >= 0, edition
-        editions.setCurrentText(edition)
+        label = self._window.findChild(QLineEdit, "scriptureTranslation")
+        assert label is not None and label.isVisible()
+        label.setText(translation)
         field = self._window.findChild(QLineEdit, "scriptureReference")
         field.setText(reference)
+        self.paste_source_passage(text)
+
+    def paste_source_passage(self, text: str) -> None:
+        assert self._window is not None
+        editor = self._window.findChild(QPlainTextEdit, "sourcePassageText")
+        assert editor is not None and editor.isVisible()
+        editor.setPlainText(text)
+
+    def preview_passage(self) -> None:
         self._click("previewPassage")
 
     def expect_passage_error(self, text: str) -> None:
+        self.expect_passage_preview(text)
+        assert not self._button("savePassage").isEnabled()
+
+    def expect_passage_preview(self, text: str) -> None:
         assert self._window is not None
         status = self._window.findChild(QPlainTextEdit, "passagePreviewStatus")
         assert text in status.toPlainText(), status.toPlainText()
-        assert not self._button("savePassage").isEnabled()
 
     def allow_any_word(self) -> None:
+        self._permit_endings("Any whole word")
+
+    def allow_semicolons(self) -> None:
+        self._permit_endings("Sentence endings or semicolons")
+
+    def _permit_endings(self, choice: str) -> None:
         assert self._window is not None
         endings = self._window.findChild(QComboBox, "permittedEnding")
-        endings.setCurrentText("Any whole word")
-        self._click("previewPassage")
+        endings.setCurrentText(choice)
+
+    def pin_cut_after(self, word: str) -> None:
+        rows = self._list("songBoundaries")
+        (boundary,) = [
+            rows.item(index)
+            for index in range(rows.count())
+            if rows.item(index).text().startswith(f"After {word} (")
+        ]
+        boundary.setCheckState(Qt.CheckState.Checked)
 
     def save_passage(self) -> None:
         self._click("savePassage")
+
+    def expect_song_passage(self, number: int, reference: str, text: str) -> None:
+        rows = self._list("songPassages")
+        rows.setCurrentRow(number - 1)
+        assert rows.currentItem().text().split(" · ")[1] == reference
+        assert self._window is not None
+        passage = self._window.findChild(QPlainTextEdit, "songPassageText")
+        assert passage is not None and passage.isVisible()
+        assert passage.toPlainText() == text
 
     def expect_takes(self, *take_names: str) -> None:
         assert self._window is not None

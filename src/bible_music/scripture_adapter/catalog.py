@@ -1,4 +1,4 @@
-"""Resolve word ranges in the bundled World English Bible Classic."""
+"""Resolve references against the bundled chapter and verse numbering."""
 
 import re
 from collections.abc import Iterable
@@ -6,10 +6,7 @@ from functools import cache
 from gzip import decompress
 from importlib.resources import files
 
-from bible_music.domain.passage_plan import BibleEdition, ScriptureWord, WordEnding
-from bible_music.domain.scripture import ScriptureRange
-
-WORLD_ENGLISH_BIBLE_EDITION_ID = "eng-web-classic-2026-12-07"
+from bible_music.domain.scripture import VerseReference
 
 _BOOK_NAMES = {
     "GEN": "Genesis",
@@ -102,15 +99,11 @@ _BOOK_ALIASES = {
 _VERSE_REFERENCE = re.compile(r"(.+) (\d+):(\d+)")
 _CHAPTER_REFERENCE = re.compile(r"(.+) (\d+)")
 _LOCAL_ENDPOINT = re.compile(r"\d+(?::\d+)?")
-_WORD_BOUNDARY = re.compile(r'\s+|(?<=[—–])(?=[“‘"(]*\w)')
 
 
-class WorldEnglishBible:
-    def resolve(
-        self, edition_id: str, reference: str
-    ) -> tuple[BibleEdition, ScriptureRange]:
-        _require_edition(edition_id)
-        edition, references = _load_edition()
+class ScriptureReferenceIndex:
+    def resolve(self, reference: str) -> tuple[VerseReference, ...]:
+        verses, references = _load_index()
         first, separator, last = _normalized(reference).partition("-")
         first = first.strip()
         start, stop = references[first]
@@ -118,34 +111,7 @@ class WorldEnglishBible:
             end_start, stop = references[_expand_endpoint(first, last.strip())]
             if end_start < start:
                 raise KeyError(reference)
-        return edition, ScriptureRange(edition.id, start, stop)
-
-    def reference_for(self, edition_id: str, scripture: ScriptureRange) -> str:
-        _require_edition(edition_id)
-        edition, references = _load_edition()
-        if scripture.edition != edition_id or scripture.stop > len(edition.words):
-            raise KeyError(scripture)
-        first = edition.words[scripture.start].verse
-        last_word = edition.words[scripture.stop - 1]
-        last = last_word.verse
-        verse_start, _ = references[_normalized(first)]
-        first_word_number = scripture.start - verse_start + 1
-        if first == last:
-            if scripture.start == verse_start and last_word.verse_end:
-                return first
-            return f"{first} (words {first_word_number}–{scripture.stop - verse_start})"
-        last_start, _ = references[_normalized(last)]
-        endpoint = _short_endpoint(first, last)
-        if scripture.start != verse_start:
-            first = f"{first} word {first_word_number}"
-        if not last_word.verse_end:
-            endpoint = f"{endpoint} word {scripture.stop - last_start}"
-        return f"{first}–{endpoint}"
-
-
-def _require_edition(edition_id: str) -> None:
-    if edition_id != WORLD_ENGLISH_BIBLE_EDITION_ID:
-        raise KeyError(edition_id)
+        return verses[start:stop]
 
 
 def _normalized(reference: str) -> str:
@@ -167,66 +133,28 @@ def _expand_endpoint(first: str, last: str) -> str:
     return last
 
 
-def _short_endpoint(first: str, last: str) -> str:
-    first_book, _, first_position = first.rpartition(" ")
-    last_book, _, last_position = last.rpartition(" ")
-    if first_book != last_book:
-        return last
-    first_chapter, _, _ = first_position.partition(":")
-    last_chapter, _, last_verse = last_position.partition(":")
-    return last_verse if first_chapter == last_chapter else last_position
-
-
-def _read_edition() -> tuple[BibleEdition, dict[str, tuple[int, int]]]:
+@cache
+def _load_index() -> tuple[tuple[VerseReference, ...], dict[str, tuple[int, int]]]:
     resource = files(__package__).joinpath("eng-web_vpl.txt.gz")
     lines = decompress(resource.read_bytes()).decode("utf-8").splitlines()
-    words, index = _index_verses(lines)
-    return BibleEdition(WORLD_ENGLISH_BIBLE_EDITION_ID, words), index
-
-
-_load_edition = cache(_read_edition)
+    return _index_verses(lines)
 
 
 def _index_verses(
     lines: Iterable[str],
-) -> tuple[tuple[ScriptureWord, ...], dict[str, tuple[int, int]]]:
-    words: list[ScriptureWord] = []
+) -> tuple[tuple[VerseReference, ...], dict[str, tuple[int, int]]]:
+    verses: list[VerseReference] = []
     index: dict[str, tuple[int, int]] = {}
-    for line in lines:
-        code, position, text = line.split(" ", 2)
-        display_words = _display_words(text)
-        if not display_words:
-            continue
+    for start, line in enumerate(lines):
+        code, position, _ = line.split(" ", 2)
         book = _BOOK_NAMES[code]
-        start = len(words)
-        verse = f"{book} {position}"
-        last = len(display_words) - 1
-        words.extend(
-            ScriptureWord(word, verse, _ending(word), number == last)
-            for number, word in enumerate(display_words)
-        )
-        stop = len(words)
-        chapter, _, _ = position.partition(":")
+        chapter, _, verse = position.partition(":")
+        verses.append(VerseReference(book, int(chapter), int(verse)))
+        stop = start + 1
         for alias in (book, code, *_BOOK_ALIASES.get(code, ())):
             key = alias.casefold()
             index[f"{key} {position}"] = (start, stop)
             for scope in (key, f"{key} {chapter}"):
                 scope_start, _ = index.get(scope, (start, stop))
                 index[scope] = (scope_start, stop)
-    return tuple(words), index
-
-
-def _display_words(text: str) -> tuple[str, ...]:
-    normalized = text.replace("\u00a0”", "”").strip()
-    return tuple(
-        word for word in _WORD_BOUNDARY.split(normalized) if re.search(r"\w", word)
-    )
-
-
-def _ending(word: str) -> WordEnding:
-    content = word.rstrip("”’\"')]}»")
-    if content.endswith(";"):
-        return WordEnding.SEMICOLON
-    if content.endswith((".", "!", "?")):
-        return WordEnding.SENTENCE
-    return WordEnding.OTHER
+    return tuple(verses), index

@@ -23,6 +23,7 @@ _MIGRATIONS = (
     "0013_store_finalists.sql",
     "0014_store_passage_plans.sql",
     "0015_store_recording_limit.sql",
+    "0016_require_supplied_scripture.sql",
 )
 
 

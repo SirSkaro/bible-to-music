@@ -71,7 +71,7 @@ def test_sqlite_requires_a_review_creation_date(
             """)
 
 
-@pytest.mark.parametrize("version", [-1, 16])
+@pytest.mark.parametrize("version", [-1, 17])
 def test_an_incompatible_version_is_rejected_before_startup_writes(
     connection: sqlite3.Connection, version: int
 ) -> None:
@@ -84,6 +84,36 @@ def test_an_incompatible_version_is_rejected_before_startup_writes(
 
     assert tuple(connection.execute("PRAGMA user_version").fetchone()) == (version,)
     assert connection.execute("SELECT name FROM sqlite_master").fetchall() == []
+
+
+def test_a_workspace_with_plans_without_supplied_text_requires_a_fresh_database(
+    connection: sqlite3.Connection,
+) -> None:
+    directory = files("bible_music.storage_adapter").joinpath("migrations")
+    previous = sorted(
+        entry.name for entry in directory.iterdir() if entry.name.endswith(".sql")
+    )[:15]
+    migrate(
+        connection,
+        tuple(
+            directory.joinpath(name).read_text(encoding="utf-8") for name in previous
+        ),
+    )
+    connection.execute("""
+        INSERT INTO passage_plans VALUES
+            ('plan', '1', 'edition', 'Titus 1:1', 0, 1, 'ANY_WORD', 0)
+        """)
+
+    with pytest.raises(
+        sqlite3.IntegrityError, match="passage plans without supplied Scripture"
+    ):
+        initialize_schema(connection)
+
+    assert tuple(connection.execute("PRAGMA user_version").fetchone()) == (15,)
+    assert (
+        connection.execute("SELECT source_reference FROM passage_plans").fetchone()[0]
+        == "Titus 1:1"
+    )
 
 
 def test_upgrade_preserves_an_external_wav_database_when_it_cannot_migrate(

@@ -1,14 +1,12 @@
 from typing import Protocol
 
-from bible_music.domain.passage_plan import BibleEdition, PassagePlan
-from bible_music.domain.scripture import ScriptureRange
+from bible_music.domain.passage_plan import PassagePlan
+from bible_music.domain.scripture import ScriptureRange, VerseReference
 
 
 class ScriptureLookup(Protocol):
-    def resolve(
-        self, edition_id: str, reference: str
-    ) -> tuple[BibleEdition, ScriptureRange]:
-        """Resolve a passage or raise KeyError for an unknown edition or reference."""
+    def resolve(self, reference: str) -> tuple[VerseReference, ...]:
+        """Return the ordered verse references or raise KeyError for an unknown range."""
         ...
 
 

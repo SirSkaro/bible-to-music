@@ -1,5 +1,3 @@
-from collections.abc import Mapping
-
 import pytest
 
 from bible_music.app.passage_planning.ports.inbound import PreviewPassagePort
@@ -15,74 +13,33 @@ from bible_music.app.passage_planning.views import (
     ScriptureRangeView,
     ScriptureWordView,
     SongBoundaryView,
+    VerseView,
     WordEndingView,
 )
-from bible_music.domain.passage_plan import (
-    BibleEdition,
-    PermittedEnding,
-    ScriptureWord,
-    SongBoundaryPolicy,
-    WordEnding,
-)
-from bible_music.domain.scripture import ScriptureRange
+from bible_music.domain.passage_plan import PermittedEnding, SongBoundaryPolicy
+from bible_music.domain.scripture import VerseReference
+from bible_music.domain.scripture_parsing import GreedyScriptureParser
 
 pytestmark = [pytest.mark.unit, pytest.mark.q2]
 
 
+WORKED_EXAMPLE = (
+    "1 At dawn the singers gathered 2 beside the river; "
+    "3 then the bells rang. The choir waited; everyone listened. 4 Dr. Vale called, “Ready?”"
+)
+
+
 class InMemoryScripture:
-    """Resolve explicitly registered references in Bible editions held in memory."""
-
-    def __init__(
-        self,
-        editions: Mapping[str, BibleEdition],
-        passages: Mapping[tuple[str, str], ScriptureRange],
-    ) -> None:
-        self._editions = dict(editions)
-        self._passages = dict(passages)
-
-    def resolve(
-        self, edition_id: str, reference: str
-    ) -> tuple[BibleEdition, ScriptureRange]:
-        return self._editions[edition_id], self._passages[edition_id, reference]
+    def resolve(self, reference: str) -> tuple[VerseReference, ...]:
+        last = {"Example 1:1": 1, "Example 1:1–4": 4}[reference]
+        return tuple(
+            VerseReference("Example", 1, verse) for verse in range(1, last + 1)
+        )
 
 
 @pytest.fixture
 def preview_passage() -> PreviewPassagePort:
-    # ADR 0004's synthetic edition, with sentence and verse endings marked.
-    edition = BibleEdition(
-        "synthetic",
-        (
-            ScriptureWord("At", "1:1"),
-            ScriptureWord("dawn", "1:1"),
-            ScriptureWord("the", "1:1"),
-            ScriptureWord("singers", "1:1"),
-            ScriptureWord("gathered", "1:1", verse_end=True),
-            ScriptureWord("beside", "1:2"),
-            ScriptureWord("the", "1:2"),
-            ScriptureWord("river;", "1:2", WordEnding.SEMICOLON, verse_end=True),
-            ScriptureWord("then", "1:3"),
-            ScriptureWord("the", "1:3"),
-            ScriptureWord("bells", "1:3"),
-            ScriptureWord("rang.", "1:3", WordEnding.SENTENCE),
-            ScriptureWord("The", "1:3"),
-            ScriptureWord("choir", "1:3"),
-            ScriptureWord("waited;", "1:3", WordEnding.SEMICOLON),
-            ScriptureWord("everyone", "1:3"),
-            ScriptureWord("listened.", "1:3", WordEnding.SENTENCE, verse_end=True),
-            ScriptureWord("Dr.", "1:4"),
-            ScriptureWord("Vale", "1:4"),
-            ScriptureWord("called,", "1:4"),
-            ScriptureWord("“Ready?”", "1:4", WordEnding.SENTENCE, verse_end=True),
-        ),
-    )
-    scripture = InMemoryScripture(
-        {edition.id: edition},
-        {
-            (edition.id, "1:1–1:4"): ScriptureRange(edition.id, 0, 21),
-            (edition.id, "1:1"): ScriptureRange(edition.id, 0, 5),
-        },
-    )
-    return PreviewPassage(scripture)
+    return PreviewPassage(InMemoryScripture(), GreedyScriptureParser())
 
 
 def test_producer_previews_a_source_passage_pinned_at_a_semicolon(
@@ -90,9 +47,9 @@ def test_producer_previews_a_source_passage_pinned_at_a_semicolon(
 ) -> None:
     preview = preview_passage(
         PreviewPassageQuery(
-            edition_id="synthetic",
-            reference="1:1–1:4",
-            plan_id="plan",
+            translation="Studio translation",
+            reference="Example 1:1–4",
+            text=WORKED_EXAMPLE,
             policy=SongBoundaryPolicy(
                 PermittedEnding.SENTENCE_OR_SEMICOLON, require_verse_end=True
             ),
@@ -101,25 +58,38 @@ def test_producer_previews_a_source_passage_pinned_at_a_semicolon(
     )
 
     assert preview == PassagePlanPreviewView(
-        source=ScriptureRangeView("synthetic", 0, 21),
+        source=ScriptureRangeView("preview", 0, 21, "Example 1:1–4"),
         pins=frozenset({8}),
         legal_cuts=(
             SongBoundaryView(
                 8,
-                ScriptureWordView("river;", "1:2", WordEndingView.SEMICOLON, True),
-                ScriptureWordView("then", "1:3", WordEndingView.OTHER, False),
+                ScriptureWordView(
+                    "river;", "Example 1:2", WordEndingView.SEMICOLON, True
+                ),
+                ScriptureWordView("then", "Example 1:3", WordEndingView.OTHER, False),
             ),
             SongBoundaryView(
                 17,
-                ScriptureWordView("listened.", "1:3", WordEndingView.SENTENCE, True),
-                ScriptureWordView("Dr.", "1:4", WordEndingView.OTHER, False),
+                ScriptureWordView(
+                    "listened.", "Example 1:3", WordEndingView.SENTENCE, True
+                ),
+                ScriptureWordView("Dr.", "Example 1:4", WordEndingView.OTHER, False),
             ),
         ),
         song_passages=(
-            ScriptureRangeView("synthetic", 0, 8),
-            ScriptureRangeView("synthetic", 8, 21),
+            ScriptureRangeView("preview", 0, 8, "Example 1:1–2"),
+            ScriptureRangeView("preview", 8, 21, "Example 1:3–4"),
         ),
         conflicts=(),
+        verses=(
+            VerseView("Example 1:1", "At dawn the singers gathered"),
+            VerseView("Example 1:2", "beside the river;"),
+            VerseView(
+                "Example 1:3",
+                "then the bells rang. The choir waited; everyone listened.",
+            ),
+            VerseView("Example 1:4", "Dr. Vale called, “Ready?”"),
+        ),
     )
 
 
@@ -128,9 +98,9 @@ def test_producer_sees_a_conflicting_pin_and_can_keep_it_for_revision(
 ) -> None:
     preview = preview_passage(
         PreviewPassageQuery(
-            edition_id="synthetic",
-            reference="1:1–1:4",
-            plan_id="plan",
+            translation="Studio translation",
+            reference="Example 1:1–4",
+            text=WORKED_EXAMPLE,
             policy=SongBoundaryPolicy(PermittedEnding.SENTENCE, require_verse_end=True),
             pins=frozenset({8}),
         ),
@@ -144,16 +114,20 @@ def test_producer_sees_a_conflicting_pin_and_can_keep_it_for_revision(
             8,
             SongBoundaryView(
                 8,
-                ScriptureWordView("river;", "1:2", WordEndingView.SEMICOLON, True),
-                ScriptureWordView("then", "1:3", WordEndingView.OTHER, False),
+                ScriptureWordView(
+                    "river;", "Example 1:2", WordEndingView.SEMICOLON, True
+                ),
+                ScriptureWordView("then", "Example 1:3", WordEndingView.OTHER, False),
             ),
             (
                 SongBoundaryView(
                     17,
                     ScriptureWordView(
-                        "listened.", "1:3", WordEndingView.SENTENCE, True
+                        "listened.", "Example 1:3", WordEndingView.SENTENCE, True
                     ),
-                    ScriptureWordView("Dr.", "1:4", WordEndingView.OTHER, False),
+                    ScriptureWordView(
+                        "Dr.", "Example 1:4", WordEndingView.OTHER, False
+                    ),
                 ),
             ),
         ),
@@ -165,9 +139,9 @@ def test_producer_sees_an_illegal_source_endpoint_even_without_any_cuts(
 ) -> None:
     preview = preview_passage(
         PreviewPassageQuery(
-            edition_id="synthetic",
-            reference="1:1",
-            plan_id="plan",
+            translation="Studio translation",
+            reference="Example 1:1",
+            text="1 At dawn the singers gathered",
             policy=SongBoundaryPolicy(PermittedEnding.SENTENCE),
         ),
     )
@@ -179,29 +153,21 @@ def test_producer_sees_an_illegal_source_endpoint_even_without_any_cuts(
         5,
     )
     assert conflict.boundary.before.text == "gathered"
-    assert [boundary.position for boundary in conflict.legal_alternatives] == [12]
+    assert conflict.legal_alternatives == ()
 
 
-@pytest.mark.parametrize(
-    ("edition_id", "reference"),
-    [("synthetic", "Titus 4"), ("unloaded", "1:1")],
-)
 def test_producer_cannot_preview_an_unresolvable_passage(
-    preview_passage: PreviewPassagePort, edition_id: str, reference: str
+    preview_passage: PreviewPassagePort,
 ) -> None:
-    with pytest.raises(PassageNotFound) as error:
+    with pytest.raises(PassageNotFound, match=r"Titus 4.*was not found"):
         preview_passage(
             PreviewPassageQuery(
-                edition_id=edition_id,
-                reference=reference,
-                plan_id="plan",
+                translation="Studio translation",
+                reference="Titus 4",
+                text=WORKED_EXAMPLE,
                 policy=SongBoundaryPolicy(PermittedEnding.ANY_WORD),
             ),
         )
-
-    assert str(error.value) == (
-        f"Passage {reference!r} was not found in Bible edition {edition_id!r}."
-    )
 
 
 def test_producer_previews_an_artists_proposed_cut_alongside_a_pin(
@@ -209,9 +175,9 @@ def test_producer_previews_an_artists_proposed_cut_alongside_a_pin(
 ) -> None:
     preview = preview_passage(
         PreviewPassageQuery(
-            edition_id="synthetic",
-            reference="1:1–1:4",
-            plan_id="plan",
+            translation="Studio translation",
+            reference="Example 1:1–4",
+            text=WORKED_EXAMPLE,
             policy=SongBoundaryPolicy(PermittedEnding.SENTENCE_OR_SEMICOLON),
             pins=frozenset({8}),
             cuts=frozenset({12}),
@@ -220,9 +186,9 @@ def test_producer_previews_an_artists_proposed_cut_alongside_a_pin(
 
     assert preview.conflicts == ()
     assert preview.song_passages == (
-        ScriptureRangeView("synthetic", 0, 8),
-        ScriptureRangeView("synthetic", 8, 12),
-        ScriptureRangeView("synthetic", 12, 21),
+        ScriptureRangeView("preview", 0, 8, "Example 1:1–2"),
+        ScriptureRangeView("preview", 8, 12, "Example 1:3 (words 1–4)"),
+        ScriptureRangeView("preview", 12, 21, "Example 1:3 word 5–4"),
     )
 
 
@@ -231,9 +197,9 @@ def test_producer_can_see_conflicts_with_partial_or_missing_boundary_context(
 ) -> None:
     preview = preview_passage(
         PreviewPassageQuery(
-            edition_id="synthetic",
-            reference="1:1–1:4",
-            plan_id="plan",
+            translation="Studio translation",
+            reference="Example 1:1–4",
+            text=WORKED_EXAMPLE,
             policy=SongBoundaryPolicy(PermittedEnding.SENTENCE, require_verse_end=True),
             cuts=frozenset({0, 21}),
         ),
@@ -248,7 +214,9 @@ def test_producer_can_see_conflicts_with_partial_or_missing_boundary_context(
             21,
             SongBoundaryView(
                 21,
-                ScriptureWordView("“Ready?”", "1:4", WordEndingView.SENTENCE, True),
+                ScriptureWordView(
+                    "“Ready?”", "Example 1:4", WordEndingView.SENTENCE, True
+                ),
                 None,
             ),
             preview.legal_cuts,

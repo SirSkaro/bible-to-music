@@ -1,7 +1,5 @@
 """Preview and save producer-selected song boundaries."""
 
-from collections.abc import Callable, Mapping
-
 from PySide6.QtCore import QSignalBlocker, Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -21,6 +19,7 @@ from PySide6.QtWidgets import (
 from bible_music.app.passage_planning.commands import SavePassageCommand
 from bible_music.app.passage_planning.errors import (
     InvalidPassagePlan,
+    InvalidScripturePaste,
     PassageNotFound,
     PassageStorageError,
 )
@@ -33,7 +32,6 @@ from bible_music.app.passage_planning.views import (
     BoundaryConflictKindView,
     BoundaryConflictView,
     PassagePlanPreviewView,
-    ScriptureRangeView,
     SongBoundaryView,
 )
 from bible_music.domain.passage_plan import PermittedEnding, SongBoundaryPolicy
@@ -53,13 +51,10 @@ class PassagePlanner(QWidget):
         self,
         preview: PreviewPassagePort,
         save: SavePassagePort,
-        editions: Mapping[str, str],
-        range_label: Callable[[ScriptureRangeView], str],
     ) -> None:
         super().__init__()
         self._preview = preview
         self._save = save
-        self._range_label = range_label
         layout = QVBoxLayout(self)
         back = QPushButton("Back to Passages")
         back.clicked.connect(self.cancelled)
@@ -67,15 +62,19 @@ class PassagePlanner(QWidget):
         layout.addWidget(QLabel("New passage"))
         form = QFormLayout()
         layout.addLayout(form)
-        self._edition = QComboBox()
-        self._edition.setObjectName("scriptureEdition")
-        for identity, label in editions.items():
-            self._edition.addItem(label, identity)
-        form.addRow("Bible edition", self._edition)
+        self._translation = QLineEdit()
+        self._translation.setObjectName("scriptureTranslation")
+        form.addRow("Translation", self._translation)
         self._reference = QLineEdit()
         self._reference.setObjectName("scriptureReference")
         self._reference.setPlaceholderText("Titus 1:1–4")
         form.addRow("Scripture range", self._reference)
+        self._text = QPlainTextEdit()
+        self._text.setObjectName("sourcePassageText")
+        self._text.setPlaceholderText(
+            "Paste the whole source passage with verse numbers."
+        )
+        form.addRow("Source passage", self._text)
         self._ending = QComboBox()
         self._ending.setObjectName("permittedEnding")
         self._ending.addItems([label for label, _ in _ENDINGS])
@@ -96,7 +95,8 @@ class PassagePlanner(QWidget):
         layout.addWidget(self._status)
         self._add_actions(layout)
         self._reference.textChanged.connect(self._source_changed)
-        self._edition.currentIndexChanged.connect(self._source_changed)
+        self._text.textChanged.connect(self._source_changed)
+        self._translation.textChanged.connect(self._invalidate_preview)
         self._ending.currentIndexChanged.connect(self._invalidate_preview)
         self._verse_end.toggled.connect(self._invalidate_preview)
         self._cuts.itemChanged.connect(self._invalidate_preview)
@@ -117,12 +117,14 @@ class PassagePlanner(QWidget):
         actions.addWidget(self._save_button)
 
     def reset(self) -> None:
+        self._translation.clear()
         self._reference.clear()
+        self._text.clear()
         self._ending.setCurrentIndex(0)
         self._verse_end.setChecked(False)
         self._source_changed()
         self._status.clear()
-        self._reference.setFocus()
+        self._translation.setFocus()
 
     def _source_changed(self) -> None:
         self._cuts.clear()
@@ -139,8 +141,9 @@ class PassagePlanner(QWidget):
             if item.checkState().value
         )
         return SavePassageCommand(
-            self._edition.currentData(),
+            self._translation.text().strip(),
             self._reference.text().strip(),
+            self._text.toPlainText(),
             SongBoundaryPolicy(
                 _ENDINGS[self._ending.currentIndex()][1], self._verse_end.isChecked()
             ),
@@ -149,20 +152,21 @@ class PassagePlanner(QWidget):
 
     def _preview_plan(self) -> None:
         choices = self._choices()
+        self._save_button.setEnabled(False)
         if not choices.reference:
             self._status.setPlainText("Enter a Scripture range.")
             return
         try:
             preview = self._preview(
                 PreviewPassageQuery(
-                    choices.edition_id,
+                    choices.translation,
                     choices.reference,
-                    "preview",
+                    choices.text,
                     choices.policy,
                     choices.pins,
                 )
             )
-        except PassageNotFound as error:
+        except (PassageNotFound, InvalidScripturePaste) as error:
             self._status.setPlainText(str(error))
             return
         self._render_preview(preview)
@@ -187,18 +191,21 @@ class PassagePlanner(QWidget):
                 self._cuts.addItem(item)
         self._save_button.setEnabled(not preview.conflicts)
         if preview.conflicts:
-            self._status.setPlainText("\n".join(map(_conflict_text, preview.conflicts)))
+            lines = [_conflict_text(conflict) for conflict in preview.conflicts]
         else:
-            self._status.setPlainText(
-                "\n".join(map(self._range_label, preview.song_passages))
-            )
+            lines = [song.reference for song in preview.song_passages]
+        verse_count = len(preview.verses)
+        verse_unit = "verse" if verse_count == 1 else "verses"
+        lines.extend(("", f"{preview.source.reference} · {verse_count} {verse_unit}"))
+        lines.extend(f"{verse.reference}  {verse.text}" for verse in preview.verses)
+        self._status.setPlainText("\n".join(lines))
 
     def _save_plan(self) -> None:
         try:
             saved = self._save(self._choices())
         except InvalidPassagePlan:
             self._preview_plan()
-        except (PassageNotFound, PassageStorageError) as error:
+        except (PassageNotFound, InvalidScripturePaste, PassageStorageError) as error:
             self._status.setPlainText(str(error))
         else:
             self.saved.emit(saved)

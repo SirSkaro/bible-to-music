@@ -4,13 +4,9 @@ from enum import Enum, auto
 from itertools import pairwise
 from uuid import uuid4
 
-from .scripture import ScriptureRange
-
-
-class WordEnding(Enum):
-    OTHER = auto()
-    SEMICOLON = auto()
-    SENTENCE = auto()
+from .scripture import ScriptureRange, ScriptureText
+from .scripture import ScriptureWord as ScriptureWord
+from .scripture import WordEnding as WordEnding
 
 
 class PermittedEnding(Enum):
@@ -26,16 +22,6 @@ _ALLOWED_ENDINGS = {
     ),
     PermittedEnding.SENTENCE: frozenset({WordEnding.SENTENCE}),
 }
-
-
-@dataclass(frozen=True)
-class ScriptureWord:
-    """One display word with ending facts supplied by the edition."""
-
-    text: str
-    verse: str
-    ending: WordEnding = WordEnding.OTHER
-    verse_end: bool = False
 
 
 @dataclass(frozen=True)
@@ -113,6 +99,7 @@ class PassagePlanApproval:
     revision: str
     reference: str
     song_passages: tuple[PlannedSongPassage, ...]
+    scripture: ScriptureText
 
 
 @dataclass(frozen=True)
@@ -140,11 +127,20 @@ class PassagePlan:
             )
         if not self.pins <= internal_cuts:
             raise ValueError("Pinned boundaries must end internal song passages.")
+        if len(approval.scripture.words) != self.source.stop - self.source.start:
+            raise ValueError("Mapped words must cover the source passage.")
         if any(
             not self.policy.allows_ending(song.ending, song.verse_end)
             for song in approval.song_passages
         ):
             raise ValueError("Each song passage must have a permitted ending.")
+        if any(
+            not _matches_scripture_ending(
+                song, self.source.start, approval.scripture.words
+            )
+            for song in approval.song_passages
+        ):
+            raise ValueError("Each song ending must match the mapped Scripture.")
 
     @classmethod
     def create(
@@ -155,12 +151,18 @@ class PassagePlan:
         policy: SongBoundaryPolicy,
         pins: frozenset[int] = frozenset(),
         cuts: frozenset[int] = frozenset(),
+        *,
+        translation: str,
+        pasted_text: str,
     ) -> "PassagePlan":
         preview = preview_source_passage(edition, source, policy, pins, cuts)
         if preview.conflicts:
             raise InvalidPassagePlan(preview)
         songs = tuple(_planned_song(edition, span) for span in preview.song_passages)
-        approval = PassagePlanApproval(uuid4().hex, reference.strip(), songs)
+        scripture = ScriptureText(
+            translation.strip(), pasted_text, edition.words[source.start : source.stop]
+        )
+        approval = PassagePlanApproval(uuid4().hex, reference.strip(), songs, scripture)
         return cls(uuid4().hex, source, policy, pins, approval)
 
     @classmethod
@@ -237,6 +239,13 @@ def _partition(
 def _planned_song(edition: BibleEdition, span: ScriptureRange) -> PlannedSongPassage:
     final_word = edition.words[span.stop - 1]
     return PlannedSongPassage(span, final_word.ending, final_word.verse_end)
+
+
+def _matches_scripture_ending(
+    song: PlannedSongPassage, source_start: int, words: tuple[ScriptureWord, ...]
+) -> bool:
+    final_word = words[song.scripture.stop - source_start - 1]
+    return song.ending is final_word.ending and song.verse_end == final_word.verse_end
 
 
 def _legal_ends(

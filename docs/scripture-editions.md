@@ -1,11 +1,22 @@
-# Offline Scripture editions
+# Producer-supplied Scripture
 
-The workbench bundles the public-domain World English Bible Classic, including its deuterocanonical books. It resolves full book names, chapter and verse references, and inclusive ranges such as `Titus 1:1–2` and `Titus 1:5–2:3`. The edition index comes from the publisher's verse-per-line text. Verse numbers with empty text, such as Sirach 1:5, have no selectable word range. Each word occupies an edition-wide position. The adapter supplies punctuation and verse-ending facts to the passage plan. [Edition details and public-domain dedication](https://ebible.org/bible/details.php?id=eng-web)
+Enter the translation and edition as a label, such as `NASB 1995`. References support book names, chapters, verses and inclusive ranges such as `Titus`, `Titus 1:1–2` and `Titus 1:15–2:2`.
 
-Edition ID `eng-web-classic-2026-12-07` identifies the December 7, 2026 publisher snapshot and this edition's word offsets. Keep that identity and its text and offsets available to existing passage plans. A later text snapshot or word segmentation change needs its own edition ID.
+The shared offline reference index uses the verse numbers from the December 7, 2026 World English Bible Classic snapshot, including its deuterocanonical books. It includes numbered slots whose text is empty in that edition, such as Acts 8:37. Pick a source reference that matches the numbered text you supply. [Catalog source and public-domain dedication](https://ebible.org/bible/details.php?id=eng-web)
 
-The packaged `eng-web_vpl.txt.gz` contains the unmodified `eng-web_vpl.txt` member from the publisher's VPL archive, compressed with `gzip -n`. The archive SHA-256 is `7101ebad4b893aefb965fcb7f067cc6a93f6d6a54cfb9e71e6e6854a3ac74773`. The extracted text SHA-256 is `05db275e551244872b303d0dc03bb7ff2a8242f6fb3b44b3daf3ad71199bddb2`. [Publisher download](https://ebible.org/Scriptures/eng-web_vpl.zip)
+## Paste format
 
-## Producer-supplied editions
+Paste one block containing the verse numbers and wording. Separate each number from its words with a space or line break. Verse numbers can appear on the same line or start a new line. Across chapters, let the verse numbers restart at `1`. This synthetic paste fits `Titus 1:15–2:2`.
 
-The planned workflow for NASB 1995, ESV 2016, and LSB uses text the producer pastes directly. The edition and reference identify the source passage, and the offline index checks its verse coverage. The producer obtains any permissions needed for their intended use. [Production workflow](workflows/production.md#supply-and-plan-the-source-passage)
+```text
+15 At dawn the singers gathered 16 beside the river;
+1 then the bells rang. 2 The choir waited.
+```
+
+Remove headings and footnotes before pasting. The parser takes the first matching number for the next expected verse. If the preview splits at a number in the wording, edit the paste to use `chapter:verse` for every marker, such as `1:15`, `1:16`, `2:1`, and `2:2`. Preview the mapping again before pinning song cuts.
+
+The saved plan holds the paste and the resulting word positions. The song passage text uses the saved wording with normalized spacing for display. [Production workflow](workflows/production.md#supply-and-plan-the-source-passage)
+
+## Index source
+
+The packaged `eng-web_vpl.txt.gz` contains the `eng-web_vpl.txt` member from the publisher’s VPL archive compressed with `gzip -n`. The archive SHA-256 is `7101ebad4b893aefb965fcb7f067cc6a93f6d6a54cfb9e71e6e6854a3ac74773`. The extracted text SHA-256 is `05db275e551244872b303d0dc03bb7ff2a8242f6fb3b44b3daf3ad71199bddb2`. [Publisher download](https://ebible.org/Scriptures/eng-web_vpl.zip)

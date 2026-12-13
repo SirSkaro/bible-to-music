@@ -47,18 +47,25 @@ PLAN = SavedPassageView(
     "1",
     "edition",
     "Example 1:1–3",
+    "Studio translation",
     5,
     30,
-    (SavedSongPassageView(5, 16, True), SavedSongPassageView(16, 30, False)),
+    (
+        SavedSongPassageView(5, 16, True, "Example 1:1", "We sing with joy."),
+        SavedSongPassageView(
+            16, 30, False, "Example 1:2–3", "We remember these words."
+        ),
+    ),
 )
 EARLIER = SavedPassageView(
     "earlier",
     "2",
     "edition",
     "Example 2:1",
+    "Another translation",
     35,
     42,
-    (SavedSongPassageView(35, 42, False),),
+    (SavedSongPassageView(35, 42, False, "Example 2:1", "Remember the words."),),
 )
 
 
@@ -119,13 +126,11 @@ def workspace_screen(
     qt_app: QApplication,
 ) -> Iterator[tuple[PassagesWindow, Workspace]]:
     workspace = Workspace()
-    planner = PassagePlanner(Mock(), Mock(), {"edition": "Example edition"}, str)
+    planner = PassagePlanner(Mock(), Mock())
     screen = PassagesWindow(
         workspace.list_passages,
         workspace.open_review,
         planner,
-        lambda edition: f"Label for {edition}",
-        lambda range_: f"Range {range_.start}–{range_.stop}",
         recording_storage=workspace.recording_storage,
         set_recording_limit=workspace.set_recording_limit,
     )
@@ -144,10 +149,10 @@ def test_producer_opens_a_song_passage_with_its_exact_saved_plan_revision(
     sources = screen.findChild(QListWidget, "sourcePassages")
     assert sources.wordWrap()
     assert sources.item(0).text() == (
-        "Example 1:1–3 · Label for edition\nKeepers selected · 1 of 2"
+        "Example 1:1–3 · Studio translation\nKeepers selected · 1 of 2"
     )
     assert sources.item(1).text() == (
-        "Example 2:1 · Label for edition\nKeepers selected · 0 of 1"
+        "Example 2:1 · Another translation\nKeepers selected · 0 of 1"
     )
 
     screen.findChild(QPushButton, "openSourcePassage").click()
@@ -162,7 +167,7 @@ def test_producer_opens_a_song_passage_with_its_exact_saved_plan_revision(
     )
     songs = screen.findChild(QListWidget, "songPassages")
     assert songs.currentRow() == 0
-    assert songs.item(0).text() == "Song passage 1 · Range 5–16 · Keeper selected"
+    assert songs.item(0).text() == "Song passage 1 · Example 1:1 · Keeper selected"
     songs.setCurrentRow(1)
     screen.findChild(QPushButton, "openSongPassage").click()
     (browse,) = workspace.browsed
@@ -230,7 +235,10 @@ def test_producer_sees_keeper_progress_after_returning_from_review(
         EARLIER,
         replace(
             PLAN,
-            song_passages=(PLAN.song_passages[0], SavedSongPassageView(16, 30, True)),
+            song_passages=(
+                PLAN.song_passages[0],
+                replace(PLAN.song_passages[1], has_keeper=True),
+            ),
         ),
     )
     assert workspace.review is not None

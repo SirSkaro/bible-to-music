@@ -5,7 +5,6 @@ from bible_music.app.passage_planning.errors import InvalidPassagePlan, PassageN
 from bible_music.app.passage_planning.ports.outbound import ScriptureLookup
 from bible_music.app.passage_planning.save_passage import SavePassage
 from bible_music.domain.passage_plan import (
-    BibleEdition,
     BoundaryConflictKind,
     PassagePlan,
     PermittedEnding,
@@ -13,22 +12,17 @@ from bible_music.domain.passage_plan import (
     SongBoundaryPolicy,
     WordEnding,
 )
-from bible_music.domain.scripture import ScriptureRange
+from bible_music.domain.scripture import ScriptureText, VerseReference
+from bible_music.domain.scripture_parsing import GreedyScriptureParser
 
 pytestmark = [pytest.mark.unit, pytest.mark.q2]
 
 
 class Scripture:
-    def resolve(
-        self, edition_id: str, reference: str
-    ) -> tuple[BibleEdition, ScriptureRange]:
-        if (edition_id, reference) != ("synthetic", "1:1"):
+    def resolve(self, reference: str) -> tuple[VerseReference, ...]:
+        if reference != "Example 1:1":
             raise KeyError(reference)
-        words = (
-            ScriptureWord("Sing;", "1:1", WordEnding.SEMICOLON),
-            ScriptureWord("remember.", "1:1", WordEnding.SENTENCE, True),
-        )
-        return BibleEdition(edition_id, words), ScriptureRange(edition_id, 0, 2)
+        return (VerseReference("Example", 1, 1),)
 
 
 class Plans:
@@ -43,19 +37,30 @@ def test_producer_saves_a_valid_passage_plan_with_a_pin() -> None:
     plans = Plans()
     scripture: ScriptureLookup = Scripture()
 
-    saved = SavePassage(scripture, plans)(
+    saved = SavePassage(scripture, GreedyScriptureParser(), plans)(
         SavePassageCommand(
-            "synthetic",
-            "1:1",
+            " Studio translation ",
+            "Example 1:1",
+            "1 Sing;\nremember. ",
             SongBoundaryPolicy(PermittedEnding.SENTENCE_OR_SEMICOLON),
             pins=frozenset({1}),
         )
     )
 
     (plan,) = plans.saved
+    assert plan.approval is not None
+    assert plan.approval.scripture == ScriptureText(
+        "Studio translation",
+        "1 Sing;\nremember. ",
+        (
+            ScriptureWord("Sing;", "Example 1:1", WordEnding.SEMICOLON),
+            ScriptureWord("remember.", "Example 1:1", WordEnding.SENTENCE, True),
+        ),
+    )
     assert saved.plan_id == plan.plan_id
-    assert saved.reference == "1:1"
-    assert saved.edition_id == "synthetic"
+    assert saved.reference == "Example 1:1"
+    assert saved.translation == "Studio translation"
+    assert saved.edition_id == plan.source.edition
     assert (saved.start, saved.stop) == (0, 2)
     assert [
         (song.start, song.stop, song.has_keeper) for song in saved.song_passages
@@ -68,13 +73,14 @@ def test_producer_saves_a_valid_passage_plan_with_a_pin() -> None:
 def test_an_illegal_boundary_cannot_be_saved_even_without_a_preview() -> None:
     plans = Plans()
     command = SavePassageCommand(
-        "synthetic",
-        "1:1",
+        "Studio translation",
+        "Example 1:1",
+        "1 Sing; remember.",
         SongBoundaryPolicy(PermittedEnding.SENTENCE),
         pins=frozenset({1}),
     )
     with pytest.raises(InvalidPassagePlan) as error:
-        SavePassage(Scripture(), plans)(command)
+        SavePassage(Scripture(), GreedyScriptureParser(), plans)(command)
 
     (conflict,) = error.value.preview.conflicts
     assert conflict.kind is BoundaryConflictKind.PIN
@@ -85,8 +91,11 @@ def test_an_illegal_boundary_cannot_be_saved_even_without_a_preview() -> None:
 def test_a_nonexistent_source_passage_cannot_be_saved() -> None:
     plans = Plans()
     command = SavePassageCommand(
-        "synthetic", "Titus 4", SongBoundaryPolicy(PermittedEnding.ANY_WORD)
+        "Studio translation",
+        "Titus 4",
+        "1 Sing.",
+        SongBoundaryPolicy(PermittedEnding.ANY_WORD),
     )
     with pytest.raises(PassageNotFound, match="Titus 4"):
-        SavePassage(Scripture(), plans)(command)
+        SavePassage(Scripture(), GreedyScriptureParser(), plans)(command)
     assert plans.saved == []

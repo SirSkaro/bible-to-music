@@ -17,6 +17,7 @@ from bible_music.app.passage_planning.views import (
     ScriptureRangeView,
     ScriptureWordView,
     SongBoundaryView,
+    VerseView,
     WordEndingView,
 )
 from bible_music.app.take_review.commands import (
@@ -68,8 +69,9 @@ from bible_music.domain.take import AudioRevisionRef
 
 pytestmark = [pytest.mark.unit, pytest.mark.q1]
 
-SOURCE = ScriptureRangeView("synthetic", 0, 1)
+SOURCE = ScriptureRangeView("synthetic", 0, 1, "1:1")
 WORD = ScriptureWordView("sing", "1:1", WordEndingView.SENTENCE, True)
+VERSE = VerseView("1:1", "Sing.")
 BOUNDARY = SongBoundaryView(1, WORD, None)
 TIMING = TimingPrecisionView.INFERRED
 PASSAGE_WITH_TAKES = SongPassageTakesView("plan", "v1", "synthetic", 0, 1, ("take",))
@@ -102,28 +104,42 @@ RUBRIC_REVIEW = RubricReviewView(
     [
         (
             PreviewPassageQuery(
-                "synthetic", "1:1", "plan", SongBoundaryPolicy(PermittedEnding.SENTENCE)
+                "synthetic",
+                "1:1",
+                "1 Sing.",
+                SongBoundaryPolicy(PermittedEnding.SENTENCE),
             ),
-            "plan_id",
+            "text",
         ),
-        (ScriptureRangeView("synthetic", 0, 1), "edition"),
+        (SOURCE, "edition"),
         (WORD, "text"),
+        (VERSE, "text"),
         (BOUNDARY, "position"),
         (BoundaryConflictView(BoundaryConflictKindView.PIN, 1, BOUNDARY, ()), "kind"),
         (
-            PassagePlanPreviewView(SOURCE, frozenset(), (BOUNDARY,), (SOURCE,), ()),
+            PassagePlanPreviewView(
+                SOURCE, frozenset(), (BOUNDARY,), (SOURCE,), (), (VERSE,)
+            ),
             "source",
         ),
         (
             SavePassageCommand(
-                "synthetic", "1:1", SongBoundaryPolicy(PermittedEnding.SENTENCE)
+                "synthetic",
+                "1:1",
+                "1 Sing.",
+                SongBoundaryPolicy(PermittedEnding.SENTENCE),
             ),
             "reference",
         ),
         (ListPassagesQuery(), "filter"),
         (ListPassagesView(()), "passages"),
-        (SavedPassageView("plan", "1", "synthetic", "1:1", 0, 1, ()), "reference"),
-        (SavedSongPassageView(0, 1, True), "has_keeper"),
+        (
+            SavedPassageView(
+                "plan", "1", "synthetic", "1:1", "Studio translation", 0, 1, ()
+            ),
+            "reference",
+        ),
+        (SavedSongPassageView(0, 1, True, "1:1", "Sing."), "has_keeper"),
         (BrowseTakesQuery(), "song_passage"),
         (BrowseTakesQuery(), "exclude_song_passages"),
         (BrowseTakesView((PASSAGE_WITH_TAKES,)), "passages"),
@@ -204,6 +220,7 @@ RUBRIC_REVIEW = RubricReviewView(
         "preview-query",
         "range-view",
         "word-view",
+        "verse-view",
         "boundary-view",
         "conflict-view",
         "preview-view",

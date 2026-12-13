@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QListWidget,
     QListWidgetItem,
+    QPlainTextEdit,
     QPushButton,
     QStackedWidget,
     QVBoxLayout,
@@ -19,7 +20,10 @@ from PySide6.QtWidgets import (
 from bible_music.app.passage_planning.errors import PassageStorageError
 from bible_music.app.passage_planning.ports.inbound import ListPassagesPort
 from bible_music.app.passage_planning.queries import ListPassagesQuery
-from bible_music.app.passage_planning.views import SavedPassageView, ScriptureRangeView
+from bible_music.app.passage_planning.views import (
+    SavedPassageView,
+    SavedSongPassageView,
+)
 from bible_music.app.take_review.commands import SetRecordingLimitCommand
 from bible_music.app.take_review.errors import TakeReviewStorageError
 from bible_music.app.take_review.ports.inbound import (
@@ -47,8 +51,6 @@ class PassagesWindow(QWidget):
         list_passages: ListPassagesPort,
         create_review: Callable[[BrowseTakesQuery], TakeReviewWindow],
         new_passage: PassagePlanner,
-        edition_label: Callable[[str], str],
-        range_label: Callable[[ScriptureRangeView], str],
         *,
         recording_storage: GetRecordingStoragePort,
         set_recording_limit: SetRecordingLimitPort,
@@ -56,8 +58,6 @@ class PassagesWindow(QWidget):
         super().__init__()
         self._list_passages = list_passages
         self._create_review = create_review
-        self._edition_label = edition_label
-        self._range_label = range_label
         self._get_recording_storage = recording_storage
         self._set_recording_limit = set_recording_limit
         self._recording_storage: RecordingStorageView | None = None
@@ -129,10 +129,16 @@ class PassagesWindow(QWidget):
         self._songs = _list("songPassages", "Song passages")
         self._songs.itemActivated.connect(self._open_song)
         layout.addWidget(self._songs)
+        self._song_text = QPlainTextEdit()
+        self._song_text.setObjectName("songPassageText")
+        self._song_text.setAccessibleName("Song passage text")
+        self._song_text.setReadOnly(True)
+        layout.addWidget(self._song_text)
         read = _button("Open song passage", "openSongPassage")
         read.clicked.connect(self._open_song)
         layout.addWidget(read, alignment=Qt.AlignmentFlag.AlignRight)
         self._songs.currentItemChanged.connect(lambda item: read.setEnabled(bool(item)))
+        self._songs.currentItemChanged.connect(self._show_song_text)
         return page
 
     def show_home(self) -> None:
@@ -160,7 +166,7 @@ class PassagesWindow(QWidget):
             count = len(passage.song_passages)
             _add_item(
                 self._sources,
-                f"{passage.reference} · {self._edition_label(passage.edition_id)}\n"
+                f"{passage.reference} · {passage.translation}\n"
                 f"Keepers selected · {kept} of {count}",
                 passage,
             )
@@ -178,21 +184,25 @@ class PassagesWindow(QWidget):
 
     def _show_source(self, saved: SavedPassageView, selected_row: int = 0) -> None:
         self._selected = _plan_revision(saved)
-        self._source_heading.setText(
-            f"{saved.reference} · {self._edition_label(saved.edition_id)}"
-        )
+        self._source_heading.setText(f"{saved.reference} · {saved.translation}")
         self._show_passage_recording_usage(saved)
         self._songs.clear()
         for number, song in enumerate(saved.song_passages, start=1):
-            scripture = ScriptureRangeView(saved.edition_id, song.start, song.stop)
             keeper = " · Keeper selected" if song.has_keeper else ""
             _add_item(
                 self._songs,
-                f"Song passage {number} · {self._range_label(scripture)}{keeper}",
-                _song(saved, scripture),
+                f"Song passage {number} · {song.reference}{keeper}",
+                (_song(saved, song), song.text),
             )
         self._songs.setCurrentRow(selected_row)
         self._pages.setCurrentWidget(self._detail)
+
+    def _show_song_text(self, item: QListWidgetItem | None) -> None:
+        if item is None:
+            self._song_text.clear()
+        else:
+            _, text = item.data(Qt.ItemDataRole.UserRole)
+            self._song_text.setPlainText(text)
 
     def _add_recording_storage(self, layout: QVBoxLayout) -> None:
         controls = QHBoxLayout()
@@ -274,16 +284,15 @@ class PassagesWindow(QWidget):
     def _open_song(self) -> None:
         item = self._songs.currentItem()
         if item:
+            song, _ = item.data(Qt.ItemDataRole.UserRole)
             self._open_review(
-                BrowseTakesQuery(song_passage=item.data(Qt.ItemDataRole.UserRole)),
+                BrowseTakesQuery(song_passage=song),
                 item.text(),
             )
 
     def _open_existing_takes(self) -> None:
         planned = frozenset(
-            _song(
-                passage, ScriptureRangeView(passage.edition_id, song.start, song.stop)
-            )
+            _song(passage, song)
             for passage in self._passages.values()
             for song in passage.song_passages
         )
@@ -322,10 +331,10 @@ class PassagesWindow(QWidget):
             super().closeEvent(event)
 
 
-def _song(passage: SavedPassageView, scripture: ScriptureRangeView) -> SongPassage:
+def _song(passage: SavedPassageView, song: SavedSongPassageView) -> SongPassage:
     return SongPassage(
         _plan_revision(passage),
-        ScriptureRange(scripture.edition, scripture.start, scripture.stop),
+        ScriptureRange(passage.edition_id, song.start, song.stop),
     )
 
 
@@ -334,7 +343,7 @@ def _plan_revision(passage: SavedPassageView) -> PassagePlanRevision:
 
 
 def _add_item(
-    rows: QListWidget, label: str, value: SavedPassageView | SongPassage
+    rows: QListWidget, label: str, value: SavedPassageView | tuple[SongPassage, str]
 ) -> None:
     item = QListWidgetItem(label)
     item.setData(Qt.ItemDataRole.UserRole, value)

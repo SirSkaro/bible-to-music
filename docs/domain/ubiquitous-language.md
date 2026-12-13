@@ -8,17 +8,17 @@ These are the words the producer and the software use in the **Scripture music p
 | --- | --- |
 | **Producer** | The person who directs the music, sets limits, provides listening expertise and chooses the keeper. |
 | **Artist** | The role that proposes song boundaries and makes or carries out the musical choices delegated by the producer. |
-| **Bible edition** | A translation and a particular text edition. Reference resolution, wording, punctuation and verse anchors all belong to this edition. |
-| **Scripture range** | A contiguous, edition-bound span. Endpoints can identify positions within a verse. The extent of the range is a value. |
+| **Translation label** | The producer’s description of the supplied text, including an edition when relevant. The approved plan revision identifies the actual text and its word positions. |
+| **Scripture range** | A contiguous span in a particular text. Endpoints can identify positions within a verse. The extent of the range is a value. |
 | **Source passage** | The full Scripture range chosen for production. Titus can be the source passage. Titus 4 is an invalid range. |
 | **Song passage** | The contiguous part assigned to one song. It may equal the entire source passage. An arrangement identifies it by passage-plan identity, immutable plan revision and Scripture range. |
 | **Song boundary** | The position immediately after a whole word at which a song ends. The next word starts the next song passage at an internal cut. A **pinned boundary** is a cut the producer has fixed. |
 | **Song boundary policy** | One choice of permitted endings, optionally intersected with a verse-end requirement. A verse end can fall in the middle of a sentence. |
-| **Passage plan** · aggregate root | Owns a source passage, its boundary policy, pins and ordered song passages. An approved revision records the source reference and each song passage’s ending facts. Approval requires exact coverage in source order and legal endings, including the fixed end of the source. Older approved revisions remain addressable. |
+| **Passage plan** · aggregate root | Owns a source passage, its boundary policy, pins and ordered song passages. An approved revision records the reference, translation label, supplied text, mapped words and each song passage’s ending facts. Approval requires exact coverage in source order and legal endings, including the fixed end of the source. Older approved revisions remain addressable. |
 
 **In conversation.** “Let the artist divide Titus into song passages. Keep this cut fixed. Permit a semicolon only if it also ends the verse.” Both conditions apply at that cut. The same test applies when a producer draws every boundary by hand.
 
-In the planned Scripture input workflow, the producer pastes the entire source passage. The workbench maps the paste to ordered verses and uses the supplied text for word positions and ending facts. The artist receives an approved song passage from the workbench and links its lyric placements to those words. [Production workflow](../workflows/production.md#supply-and-plan-the-source-passage)
+The producer pastes the entire source passage. The workbench maps the paste to ordered verses and uses the supplied text for word positions and ending facts. The artist uses that saved mapping to link lyric placements to the approved song passage. [Production workflow](../workflows/production.md#supply-and-plan-the-source-passage)
 
 ## Directing and recording
 

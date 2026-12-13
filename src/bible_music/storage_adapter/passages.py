@@ -3,6 +3,7 @@
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 from itertools import groupby
+from json import dumps, loads
 from sqlite3 import Connection, Error, Row
 
 from bible_music.app.passage_planning.errors import PassageStorageError
@@ -14,7 +15,7 @@ from bible_music.domain.passage_plan import (
     SongBoundaryPolicy,
     WordEnding,
 )
-from bible_music.domain.scripture import ScriptureRange
+from bible_music.domain.scripture import ScriptureRange, ScriptureText, ScriptureWord
 
 from .sqlite import write_transaction
 
@@ -51,8 +52,9 @@ class SqlitePassageStore:
                     """
                     INSERT INTO passage_plans (
                         plan_id, plan_revision, edition, source_reference, source_start,
-                        source_stop, permitted_ending, require_verse_end
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                        source_stop, permitted_ending, require_verse_end,
+                        translation, source_text, source_words
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         plan.plan_id,
@@ -63,6 +65,9 @@ class SqlitePassageStore:
                         plan.source.stop,
                         plan.policy.ending.name,
                         plan.policy.require_verse_end,
+                        approval.scripture.translation,
+                        approval.scripture.paste,
+                        _encode_words(approval.scripture.words),
                     ),
                 )
                 connection.executemany(
@@ -122,7 +127,9 @@ def _plan_with_keepers(
             PermittedEnding[first["permitted_ending"]], bool(first["require_verse_end"])
         ),
         frozenset(row["song_stop"] for row in rows if row["pinned"]),
-        PassagePlanApproval(first["plan_revision"], first["source_reference"], songs),
+        PassagePlanApproval(
+            first["plan_revision"], first["source_reference"], songs, _scripture(first)
+        ),
     )
     keepers = frozenset(_song_range(edition, row) for row in rows if row["has_keeper"])
     return plan, keepers
@@ -130,3 +137,18 @@ def _plan_with_keepers(
 
 def _song_range(edition: str, row: Row) -> ScriptureRange:
     return ScriptureRange(edition, row["song_start"], row["song_stop"])
+
+
+def _encode_words(words: tuple[ScriptureWord, ...]) -> str:
+    return dumps(
+        [(word.text, word.verse, word.ending.name, word.verse_end) for word in words],
+        ensure_ascii=False,
+    )
+
+
+def _scripture(row: Row) -> ScriptureText:
+    words = tuple(
+        ScriptureWord(text, verse, WordEnding[ending], verse_end)
+        for text, verse, ending, verse_end in loads(row["source_words"])
+    )
+    return ScriptureText(row["translation"], row["source_text"], words)

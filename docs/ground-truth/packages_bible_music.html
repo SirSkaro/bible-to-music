@@ -34,6 +34,9 @@
           class saved_passage {
           }
           style saved_passage fill:#99DDFF
+          class scripture {
+          }
+          style scripture fill:#99DDFF
           class ports {
           }
           style ports fill:#99DDFF
@@ -184,6 +187,9 @@
           class scripture {
           }
           style scripture fill:#BBCC33
+          class scripture_parsing {
+          }
+          style scripture_parsing fill:#BBCC33
           class take {
           }
           style take fill:#BBCC33
@@ -208,9 +214,9 @@
           class scripture_adapter {
           }
           style scripture_adapter fill:#EE8866
-          class web {
+          class catalog {
           }
-          style web fill:#EE8866
+          style catalog fill:#EE8866
           class storage_adapter {
           }
           style storage_adapter fill:#FFAABB
@@ -248,16 +254,21 @@
           _scripture --> outbound
           _scripture --> passage_plan
           _scripture --> scripture
+          _scripture --> scripture_parsing
           commands --> passage_plan
           errors --> passage_plan
+          errors --> scripture_parsing
           list_passages --> saved_passage
           list_passages --> outbound
           list_passages --> queries
           list_passages --> views
+          passage_preview --> scripture
           passage_preview --> passage_plan
           passage_preview --> scripture
+          saved_passage --> scripture
           saved_passage --> passage_plan
           saved_passage --> scripture
+          scripture --> scripture
           outbound --> passage_plan
           outbound --> scripture
           preview_passage --> _scripture
@@ -267,6 +278,7 @@
           preview_passage --> queries
           preview_passage --> views
           preview_passage --> passage_plan
+          preview_passage --> scripture_parsing
           queries --> passage_plan
           save_passage --> _scripture
           save_passage --> commands
@@ -274,6 +286,7 @@
           save_passage --> outbound
           save_passage --> views
           save_passage --> passage_plan
+          save_passage --> scripture_parsing
           views --> view_validation
           browse_takes --> browse_takes_view
           browse_takes --> outbound
@@ -391,6 +404,7 @@
           rubric_review --> scripture
           rubric_review --> take
           rubric_review --> take_review
+          scripture_parsing --> scripture
           take --> arrangement
           take_review --> arrangement
           take_review --> overlapping_lyrics
@@ -400,7 +414,6 @@
           desktop --> list_passages
           desktop --> preview_passage
           desktop --> save_passage
-          desktop --> views
           desktop --> browse_takes
           desktop --> export_wav
           desktop --> get_audition_audio
@@ -419,10 +432,10 @@
           desktop --> take_review
           desktop --> take_review_gateway
           desktop --> take_review_presenter
-          desktop --> scripture
+          desktop --> scripture_parsing
           desktop --> runtime
           desktop --> whisper
-          desktop --> web
+          desktop --> catalog
           desktop --> finalists
           desktop --> passages
           desktop --> recording_storage
@@ -432,8 +445,7 @@
           desktop --> wav_export
           desktop --> wav_import
           desktop --> wavpack
-          web --> passage_plan
-          web --> scripture
+          catalog --> scripture
           finalists --> errors
           finalists --> arrangement
           finalists --> finalist_list

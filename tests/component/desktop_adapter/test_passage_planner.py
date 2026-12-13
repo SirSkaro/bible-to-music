@@ -16,38 +16,23 @@ from bible_music.app.passage_planning.errors import PassageStorageError
 from bible_music.app.passage_planning.preview_passage import PreviewPassage
 from bible_music.app.passage_planning.save_passage import SavePassage
 from bible_music.desktop_adapter.passage_planner import PassagePlanner
-from bible_music.domain.passage_plan import (
-    BibleEdition,
-    PassagePlan,
-    ScriptureWord,
-    WordEnding,
-)
-from bible_music.domain.scripture import ScriptureRange
+from bible_music.domain.passage_plan import PassagePlan
+from bible_music.domain.scripture import VerseReference
+from bible_music.domain.scripture_parsing import GreedyScriptureParser
 
 pytestmark = [pytest.mark.component, pytest.mark.q2]
 
 
-class ExampleEdition:
-    def resolve(
-        self, edition_id: str, reference: str
-    ) -> tuple[BibleEdition, ScriptureRange]:
-        edition = BibleEdition(
-            "example",
-            (
-                ScriptureWord("Sing.", "Example 1:1", WordEnding.SENTENCE),
-                ScriptureWord("Give", "Example 1:1"),
-                ScriptureWord("thanks.", "Example 1:1", WordEnding.SENTENCE, True),
-                ScriptureWord("Listen,", "Example 1:2", WordEnding.OTHER, True),
-                ScriptureWord("everyone.", "Example 1:3", WordEnding.SENTENCE, True),
-                ScriptureWord("Hold", "Example 1:4", WordEnding.OTHER, True),
-            ),
+class ExampleReferences:
+    def resolve(self, reference: str) -> tuple[VerseReference, ...]:
+        selected = {
+            "Example 1:1–2": (1, 2),
+            "Example 1:1–3": (1, 2, 3),
+            "Example 1:4": (4,),
+        }
+        return tuple(
+            VerseReference("Example", 1, verse) for verse in selected[reference]
         )
-        stop = {"Example 1:1": 3, "Example 1:1–2": 4, "Example 1:1–3": 5}
-        if edition_id != edition.id:
-            raise KeyError(edition_id)
-        if reference == "Example 1:4":
-            return edition, ScriptureRange(edition_id, 5, 6)
-        return edition, ScriptureRange(edition_id, 0, stop[reference])
 
 
 class PassageStore:
@@ -64,13 +49,13 @@ class PassageStore:
 @pytest.fixture
 def planner(qt_app: QApplication) -> Iterator[tuple[PassagePlanner, PassageStore]]:
     store = PassageStore()
-    edition = ExampleEdition()
+    scripture = ExampleReferences()
+    parser = GreedyScriptureParser()
     window = PassagePlanner(
-        PreviewPassage(edition),
-        SavePassage(edition, store),
-        {"example": "Example edition"},
-        lambda passage: f"Range {passage.start} through {passage.stop}",
+        PreviewPassage(scripture, parser),
+        SavePassage(scripture, parser, store),
     )
+    window.findChild(QLineEdit, "scriptureTranslation").setText("Studio translation")
     try:
         yield window, store
     finally:
@@ -83,6 +68,9 @@ def test_producer_keeps_a_conflicting_pin_until_changing_it(
 ) -> None:
     window, store = planner
     window.findChild(QLineEdit, "scriptureReference").setText("Example 1:1–3")
+    window.findChild(QPlainTextEdit, "sourcePassageText").setPlainText(
+        "1 Sing. Give thanks. 2 Listen, 3 everyone."
+    )
     preview = window.findChild(QPushButton, "previewPassage")
     save = window.findChild(QPushButton, "savePassage")
     cuts = window.findChild(QListWidget, "songBoundaries")
@@ -105,7 +93,7 @@ def test_producer_keeps_a_conflicting_pin_until_changing_it(
     cuts.item(0).setCheckState(Qt.CheckState.Unchecked)
     cuts.item(1).setCheckState(Qt.CheckState.Checked)
     preview.click()
-    assert status.toPlainText() == "Range 0 through 3\nRange 3 through 5"
+    assert status.toPlainText().splitlines()[:2] == ["Example 1:1", "Example 1:2–3"]
     save.click()
     (saved,) = store.plans
     assert saved.pins == frozenset({3})
@@ -117,6 +105,7 @@ def test_producer_cannot_save_an_unresolved_source_endpoint(
 ) -> None:
     window, store = planner
     reference = window.findChild(QLineEdit, "scriptureReference")
+    text = window.findChild(QPlainTextEdit, "sourcePassageText")
     preview = window.findChild(QPushButton, "previewPassage")
     save = window.findChild(QPushButton, "savePassage")
     status = window.findChild(QPlainTextEdit, "passagePreviewStatus")
@@ -127,11 +116,13 @@ def test_producer_cannot_save_an_unresolved_source_endpoint(
     preview.click()
     assert "was not found" in status.toPlainText()
     reference.setText("Example 1:1–2")
+    text.setPlainText("1 Sing. Give thanks. 2 Listen,")
     preview.click()
     assert status.toPlainText().startswith("Source endpoint conflicts")
-    assert "Try ending the source after everyone." in status.toPlainText()
+    assert "Try ending the source after thanks." in status.toPlainText()
     assert not save.isEnabled()
     reference.setText("Example 1:4")
+    text.setPlainText("4 Hold")
     preview.click()
     assert "No legal alternatives" in status.toPlainText()
     save.click()
@@ -143,6 +134,9 @@ def test_producer_can_retry_saving_a_valid_plan_after_storage_recovers(
 ) -> None:
     window, store = planner
     window.findChild(QLineEdit, "scriptureReference").setText("Example 1:1–2")
+    window.findChild(QPlainTextEdit, "sourcePassageText").setPlainText(
+        "1 Sing. Give thanks. 2 Listen,"
+    )
     window.findChild(QComboBox, "permittedEnding").setCurrentText("Any whole word")
     verse_end = window.findChild(QCheckBox)
     verse_end.setChecked(True)
@@ -158,7 +152,7 @@ def test_producer_can_retry_saving_a_valid_plan_after_storage_recovers(
     store.unavailable = False
     save.click()
     (saved,) = store.plans
-    assert saved.source == ScriptureRange("example", 0, 4)
+    assert (saved.source.start, saved.source.stop) == (0, 4)
     window.reset()
     assert not save.isEnabled()
     assert not verse_end.isChecked()

@@ -7,9 +7,9 @@ from bible_music.domain.passage_plan import SongBoundaryPolicy
 
 @dataclass(frozen=True)
 class PreviewPassageQuery:
-    edition_id: str
+    translation: str
     reference: str
-    plan_id: str
+    text: str
     policy: SongBoundaryPolicy
     pins: frozenset[int] = frozenset()
     cuts: frozenset[int] = frozenset()

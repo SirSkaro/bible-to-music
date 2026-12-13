@@ -361,6 +361,10 @@ def test_approving_a_passage_plan_binds_its_pins_and_song_passages_to_a_revision
         SongBoundaryPolicy(PermittedEnding.SENTENCE_OR_SEMICOLON),
         pins=frozenset({8}),
         cuts=frozenset({12}),
+        translation="Synthetic translation",
+        pasted_text="1 At dawn the singers gathered 2 beside the river; "
+        "3 then the bells rang. The choir waited; everyone listened. "
+        "4 Dr. Vale called, “Ready?”",
     )
 
     assert plan.plan_id
@@ -389,6 +393,10 @@ def approved_plan(edition: BibleEdition) -> PassagePlan:
         "1:1–1:4",
         SongBoundaryPolicy(PermittedEnding.SENTENCE_OR_SEMICOLON),
         pins=frozenset({8}),
+        translation="Synthetic translation",
+        pasted_text="1 At dawn the singers gathered 2 beside the river; "
+        "3 then the bells rang. The choir waited; everyone listened. "
+        "4 Dr. Vale called, “Ready?”",
     )
 
 
@@ -429,7 +437,9 @@ def test_a_reopened_passage_plan_requires_its_source_label_and_revision(
             approved_plan.source,
             approved_plan.policy,
             approved_plan.pins,
-            PassagePlanApproval(revision, reference, approval.song_passages),
+            PassagePlanApproval(
+                revision, reference, approval.song_passages, approval.scripture
+            ),
         )
 
 

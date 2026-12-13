@@ -10,6 +10,7 @@ from bible_music.app.passage_planning.views import (
     ScriptureRangeView,
     ScriptureWordView,
     SongBoundaryView,
+    VerseView,
     WordEndingView,
 )
 from bible_music.domain.passage_plan import (
@@ -26,36 +27,42 @@ pytestmark = [pytest.mark.unit, pytest.mark.q1]
 
 
 def test_passage_preview_projection_preserves_conflicts_and_word_context() -> None:
-    earlier = SongBoundary(
-        12,
-        ScriptureWord("rang.", "1:3", WordEnding.SENTENCE),
-        ScriptureWord("Then", "1:3"),
+    words = (
+        ScriptureWord("They", "1:3"),
+        ScriptureWord("rang.", "1:3", WordEnding.SENTENCE, verse_end=True),
+        ScriptureWord("Then", "1:4"),
+        ScriptureWord("called,", "1:4"),
+        ScriptureWord("“Ready?”", "1:4", WordEnding.SENTENCE, verse_end=True),
     )
-    ready = ScriptureWord("“Ready?”", "1:4", WordEnding.SENTENCE, verse_end=True)
-    source_end = SongBoundary(14, ScriptureWord("called,", "1:4"), ready)
-    later = SongBoundary(15, ready, None)
+    earlier = SongBoundary(
+        2,
+        words[1],
+        words[2],
+    )
+    source_end = SongBoundary(4, words[3], words[4])
+    later = SongBoundary(5, words[4], None)
     preview = PassagePlanPreview(
-        source=ScriptureRange("synthetic", 0, 14),
-        pins=frozenset({12}),
+        source=ScriptureRange("synthetic", 0, 4),
+        pins=frozenset({2}),
         legal_cuts=(earlier,),
         song_passages=(),
         conflicts=(
             BoundaryConflict(BoundaryConflictKind.PROPOSED_CUT, 0, None, (earlier,)),
             BoundaryConflict(
-                BoundaryConflictKind.SOURCE_END, 14, source_end, (earlier, later)
+                BoundaryConflictKind.SOURCE_END, 4, source_end, (earlier, later)
             ),
         ),
     )
 
     earlier_view = SongBoundaryView(
-        12,
-        ScriptureWordView("rang.", "1:3", WordEndingView.SENTENCE, False),
-        ScriptureWordView("Then", "1:3", WordEndingView.OTHER, False),
+        2,
+        ScriptureWordView("rang.", "1:3", WordEndingView.SENTENCE, True),
+        ScriptureWordView("Then", "1:4", WordEndingView.OTHER, False),
     )
     ready_view = ScriptureWordView("“Ready?”", "1:4", WordEndingView.SENTENCE, True)
-    assert to_passage_plan_preview_view(preview) == PassagePlanPreviewView(
-        source=ScriptureRangeView("synthetic", 0, 14),
-        pins=frozenset({12}),
+    assert to_passage_plan_preview_view(preview, words) == PassagePlanPreviewView(
+        source=ScriptureRangeView("synthetic", 0, 4, "1:3–4 word 2"),
+        pins=frozenset({2}),
         legal_cuts=(earlier_view,),
         song_passages=(),
         conflicts=(
@@ -64,13 +71,14 @@ def test_passage_preview_projection_preserves_conflicts_and_word_context() -> No
             ),
             BoundaryConflictView(
                 BoundaryConflictKindView.SOURCE_END,
-                14,
+                4,
                 SongBoundaryView(
-                    14,
+                    4,
                     ScriptureWordView("called,", "1:4", WordEndingView.OTHER, False),
                     ready_view,
                 ),
-                (earlier_view, SongBoundaryView(15, ready_view, None)),
+                (earlier_view, SongBoundaryView(5, ready_view, None)),
             ),
         ),
+        verses=(VerseView("1:3", "They rang."), VerseView("1:4", "Then called,")),
     )
