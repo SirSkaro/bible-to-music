@@ -175,15 +175,6 @@ class TakeReviewGateway(Protocol):
         on_error: Callable[[str], None],
     ) -> None: ...
 
-    def register_take(
-        self,
-        arrangement_id: str,
-        arrangement_revision: str,
-        source: str,
-        on_success: Callable[[OpenedTake], None],
-        on_error: Callable[[str], None],
-    ) -> None: ...
-
     def open_saved_review(
         self,
         review_id: str,

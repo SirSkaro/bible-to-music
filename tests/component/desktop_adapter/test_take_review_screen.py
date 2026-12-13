@@ -202,7 +202,6 @@ def screen(qt_wait: Callable[[Callable[[], bool]], bool]) -> Iterator[Screen]:
         list_saved_reviews=list_saved_reviews,
         listen_to_take=listen,
         register_repair=Mock(),
-        register_take=Mock(),
     )
     window = TakeReviewWindow(TakeReviewPresenter(gateway, playback))
     gateway.setParent(window)
@@ -293,6 +292,8 @@ def test_the_producer_opens_a_registered_take_from_its_song_passage(
     screen.catalog().setCurrentItem(take_item)
     assert screen.button("openBrowsedTake").isEnabled()
     screen.click_and_wait("openBrowsedTake", "Take opened.")
+    assert screen.button("registerRepair").isEnabled()
+    assert screen.window.findChild(QPushButton, "registerTake") is None
 
     assert screen.take_id().text() == TAKE.take_id
     assert screen.arrangement().toPlainText() == "Verse · lead: with joy"
@@ -737,7 +738,7 @@ def _initial_view() -> TakeReviewVm:
         selected_audio_revision=None,
         repair_joins=(),
         repair_join_index=0,
-        can_act_on_take=False,
+        register_repair_enabled=False,
         play_repair_join_enabled=False,
         keepers=KeeperPaneVm(
             available=False,
@@ -823,7 +824,7 @@ def test_window_shows_revision_choices_and_only_the_selected_revisions_joins(
             initial,
             audio_revisions=(original,),
             selected_audio_revision="original-audio",
-            can_act_on_take=True,
+            register_repair_enabled=True,
         )
         views.on_next(opened)
         assert revisions.currentData() == "original-audio"
@@ -849,7 +850,7 @@ def test_window_shows_revision_choices_and_only_the_selected_revisions_joins(
             opened,
             status="Recording repair…",
             idle=False,
-            can_act_on_take=False,
+            register_repair_enabled=False,
         )
         views.on_next(working)
         assert join_input.text() == "800, 2200"

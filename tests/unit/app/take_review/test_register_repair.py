@@ -6,9 +6,9 @@ import pytest
 from bible_music.app.take_review.commands import RegisterRepairCommand
 from bible_music.app.take_review.errors import TakeReviewInputNotFound
 from bible_music.app.take_review.ports.outbound import (
+    RepairWavReader,
     TakeRepairWriter,
     TakeReviewLookup,
-    WavReader,
 )
 from bible_music.app.take_review.register_repair import RegisterRepair
 from bible_music.domain.take import AudioRevisionRef
@@ -22,7 +22,7 @@ def test_registering_a_repair_opens_the_new_revision_of_the_same_performance(
 ) -> None:
     lookup, observation = registered_take
     writer = create_autospec(TakeRepairWriter, instance=True)
-    wavs = create_autospec(WavReader, instance=True)
+    wavs = create_autospec(RepairWavReader, instance=True)
     wav = b"repaired recording"
     wavs.read.return_value = (wav, 3000)
     parent = observation.audio_revision
@@ -51,7 +51,7 @@ def test_unknown_parent_cannot_be_repaired(
 ) -> None:
     lookup, _ = registered_take
     writer = create_autospec(TakeRepairWriter, instance=True)
-    wavs = create_autospec(WavReader, instance=True)
+    wavs = create_autospec(RepairWavReader, instance=True)
 
     with pytest.raises(
         TakeReviewInputNotFound, match="Parent audio revision 'unknown' was not found"
@@ -76,7 +76,7 @@ def test_registering_another_repair_selects_the_new_child_of_its_chosen_parent(
     lookup = create_autospec(TakeReviewLookup, instance=True)
     lookup.load.return_value = (repaired, arrangement)
     writer = create_autospec(TakeRepairWriter, instance=True)
-    wavs = create_autospec(WavReader, instance=True)
+    wavs = create_autospec(RepairWavReader, instance=True)
     wavs.read.return_value = (b"new repair", 3000)
 
     opened = RegisterRepair(lookup, writer, wavs)(
@@ -99,7 +99,7 @@ def test_a_join_outside_the_repaired_wav_cannot_be_saved(
 ) -> None:
     lookup, observation = registered_take
     writer = create_autospec(TakeRepairWriter, instance=True)
-    wavs = create_autospec(WavReader, instance=True)
+    wavs = create_autospec(RepairWavReader, instance=True)
     wavs.read.return_value = (b"repaired recording", 1500)
 
     with pytest.raises(ValueError, match="inside the repaired recording"):

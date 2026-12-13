@@ -108,10 +108,8 @@ def test_composition_uses_the_same_revision_store_for_repair_audition_and_export
         patch.object(desktop, "QMediaPlayer") as media,
         patch.object(desktop, "QtAudioPlayback") as playback,
         patch.object(desktop, "SqliteTakeStore") as takes,
-        patch.object(desktop, "SqliteRecordingStorage") as storage,
         patch.object(desktop, "GetAuditionAudio") as audition,
-        patch.object(desktop, "LocalWavReader") as wav_reader,
-        patch.object(desktop, "RegisterTake") as register_take,
+        patch.object(desktop, "LocalRepairWavReader") as wav_reader,
         patch.object(desktop, "RegisterRepair") as repair,
         patch.object(desktop, "LocalWavExporter") as exporter,
         patch.object(desktop, "ExportWav") as export,
@@ -125,17 +123,10 @@ def test_composition_uses_the_same_revision_store_for_repair_audition_and_export
     repair.assert_called_once_with(
         takes.return_value, takes.return_value, wav_reader.return_value
     )
-    register_take.assert_called_once_with(
-        storage.return_value,
-        takes.return_value,
-        takes.return_value,
-        wav_reader.return_value,
-    )
     exporter.assert_called_once_with(database)
     export.assert_called_once_with(takes.return_value, exporter.return_value)
     assert gateway.call_args.kwargs["get_audition_audio"] is audition.return_value
     assert gateway.call_args.kwargs["register_repair"] is repair.return_value
-    assert gateway.call_args.kwargs["register_take"] is register_take.return_value
     assert gateway.call_args.kwargs["export_wav"] is export.return_value
     presenter.assert_called_once_with(gateway.return_value, playback.return_value)
     window.assert_called_once_with(presenter.return_value)

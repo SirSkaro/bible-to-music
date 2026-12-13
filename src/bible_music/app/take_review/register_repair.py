@@ -3,13 +3,13 @@ from hashlib import sha256
 from .commands import RegisterRepairCommand
 from .errors import TakeReviewInputNotFound
 from .mapping.take_view import to_take_view
-from .ports.outbound import TakeRepairWriter, TakeReviewLookup, WavReader
+from .ports.outbound import RepairWavReader, TakeRepairWriter, TakeReviewLookup
 from .views import TakeView
 
 
 class RegisterRepair:
     def __init__(
-        self, lookup: TakeReviewLookup, writer: TakeRepairWriter, wavs: WavReader
+        self, lookup: TakeReviewLookup, writer: TakeRepairWriter, wavs: RepairWavReader
     ) -> None:
         self._lookup = lookup
         self._writer = writer

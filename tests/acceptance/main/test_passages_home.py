@@ -36,32 +36,27 @@ def test_producer_opens_existing_takes_from_passages(
     producer.expect_takes("repeated-chorus", "terminal-chorus")
 
 
-def test_producer_records_a_take_with_one_byte_to_spare_and_sees_the_overage(
+def test_producer_sees_the_saved_recording_overage_and_auditions_a_take(
     producer_browsing_passages: PassagesScenario, registered_choruses: None
 ) -> None:
     codec = WavPackCodec()
-    take_bytes = len(codec.encode(REPEATED_WAV.read_bytes()))
-    used_bytes = take_bytes + len(codec.encode(TERMINAL_WAV.read_bytes()))
-    limit_bytes = used_bytes + 1
+    repeated_wav = REPEATED_WAV.read_bytes()
+    used_bytes = len(codec.encode(repeated_wav)) + len(
+        codec.encode(TERMINAL_WAV.read_bytes())
+    )
+    limit_bytes = used_bytes - 1
 
     producer = producer_browsing_passages
     producer.open_workspace()
     producer.set_recording_limit(limit_bytes)
-    producer.expect_recording_usage(used_bytes, limit_bytes)
-    producer.open_existing_takes()
-    producer.open_registered_take("repeated-chorus")
-    new_take = producer.import_take(REPEATED_WAV)
-    assert new_take and new_take != "repeated-chorus"
-    producer.expect_take_import_blocked(REPEATED_WAV)
+    producer.expect_recording_usage(used_bytes, limit_bytes, overage_bytes=1)
 
     producer.restart()
-    producer.expect_recording_usage(
-        used_bytes + take_bytes, limit_bytes, take_bytes - 1
-    )
+    producer.expect_recording_usage(used_bytes, limit_bytes, overage_bytes=1)
     producer.open_existing_takes()
-    producer.expect_takes("repeated-chorus", "terminal-chorus", new_take)
-    producer.open_registered_take(new_take)
-    producer.audition_open_take(REPEATED_WAV.read_bytes())
+    producer.expect_takes("repeated-chorus", "terminal-chorus")
+    producer.open_registered_take("repeated-chorus")
+    producer.audition_open_take(repeated_wav)
 
 
 @pytest.fixture

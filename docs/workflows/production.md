@@ -55,9 +55,9 @@ Reserve before **every billable step** in this flow, including artist proposals 
 
 Set the optional **Recording limit** in Passages. The workspace measures the encoded bytes of every saved audio revision, including repairs and takes that have no saved passage plan. It shows usage, remaining capacity or overage, and free space on the workspace disk. Open a saved source passage to see its plan revision's share of recording usage. [SQLite persistence](../decisions/0010-local-sqlite-persistence.md)
 
-Open a take and choose **Import new take WAV…** to record another performance of its arrangement. The workspace checks the limit before reading the WAV. Usage must be strictly below a configured limit. An admitted take can push the workspace over the limit and still be saved. Any concurrent takes admitted while below the limit can finish. Repairs add to usage as audio revisions of an existing take and can be imported at the limit. The same admission decision belongs before submission when generation is wired. [Desktop import](../decisions/0013-offline-desktop-take-review.md#record-a-new-take)
+The planned generation workflow checks the recording limit before submitting a request for a new take. Usage must be strictly below a configured limit. An admitted take can push the workspace over the limit and still be saved. Any concurrent takes admitted while below the limit can finish. Repairs add to usage as audio revisions of an existing take and can be imported at the limit. [Record a repair](../decisions/0013-offline-desktop-take-review.md#record-a-repair)
 
-The offline acceptance example sets the limit one byte above current usage, imports a performance, and sees the next request blocked. After reopening, the take, the limit, and the overage are visible. [Storage acceptance example](../../tests/acceptance/main/test_passages_home.py)
+The offline acceptance example sets the limit one byte below current usage, reopens the workspace, and verifies the saved limit and overage. The producer can still audition an existing take. [Storage acceptance example](../../tests/acceptance/main/test_passages_home.py)
 
 ## Deletion and passage cleanup
 

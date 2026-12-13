@@ -7,9 +7,6 @@
           class Arrangement {
           }
           style Arrangement fill:#BBCC33
-          class ArrangementLookup {
-          }
-          style ArrangementLookup fill:#99DDFF
           class ArrangementPlacement {
           }
           style ArrangementPlacement fill:#44BB99
@@ -277,12 +274,12 @@
           class ListenerUnavailable {
           }
           style ListenerUnavailable fill:#AAAA00
+          class LocalRepairWavReader {
+          }
+          style LocalRepairWavReader fill:#FFAABB
           class LocalWavExporter {
           }
           style LocalWavExporter fill:#FFAABB
-          class LocalWavReader {
-          }
-          style LocalWavReader fill:#FFAABB
           class LocalWorkspaceDiskSpace {
           }
           style LocalWorkspaceDiskSpace fill:#FFAABB
@@ -376,9 +373,6 @@
           class RecordingLimit {
           }
           style RecordingLimit fill:#BBCC33
-          class RecordingLimitReached {
-          }
-          style RecordingLimitReached fill:#99DDFF
           class RecordingLimitWriter {
           }
           style RecordingLimitWriter fill:#99DDFF
@@ -397,21 +391,15 @@
           class RegisterRepairPort {
           }
           style RegisterRepairPort fill:#99DDFF
-          class RegisterTake {
-          }
-          style RegisterTake fill:#99DDFF
-          class RegisterTakeCommand {
-          }
-          style RegisterTakeCommand fill:#99DDFF
-          class RegisterTakePort {
-          }
-          style RegisterTakePort fill:#99DDFF
           class RegisteredTake {
           }
           style RegisteredTake fill:#44BB99
           class RegisteredTakeCatalog {
           }
           style RegisteredTakeCatalog fill:#99DDFF
+          class RepairWavReader {
+          }
+          style RepairWavReader fill:#99DDFF
           class ReviewOutcome {
           }
           style ReviewOutcome fill:#BBCC33
@@ -589,9 +577,6 @@
           class TakeView {
           }
           style TakeView fill:#99DDFF
-          class TakeWriter {
-          }
-          style TakeWriter fill:#99DDFF
           class TimeSpan {
           }
           style TimeSpan fill:#BBCC33
@@ -625,9 +610,6 @@
           class WavPackCodec {
           }
           style WavPackCodec fill:#FFAABB
-          class WavReader {
-          }
-          style WavReader fill:#99DDFF
           class WhisperListener {
           }
           style WhisperListener fill:#AAAA00
@@ -678,7 +660,6 @@
           ScriptureRangeView --|> View
           ScriptureWordView --|> View
           SongBoundaryView --|> View
-          RecordingLimitReached --|> TakeReviewStorageError
           TakeReviewStore --|> SavedTakeReviewLookup
           ArrangementPlacementView --|> View
           ArrangementView --|> View
@@ -721,7 +702,6 @@
           ObservedWordView --> TimingPrecisionView : precision
           TakeReviewVm --> KeeperPaneVm : keepers
           _State --> _ScreenPhase : phase
-          RegisterTakeCommand --> ArrangementRevision : arrangement
           Arrangement --> ArrangementRevision : revision
           RubricReview --> ArrangementRevision : arrangement_revision
           Take --> ArrangementRevision : arrangement_revision

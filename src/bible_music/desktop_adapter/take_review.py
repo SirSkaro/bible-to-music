@@ -170,12 +170,6 @@ class TakeReviewWindow(QWidget):
         self._arrangement.setReadOnly(True)
         self._arrangement.setPlaceholderText("Open a take to see its arrangement.")
         arrangement.addWidget(self._arrangement)
-        self._register_take_button = _button("Import new take WAV…", "registerTake")
-        self._register_take_button.setToolTip(
-            "Import a new performance of this arrangement"
-        )
-        self._register_take_button.clicked.connect(self._register_take)
-        arrangement.addWidget(self._register_take_button)
 
         history = QVBoxLayout()
         browser.addLayout(history)
@@ -254,10 +248,10 @@ class TakeReviewWindow(QWidget):
         self._play_repair_join.setVisible(has_joins)
         self._repair_joins.setEnabled(view.idle)
         self._revisions.setEnabled(
-            view.can_act_on_take and len(view.audio_revisions) > 1
+            view.register_repair_enabled and len(view.audio_revisions) > 1
         )
-        self._join_times.setEnabled(view.can_act_on_take)
-        self._register_repair_button.setEnabled(view.can_act_on_take)
+        self._join_times.setEnabled(view.register_repair_enabled)
+        self._register_repair_button.setEnabled(view.register_repair_enabled)
         self._play_repair_join.setEnabled(view.play_repair_join_enabled)
 
     def _audio_revision_changed(self, index: int) -> None:
@@ -267,14 +261,13 @@ class TakeReviewWindow(QWidget):
 
     def _register_repair(self) -> None:
         self._presenter.register_repair(
-            self._join_times.text(), lambda: self._choose_wav("Import repaired WAV")
+            self._join_times.text(), self._choose_repair_source
         )
 
-    def _register_take(self) -> None:
-        self._presenter.register_take(lambda: self._choose_wav("Import new take WAV"))
-
-    def _choose_wav(self, title: str) -> str:
-        filename, _ = QFileDialog.getOpenFileName(self, title, "", "WAV audio (*.wav)")
+    def _choose_repair_source(self) -> str:
+        filename, _ = QFileDialog.getOpenFileName(
+            self, "Import repaired WAV", "", "WAV audio (*.wav)"
+        )
         return filename
 
     def _render(self, view: TakeReviewVm) -> None:
@@ -289,7 +282,6 @@ class TakeReviewWindow(QWidget):
         self._render_history(view.history, view.history_review_id)
         self._render_findings(view.findings, view.finding_index)
         self._render_repair_controls(view)
-        self._register_take_button.setEnabled(view.can_act_on_take)
 
         for widget in (
             self._open_take_button,

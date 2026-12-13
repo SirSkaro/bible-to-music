@@ -12,7 +12,7 @@ The desktop opens to saved source passages ordered by production activity. Each 
 
 ### Storage-aware production
 
-Passages shows the workspace's stored recording bytes, free disk space, and available capacity or overage under an optional **Recording limit**. A saved source passage shows the recording usage for its exact plan revision. The producer can open a take and use **Import new take WAV…** for another performance of its arrangement. One free byte under the limit is enough to start. The workspace saves the admitted take and pauses new takes when usage reaches or exceeds the limit. [Storage-aware production](workflows/production.md#storage-aware-production)
+Passages shows the workspace's stored recording bytes, free disk space, and available capacity or overage under an optional **Recording limit**. A saved source passage shows the recording usage for its exact plan revision. [Storage-aware production](workflows/production.md#storage-aware-production)
 
 ### Offline take review
 
@@ -46,6 +46,6 @@ Add targeted listening when there are labeled pronunciation or other rubric exam
 
 ## Produce songs from a brief
 
-The user supplies the Scripture text for the source passage and can ask for a single chorus at the end or a repeated chorus. The automated producer preserves those choices and handles the decisions the user delegates, such as song boundaries, genre, and the generation prompt. It validates the passage plan and arrangements, generates takes, and reviews each candidate on its exact audio revision. Before starting a new take, it checks the spend, attempt, and workspace recording limits. Repair follows the repair allowance and applicable spend limit.
+The user supplies the Scripture text for the source passage and can ask for a single chorus at the end or a repeated chorus. The automated producer preserves those choices and handles the decisions the user delegates, such as song boundaries, genre, and the generation prompt. It validates the passage plan and arrangements, generates takes, and reviews each candidate on its exact audio revision. Before starting a new take, it checks the spend, attempt, and workspace recording limits. A take can start with one byte remaining under the recording limit and can finish even if it exceeds the limit. Repair follows the repair allowance and applicable spend limit.
 
 The completed run presents eligible finalists for each song passage. The user can audition them, choose a keeper, and export the exact WAV. If a limit is reached, the run returns the eligible finalists it has and explains why it stopped. [Creative authority](decisions/0004-song-passages-and-creative-authority.md) · [Production workflow](workflows/production.md)

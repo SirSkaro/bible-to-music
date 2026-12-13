@@ -17,7 +17,6 @@ from bible_music.app.take_review.commands import (
     ListenToTakeCommand,
     RecordRubricReviewCommand,
     RegisterRepairCommand,
-    RegisterTakeCommand,
 )
 from bible_music.app.take_review.errors import (
     TakeAudioUnavailable,
@@ -37,7 +36,6 @@ from bible_music.app.take_review.ports.inbound import (
     ListSavedTakeReviewsPort,
     RecordRubricReviewPort,
     RegisterRepairPort,
-    RegisterTakePort,
 )
 from bible_music.app.take_review.queries import (
     BrowseTakesQuery,
@@ -59,7 +57,6 @@ from bible_music.app.take_review.views import (
     TakeReviewView,
     TakeView,
 )
-from bible_music.domain.arrangement import ArrangementRevision
 from bible_music.domain.take import AudioRevisionRef
 
 from .take_review_gateway_contract import (
@@ -125,7 +122,6 @@ class QtTakeReviewGateway(QObject):
         listen_to_take: Optional[ListenToTakePort] = None,
         *,
         register_repair: RegisterRepairPort,
-        register_take: RegisterTakePort,
         keepers: Optional[Keepers] = None,
         browse_query: BrowseTakesQuery = _ALL_REGISTERED_TAKES,
     ) -> None:
@@ -139,7 +135,6 @@ class QtTakeReviewGateway(QObject):
         self._browse_query = browse_query
         self._list_saved_reviews = list_saved_reviews
         self._register_repair = register_repair
-        self._register_take = register_take
         self._keepers = keepers
         self._task: Optional[_BackgroundTask] = None
 
@@ -193,30 +188,12 @@ class QtTakeReviewGateway(QObject):
             take = self._register_repair(
                 RegisterRepairCommand(parent, source, join_cues_ms)
             )
-            return self._open_new_audio_revision(take)
+            revision = AudioRevisionRef(take.take_id, take.audio_revision)
+            return OpenedTake(
+                _registered_take(take), (), self._load_audio(revision, None)
+            )
 
         self._perform(register, on_success, on_error)
-
-    def register_take(
-        self,
-        arrangement_id: str,
-        arrangement_revision: str,
-        source: str,
-        on_success: Callable[[OpenedTake], None],
-        on_error: Callable[[str], None],
-    ) -> None:
-        command = RegisterTakeCommand(
-            ArrangementRevision(arrangement_id, arrangement_revision), source
-        )
-        self._perform(
-            lambda: self._open_new_audio_revision(self._register_take(command)),
-            on_success,
-            on_error,
-        )
-
-    def _open_new_audio_revision(self, take: TakeView) -> OpenedTake:
-        revision = AudioRevisionRef(take.take_id, take.audio_revision)
-        return OpenedTake(_registered_take(take), (), self._load_audio(revision, None))
 
     def open_saved_review(
         self,

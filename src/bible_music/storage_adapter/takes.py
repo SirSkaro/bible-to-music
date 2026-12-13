@@ -132,16 +132,6 @@ class SqliteTakeStore:
         except Error as error:
             raise TakeReviewStorageError(f"Could not read take {take_id!r}.") from error
 
-    def find_arrangement(self, revision: ArrangementRevision) -> Arrangement:
-        try:
-            with self._connect() as connection:
-                return _load_arrangement(connection, revision)
-        except Error as error:
-            raise TakeReviewStorageError(
-                f"Could not read arrangement {revision.arrangement_id!r} "
-                f"revision {revision.revision!r}."
-            ) from error
-
     def list_registered_takes(self) -> tuple[tuple[SongPassage, Take], ...]:
         try:
             with self._connect() as connection:

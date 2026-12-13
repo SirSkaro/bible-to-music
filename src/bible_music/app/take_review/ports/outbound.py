@@ -1,6 +1,6 @@
 from typing import Optional, Protocol
 
-from bible_music.domain.arrangement import Arrangement, ArrangementRevision
+from bible_music.domain.arrangement import Arrangement
 from bible_music.domain.finalist_list import FinalistList
 from bible_music.domain.recording_storage import (
     RecordingLimit,
@@ -41,7 +41,7 @@ class WavExporter(Protocol):
         ...
 
 
-class WavReader(Protocol):
+class RepairWavReader(Protocol):
     def read(self, source: str) -> tuple[bytes, int]:
         """Read the local WAV and its duration in milliseconds."""
         ...
@@ -59,18 +59,6 @@ class RecordingLimitWriter(Protocol):
 
 class WorkspaceDiskSpace(Protocol):
     def free_bytes(self) -> Optional[int]: ...
-
-
-class ArrangementLookup(Protocol):
-    def find_arrangement(self, revision: ArrangementRevision) -> Arrangement:
-        """Read the exact arrangement revision or raise KeyError."""
-        ...
-
-
-class TakeWriter(Protocol):
-    def register_take(self, take: Take, wav: bytes) -> None:
-        """Atomically record the new take and its verified original recording."""
-        ...
 
 
 class TakeRepairWriter(Protocol):

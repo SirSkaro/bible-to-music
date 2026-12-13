@@ -103,30 +103,12 @@ class QtPassagesDriver:
         self._click("openBrowsedTake")
         self._expect_review_status("Take opened.")
 
-    def import_take(self, source: Path) -> str:
-        self._choose_take_wav(source)
-        self._expect_review_status("Take recorded.")
-        assert self._window is not None
-        return self._window.findChild(QLineEdit, "takeId").text()
-
-    def expect_take_import_blocked(self, source: Path) -> None:
-        self._choose_take_wav(source)
-        self._expect_review_status("Workspace recording limit reached")
-
     def audition_open_take(self, wav: bytes) -> None:
         self._click("playTake")
         self._expect_review_status("Playing take.")
         assert self._window is not None
         recording = self._window.findChild(QMediaPlayer).sourceDevice()
         assert isinstance(recording, QBuffer) and bytes(recording.data()) == wav
-
-    def _choose_take_wav(self, source: Path) -> None:
-        def selected_wav(*args: object) -> tuple[str, str]:
-            return str(source), ""
-
-        with self._monkeypatch.context() as chooser:
-            chooser.setattr(QFileDialog, "getOpenFileName", selected_wav)
-            self._click("registerTake")
 
     def _expect_review_status(self, message: str) -> None:
         assert self._window is not None

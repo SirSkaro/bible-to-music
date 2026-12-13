@@ -18,11 +18,6 @@ pytestmark = [pytest.mark.unit, pytest.mark.q1]
     [
         ("find_take_with_arrangement", ("take",), "Could not read take 'take'"),
         ("list_registered_takes", (), "Could not list registered takes"),
-        (
-            "find_arrangement",
-            (ArrangementRevision("arrangement", "1"),),
-            "Could not read arrangement 'arrangement' revision '1'",
-        ),
         ("load", (AudioRevisionRef("take", "audio"),), "Could not load take 'take'"),
         (
             "read_audio",

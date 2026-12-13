@@ -25,7 +25,6 @@ from bible_music.app.take_review.commands import (
     ExportWavCommand,
     RecordRubricReviewCommand,
     RegisterRepairCommand,
-    RegisterTakeCommand,
     SetRecordingLimitCommand,
 )
 from bible_music.app.take_review.queries import (
@@ -64,7 +63,6 @@ from bible_music.app.take_review.views import (
     TakeView,
     TimingPrecisionView,
 )
-from bible_music.domain.arrangement import ArrangementRevision
 from bible_music.domain.passage_plan import PermittedEnding, SongBoundaryPolicy
 from bible_music.domain.take import AudioRevisionRef
 
@@ -197,10 +195,6 @@ RUBRIC_REVIEW = RubricReviewView(
         (RUBRIC_REVIEW, "score"),
         (FinalistListView(RUBRIC, (RUBRIC_REVIEW,), RUBRIC_REVIEW), "keeper"),
         (KeeperSelectionView((RUBRIC,), None), "saved"),
-        (
-            RegisterTakeCommand(ArrangementRevision("arrangement", "1"), "take.wav"),
-            "source",
-        ),
         (GetRecordingStorageQuery(), "unused"),
         (SetRecordingLimitCommand(100), "limit_bytes"),
         (PassageRecordingUsageView("plan", "1", 25), "used_bytes"),
@@ -250,7 +244,6 @@ RUBRIC_REVIEW = RubricReviewView(
         "rubric-review-view",
         "finalist-list-view",
         "keeper-selection-view",
-        "register-take-command",
         "get-recording-storage-query",
         "set-recording-limit-command",
         "passage-recording-usage-view",

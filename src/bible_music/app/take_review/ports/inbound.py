@@ -7,7 +7,6 @@ from ..commands import (
     ListenToTakeCommand,
     RecordRubricReviewCommand,
     RegisterRepairCommand,
-    RegisterTakeCommand,
     SetRecordingLimitCommand,
 )
 from ..queries import (
@@ -57,12 +56,6 @@ class GetTakePort(Protocol):
 class RegisterRepairPort(Protocol):
     def __call__(self, command: RegisterRepairCommand) -> TakeView:
         """Register a repair WAV under its parent and return the updated take."""
-        ...
-
-
-class RegisterTakePort(Protocol):
-    def __call__(self, command: RegisterTakeCommand) -> TakeView:
-        """Register a new take from a complete WAV of the specified arrangement."""
         ...
 
 

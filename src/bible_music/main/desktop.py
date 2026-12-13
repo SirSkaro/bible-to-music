@@ -35,7 +35,6 @@ from bible_music.app.take_review.recording_storage import (
     SetRecordingLimit,
 )
 from bible_music.app.take_review.register_repair import RegisterRepair
-from bible_music.app.take_review.register_take import RegisterTake
 from bible_music.desktop_adapter.passage_planner import PassagePlanner
 from bible_music.desktop_adapter.passages import PassagesWindow
 from bible_music.desktop_adapter.playback import QtAudioPlayback
@@ -63,7 +62,7 @@ from bible_music.storage_adapter.sqlite import (
 from bible_music.storage_adapter.take_reviews import SqliteTakeReviewStore
 from bible_music.storage_adapter.takes import SqliteTakeStore
 from bible_music.storage_adapter.wav_export import LocalWavExporter
-from bible_music.storage_adapter.wav_import import LocalWavReader
+from bible_music.storage_adapter.wav_import import LocalRepairWavReader
 from bible_music.storage_adapter.wavpack import WavPackCodec
 
 
@@ -82,8 +81,6 @@ def _wire_review(
     store = SqliteTakeReviewStore(connection)
     takes = SqliteTakeStore(connection, WavPackCodec())
     finalists = SqliteFinalistStore(connection)
-    storage = SqliteRecordingStorage(connection)
-    wavs = LocalWavReader()
     export = ExportWav(takes, LocalWavExporter(database))
     listen = None
     if listener is not None:
@@ -97,8 +94,7 @@ def _wire_review(
         browse_takes=BrowseTakes(takes),
         browse_query=browse_query,
         list_saved_reviews=ListSavedTakeReviews(store),
-        register_take=RegisterTake(storage, takes, takes, wavs),
-        register_repair=RegisterRepair(takes, takes, wavs),
+        register_repair=RegisterRepair(takes, takes, LocalRepairWavReader()),
         keepers=Keepers(
             record_rubric_review=RecordRubricReview(takes, store, finalists),
             choose_keeper=ChooseKeeper(takes, finalists, finalists),

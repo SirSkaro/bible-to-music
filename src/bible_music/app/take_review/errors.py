@@ -8,7 +8,3 @@ class TakeAudioUnavailable(LookupError):
 
 class TakeReviewStorageError(RuntimeError):
     """A registered take or saved take review could not be read or written."""
-
-
-class RecordingLimitReached(TakeReviewStorageError):
-    """The workspace is at or above its recording limit."""
