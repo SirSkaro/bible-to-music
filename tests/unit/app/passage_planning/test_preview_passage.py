@@ -34,7 +34,7 @@ WORKED_EXAMPLE = (
 
 class InMemoryScripture:
     def resolve(self, reference: str) -> tuple[VerseReference, ...]:
-        last = {"Example 1:1": 1, "Example 1:1–4": 4}[reference]
+        last = {"Example 1:1": 1, "Example 1:1–2": 2, "Example 1:1–4": 4}[reference]
         return tuple(
             VerseReference("Example", 1, verse) for verse in range(1, last + 1)
         )
@@ -166,9 +166,10 @@ def test_the_suggested_source_endpoint_leaves_a_requested_cut_inside_the_source(
     query = PreviewPassageQuery(
         translation="Studio translation",
         reference="Example 1:1a",
-        text="1 Hold. Listen. Then sing. Wait",
+        text="1 Hold. Listen. Then sing. Wait.",
         policy=SongBoundaryPolicy(PermittedEnding.SENTENCE),
         pins=frozenset({2}),
+        cuts=frozenset({2}),
         source_stop=3,
     )
 
@@ -180,6 +181,26 @@ def test_the_suggested_source_endpoint_leaves_a_requested_cut_inside_the_source(
     assert applied.pins == frozenset({2})
     assert applied.conflicts == ()
     assert [song.stop for song in applied.song_passages] == [2, 4]
+
+
+def test_applying_advice_refines_the_original_whole_verse_reference(
+    preview_passage: PreviewPassagePort,
+) -> None:
+    query = PreviewPassageQuery(
+        "Studio translation",
+        "Example 1:1–2",
+        "1 Sing. Then wait, 2 and listen,",
+        SongBoundaryPolicy(PermittedEnding.SENTENCE),
+    )
+
+    preview = preview_passage(query)
+
+    (choice,) = preview.source_endpoint.choices
+    assert choice.before.text == "Sing."
+    assert (
+        preview_passage(replace(query, source_stop=choice.position)).source.reference
+        == "Example 1:1a"
+    )
 
 
 def test_endpoint_advice_can_extend_past_the_first_legal_word_to_keep_a_cut(
@@ -204,15 +225,38 @@ def test_endpoint_advice_can_extend_past_the_first_legal_word_to_keep_a_cut(
 
 
 @pytest.mark.parametrize(
-    ("text", "positions", "advice"),
+    ("reference", "text", "positions", "advice"),
     [
-        ("1 Sing.", (), SourceEndpointAdviceView.REVISE_PARTIAL_REFERENCE),
-        ("1 Sing. Then wait,", (1, 2), SourceEndpointAdviceView.SELECT_LAST_WORD),
+        (
+            "Example 1:1a",
+            "1 Sing.",
+            (),
+            SourceEndpointAdviceView.REVISE_PARTIAL_REFERENCE,
+        ),
+        (
+            "Example 1:1a",
+            "1 Sing. Then wait,",
+            (1, 2),
+            SourceEndpointAdviceView.SELECT_LAST_WORD,
+        ),
+        (
+            "Example 1:1–2a",
+            "1 Sing. 2 Then wait here,",
+            (2, 3),
+            SourceEndpointAdviceView.SELECT_LAST_WORD,
+        ),
+        (
+            "Example 1:1–2a",
+            "1 Sing again. 2 Then wait here,",
+            (3, 4),
+            SourceEndpointAdviceView.SELECT_LAST_WORD,
+        ),
     ],
-    ids=["no-interior-word", "choose-an-interior-word"],
+    ids=["one-word-verse", "one-verse", "one-word-prefix", "multiword-prefix"],
 )
 def test_preview_waits_for_a_partial_endpoint_in_the_final_verse(
     preview_passage: PreviewPassagePort,
+    reference: str,
     text: str,
     positions: tuple[int, ...],
     advice: SourceEndpointAdviceView,
@@ -220,7 +264,7 @@ def test_preview_waits_for_a_partial_endpoint_in_the_final_verse(
     preview = preview_passage(
         PreviewPassageQuery(
             "Studio translation",
-            "Example 1:1a",
+            reference,
             text,
             SongBoundaryPolicy(PermittedEnding.SENTENCE),
         )

@@ -89,6 +89,7 @@ def test_producer_keeps_a_conflicting_pin_until_changing_it(
     preview.click()
     assert not save.isEnabled()
     assert status.toPlainText().startswith("Pinned cut conflicts")
+    assert "Choose one of the available boundaries above." in status.toPlainText()
     assert cuts.item(0).text().startswith("Unavailable · After Sing.")
     assert cuts.item(0).checkState() is Qt.CheckState.Checked
     cuts.item(0).setCheckState(Qt.CheckState.Unchecked)
@@ -158,6 +159,82 @@ def test_clearing_a_partial_endpoint_keeps_the_producers_pinned_cut(
 
     (saved,) = store.plans
     assert saved.pins == frozenset({1})
+
+
+def test_a_new_planner_hides_the_endpoint_picker_until_preview(
+    qt_app: QApplication,
+) -> None:
+    scripture = ExampleReferences()
+    parser = GreedyScriptureParser()
+    window = PassagePlanner(
+        PreviewPassage(scripture, parser),
+        SavePassage(scripture, parser, PassageStore()),
+    )
+    try:
+        window.show()
+        assert not window.findChild(QComboBox, "sourceEndpoint").isVisible()
+    finally:
+        window.close()
+        window.deleteLater()
+
+
+@pytest.mark.parametrize(
+    ("first_verse", "listen_position", "then_position"),
+    [("Sing.", 2, 3), ("word " * 259 + "Sing.", 261, 262)],
+    ids=["short-source", "long-source"],
+)
+def test_the_endpoint_picker_shows_the_word_the_producer_chose(
+    planner: tuple[PassagePlanner, PassageStore],
+    first_verse: str,
+    listen_position: int,
+    then_position: int,
+) -> None:
+    window, _ = planner
+    endpoint = window.findChild(QComboBox, "sourceEndpoint")
+    window.findChild(QLineEdit, "scriptureReference").setText("Example 1:1–2a")
+    window.findChild(QPlainTextEdit, "sourcePassageText").setPlainText(
+        f"1 {first_verse} 2 Listen. Then stop."
+    )
+    window.findChild(QComboBox, "permittedEnding").setCurrentText("Any whole word")
+    window.findChild(QPushButton, "previewPassage").click()
+    cuts = window.findChild(QListWidget, "songBoundaries")
+
+    assert endpoint.currentText() == "Choose a last word"
+    assert not cuts.isEnabled()
+    endpoint.setCurrentIndex(1)
+    assert cuts.isEnabled()
+    assert (
+        endpoint.currentText()
+        == f"After Listen. (Example 1:2) · before Then (Example 1:2) · word {listen_position}"
+    )
+    endpoint.setCurrentIndex(2)
+    assert (
+        endpoint.currentText()
+        == f"After Then (Example 1:2) · before stop. (Example 1:2) · word {then_position}"
+    )
+
+
+def test_editing_the_paste_requires_choosing_a_new_partial_endpoint(
+    planner: tuple[PassagePlanner, PassageStore],
+) -> None:
+    window, _ = planner
+    window.findChild(QLineEdit, "scriptureReference").setText("Example 1:1–2a")
+    text = window.findChild(QPlainTextEdit, "sourcePassageText")
+    text.setPlainText("1 Sing. 2 Listen. Then stop.")
+    preview = window.findChild(QPushButton, "previewPassage")
+    preview.click()
+    endpoint = window.findChild(QComboBox, "sourceEndpoint")
+    endpoint.setCurrentIndex(1)
+    save = window.findChild(QPushButton, "savePassage")
+    assert save.isEnabled()
+
+    text.setPlainText("1 Sing. 2 Wait. Then stop.")
+
+    assert endpoint.isHidden()
+    assert not save.isEnabled()
+    preview.click()
+    assert endpoint.currentText() == "Choose a last word"
+    assert not save.isEnabled()
 
 
 def test_producer_can_retry_saving_a_valid_plan_after_storage_recovers(

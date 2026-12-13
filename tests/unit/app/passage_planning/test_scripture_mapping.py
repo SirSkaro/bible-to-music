@@ -1,9 +1,33 @@
 import pytest
 
-from bible_music.app.passage_planning.mapping.scripture import scripture_reference
+from bible_music.app.passage_planning.mapping.scripture import (
+    scripture_reference,
+    source_passage_reference,
+)
 from bible_music.domain.scripture import ScriptureWord
 
 pytestmark = [pytest.mark.unit, pytest.mark.q1]
+
+
+@pytest.mark.parametrize(
+    ("first_verse", "last_verse", "last_is_verse_end", "label"),
+    [
+        ("Titus 1:1", "Titus 1:2", False, "Titus 1:1–2a"),
+        ("Titus 1:9", "Titus 1:10", True, "Titus 1:9–10"),
+        ("Titus 1:15", "Titus 2:1", False, "Titus 1:15–2:1a"),
+    ],
+    ids=["partial", "whole-verse", "chapter-crossing"],
+)
+def test_source_reference_describes_the_selected_extent(
+    first_verse: str, last_verse: str, last_is_verse_end: bool, label: str
+) -> None:
+    words = (
+        ScriptureWord("Sing.", first_verse, verse_end=True),
+        ScriptureWord("Listen", last_verse),
+        ScriptureWord("again.", last_verse, verse_end=last_is_verse_end),
+    )
+
+    assert source_passage_reference(words) == label
 
 
 def test_a_whole_verse_is_labeled_by_its_reference() -> None:

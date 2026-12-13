@@ -105,15 +105,18 @@ def test_a_nonexistent_source_passage_cannot_be_saved() -> None:
     assert plans.saved == []
 
 
-def test_saving_a_partial_verse_keeps_the_chosen_words_and_the_original_paste() -> None:
+@pytest.mark.parametrize("reference", ["Example 1:1", "Example 1:1a"])
+def test_saving_a_partial_verse_keeps_the_chosen_words_and_the_original_paste(
+    reference: str,
+) -> None:
     plans = Plans()
     saved = SavePassage(Scripture(), GreedyScriptureParser(), plans)(
         SavePassageCommand(
             "Studio translation",
-            "Example 1:1a",
-            "1 Sing. Then listen.",
+            reference,
+            "1 We sing. Then listen.",
             SongBoundaryPolicy(PermittedEnding.SENTENCE),
-            source_stop=1,
+            source_stop=2,
         )
     )
 
@@ -121,13 +124,16 @@ def test_saving_a_partial_verse_keeps_the_chosen_words_and_the_original_paste() 
     assert plan.approval is not None
     assert plan.approval.scripture == ScriptureText(
         "Studio translation",
-        "1 Sing. Then listen.",
-        (ScriptureWord("Sing.", "Example 1:1", WordEnding.SENTENCE),),
+        "1 We sing. Then listen.",
+        (
+            ScriptureWord("We", "Example 1:1"),
+            ScriptureWord("sing.", "Example 1:1", WordEnding.SENTENCE),
+        ),
     )
     assert (saved.reference, saved.stop, saved.song_passages[0].text) == (
         "Example 1:1a",
-        1,
-        "Sing.",
+        2,
+        "We sing.",
     )
 
 
@@ -136,10 +142,11 @@ def test_saving_a_partial_verse_keeps_the_chosen_words_and_the_original_paste() 
     [
         (None, "Choose the last word"),
         (0, "in the pasted Scripture"),
+        (-1, "in the pasted Scripture"),
         (2, "inside the final verse"),
         (3, "in the pasted Scripture"),
     ],
-    ids=["unset", "empty-span", "whole-verse", "past-the-paste"],
+    ids=["unset", "empty-span", "before-the-paste", "whole-verse", "past-the-paste"],
 )
 def test_saving_a_partial_reference_requires_an_interior_endpoint(
     source_stop: int | None, message: str
