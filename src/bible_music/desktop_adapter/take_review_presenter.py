@@ -280,15 +280,13 @@ class TakeReviewPresenter:
         self._perform(
             "Preparing to delete take…",
             partial(self._gateway.delete_take, take.take_id, confirm_if_open),
-            partial(self._take_deleted, take.take_id, state.status),
+            partial(self._take_deleted, take.take_id),
         )
 
-    def _take_deleted(
-        self, take_id: str, previous_status: str, deleted: bool
-    ) -> _State:
+    def _take_deleted(self, take_id: str, deleted: bool) -> _State:
         state = self._state.value
         if not deleted:
-            return replace(state, status=previous_status)
+            return replace(state, status="Deletion canceled.")
         self._keepers.reset()
         catalog = []
         for passage in state.catalog:

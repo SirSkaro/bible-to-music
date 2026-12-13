@@ -133,7 +133,7 @@
         <mxCell id="dip-app" value="app owns the outbound protocols" style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=1;" parent="1" vertex="1">
           <mxGeometry x="1108" y="472" width="352" height="25" as="geometry" />
         </mxCell>
-        <mxCell id="dip-app-detail" value="Review and audition use VerifiedTakeAudio. Passages uses recording usage and limit ports. Both screens use deletion ports." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
+        <mxCell id="dip-app-detail" value="Review and audition use VerifiedTakeAudio. Take review uses take deletion ports. Passages uses recording storage and passage plan deletion ports." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
           <mxGeometry x="1108" y="500" width="352" height="86" as="geometry" />
         </mxCell>
         <mxCell id="dip-adapters" value="Adapters conform by method signature" style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=1;" parent="1" vertex="1">
@@ -142,7 +142,7 @@
         <mxCell id="dip-audio-detail" value="ScriptureReferenceIndex implements ScriptureLookup. WhisperListener implements BlindListener." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
           <mxGeometry x="1108" y="630" width="358" height="77" as="geometry" />
         </mxCell>
-        <mxCell id="dip-storage-detail" value="SqliteProductionDeletion implements the preview and delete ports. Passage, take, review and finalist stores share the workspace." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
+        <mxCell id="dip-storage-detail" value="SqliteProductionDeletion implements both pairs of preview and delete ports. Passage, take, review and finalist stores share the workspace." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
           <mxGeometry x="1108" y="711" width="358" height="77" as="geometry" />
         </mxCell>
         <mxCell id="dip-main" value="main wires the implementations" style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=1;" parent="1" vertex="1">
@@ -524,7 +524,7 @@
         <mxCell id="deletion-confirmation" value="&lt;b&gt;Delete take or passage plan&lt;/b&gt;&lt;br&gt;Show the affected data and ask the producer to confirm." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
           <mxGeometry x="40" y="1954" width="230" height="108" as="geometry" />
         </mxCell>
-        <mxCell id="deletion-use-cases" value="&lt;b&gt;Preview and delete production data&lt;/b&gt;&lt;br&gt;Use the take ID or exact passage plan revision." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#8474AA;fillColor=#EDE9F7;" parent="1" vertex="1">
+        <mxCell id="deletion-use-cases" value="&lt;b&gt;Preview and delete&lt;/b&gt;&lt;br&gt;Take operations use a take ID. Passage plan operations use an exact revision." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#8474AA;fillColor=#EDE9F7;" parent="1" vertex="1">
           <mxGeometry x="334" y="1954" width="235" height="108" as="geometry" />
         </mxCell>
         <mxCell id="deletion-adapter" value="&lt;b&gt;SqliteProductionDeletion&lt;/b&gt;&lt;br&gt;Find dependents, total recording bytes and preserve shared arrangements." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#519481;fillColor=#E2F2ED;" parent="1" vertex="1">

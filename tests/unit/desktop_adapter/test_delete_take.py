@@ -1,3 +1,4 @@
+from dataclasses import replace
 from unittest.mock import Mock
 
 import pytest
@@ -60,16 +61,21 @@ def test_producer_can_delete_only_the_open_take_while_review_is_idle(
     gateway.delete_take.assert_not_called()
 
 
-@pytest.mark.parametrize("other_takes", [(), ("another-take",)])
+@pytest.mark.parametrize(
+    "other_takes", [(), ("a-prior-take", "another-take")], ids=["last-take", "peers"]
+)
 def test_deleted_take_and_its_playback_disappear_from_review(
     review: tuple[TakeReviewPresenter, Mock, list[TakeReviewVm]],
     other_takes: tuple[str, ...],
 ) -> None:
     presenter, gateway, snapshots = review
+    catalog_take_id = b"a-take".decode()
     presenter.browse()
     gateway.browse_takes.call_args.args[0](
         (
-            SongPassageTakes("plan", "1", "edition", 0, 4, ("a-take", *other_takes)),
+            SongPassageTakes(
+                "plan", "1", "edition", 0, 4, (catalog_take_id, *other_takes)
+            ),
             SongPassageTakes("plan", "1", "edition", 4, 8, ("unrelated-take",)),
         )
     )
@@ -100,14 +106,16 @@ def test_canceling_deletion_keeps_the_open_take_available_to_audition(
 ) -> None:
     presenter, gateway, snapshots = review
     _open_take(presenter, gateway)
-    opened = snapshots[-1]
+    presenter.play_take()
+    playing = snapshots[-1]
+    assert playing.status == "Playing take."
 
     presenter.delete_take(Mock(return_value=False))
     _, confirm, completed, _ = gateway.delete_take.call_args.args
     assert not confirm("Summary", "Details")
     completed(False)
 
-    assert snapshots[-1] == opened
+    assert snapshots[-1] == replace(playing, status="Deletion canceled.")
 
 
 def test_closing_review_while_preview_loads_skips_the_confirmation(

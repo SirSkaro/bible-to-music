@@ -103,15 +103,30 @@
           class ChooseKeeperPort {
           }
           style ChooseKeeperPort fill:#99DDFF
-          class DeleteProductionData {
+          class DeletePassagePlan {
           }
-          style DeleteProductionData fill:#99DDFF
-          class DeleteProductionDataCommand {
+          style DeletePassagePlan fill:#99DDFF
+          class DeletePassagePlanCommand {
           }
-          style DeleteProductionDataCommand fill:#99DDFF
-          class DeleteProductionDataPort {
+          style DeletePassagePlanCommand fill:#99DDFF
+          class DeletePassagePlanPort {
           }
-          style DeleteProductionDataPort fill:#99DDFF
+          style DeletePassagePlanPort fill:#99DDFF
+          class DeleteTake {
+          }
+          style DeleteTake fill:#99DDFF
+          class DeleteTakeCommand {
+          }
+          style DeleteTakeCommand fill:#99DDFF
+          class DeleteTakePort {
+          }
+          style DeleteTakePort fill:#99DDFF
+          class DeletionImpact {
+          }
+          style DeletionImpact fill:#BBCC33
+          class DeletionImpactView {
+          }
+          style DeletionImpactView fill:#99DDFF
           class EvidenceSource {
           }
           style EvidenceSource fill:#BBCC33
@@ -331,6 +346,15 @@
           class PassagePlanCatalog {
           }
           style PassagePlanCatalog fill:#99DDFF
+          class PassagePlanDeletionActions {
+          }
+          style PassagePlanDeletionActions fill:#44BB99
+          class PassagePlanDeletionPreview {
+          }
+          style PassagePlanDeletionPreview fill:#99DDFF
+          class PassagePlanDeletionWriter {
+          }
+          style PassagePlanDeletionWriter fill:#99DDFF
           class PassagePlanPreview {
           }
           style PassagePlanPreview fill:#BBCC33
@@ -364,42 +388,36 @@
           class PreviewPassage {
           }
           style PreviewPassage fill:#99DDFF
+          class PreviewPassagePlanDeletion {
+          }
+          style PreviewPassagePlanDeletion fill:#99DDFF
+          class PreviewPassagePlanDeletionPort {
+          }
+          style PreviewPassagePlanDeletionPort fill:#99DDFF
+          class PreviewPassagePlanDeletionQuery {
+          }
+          style PreviewPassagePlanDeletionQuery fill:#99DDFF
           class PreviewPassagePort {
           }
           style PreviewPassagePort fill:#99DDFF
           class PreviewPassageQuery {
           }
           style PreviewPassageQuery fill:#99DDFF
-          class PreviewProductionDeletion {
+          class PreviewTakeDeletion {
           }
-          style PreviewProductionDeletion fill:#99DDFF
-          class PreviewProductionDeletionPort {
+          style PreviewTakeDeletion fill:#99DDFF
+          class PreviewTakeDeletionPort {
           }
-          style PreviewProductionDeletionPort fill:#99DDFF
-          class PreviewProductionDeletionQuery {
+          style PreviewTakeDeletionPort fill:#99DDFF
+          class PreviewTakeDeletionQuery {
           }
-          style PreviewProductionDeletionQuery fill:#99DDFF
+          style PreviewTakeDeletionQuery fill:#99DDFF
           class ProducerRubric {
           }
           style ProducerRubric fill:#BBCC33
           class ProducerRubricView {
           }
           style ProducerRubricView fill:#99DDFF
-          class ProductionDeletion {
-          }
-          style ProductionDeletion fill:#BBCC33
-          class ProductionDeletionActions {
-          }
-          style ProductionDeletionActions fill:#44BB99
-          class ProductionDeletionReader {
-          }
-          style ProductionDeletionReader fill:#99DDFF
-          class ProductionDeletionView {
-          }
-          style ProductionDeletionView fill:#99DDFF
-          class ProductionDeletionWriter {
-          }
-          style ProductionDeletionWriter fill:#99DDFF
           class QtAudioPlayback {
           }
           style QtAudioPlayback fill:#44BB99
@@ -604,6 +622,15 @@
           class TakeAudioUnavailable {
           }
           style TakeAudioUnavailable fill:#99DDFF
+          class TakeDeletionActions {
+          }
+          style TakeDeletionActions fill:#44BB99
+          class TakeDeletionPreview {
+          }
+          style TakeDeletionPreview fill:#99DDFF
+          class TakeDeletionWriter {
+          }
+          style TakeDeletionWriter fill:#99DDFF
           class TakeLookup {
           }
           style TakeLookup fill:#99DDFF
@@ -739,6 +766,7 @@
           AuditionAudioView --|> View
           AuditionWindowView --|> View
           BrowseTakesView --|> View
+          DeletionImpactView --|> View
           ExpectedWordView --|> View
           ExportWavView --|> View
           FinalistListView --|> View
@@ -747,7 +775,6 @@
           ObservedWordView --|> View
           PassageRecordingUsageView --|> View
           ProducerRubricView --|> View
-          ProductionDeletionView --|> View
           RecordingStorageView --|> View
           RubricReviewView --|> View
           SavedTakeReviewSummaryView --|> View
@@ -762,11 +789,13 @@
           PassagePlanPreviewView --> SourceEndpointView : source_endpoint
           ScriptureWordView --> WordEndingView : ending
           Keepers --> ChooseKeeperPort : choose_keeper
-          ProductionDeletionActions --> DeleteProductionDataPort : delete
+          PassagePlanDeletionActions --> DeletePassagePlanPort : delete
+          TakeDeletionActions --> DeleteTakePort : delete
           Keepers --> ExportKeeperPort : export_keeper
           Keepers --> GetFinalistsPort : get_finalists
           Keepers --> GetKeeperSelectionPort : get_keeper_selection
-          ProductionDeletionActions --> PreviewProductionDeletionPort : preview
+          PassagePlanDeletionActions --> PreviewPassagePlanDeletionPort : preview
+          TakeDeletionActions --> PreviewTakeDeletionPort : preview
           Keepers --> RecordRubricReviewPort : record_rubric_review
           TakeView --> ArrangementView : arrangement
           SavedTakeReviewSummaryView --> EvidenceSourceView : evidence_source
@@ -791,6 +820,8 @@
           WorkspaceRecordingStorage --> RecordingLimit : limit
           FinalistList --> ProducerRubric : rubric
           RubricReview --> ProducerRubric : rubric
+          DeletePassagePlanCommand --> PassagePlanRevision : plan_revision
+          PreviewPassagePlanDeletionQuery --> PassagePlanRevision : plan_revision
           SongPassage --> PassagePlanRevision : plan_revision
           LyricPlacement --> ScriptureRange : source
           PassagePlan --> ScriptureRange : source

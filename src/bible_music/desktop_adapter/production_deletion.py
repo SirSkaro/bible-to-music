@@ -1,23 +1,12 @@
 """Present the same confirmation for take and passage-plan deletion."""
 
-from typing import NamedTuple
-
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QMessageBox, QWidget
 
-from bible_music.app.take_review.ports.inbound import (
-    DeleteProductionDataPort,
-    PreviewProductionDeletionPort,
-)
-from bible_music.app.take_review.views import ProductionDeletionView
+from bible_music.app.take_review.views import DeletionImpactView
 
 
-class ProductionDeletionActions(NamedTuple):
-    preview: PreviewProductionDeletionPort
-    delete: DeleteProductionDataPort
-
-
-def deletion_description(deletion: ProductionDeletionView) -> tuple[str, str]:
+def deletion_description(deletion: DeletionImpactView) -> tuple[str, str]:
     sections = (
         ("Takes", deletion.take_ids),
         (
@@ -51,7 +40,8 @@ def deletion_description(deletion: ProductionDeletionView) -> tuple[str, str]:
         ("Saved finalist lists", deletion.finalist_list_ids),
     )
     counts = (f"{label} · {len(entries)}" for label, entries in sections)
-    storage = f"Estimated reusable recording space · {deletion.recording_bytes:,} bytes"
+    recording_bytes = deletion.encoded_recording_bytes_to_remove
+    storage = f"Estimated reusable recording space · {recording_bytes:,} bytes"
     summary = "\n".join((*counts, "", storage, "This deletion is permanent."))
     details = "\n\n".join(
         "\n".join((label, *entries)) for label, entries in sections if entries

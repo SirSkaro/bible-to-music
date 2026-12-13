@@ -68,6 +68,7 @@ The producer pastes the numbered text through the end of the final verse. The wo
 | **Generation attempt** | One requested full performance for a song passage. A request for two full performances needs two slots. An accepted attempt can yield no usable take. |
 | **Repair allowance** | A bound on repair iterations for a take. A region regeneration uses this allowance and any applicable budget. A fresh full performance uses another generation attempt. |
 | **Recording usage** | The total encoded bytes of the workspace's stored audio revisions, including original recordings and repairs. A saved passage plan shows the usage attributable to its exact plan revision. |
+| **Deletion impact** | The records affected by deleting a take or an exact passage plan revision. It identifies arrangements kept for surviving takes and totals the encoded recording bytes to remove. |
 | **Workspace recording limit** · value object | An optional byte threshold for starting a new take. With a limit set, usage must be strictly below it at admission. A take admitted below the limit may finish above it. |
 
 The six aggregate boundaries are a starting model for the producer’s invariants. The editable drawing shows structural references between them. Workflow branches live separately. [Editable domain model](domain-model.drawio) · [Production workflow](../workflows/production.md) · [Eric Evans, Domain-Driven Design Reference, mirrored copy](https://studylib.net/doc/26315235/ddd-reference-2015-03)

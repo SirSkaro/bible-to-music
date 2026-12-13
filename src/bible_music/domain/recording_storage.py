@@ -1,8 +1,6 @@
 from dataclasses import dataclass
 
-from .arrangement import ArrangementRevision
 from .scripture import PassagePlanRevision
-from .take import AudioRevisionRef
 
 
 @dataclass(frozen=True)
@@ -34,17 +32,3 @@ class WorkspaceRecordingStorage:
     def overage_bytes(self) -> int:
         limit = self.limit.bytes
         return 0 if limit is None else max(0, self.used_bytes - limit)
-
-
-@dataclass(frozen=True)
-class ProductionDeletion:
-    """The production data affected by deleting a take or passage plan."""
-
-    take_ids: tuple[str, ...]
-    audio_revisions: tuple[AudioRevisionRef, ...]
-    removed_arrangements: tuple[ArrangementRevision, ...]
-    retained_arrangements: tuple[ArrangementRevision, ...]
-    blind_review_ids: tuple[str, ...]
-    rubric_review_ids: tuple[str, ...]
-    finalist_list_ids: tuple[str, ...]
-    recording_bytes: int

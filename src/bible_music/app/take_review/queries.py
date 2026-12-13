@@ -20,8 +20,13 @@ class GetRecordingStorageQuery:
 
 
 @dataclass(frozen=True)
-class PreviewProductionDeletionQuery:
-    target: str | PassagePlanRevision
+class PreviewTakeDeletionQuery:
+    take_id: str
+
+
+@dataclass(frozen=True)
+class PreviewPassagePlanDeletionQuery:
+    plan_revision: PassagePlanRevision
 
 
 @dataclass(frozen=True)

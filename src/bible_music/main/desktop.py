@@ -28,20 +28,30 @@ from bible_music.app.take_review.keeper_selection import (
 from bible_music.app.take_review.list_saved_take_reviews import ListSavedTakeReviews
 from bible_music.app.take_review.listen_to_take import ListenToTake
 from bible_music.app.take_review.ports.outbound import BlindListener
+from bible_music.app.take_review.production_deletion import (
+    DeletePassagePlan,
+    DeleteTake,
+    PreviewPassagePlanDeletion,
+    PreviewTakeDeletion,
+)
 from bible_music.app.take_review.queries import BrowseTakesQuery
 from bible_music.app.take_review.recording_storage import (
-    DeleteProductionData,
     GetRecordingStorage,
-    PreviewProductionDeletion,
     SetRecordingLimit,
 )
 from bible_music.app.take_review.register_repair import RegisterRepair
 from bible_music.desktop_adapter.passage_planner import PassagePlanner
-from bible_music.desktop_adapter.passages import PassagesWindow
+from bible_music.desktop_adapter.passages import (
+    PassagePlanDeletionActions,
+    PassagesWindow,
+)
 from bible_music.desktop_adapter.playback import QtAudioPlayback
-from bible_music.desktop_adapter.production_deletion import ProductionDeletionActions
 from bible_music.desktop_adapter.take_review import TakeReviewWindow
-from bible_music.desktop_adapter.take_review_gateway import Keepers, QtTakeReviewGateway
+from bible_music.desktop_adapter.take_review_gateway import (
+    Keepers,
+    QtTakeReviewGateway,
+    TakeDeletionActions,
+)
 from bible_music.desktop_adapter.take_review_presenter import TakeReviewPresenter
 from bible_music.domain.scripture_parsing import GreedyScriptureParser
 from bible_music.listener_adapter.runtime import MODEL_DIRECTORY, load_whisper
@@ -96,8 +106,8 @@ def _wire_review(
         browse_query=browse_query,
         list_saved_reviews=ListSavedTakeReviews(store),
         register_repair=RegisterRepair(takes, takes, LocalRepairWavReader()),
-        deletion=ProductionDeletionActions(
-            PreviewProductionDeletion(deletion), DeleteProductionData(deletion)
+        deletion=TakeDeletionActions(
+            PreviewTakeDeletion(deletion), DeleteTake(deletion)
         ),
         keepers=Keepers(
             record_rubric_review=RecordRubricReview(takes, store, finalists),
@@ -141,8 +151,8 @@ def create_workspace_window(
         planner,
         recording_storage=GetRecordingStorage(storage, disk),
         set_recording_limit=SetRecordingLimit(storage, disk),
-        deletion=ProductionDeletionActions(
-            PreviewProductionDeletion(deletion), DeleteProductionData(deletion)
+        deletion=PassagePlanDeletionActions(
+            PreviewPassagePlanDeletion(deletion), DeletePassagePlan(deletion)
         ),
     )
 

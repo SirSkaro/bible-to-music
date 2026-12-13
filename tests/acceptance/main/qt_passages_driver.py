@@ -113,8 +113,7 @@ class QtPassagesDriver:
 
     def delete_open_take(self, *, confirm: bool) -> str:
         preview = self._confirm_deletion("deleteTake", confirm)
-        if confirm:
-            self._expect_review_status("Take deleted.")
+        self._expect_review_status("Take deleted." if confirm else "Deletion canceled.")
         return preview
 
     def _confirm_deletion(self, action: str, confirm: bool) -> str:

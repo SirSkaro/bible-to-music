@@ -2,7 +2,8 @@ from typing import Protocol
 
 from ..commands import (
     ChooseKeeperCommand,
-    DeleteProductionDataCommand,
+    DeletePassagePlanCommand,
+    DeleteTakeCommand,
     ExportKeeperCommand,
     ExportWavCommand,
     ListenToTakeCommand,
@@ -19,15 +20,16 @@ from ..queries import (
     GetSavedTakeReviewQuery,
     GetTakeQuery,
     ListSavedTakeReviewsQuery,
-    PreviewProductionDeletionQuery,
+    PreviewPassagePlanDeletionQuery,
+    PreviewTakeDeletionQuery,
 )
 from ..views import (
     AuditionAudioView,
     BrowseTakesView,
+    DeletionImpactView,
     ExportWavView,
     FinalistListView,
     KeeperSelectionView,
-    ProductionDeletionView,
     RecordingStorageView,
     RubricReviewView,
     SavedTakeReviewsView,
@@ -50,16 +52,22 @@ class SetRecordingLimitPort(Protocol):
     def __call__(self, command: SetRecordingLimitCommand) -> RecordingStorageView: ...
 
 
-class PreviewProductionDeletionPort(Protocol):
-    def __call__(
-        self, query: PreviewProductionDeletionQuery
-    ) -> ProductionDeletionView: ...
+class PreviewTakeDeletionPort(Protocol):
+    def __call__(self, query: PreviewTakeDeletionQuery) -> DeletionImpactView: ...
 
 
-class DeleteProductionDataPort(Protocol):
+class DeleteTakePort(Protocol):
+    def __call__(self, command: DeleteTakeCommand) -> DeletionImpactView: ...
+
+
+class PreviewPassagePlanDeletionPort(Protocol):
     def __call__(
-        self, command: DeleteProductionDataCommand
-    ) -> ProductionDeletionView: ...
+        self, query: PreviewPassagePlanDeletionQuery
+    ) -> DeletionImpactView: ...
+
+
+class DeletePassagePlanPort(Protocol):
+    def __call__(self, command: DeletePassagePlanCommand) -> DeletionImpactView: ...
 
 
 class GetTakePort(Protocol):

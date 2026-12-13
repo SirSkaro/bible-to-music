@@ -21,17 +21,17 @@ from bible_music.app.passage_planning.views import (
     SavedSongPassageView,
 )
 from bible_music.app.take_review.commands import (
-    DeleteProductionDataCommand,
+    DeletePassagePlanCommand,
     SetRecordingLimitCommand,
 )
 from bible_music.app.take_review.errors import TakeReviewStorageError
 from bible_music.app.take_review.queries import (
     BrowseTakesQuery,
-    PreviewProductionDeletionQuery,
+    PreviewPassagePlanDeletionQuery,
 )
 from bible_music.app.take_review.views import (
+    DeletionImpactView,
     PassageRecordingUsageView,
-    ProductionDeletionView,
     RecordingStorageView,
 )
 from bible_music.desktop_adapter.passage_planner import PassagePlanner
@@ -101,7 +101,7 @@ class Workspace:
         )
         self.set_recording_limit = Mock()
         self.deletion = Mock()
-        self.deletion.preview.return_value = ProductionDeletionView(
+        self.deletion.preview.return_value = DeletionImpactView(
             (), (), (), (), (), (), (), 0
         )
 
@@ -306,7 +306,7 @@ def test_producer_can_cancel_passage_deletion_and_retry_after_a_failure(
 
     delete.click()
     workspace.deletion.preview.assert_called_once_with(
-        PreviewProductionDeletionQuery(PassagePlanRevision("plan", "1"))
+        PreviewPassagePlanDeletionQuery(PassagePlanRevision("plan", "1"))
     )
     workspace.deletion.delete.assert_not_called()
     assert delete.isVisible()
@@ -317,7 +317,7 @@ def test_producer_can_cancel_passage_deletion_and_retry_after_a_failure(
     delete.click()
 
     workspace.deletion.delete.assert_called_once_with(
-        DeleteProductionDataCommand(PassagePlanRevision("plan", "1"))
+        DeletePassagePlanCommand(PassagePlanRevision("plan", "1"))
     )
     assert (
         screen.findChild(QLabel, "passagesStatus").text()

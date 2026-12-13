@@ -5,18 +5,18 @@ import pytest
 from PySide6.QtCore import QThread
 from PySide6.QtWidgets import QApplication, QMessageBox, QWidget
 
-from bible_music.app.take_review.commands import DeleteProductionDataCommand
-from bible_music.app.take_review.queries import PreviewProductionDeletionQuery
+from bible_music.app.take_review.commands import DeleteTakeCommand
+from bible_music.app.take_review.queries import PreviewTakeDeletionQuery
 from bible_music.app.take_review.views import (
     ArrangementRevisionView,
-    ProductionDeletionView,
+    DeletionImpactView,
     TakeAudioReferenceView,
 )
-from bible_music.desktop_adapter.production_deletion import (
-    ProductionDeletionActions,
-    confirm_deletion,
+from bible_music.desktop_adapter.production_deletion import confirm_deletion
+from bible_music.desktop_adapter.take_review_gateway import (
+    QtTakeReviewGateway,
+    TakeDeletionActions,
 )
-from bible_music.desktop_adapter.take_review_gateway import QtTakeReviewGateway
 
 pytestmark = [pytest.mark.component, pytest.mark.q2]
 
@@ -29,7 +29,7 @@ def test_take_deletion_previews_on_the_desktop_and_commits_only_after_confirmati
     confirmed: bool,
 ) -> None:
     preview = Mock(
-        return_value=ProductionDeletionView(
+        return_value=DeletionImpactView(
             ("a-take",),
             (TakeAudioReferenceView("a-take", "original"),),
             (ArrangementRevisionView("chorus", "2"),),
@@ -49,7 +49,7 @@ def test_take_deletion_previews_on_the_desktop_and_commits_only_after_confirmati
         Mock(),
         Mock(),
         register_repair=Mock(),
-        deletion=ProductionDeletionActions(preview, delete),
+        deletion=TakeDeletionActions(preview, delete),
     )
     outcomes: list[bool] = []
     errors: list[str] = []
@@ -90,8 +90,8 @@ def test_take_deletion_previews_on_the_desktop_and_commits_only_after_confirmati
     assert qt_wait(lambda: bool(outcomes or errors))
     assert errors == []
     assert outcomes == [confirmed]
-    preview.assert_called_once_with(PreviewProductionDeletionQuery("a-take"))
+    preview.assert_called_once_with(PreviewTakeDeletionQuery("a-take"))
     if confirmed:
-        delete.assert_called_once_with(DeleteProductionDataCommand("a-take"))
+        delete.assert_called_once_with(DeleteTakeCommand("a-take"))
     else:
         delete.assert_not_called()

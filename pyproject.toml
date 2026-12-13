@@ -153,6 +153,7 @@ forbidden_modules = [
     "bible_music.app.take_review.listen_to_take",
     "bible_music.app.take_review.get_take",
     "bible_music.app.take_review.keeper_selection",
+    "bible_music.app.take_review.production_deletion",
     "bible_music.app.take_review.recording_storage",
 ]
 

@@ -1,6 +1,7 @@
 """Browse source passages in the desktop workspace."""
 
 from collections.abc import Callable
+from typing import NamedTuple
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QCloseEvent
@@ -25,7 +26,7 @@ from bible_music.app.passage_planning.views import (
     SavedSongPassageView,
 )
 from bible_music.app.take_review.commands import (
-    DeleteProductionDataCommand,
+    DeletePassagePlanCommand,
     SetRecordingLimitCommand,
 )
 from bible_music.app.take_review.errors import (
@@ -33,13 +34,15 @@ from bible_music.app.take_review.errors import (
     TakeReviewStorageError,
 )
 from bible_music.app.take_review.ports.inbound import (
+    DeletePassagePlanPort,
     GetRecordingStoragePort,
+    PreviewPassagePlanDeletionPort,
     SetRecordingLimitPort,
 )
 from bible_music.app.take_review.queries import (
     BrowseTakesQuery,
     GetRecordingStorageQuery,
-    PreviewProductionDeletionQuery,
+    PreviewPassagePlanDeletionQuery,
 )
 from bible_music.app.take_review.views import RecordingStorageView
 from bible_music.domain.scripture import (
@@ -49,12 +52,13 @@ from bible_music.domain.scripture import (
 )
 
 from .passage_planner import PassagePlanner
-from .production_deletion import (
-    ProductionDeletionActions,
-    confirm_deletion,
-    deletion_description,
-)
+from .production_deletion import confirm_deletion, deletion_description
 from .take_review import TakeReviewWindow
+
+
+class PassagePlanDeletionActions(NamedTuple):
+    preview: PreviewPassagePlanDeletionPort
+    delete: DeletePassagePlanPort
 
 
 class PassagesWindow(QWidget):
@@ -66,7 +70,7 @@ class PassagesWindow(QWidget):
         *,
         recording_storage: GetRecordingStoragePort,
         set_recording_limit: SetRecordingLimitPort,
-        deletion: ProductionDeletionActions,
+        deletion: PassagePlanDeletionActions,
     ) -> None:
         super().__init__()
         self._list_passages = list_passages
@@ -223,14 +227,14 @@ class PassagesWindow(QWidget):
             return
         plan = _plan_revision(saved)
         try:
-            preview = self._deletion.preview(PreviewProductionDeletionQuery(plan))
+            preview = self._deletion.preview(PreviewPassagePlanDeletionQuery(plan))
             if not confirm_deletion(
                 self,
                 f"Delete passage plan for {saved.reference}?",
                 *deletion_description(preview),
             ):
                 return
-            self._deletion.delete(DeleteProductionDataCommand(plan))
+            self._deletion.delete(DeletePassagePlanCommand(plan))
         except (TakeReviewInputNotFound, TakeReviewStorageError) as error:
             self._show_error(str(error))
             return

@@ -11,7 +11,7 @@ from bible_music.app.take_review.errors import (
     TakeReviewStorageError,
 )
 from bible_music.domain.arrangement import ArrangementRevision
-from bible_music.domain.recording_storage import ProductionDeletion
+from bible_music.domain.production_deletion import DeletionImpact
 from bible_music.domain.scripture import (
     PassagePlanRevision,
     ScriptureRange,
@@ -128,7 +128,7 @@ def test_deleting_a_finalist_removes_its_saved_list_and_leaves_shared_audio_list
     takes = SqliteTakeStore(lambda: nullcontext(connection), WavPackCodec())
     finalists = SqliteFinalistStore(lambda: nullcontext(connection))
     reviews = SqliteTakeReviewStore(lambda: nullcontext(connection))
-    selected = ProductionDeletion(
+    selected = DeletionImpact(
         ("repaired-take",),
         (ORIGINAL, REPAIR),
         (),
@@ -139,9 +139,9 @@ def test_deleting_a_finalist_removes_its_saved_list_and_leaves_shared_audio_list
         2 * len(packed),
     )
 
-    assert deletion.preview_deletion("repaired-take") == selected
+    assert deletion.preview_take_deletion("repaired-take") == selected
     assert takes.read_audio(REPAIR) == wav
-    assert deletion.delete_production_data("repaired-take") == selected
+    assert deletion.delete_take("repaired-take") == selected
 
     for audio in (ORIGINAL, REPAIR):
         with pytest.raises(TakeAudioUnavailable):
@@ -165,15 +165,15 @@ def test_deleting_one_plan_revision_preserves_the_older_keepers_exact_recording(
     finalists = SqliteFinalistStore(lambda: nullcontext(connection))
     takes = SqliteTakeStore(lambda: nullcontext(connection), WavPackCodec())
     legacy = SqliteTakeReviewStore(lambda: nullcontext(connection))
-    preview = deletion.preview_deletion(PLAN)
+    preview = deletion.preview_passage_plan_deletion(PLAN)
 
     assert preview.take_ids == ("repaired-take", "shared-take")
     assert preview.audio_revisions == (ORIGINAL, REPAIR, SHARED)
     assert preview.removed_arrangements == (CHORUS, UNUSED)
     assert preview.retained_arrangements == ()
     assert preview.blind_review_ids == ("blind", "legacy")
-    assert preview.recording_bytes == 3 * len(packed)
-    assert deletion.delete_production_data(PLAN) == preview
+    assert preview.encoded_recording_bytes_to_remove == 3 * len(packed)
+    assert deletion.delete_passage_plan(PLAN) == preview
 
     ((survivor, keepers),) = plans.list_passages()
     assert survivor.approval is not None and survivor.approval.revision == "prior"
@@ -189,12 +189,14 @@ def test_deleting_one_plan_revision_preserves_the_older_keepers_exact_recording(
 def test_deleting_the_last_take_of_an_arrangement_removes_just_its_exact_revision(
     deletion: SqliteProductionDeletion,
 ) -> None:
-    removed = deletion.delete_production_data("older-take")
+    removed = deletion.delete_take("older-take")
 
     assert removed.removed_arrangements == (PRIOR_CHORUS,)
     assert removed.retained_arrangements == ()
-    assert deletion.preview_deletion(PRIOR).removed_arrangements == ()
-    assert deletion.preview_deletion("shared-take").retained_arrangements == (CHORUS,)
+    assert deletion.preview_passage_plan_deletion(PRIOR).removed_arrangements == ()
+    assert deletion.preview_take_deletion("shared-take").retained_arrangements == (
+        CHORUS,
+    )
 
 
 def test_failed_deletion_leaves_recordings_and_saved_selections_available(
@@ -208,26 +210,38 @@ def test_failed_deletion_leaves_recordings_and_saved_selections_available(
             SELECT RAISE(ABORT, 'Test write failure');
         END;
         """)
-    before = deletion.preview_deletion(PLAN)
+    before = deletion.preview_passage_plan_deletion(PLAN)
 
     with pytest.raises(
         TakeReviewStorageError, match="Could not delete production data"
     ):
-        deletion.delete_production_data(PLAN)
+        deletion.delete_take("repaired-take")
+    assert deletion.preview_passage_plan_deletion(PLAN) == before
 
-    assert deletion.preview_deletion(PLAN) == before
+    with pytest.raises(
+        TakeReviewStorageError, match="Could not delete production data"
+    ):
+        deletion.delete_passage_plan(PLAN)
+
+    assert deletion.preview_passage_plan_deletion(PLAN) == before
     saved = SqliteFinalistStore(lambda: nullcontext(connection)).find_keeper(SONG)
     assert saved is not None and saved.keeper == SHARED
     takes = SqliteTakeStore(lambda: nullcontext(connection), WavPackCodec())
     assert takes.read_audio(REPAIR) == recording[0]
 
 
-@pytest.mark.parametrize("target", ["missing", PassagePlanRevision("plan", "unknown")])
-def test_deletion_preview_reports_an_unknown_target(
-    deletion: SqliteProductionDeletion, target: str | PassagePlanRevision
+def test_deletion_preview_reports_a_missing_take(
+    deletion: SqliteProductionDeletion,
 ) -> None:
     with pytest.raises(TakeReviewInputNotFound, match="unavailable"):
-        deletion.preview_deletion(target)
+        deletion.preview_take_deletion("missing")
+
+
+def test_deletion_preview_reports_a_missing_passage_plan_revision(
+    deletion: SqliteProductionDeletion,
+) -> None:
+    with pytest.raises(TakeReviewInputNotFound, match="unavailable"):
+        deletion.preview_passage_plan_deletion(PassagePlanRevision("plan", "unknown"))
 
 
 def test_deletion_preview_reports_a_storage_read_failure(
@@ -235,4 +249,6 @@ def test_deletion_preview_reports_a_storage_read_failure(
 ) -> None:
     deletion = SqliteProductionDeletion(lambda: nullcontext(connection))
     with pytest.raises(TakeReviewStorageError, match="Could not preview deletion"):
-        deletion.preview_deletion("take")
+        deletion.preview_take_deletion("take")
+    with pytest.raises(TakeReviewStorageError, match="Could not preview deletion"):
+        deletion.preview_passage_plan_deletion(PLAN)

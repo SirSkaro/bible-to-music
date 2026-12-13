@@ -7,8 +7,13 @@ from bible_music.domain.take import AudioRevisionRef
 
 
 @dataclass(frozen=True)
-class DeleteProductionDataCommand:
-    target: str | PassagePlanRevision
+class DeleteTakeCommand:
+    take_id: str
+
+
+@dataclass(frozen=True)
+class DeletePassagePlanCommand:
+    plan_revision: PassagePlanRevision
 
 
 @dataclass(frozen=True)

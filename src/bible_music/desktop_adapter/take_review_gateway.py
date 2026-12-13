@@ -6,13 +6,13 @@ import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
-from typing import Optional
+from typing import NamedTuple, Optional
 
 from PySide6.QtCore import QObject, Qt, QThread, Slot
 
 from bible_music.app.take_review.commands import (
     ChooseKeeperCommand,
-    DeleteProductionDataCommand,
+    DeleteTakeCommand,
     ExportKeeperCommand,
     ExportWavCommand,
     ListenToTakeCommand,
@@ -26,6 +26,7 @@ from bible_music.app.take_review.errors import (
 from bible_music.app.take_review.ports.inbound import (
     BrowseTakesPort,
     ChooseKeeperPort,
+    DeleteTakePort,
     ExportKeeperPort,
     ExportWavPort,
     GetAuditionAudioPort,
@@ -35,6 +36,7 @@ from bible_music.app.take_review.ports.inbound import (
     GetTakePort,
     ListenToTakePort,
     ListSavedTakeReviewsPort,
+    PreviewTakeDeletionPort,
     RecordRubricReviewPort,
     RegisterRepairPort,
 )
@@ -46,15 +48,15 @@ from bible_music.app.take_review.queries import (
     GetSavedTakeReviewQuery,
     GetTakeQuery,
     ListSavedTakeReviewsQuery,
-    PreviewProductionDeletionQuery,
+    PreviewTakeDeletionQuery,
 )
 from bible_music.app.take_review.views import (
     AuditionWindowView,
     BrowseTakesView,
+    DeletionImpactView,
     FinalistListView,
     KeeperSelectionView,
     ProducerRubricView,
-    ProductionDeletionView,
     RubricReviewView,
     SavedTakeReviewSummaryView,
     TakeReviewView,
@@ -62,7 +64,7 @@ from bible_music.app.take_review.views import (
 )
 from bible_music.domain.take import AudioRevisionRef
 
-from .production_deletion import ProductionDeletionActions, deletion_description
+from .production_deletion import deletion_description
 from .take_review_gateway_contract import (
     ArrangementPlacement,
     AudioLoad,
@@ -87,6 +89,11 @@ from .take_review_gateway_contract import (
 
 _LOG = logging.getLogger(__name__)
 _ALL_REGISTERED_TAKES = BrowseTakesQuery()
+
+
+class TakeDeletionActions(NamedTuple):
+    preview: PreviewTakeDeletionPort
+    delete: DeleteTakePort
 
 
 @dataclass(frozen=True)
@@ -126,7 +133,7 @@ class QtTakeReviewGateway(QObject):
         listen_to_take: Optional[ListenToTakePort] = None,
         *,
         register_repair: RegisterRepairPort,
-        deletion: ProductionDeletionActions,
+        deletion: TakeDeletionActions,
         keepers: Optional[Keepers] = None,
         browse_query: BrowseTakesQuery = _ALL_REGISTERED_TAKES,
     ) -> None:
@@ -168,12 +175,10 @@ class QtTakeReviewGateway(QObject):
         on_success: Callable[[bool], None],
         on_error: Callable[[str], None],
     ) -> None:
-        def previewed(deletion: ProductionDeletionView) -> None:
+        def previewed(deletion: DeletionImpactView) -> None:
             if confirm(*deletion_description(deletion)):
                 self._perform(
-                    partial(
-                        self._deletion.delete, DeleteProductionDataCommand(take_id)
-                    ),
+                    partial(self._deletion.delete, DeleteTakeCommand(take_id)),
                     lambda _: on_success(True),
                     on_error,
                 )
@@ -181,7 +186,7 @@ class QtTakeReviewGateway(QObject):
                 on_success(False)
 
         self._perform(
-            partial(self._deletion.preview, PreviewProductionDeletionQuery(take_id)),
+            partial(self._deletion.preview, PreviewTakeDeletionQuery(take_id)),
             previewed,
             on_error,
         )

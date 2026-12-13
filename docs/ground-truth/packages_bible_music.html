@@ -100,6 +100,9 @@
           class finalist_views {
           }
           style finalist_views fill:#99DDFF
+          class production_deletion {
+          }
+          style production_deletion fill:#99DDFF
           class recording_storage {
           }
           style recording_storage fill:#99DDFF
@@ -118,6 +121,9 @@
           class outbound {
           }
           style outbound fill:#99DDFF
+          class production_deletion {
+          }
+          style production_deletion fill:#99DDFF
           class queries {
           }
           style queries fill:#99DDFF
@@ -181,6 +187,9 @@
           class passage_plan {
           }
           style passage_plan fill:#BBCC33
+          class production_deletion {
+          }
+          style production_deletion fill:#BBCC33
           class recording_storage {
           }
           style recording_storage fill:#BBCC33
@@ -345,17 +354,24 @@
           browse_takes_view --> take
           finalist_views --> finalist_list
           finalist_views --> rubric_review
+          production_deletion --> production_deletion
           recording_storage --> recording_storage
           take_review_view --> take_review
           take_view --> arrangement
           take_view --> take
           outbound --> arrangement
           outbound --> finalist_list
+          outbound --> production_deletion
           outbound --> recording_storage
           outbound --> rubric_review
           outbound --> scripture
           outbound --> take
           outbound --> take_review
+          production_deletion --> commands
+          production_deletion --> production_deletion
+          production_deletion --> outbound
+          production_deletion --> queries
+          production_deletion --> views
           queries --> scripture
           queries --> take
           recording_storage --> commands
@@ -393,7 +409,6 @@
           passages --> take_review
           passages --> scripture
           playback --> take_review_gateway_contract
-          production_deletion --> inbound
           production_deletion --> views
           take_review --> keeper_controls
           take_review --> production_deletion
@@ -414,9 +429,9 @@
           finalist_list --> take
           overlapping_lyrics --> arrangement
           passage_plan --> scripture
-          recording_storage --> arrangement
+          production_deletion --> arrangement
+          production_deletion --> take
           recording_storage --> scripture
-          recording_storage --> take
           rubric_review --> arrangement
           rubric_review --> scripture
           rubric_review --> take
@@ -440,13 +455,13 @@
           desktop --> list_saved_take_reviews
           desktop --> listen_to_take
           desktop --> outbound
+          desktop --> production_deletion
           desktop --> queries
           desktop --> recording_storage
           desktop --> register_repair
           desktop --> passage_planner
           desktop --> passages
           desktop --> playback
-          desktop --> production_deletion
           desktop --> take_review
           desktop --> take_review_gateway
           desktop --> take_review_presenter
@@ -478,7 +493,7 @@
           passages --> sqlite
           production_deletion --> errors
           production_deletion --> arrangement
-          production_deletion --> recording_storage
+          production_deletion --> production_deletion
           production_deletion --> scripture
           production_deletion --> take
           production_deletion --> sqlite

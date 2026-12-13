@@ -2,8 +2,8 @@ from typing import Optional, Protocol
 
 from bible_music.domain.arrangement import Arrangement
 from bible_music.domain.finalist_list import FinalistList
+from bible_music.domain.production_deletion import DeletionImpact
 from bible_music.domain.recording_storage import (
-    ProductionDeletion,
     RecordingLimit,
     WorkspaceRecordingStorage,
 )
@@ -58,17 +58,25 @@ class RecordingLimitWriter(Protocol):
     ) -> WorkspaceRecordingStorage: ...
 
 
-class ProductionDeletionReader(Protocol):
-    def preview_deletion(
-        self, target: str | PassagePlanRevision
-    ) -> ProductionDeletion: ...
+class TakeDeletionPreview(Protocol):
+    def preview_take_deletion(self, take_id: str) -> DeletionImpact: ...
 
 
-class ProductionDeletionWriter(Protocol):
-    def delete_production_data(
-        self, target: str | PassagePlanRevision
-    ) -> ProductionDeletion:
-        """Remove the selected data and its dependents atomically."""
+class TakeDeletionWriter(Protocol):
+    def delete_take(self, take_id: str) -> DeletionImpact:
+        """Remove the take and its dependent data atomically."""
+        ...
+
+
+class PassagePlanDeletionPreview(Protocol):
+    def preview_passage_plan_deletion(
+        self, plan_revision: PassagePlanRevision
+    ) -> DeletionImpact: ...
+
+
+class PassagePlanDeletionWriter(Protocol):
+    def delete_passage_plan(self, plan_revision: PassagePlanRevision) -> DeletionImpact:
+        """Remove the exact passage plan revision and its dependent data atomically."""
         ...
 
 

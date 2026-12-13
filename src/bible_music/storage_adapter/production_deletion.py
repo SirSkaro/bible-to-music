@@ -10,7 +10,7 @@ from bible_music.app.take_review.errors import (
     TakeReviewStorageError,
 )
 from bible_music.domain.arrangement import ArrangementRevision
-from bible_music.domain.recording_storage import ProductionDeletion
+from bible_music.domain.production_deletion import DeletionImpact
 from bible_music.domain.scripture import PassagePlanRevision
 from bible_music.domain.take import AudioRevisionRef
 
@@ -23,40 +23,74 @@ class SqliteProductionDeletion:
     ) -> None:
         self._connect = connect
 
-    def preview_deletion(self, target: str | PassagePlanRevision) -> ProductionDeletion:
+    def preview_take_deletion(self, take_id: str) -> DeletionImpact:
         try:
             with self._connect() as connection:
-                return _read_deletion(connection, target)
+                return _read_take_deletion_impact(connection, take_id)
         except Error as error:
             raise TakeReviewStorageError("Could not preview deletion.") from error
 
-    def delete_production_data(
-        self, target: str | PassagePlanRevision
-    ) -> ProductionDeletion:
+    def delete_take(self, take_id: str) -> DeletionImpact:
         try:
             with self._connect() as connection, write_transaction(connection):
-                deletion = _read_deletion(connection, target)
-                _remove_production_data(connection, deletion)
-                if isinstance(target, PassagePlanRevision):
-                    connection.execute(
-                        "DELETE FROM passage_plans WHERE plan_id = ? AND plan_revision = ?",
-                        (target.plan_id, target.revision),
-                    )
-                return deletion
+                impact = _read_take_deletion_impact(connection, take_id)
+                _remove_production_data(connection, impact)
+                return impact
+        except Error as error:
+            raise TakeReviewStorageError("Could not delete production data.") from error
+
+    def preview_passage_plan_deletion(
+        self, plan_revision: PassagePlanRevision
+    ) -> DeletionImpact:
+        try:
+            with self._connect() as connection:
+                return _read_passage_plan_deletion_impact(connection, plan_revision)
+        except Error as error:
+            raise TakeReviewStorageError("Could not preview deletion.") from error
+
+    def delete_passage_plan(self, plan_revision: PassagePlanRevision) -> DeletionImpact:
+        try:
+            with self._connect() as connection, write_transaction(connection):
+                impact = _read_passage_plan_deletion_impact(connection, plan_revision)
+                _remove_production_data(connection, impact)
+                connection.execute(
+                    "DELETE FROM passage_plans WHERE plan_id = ? AND plan_revision = ?",
+                    (plan_revision.plan_id, plan_revision.revision),
+                )
+                return impact
         except Error as error:
             raise TakeReviewStorageError("Could not delete production data.") from error
 
 
-def _read_deletion(
-    connection: Connection, target: str | PassagePlanRevision
-) -> ProductionDeletion:
-    if isinstance(target, PassagePlanRevision):
-        take_ids, removed = _passage_data(connection, target)
-        retained: tuple[ArrangementRevision, ...] = ()
-    else:
-        take_ids = (target,)
-        removed, retained = _take_arrangements(connection, target)
+def _read_take_deletion_impact(connection: Connection, take_id: str) -> DeletionImpact:
+    removed, retained = _take_arrangements(connection, take_id)
+    return _read_deletion_impact(
+        connection,
+        take_ids=(take_id,),
+        removed_arrangements=removed,
+        retained_arrangements=retained,
+    )
 
+
+def _read_passage_plan_deletion_impact(
+    connection: Connection, plan_revision: PassagePlanRevision
+) -> DeletionImpact:
+    take_ids, arrangements = _passage_plan_contents(connection, plan_revision)
+    return _read_deletion_impact(
+        connection,
+        take_ids=take_ids,
+        removed_arrangements=arrangements,
+        retained_arrangements=(),
+    )
+
+
+def _read_deletion_impact(
+    connection: Connection,
+    *,
+    take_ids: tuple[str, ...],
+    removed_arrangements: tuple[ArrangementRevision, ...],
+    retained_arrangements: tuple[ArrangementRevision, ...],
+) -> DeletionImpact:
     take_keys = dumps(take_ids)
     audio = connection.execute(
         """
@@ -74,7 +108,7 @@ def _read_deletion(
            )
         ORDER BY review_id
         """,
-        (take_keys, dumps(_arrangement_keys(removed))),
+        (take_keys, dumps(_arrangement_keys(removed_arrangements))),
     )
     rubric_ids = tuple(
         review_id
@@ -93,21 +127,21 @@ def _read_deletion(
         """,
         (dumps(rubric_ids),),
     )
-    return ProductionDeletion(
+    return DeletionImpact(
         take_ids=take_ids,
         audio_revisions=tuple(
             AudioRevisionRef(take_id, revision) for take_id, revision, _ in audio
         ),
-        removed_arrangements=removed,
-        retained_arrangements=retained,
+        removed_arrangements=removed_arrangements,
+        retained_arrangements=retained_arrangements,
         blind_review_ids=tuple(review_id for (review_id,) in blind_reviews),
         rubric_review_ids=rubric_ids,
         finalist_list_ids=tuple(list_id for (list_id,) in lists),
-        recording_bytes=sum(size for _, _, size in audio),
+        encoded_recording_bytes_to_remove=sum(size for _, _, size in audio),
     )
 
 
-def _passage_data(
+def _passage_plan_contents(
     connection: Connection, plan: PassagePlanRevision
 ) -> tuple[tuple[str, ...], tuple[ArrangementRevision, ...]]:
     key = (plan.plan_id, plan.revision)
@@ -175,25 +209,21 @@ def _arrangement_keys(
     return tuple((item.arrangement_id, item.revision) for item in arrangements)
 
 
-def _remove_production_data(
-    connection: Connection, deletion: ProductionDeletion
-) -> None:
+def _remove_production_data(connection: Connection, impact: DeletionImpact) -> None:
     _delete_rows(
         connection,
         "list_id",
-        deletion.finalist_list_ids,
+        impact.finalist_list_ids,
         (
             "saved_finalists",
             "saved_finalist_lists",
         ),
     )
-    _delete_rows(
-        connection, "review_id", deletion.rubric_review_ids, ("rubric_reviews",)
-    )
+    _delete_rows(connection, "review_id", impact.rubric_review_ids, ("rubric_reviews",))
     _delete_rows(
         connection,
         "review_id",
-        deletion.blind_review_ids,
+        impact.blind_review_ids,
         (
             "take_review_finding_observed_words",
             "take_review_finding_words",
@@ -205,14 +235,14 @@ def _remove_production_data(
     _delete_rows(
         connection,
         "take_id",
-        deletion.take_ids,
+        impact.take_ids,
         (
             "take_audio_repairs",
             "take_audio_revisions",
             "registered_takes",
         ),
     )
-    keys = _arrangement_keys(deletion.removed_arrangements)
+    keys = _arrangement_keys(impact.removed_arrangements)
     connection.executemany(
         "DELETE FROM arrangement_placements WHERE arrangement_id = ? AND arrangement_revision = ?",
         keys,

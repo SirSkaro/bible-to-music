@@ -51,7 +51,7 @@ class TakeAudioReferenceView(View):
 
 
 @dataclass(frozen=True)
-class ProductionDeletionView(View):
+class DeletionImpactView(View):
     take_ids: tuple[str, ...]
     audio_revisions: tuple[TakeAudioReferenceView, ...]
     removed_arrangements: tuple[ArrangementRevisionView, ...]
@@ -59,7 +59,7 @@ class ProductionDeletionView(View):
     blind_review_ids: tuple[str, ...]
     rubric_review_ids: tuple[str, ...]
     finalist_list_ids: tuple[str, ...]
-    recording_bytes: int
+    encoded_recording_bytes_to_remove: int
 
 
 @dataclass(frozen=True)
