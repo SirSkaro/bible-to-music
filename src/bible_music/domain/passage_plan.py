@@ -213,8 +213,7 @@ def preview_source_passage(
     terminal = _boundary_at(edition.words, source.stop)
     if not policy.allows(terminal.before):
         later_words = range(source.stop, len(edition.words))
-        later_end = next(_legal_ends(edition, policy, later_words), None)
-        alternatives = legal_cuts if later_end is None else (*legal_cuts, later_end)
+        alternatives = (*legal_cuts, *_legal_ends(edition, policy, later_words))
         conflicts.append(
             BoundaryConflict(
                 BoundaryConflictKind.SOURCE_END, source.stop, terminal, alternatives

@@ -151,7 +151,7 @@ def test_source_ending_mid_sentence_is_invalid_with_no_internal_cuts(
         5,
         "gathered",
     )
-    assert [cut.position for cut in conflict.legal_alternatives] == [12]
+    assert [cut.position for cut in conflict.legal_alternatives] == [12, 17, 21]
 
 
 def test_a_valid_source_fits_in_one_song_even_when_earlier_endings_are_legal(
@@ -253,6 +253,7 @@ def test_preview_reports_all_out_of_range_cuts_and_the_invalid_terminal_endpoint
     assert [cut.position for cut in preview.conflicts[-1].legal_alternatives] == [
         12,
         17,
+        21,
     ]
 
 

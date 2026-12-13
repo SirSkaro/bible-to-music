@@ -3,6 +3,16 @@
 from bible_music.domain.scripture import ScriptureWord
 
 
+def source_passage_reference(words: tuple[ScriptureWord, ...]) -> str:
+    first, last = words[0].verse, words[-1]
+    reference = (
+        first
+        if first == last.verse
+        else f"{first}–{_short_endpoint(first, last.verse)}"
+    )
+    return reference if last.verse_end else f"{reference}a"
+
+
 def scripture_reference(words: tuple[ScriptureWord, ...], start: int, stop: int) -> str:
     first, last = words[start], words[stop - 1]
     first_number = _word_in_verse(words, start)

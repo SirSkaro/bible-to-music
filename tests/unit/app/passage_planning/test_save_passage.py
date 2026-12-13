@@ -1,7 +1,11 @@
 import pytest
 
 from bible_music.app.passage_planning.commands import SavePassageCommand
-from bible_music.app.passage_planning.errors import InvalidPassagePlan, PassageNotFound
+from bible_music.app.passage_planning.errors import (
+    InvalidPassagePlan,
+    InvalidSourceEndpoint,
+    PassageNotFound,
+)
 from bible_music.app.passage_planning.ports.outbound import ScriptureLookup
 from bible_music.app.passage_planning.save_passage import SavePassage
 from bible_music.domain.passage_plan import (
@@ -98,4 +102,78 @@ def test_a_nonexistent_source_passage_cannot_be_saved() -> None:
     )
     with pytest.raises(PassageNotFound, match="Titus 4"):
         SavePassage(Scripture(), GreedyScriptureParser(), plans)(command)
+    assert plans.saved == []
+
+
+def test_saving_a_partial_verse_keeps_the_chosen_words_and_the_original_paste() -> None:
+    plans = Plans()
+    saved = SavePassage(Scripture(), GreedyScriptureParser(), plans)(
+        SavePassageCommand(
+            "Studio translation",
+            "Example 1:1a",
+            "1 Sing. Then listen.",
+            SongBoundaryPolicy(PermittedEnding.SENTENCE),
+            source_stop=1,
+        )
+    )
+
+    (plan,) = plans.saved
+    assert plan.approval is not None
+    assert plan.approval.scripture == ScriptureText(
+        "Studio translation",
+        "1 Sing. Then listen.",
+        (ScriptureWord("Sing.", "Example 1:1", WordEnding.SENTENCE),),
+    )
+    assert (saved.reference, saved.stop, saved.song_passages[0].text) == (
+        "Example 1:1a",
+        1,
+        "Sing.",
+    )
+
+
+@pytest.mark.parametrize(
+    ("source_stop", "message"),
+    [
+        (None, "Choose the last word"),
+        (0, "in the pasted Scripture"),
+        (2, "inside the final verse"),
+        (3, "in the pasted Scripture"),
+    ],
+    ids=["unset", "empty-span", "whole-verse", "past-the-paste"],
+)
+def test_saving_a_partial_reference_requires_an_interior_endpoint(
+    source_stop: int | None, message: str
+) -> None:
+    plans = Plans()
+    command = SavePassageCommand(
+        "Studio translation",
+        "Example 1:1a",
+        "1 Sing. Listen.",
+        SongBoundaryPolicy(PermittedEnding.ANY_WORD),
+        source_stop=source_stop,
+    )
+
+    with pytest.raises(InvalidSourceEndpoint, match=message):
+        SavePassage(Scripture(), GreedyScriptureParser(), plans)(command)
+    assert plans.saved == []
+
+
+def test_a_partial_verse_endpoint_conflicts_with_requiring_a_verse_ending() -> None:
+    plans = Plans()
+    command = SavePassageCommand(
+        "Studio translation",
+        "Example 1:1a",
+        "1 Sing. Listen.",
+        SongBoundaryPolicy(PermittedEnding.SENTENCE, require_verse_end=True),
+        source_stop=1,
+    )
+
+    with pytest.raises(InvalidPassagePlan) as error:
+        SavePassage(Scripture(), GreedyScriptureParser(), plans)(command)
+    (conflict,) = error.value.preview.conflicts
+    assert (conflict.kind, conflict.position, conflict.boundary.before.verse_end) == (
+        BoundaryConflictKind.SOURCE_END,
+        1,
+        False,
+    )
     assert plans.saved == []

@@ -210,6 +210,17 @@ class QtPassagesDriver:
         status = self._window.findChild(QPlainTextEdit, "passagePreviewStatus")
         assert text in status.toPlainText(), status.toPlainText()
 
+    def end_source_after(self, word: str) -> None:
+        assert self._window is not None
+        endings = self._window.findChild(QComboBox, "sourceEndpoint")
+        assert endings is not None and endings.isVisible()
+        (choice,) = [
+            index
+            for index in range(endings.count())
+            if endings.itemText(index).startswith(f"After {word} (")
+        ]
+        endings.setCurrentIndex(choice)
+
     def allow_any_word(self) -> None:
         self._permit_endings("Any whole word")
 

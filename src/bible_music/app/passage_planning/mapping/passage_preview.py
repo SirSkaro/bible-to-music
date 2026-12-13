@@ -17,6 +17,8 @@ from ..views import (
     ScriptureRangeView,
     ScriptureWordView,
     SongBoundaryView,
+    SourceEndpointAdviceView,
+    SourceEndpointView,
     VerseView,
     WordEndingView,
 )
@@ -32,20 +34,30 @@ _CONFLICT_KINDS = {
     BoundaryConflictKind.PROPOSED_CUT: BoundaryConflictKindView.PROPOSED_CUT,
     BoundaryConflictKind.SOURCE_END: BoundaryConflictKindView.SOURCE_END,
 }
+_DEFAULT_SOURCE_ENDPOINT = SourceEndpointView()
 
 
 def to_passage_plan_preview_view(
-    preview: PassagePlanPreview, words: tuple[ScriptureWord, ...]
+    preview: PassagePlanPreview,
+    words: tuple[ScriptureWord, ...],
+    *,
+    source_reference: str | None = None,
+    source_endpoint: SourceEndpointView = _DEFAULT_SOURCE_ENDPOINT,
 ) -> PassagePlanPreviewView:
     """Project the song passages and the boundary evidence behind the preview."""
+    needs_selection = source_endpoint.needs_selection
+    songs = () if needs_selection else preview.song_passages
     return PassagePlanPreviewView(
-        source=_range_view(preview.source, words),
+        source=_range_view(preview.source, words, source_reference),
         pins=frozenset(preview.pins),
         legal_cuts=tuple(_boundary_view(cut) for cut in preview.legal_cuts),
-        song_passages=tuple(
-            _range_view(passage, words) for passage in preview.song_passages
+        song_passages=tuple(_range_view(passage, words) for passage in songs),
+        conflicts=tuple(
+            _conflict_view(conflict)
+            for conflict in preview.conflicts
+            if not needs_selection
+            or conflict.kind is not BoundaryConflictKind.SOURCE_END
         ),
-        conflicts=tuple(_conflict_view(conflict) for conflict in preview.conflicts),
         verses=tuple(
             VerseView(verse, " ".join(word.text for word in verse_words))
             for verse, verse_words in groupby(
@@ -53,17 +65,36 @@ def to_passage_plan_preview_view(
                 lambda word: word.verse,
             )
         ),
+        source_endpoint=source_endpoint,
+    )
+
+
+def to_source_endpoint_view(
+    choices: tuple[SongBoundary, ...],
+    selected: int | None,
+    partial_verse_requested: bool,
+    advice: SourceEndpointAdviceView | None,
+) -> SourceEndpointView:
+    return SourceEndpointView(
+        tuple(_boundary_view(choice) for choice in choices),
+        selected,
+        partial_verse_requested,
+        advice,
     )
 
 
 def _range_view(
-    passage: ScriptureRange, words: tuple[ScriptureWord, ...]
+    passage: ScriptureRange,
+    words: tuple[ScriptureWord, ...],
+    reference: str | None = None,
 ) -> ScriptureRangeView:
+    if reference is None:
+        reference = scripture_reference(words, passage.start, passage.stop)
     return ScriptureRangeView(
         passage.edition,
         passage.start,
         passage.stop,
-        scripture_reference(words, passage.start, passage.stop),
+        reference,
     )
 
 

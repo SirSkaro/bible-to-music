@@ -13,3 +13,4 @@ class SavePassageCommand:
     policy: SongBoundaryPolicy
     pins: frozenset[int] = frozenset()
     cuts: frozenset[int] = frozenset()
+    source_stop: int | None = None

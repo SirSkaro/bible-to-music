@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pytest
 
 from bible_music.app.passage_planning.ports.inbound import PreviewPassagePort
@@ -13,6 +15,7 @@ from bible_music.app.passage_planning.views import (
     ScriptureRangeView,
     ScriptureWordView,
     SongBoundaryView,
+    SourceEndpointAdviceView,
     VerseView,
     WordEndingView,
 )
@@ -154,6 +157,83 @@ def test_producer_sees_an_illegal_source_endpoint_even_without_any_cuts(
     )
     assert conflict.boundary.before.text == "gathered"
     assert conflict.legal_alternatives == ()
+    assert preview.source_endpoint.advice is SourceEndpointAdviceView.REVISE_PASSAGE
+
+
+def test_the_suggested_source_endpoint_leaves_a_requested_cut_inside_the_source(
+    preview_passage: PreviewPassagePort,
+) -> None:
+    query = PreviewPassageQuery(
+        translation="Studio translation",
+        reference="Example 1:1a",
+        text="1 Hold. Listen. Then sing. Wait",
+        policy=SongBoundaryPolicy(PermittedEnding.SENTENCE),
+        pins=frozenset({2}),
+        source_stop=3,
+    )
+
+    preview = preview_passage(query)
+
+    assert preview.source_endpoint.advice is SourceEndpointAdviceView.CHOOSE_ENDPOINT
+    assert [choice.position for choice in preview.source_endpoint.choices] == [3, 4]
+    applied = preview_passage(replace(query, source_stop=4))
+    assert applied.pins == frozenset({2})
+    assert applied.conflicts == ()
+    assert [song.stop for song in applied.song_passages] == [2, 4]
+
+
+def test_endpoint_advice_can_extend_past_the_first_legal_word_to_keep_a_cut(
+    preview_passage: PreviewPassagePort,
+) -> None:
+    query = PreviewPassageQuery(
+        translation="Studio translation",
+        reference="Example 1:1A",
+        text="1 Hold here. Sing. Then listen. Wait",
+        policy=SongBoundaryPolicy(PermittedEnding.SENTENCE),
+        cuts=frozenset({3}),
+        source_stop=1,
+    )
+
+    preview = preview_passage(query)
+
+    assert preview.source_endpoint.advice is SourceEndpointAdviceView.CHOOSE_ENDPOINT
+    assert [choice.position for choice in preview.source_endpoint.choices] == [1, 5]
+    applied = preview_passage(replace(query, source_stop=5))
+    assert applied.conflicts == ()
+    assert [song.stop for song in applied.song_passages] == [3, 5]
+
+
+@pytest.mark.parametrize(
+    ("text", "positions", "advice"),
+    [
+        ("1 Sing.", (), SourceEndpointAdviceView.REVISE_PARTIAL_REFERENCE),
+        ("1 Sing. Then wait,", (1, 2), SourceEndpointAdviceView.SELECT_LAST_WORD),
+    ],
+    ids=["no-interior-word", "choose-an-interior-word"],
+)
+def test_preview_waits_for_a_partial_endpoint_in_the_final_verse(
+    preview_passage: PreviewPassagePort,
+    text: str,
+    positions: tuple[int, ...],
+    advice: SourceEndpointAdviceView,
+) -> None:
+    preview = preview_passage(
+        PreviewPassageQuery(
+            "Studio translation",
+            "Example 1:1a",
+            text,
+            SongBoundaryPolicy(PermittedEnding.SENTENCE),
+        )
+    )
+
+    assert preview.source_endpoint.needs_selection
+    assert preview.source_endpoint.advice is advice
+    assert (
+        tuple(choice.position for choice in preview.source_endpoint.choices)
+        == positions
+    )
+    assert preview.song_passages == ()
+    assert preview.conflicts == ()
 
 
 def test_producer_cannot_preview_an_unresolvable_passage(

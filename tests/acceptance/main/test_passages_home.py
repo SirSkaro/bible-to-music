@@ -189,3 +189,45 @@ def test_producer_previews_a_reference_and_the_supplied_source_endpoint(
     producer.save_passage()
     producer.restart()
     producer.expect_saved_passage("Titus 1:1", "Keepers selected · 0 of 1")
+
+
+def test_producer_uses_a_suggested_partial_verse_endpoint_and_reopens_the_plan(
+    producer_browsing_passages: PassagesScenario,
+) -> None:
+    producer = producer_browsing_passages
+    producer.open_workspace()
+    producer.start_passage(
+        "Studio edition 2026", "Titus 1:1–2", "1 Sing. Then wait,\n2 and listen,"
+    )
+    producer.preview_passage()
+    producer.expect_passage_error("Source endpoint conflicts")
+    producer.end_source_after("Sing.")
+    producer.expect_passage_preview("Titus 1:1a · 1 verse")
+    producer.save_passage()
+
+    producer.restart()
+    producer.expect_saved_passage("Titus 1:1a · Studio edition 2026", "0 of 1")
+    producer.open_source_passage("Titus 1:1a")
+    producer.expect_song_passage(1, "Titus 1:1 (words 1–1)", "Sing.")
+
+
+def test_producer_selects_the_last_word_of_a_requested_partial_verse(
+    producer_browsing_passages: PassagesScenario,
+) -> None:
+    producer = producer_browsing_passages
+    producer.open_workspace()
+    producer.start_passage(
+        "Studio edition 2026",
+        "Titus 1:1-3a",
+        "1 We sing. 2 We listen. 3 Everyone will sing.",
+    )
+    producer.allow_any_word()
+    producer.preview_passage()
+    producer.expect_passage_error("Choose the last word of the source passage")
+    producer.end_source_after("will")
+    producer.expect_passage_preview("Titus 1:1–3a · 3 verses")
+    producer.save_passage()
+
+    producer.expect_song_passage(
+        1, "Titus 1:1–3 word 2", "We sing. We listen. Everyone will"
+    )

@@ -11,6 +11,7 @@ These are the words the producer and the software use in the **Scripture music p
 | **Translation label** | The producer’s description of the supplied text, including an edition when relevant. The approved plan revision identifies the actual text and its word positions. |
 | **Scripture range** | A contiguous span in a particular text. Endpoints can identify positions within a verse. The extent of the range is a value. |
 | **Source passage** | The full Scripture range chosen for production. Titus can be the source passage. Titus 4 is an invalid range. |
+| **Source endpoint** | The position after the final whole word of the source passage. It can fall inside a verse and still has to satisfy the song boundary policy. |
 | **Song passage** | The contiguous part assigned to one song. It may equal the entire source passage. An arrangement identifies it by passage-plan identity, immutable plan revision and Scripture range. |
 | **Song boundary** | The position immediately after a whole word at which a song ends. The next word starts the next song passage at an internal cut. A **pinned boundary** is a cut the producer has fixed. |
 | **Song boundary policy** | One choice of permitted endings, optionally intersected with a verse-end requirement. A verse end can fall in the middle of a sentence. |
@@ -18,7 +19,7 @@ These are the words the producer and the software use in the **Scripture music p
 
 **In conversation.** “Let the artist divide Titus into song passages. Keep this cut fixed. Permit a semicolon only if it also ends the verse.” Both conditions apply at that cut. The same test applies when a producer draws every boundary by hand.
 
-The producer pastes the entire source passage. The workbench maps the paste to ordered verses and uses the supplied text for word positions and ending facts. The artist uses that saved mapping to link lyric placements to the approved song passage. [Production workflow](../workflows/production.md#supply-and-plan-the-source-passage)
+The producer pastes the numbered text through the end of the final verse. The workbench maps it to ordered verses before applying any selected source endpoint. The artist uses the approved word range and its saved mapping to link lyric placements to the song passage. [Production workflow](../workflows/production.md#supply-and-plan-the-source-passage)
 
 ## Directing and recording
 

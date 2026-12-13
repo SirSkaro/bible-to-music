@@ -220,6 +220,9 @@
           class InvalidScripturePaste {
           }
           style InvalidScripturePaste fill:#BBCC33
+          class InvalidSourceEndpoint {
+          }
+          style InvalidSourceEndpoint fill:#99DDFF
           class KeeperContext {
           }
           style KeeperContext fill:#44BB99
@@ -532,6 +535,12 @@
           class SongPassageTakesView {
           }
           style SongPassageTakesView fill:#99DDFF
+          class SourceEndpointAdviceView {
+          }
+          style SourceEndpointAdviceView fill:#99DDFF
+          class SourceEndpointView {
+          }
+          style SourceEndpointView fill:#99DDFF
           class SqliteFinalistStore {
           }
           style SqliteFinalistStore fill:#FFAABB
@@ -678,6 +687,7 @@
           ScriptureRangeView --|> View
           ScriptureWordView --|> View
           SongBoundaryView --|> View
+          SourceEndpointView --|> View
           VerseView --|> View
           TakeReviewStore --|> SavedTakeReviewLookup
           ArrangementPlacementView --|> View
@@ -704,6 +714,7 @@
           BoundaryConflictView --> BoundaryConflictKindView : kind
           PassagePlanPreviewView --> ScriptureRangeView : source
           SongBoundaryView --> ScriptureWordView : before
+          PassagePlanPreviewView --> SourceEndpointView : source_endpoint
           ScriptureWordView --> WordEndingView : ending
           Keepers --> ChooseKeeperPort : choose_keeper
           Keepers --> ExportKeeperPort : export_keeper

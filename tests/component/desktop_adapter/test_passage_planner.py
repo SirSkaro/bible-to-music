@@ -122,15 +122,42 @@ def test_producer_cannot_save_an_unresolved_source_endpoint(
     text.setPlainText("1 Sing. Give thanks. Then clap. 2 Listen,")
     preview.click()
     assert status.toPlainText().startswith("Source endpoint conflicts")
-    assert "Try ending the source after clap." in status.toPlainText()
+    assert "Choose a different source endpoint above." in status.toPlainText()
     assert not save.isEnabled()
     reference.setText("Example 1:4")
     text.setPlainText("4 Hold")
     preview.click()
-    assert "No legal alternatives" in status.toPlainText()
+    assert "Revise the Scripture range" in status.toPlainText()
     assert "Example 1:4 · 1 verse" in status.toPlainText().splitlines()
     save.click()
     assert not store.plans
+
+
+def test_clearing_a_partial_endpoint_keeps_the_producers_pinned_cut(
+    planner: tuple[PassagePlanner, PassageStore],
+) -> None:
+    window, store = planner
+    reference = window.findChild(QLineEdit, "scriptureReference")
+    reference.setText("Example 1:1–2a")
+    window.findChild(QPlainTextEdit, "sourcePassageText").setPlainText(
+        "1 Sing. 2 Listen. Then stop."
+    )
+    preview = window.findChild(QPushButton, "previewPassage")
+    save = window.findChild(QPushButton, "savePassage")
+    endpoint = window.findChild(QComboBox, "sourceEndpoint")
+    preview.click()
+    endpoint.setCurrentIndex(1)
+    cuts = window.findChild(QListWidget, "songBoundaries")
+    cuts.item(0).setCheckState(Qt.CheckState.Checked)
+    preview.click()
+
+    endpoint.setCurrentIndex(0)
+    assert not save.isEnabled()
+    endpoint.setCurrentIndex(1)
+    save.click()
+
+    (saved,) = store.plans
+    assert saved.pins == frozenset({1})
 
 
 def test_producer_can_retry_saving_a_valid_plan_after_storage_recovers(

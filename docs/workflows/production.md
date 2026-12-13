@@ -6,11 +6,13 @@ The desktop browses registered takes by song passage or opens a take by ID. It s
 
 ## Supply and plan the source passage
 
-In **New passage**, the producer types a translation label such as `NASB 1995`, enters a Scripture reference, and pastes the whole source passage into one field. The producer obtains any permissions needed for their intended use. Include verse numbers and remove footnotes and headings before pasting. [Paste formats](../scripture-editions.md#paste-format)
+In **New passage**, the producer types a translation label such as `NASB 1995`, enters a Scripture reference, and pastes the numbered text through the end of the final verse. The producer obtains any permissions needed for their intended use. Include verse numbers and remove footnotes and headings before pasting. [Paste formats](../scripture-editions.md#paste-format)
 
 The workbench validates the reference offline using one shared index of book, chapter, and verse numbering. It scans forward to the first match for each expected verse number, including when the numbers restart at a new chapter. If it cannot find an expected marker, it shows the verse to correct. For `Titus`, the preview shows **Titus 1:1–3:15 · 46 verses** and the text matched to each verse. The producer can edit the paste and preview it again, then pin the song cuts they want.
 
-The workspace saves the translation label, paste and verse-to-word mapping with the approved passage plan revision. Reopening a saved plan shows the words of each approved song passage. The arrangement workflow will use those words and spans to identify the origin of each lyric placement. [Passage planning decision](../decisions/0004-song-passages-and-creative-authority.md) · [Desktop acceptance example](../../tests/acceptance/main/test_passages_home.py)
+To end inside a verse, enter a reference such as `Titus 1:1–3a` and choose the last word in **Source endpoint** after previewing. If the endpoint conflicts with the permitted endings, select an available alternative from the paste or revise the range, ending policy, or pinned cuts. [Partial verses](../scripture-editions.md#end-inside-a-verse) · [Endpoint advice](../decisions/0019-actionable-source-endpoints.md)
+
+The workspace saves the translation label, original paste and mapped words of the selected source with the approved passage plan revision. Reopening a saved plan shows the words of each approved song passage. The arrangement workflow will use those words and spans to identify the origin of each lyric placement. [Passage planning decision](../decisions/0004-song-passages-and-creative-authority.md) · [Desktop acceptance example](../../tests/acceptance/main/test_passages_home.py)
 
 ## Produce, review, and choose
 
@@ -42,7 +44,7 @@ flowchart TD
 | --- | --- |
 | The reference is outside the shared index | The invalid book, chapter, verse, or range to correct. |
 | The parser cannot find an expected verse or its text | The verse that needs a marker or wording. The producer can fix the paste and preview again. |
-| A pinned or terminal cut conflicts with the policy | The edition, offending position and constraints, with legal neighboring choices where available. The producer can revise the range, break or policy before generation. |
+| A pinned cut or the source endpoint conflicts with the policy | The offending position and available edits. The producer can revise the source endpoint, pinned cuts, or policy before saving. |
 | The provider may have accepted a timed-out operation | A pending operation with its reservation. The workbench polls the known job, reconciles the request, or leaves it for human reconciliation. |
 | A targeted check finds a questionable word | The actual mix or vocal evidence, revision, uncertainty and a playable phrase when timing is available. Approximate and inferred locations are identified. |
 | A local cut or regenerated phrase is rendered | A new revision of the same take. Listen to the phrase, both joins where applicable, and the complete mix before scoring it under the producer rubric. |

@@ -15,6 +15,10 @@ Paste one block containing the verse numbers and wording. Separate each number f
 
 Remove headings and footnotes before pasting. The parser takes the first matching number for the next expected verse. If the preview splits at a number in the wording, edit the paste to use `chapter:verse` for every marker, such as `1:15`, `1:16`, `2:1`, and `2:2`. Preview the mapping again before pinning song cuts.
 
+## End inside a verse
+
+Use a reference such as `Titus 1:1–3a` and include all of verse 3 in the paste. Select the last word in **Source endpoint** after previewing. The `a` marks a partial final verse. The selected word determines the exact endpoint. If the end of the source conflicts with the permitted endings, the preview offers other endpoints from the supplied text where available. **Require a verse ending** applies to the last song too.
+
 The saved plan holds the paste and the resulting word positions. The song passage text uses the saved wording with normalized spacing for display. [Production workflow](workflows/production.md#supply-and-plan-the-source-passage)
 
 ## Index source

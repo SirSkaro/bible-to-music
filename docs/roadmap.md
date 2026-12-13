@@ -8,7 +8,7 @@ The desktop workbench opens a registered take by ID from SQLite. A deliberate re
 
 The desktop opens to saved source passages ordered by production activity. Each entry shows the Scripture reference, the producer’s translation label, and progress such as **Keepers selected · 1 of 2**. Open a source passage to read the text of its song passages, then browse takes and reopen reviews or the saved keeper. **Existing takes** provides access to takes without a matching saved plan.
 
-In **New passage**, the producer types a translation label and Scripture reference and pastes the whole source passage with verse numbers. The workbench resolves the reference offline and shows the mapped verses for inspection. The producer can edit the paste, pin song cuts, and see conflicts at pinned cuts or the final source endpoint. An approved plan saves the paste and its mapped word positions. [Production workflow](workflows/production.md#supply-and-plan-the-source-passage)
+In **New passage**, the producer types a translation label and Scripture reference and pastes the numbered text through the final verse. The workbench resolves the reference offline and shows the mapped verses for inspection. The producer can end the source inside its final verse, pin song cuts, and choose an available endpoint when the current one conflicts with the ending policy. An approved plan saves the paste and the selected word positions. [Production workflow](workflows/production.md#supply-and-plan-the-source-passage)
 
 ### Storage-aware production
 

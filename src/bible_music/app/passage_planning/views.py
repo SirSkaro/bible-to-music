@@ -18,6 +18,13 @@ class BoundaryConflictKindView(StrEnum):
     SOURCE_END = "source_end"
 
 
+class SourceEndpointAdviceView(StrEnum):
+    SELECT_LAST_WORD = "select_last_word"
+    REVISE_PARTIAL_REFERENCE = "revise_partial_reference"
+    CHOOSE_ENDPOINT = "choose_endpoint"
+    REVISE_PASSAGE = "revise_passage"
+
+
 @dataclass(frozen=True)
 class ScriptureRangeView(View):
     """An edition and its half-open range of word positions."""
@@ -58,6 +65,18 @@ class BoundaryConflictView(View):
 
 
 @dataclass(frozen=True)
+class SourceEndpointView(View):
+    choices: tuple[SongBoundaryView, ...] = ()
+    selected: int | None = None
+    partial_verse_requested: bool = False
+    advice: SourceEndpointAdviceView | None = None
+
+    @property
+    def needs_selection(self) -> bool:
+        return self.partial_verse_requested and self.selected is None
+
+
+@dataclass(frozen=True)
 class PassagePlanPreviewView(View):
     source: ScriptureRangeView
     pins: frozenset[int]
@@ -65,6 +84,7 @@ class PassagePlanPreviewView(View):
     song_passages: tuple[ScriptureRangeView, ...]
     conflicts: tuple[BoundaryConflictView, ...]
     verses: tuple[VerseView, ...]
+    source_endpoint: SourceEndpointView = SourceEndpointView()
 
 
 @dataclass(frozen=True)

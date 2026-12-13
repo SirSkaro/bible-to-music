@@ -32,20 +32,20 @@
         <mxCell id="plan-m0" value="«value object»   Source passage" parent="plan" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#192E39;fontSize=15;fontStyle=1;connectable=0;">
           <mxGeometry as="geometry" x="16" y="72" width="386" height="18" />
         </mxCell>
-        <mxCell id="plan-d0" value="Translation label, supplied text and mapped words" parent="plan" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#405563;fontSize=14;fontStyle=0;connectable=0;">
-          <mxGeometry as="geometry" x="16" y="91" width="386" height="18" />
+        <mxCell id="plan-d0" value="Translation, supplied text and mapped word range&#10;The source can end inside a verse." parent="plan" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#405563;fontSize=14;fontStyle=0;connectable=0;">
+          <mxGeometry as="geometry" x="16" y="91" width="386" height="32" />
         </mxCell>
         <mxCell id="plan-m1" value="«value object»   Song boundary policy" parent="plan" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#192E39;fontSize=15;fontStyle=1;connectable=0;">
-          <mxGeometry as="geometry" x="16" y="116" width="386" height="18" />
+          <mxGeometry as="geometry" x="16" y="126" width="386" height="18" />
         </mxCell>
         <mxCell id="plan-d1" value="1 policy and 0..* pinned boundaries" parent="plan" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#405563;fontSize=14;fontStyle=0;connectable=0;">
-          <mxGeometry as="geometry" x="16" y="135" width="386" height="18" />
+          <mxGeometry as="geometry" x="16" y="144" width="386" height="18" />
         </mxCell>
         <mxCell id="plan-m2" value="«value object»   Song passage" parent="plan" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#192E39;fontSize=15;fontStyle=1;connectable=0;">
-          <mxGeometry as="geometry" x="16" y="160" width="386" height="18" />
+          <mxGeometry as="geometry" x="16" y="165" width="386" height="18" />
         </mxCell>
         <mxCell id="plan-d2" value="1..* ordered, contiguous ranges" parent="plan" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#405563;fontSize=14;fontStyle=0;connectable=0;">
-          <mxGeometry as="geometry" x="16" y="179" width="386" height="18" />
+          <mxGeometry as="geometry" x="16" y="184" width="386" height="18" />
         </mxCell>
         <mxCell id="plan-line" value="" parent="plan" vertex="1" style="strokeColor=none;fillColor=#CDDBDA;connectable=0;">
           <mxGeometry as="geometry" x="16" y="205" width="386" height="1" />
