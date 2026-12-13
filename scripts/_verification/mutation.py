@@ -285,12 +285,18 @@ def main() -> int:
     parser.add_argument(
         "--history",
         type=Path,
-        default=os.environ.get("BIBLE_MUSIC_MUTATION_HISTORY") or None,
-        help="reuse confirmed kills from a matching local history file",
+        help="use a custom history file instead of .pytest_cache/bible-music-mutation.json",
     )
     args = parser.parse_args()
     if args.history is None:
-        return run_gate(parser, args, ROOT)
+        history = os.environ.get("BIBLE_MUSIC_MUTATION_HISTORY")
+        if history == "off":
+            return run_gate(parser, args, ROOT)
+        args.history = (
+            Path(history)
+            if history
+            else ROOT / ".pytest_cache/bible-music-mutation.json"
+        )
     with TemporaryDirectory(prefix="bible-music-mutation-inputs-") as directory:
         snapshot = Path(directory).resolve()
         copy_inputs(ROOT, snapshot)

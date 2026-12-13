@@ -189,7 +189,7 @@ def test_package_mutation_workers_overlap_in_separate_source_copies(
 
     monkeypatch.setattr(mutation, "ROOT", tmp_path)
     monkeypatch.setattr(mutation.sys, "argv", ["mutation", "domain"])
-    monkeypatch.delenv("BIBLE_MUSIC_MUTATION_HISTORY", raising=False)
+    monkeypatch.setenv("BIBLE_MUSIC_MUTATION_HISTORY", "off")
     monkeypatch.delenv("BIBLE_MUSIC_MUTATION_REPORT", raising=False)
     monkeypatch.setattr(mutation.os, "process_cpu_count", lambda: 2)
     monkeypatch.setattr(mutation.subprocess, "run", init_worker)
@@ -246,11 +246,11 @@ def test_mutation_history_reruns_the_edited_source_and_reuses_an_unchanged_kill(
         f'"{REVIEW.as_posix()}" = 50\n',
         encoding="utf-8",
     )
-    history = tmp_path / "history.json"
+    history = tmp_path / ".pytest_cache/bible-music-mutation.json"
     report = tmp_path / "report.jsonl"
     monkeypatch.setattr(mutation, "ROOT", tmp_path)
     monkeypatch.setattr(mutation.sys, "argv", ["mutation", "domain"])
-    monkeypatch.setenv("BIBLE_MUSIC_MUTATION_HISTORY", str(history))
+    monkeypatch.delenv("BIBLE_MUSIC_MUTATION_HISTORY", raising=False)
     monkeypatch.setenv("BIBLE_MUSIC_MUTATION_REPORT", str(report))
 
     def verdicts() -> dict[tuple[Path, int], tuple[str, str, bool]]:
@@ -271,6 +271,14 @@ def test_mutation_history_reruns_the_edited_source_and_reuses_an_unchanged_kill(
 
     assert mutation.main() == 0
     assert "0 cached kills, 3 fresh verdicts" in capsys.readouterr().out
+    saved_history = history.read_bytes()
+
+    with monkeypatch.context() as options:
+        options.setenv("BIBLE_MUSIC_MUTATION_HISTORY", "off")
+        assert mutation.main() == 0
+    capsys.readouterr()
+    assert all(not cached for _, _, cached in verdicts().values())
+    assert history.read_bytes() == saved_history
 
     (tmp_path / "README.md").write_text(
         "A documentation-only edit.\n", encoding="utf-8"

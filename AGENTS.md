@@ -63,7 +63,7 @@ Ask the producer to run [Mutation Tests](.run/Mutation%20Tests.run.xml) in PyCha
 
 The default output is one line with the result and the path to the full console log in the system temporary directory. The command preserves the failing exit code. Read only the relevant section of the log when you need test failures, per-file mutation scores or timings. Put `--verbose` first to stream the full output, as in `bash scripts/verify.sh --verbose --nfr mutation`.
 
-For repeated local runs, set `BIBLE_MUSIC_MUTATION_HISTORY=.pytest_cache/bible-music-mutation.json` before the command to reuse confirmed kills with matching mutant, source file and killing-test evidence. The standard invocation executes every mutant. Set `BIBLE_MUSIC_MUTATION_REPORT` to a local file path when you need individual Cosmic Ray results in JSONL. [Mutation history usage and limits](README.md#offline-verification)
+Mutation runs reuse confirmed kills from `.pytest_cache/bible-music-mutation.json` by default. Set `BIBLE_MUSIC_MUTATION_HISTORY` to another path to use a separate history file or set it to `off` to execute every mutant. Set `BIBLE_MUSIC_MUTATION_REPORT` to a local file path when you need individual Cosmic Ray results in JSONL. [Mutation history usage and limits](README.md#offline-verification)
 
 Prefer the lowest test scope that can prove the behavior. Mark pytest cases by execution group and Marick quadrant. App unit tests can exercise one use case with real domain policy and outbound doubles. Set up prerequisites through fixtures or port doubles. Storage component tests that need SQL use a fresh in-memory SQLite database. [ADR 0012](docs/decisions/0012-test-scope-and-quadrants.md)
 

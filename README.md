@@ -134,15 +134,15 @@ bash scripts/verify.sh --nfr portfolio,architecture
 
 The mutation gate runs up to four Cosmic Ray workers, capped by the CPUs available to the process. Each file gets a fresh temporary copy of the source and tests and its own session. In both full and focused runs, the default checks each mutant with the unit and component tests for its owning package. The runner reports per-file copy, baseline, mutant inventory, cache restore, and test timings, plus total mutation time. Survivors and untested mutants earn zero, incomplete runs fail, and declaration-only files with zero generated mutants are reported separately. The default mutation floor is 95% per covered file. A file override takes precedence over a package override, which takes precedence over the default. The default McCabe complexity cap is 10 per function.
 
-Use the same local history path for successive runs to reuse confirmed kills.
+Mutation runs reuse confirmed kills from `.pytest_cache/bible-music-mutation.json` by default, including the **Mutation Tests** configuration in PyCharm. Set `BIBLE_MUSIC_MUTATION_HISTORY` to a different path to use a separate history file. Set it to `off` to execute every mutant for a run.
 
 ```sh
-BIBLE_MUSIC_MUTATION_HISTORY=.pytest_cache/bible-music-mutation.json bash scripts/verify.sh
+BIBLE_MUSIC_MUTATION_HISTORY=off bash scripts/verify.sh --nfr mutation
 ```
 
 The first passing run records confirmed kills and the pytest test that failed when available. Later runs can reuse a kill when the mutant, its source file, and the killing test's file match. Kills without an identified test require the same source and test snapshot. Changes to shared pytest configuration, package initializers, non-Python inputs in the snapshot, verification code, or the recorded toolchain and environment invalidate all cached kills. The rule assumes that other dependency changes rarely flip a kill. [PIT incremental analysis](https://pitest.org/quickstart/incremental_analysis/)
 
-Every run checks the clean package baseline and generates the current mutant inventory. Survivors, incomplete results, and cache misses follow the ordinary mutation path. The report shows cached and fresh verdict counts. Omit the history setting to execute every mutant. Set `BIBLE_MUSIC_MUTATION_REPORT` to a local file path to export the individual results for comparison.
+Every run checks the clean package baseline and generates the current mutant inventory. Survivors, incomplete results, and cache misses follow the ordinary mutation path. The report shows cached and fresh verdict counts. Set `BIBLE_MUSIC_MUTATION_REPORT` to a local file path to export the individual results for comparison.
 
 The current package mutation floors are 98% for `domain`, 97% for `app`, and 95% for `storage_adapter`. Set and explain overrides in `pyproject.toml`. These examples show how to tighten the checks for individual files.
 
