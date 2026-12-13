@@ -21,10 +21,10 @@ def scripture_reference(words: tuple[ScriptureWord, ...], start: int, stop: int)
 
 
 def _word_in_verse(words: tuple[ScriptureWord, ...], index: int) -> int:
-    start = index
-    while start > 0 and not words[start - 1].verse_end:
-        start -= 1
-    return index - start + 1
+    for previous in reversed(range(index)):
+        if words[previous].verse_end:
+            return index - previous
+    return index + 1
 
 
 def _short_endpoint(first: str, last: str) -> str:

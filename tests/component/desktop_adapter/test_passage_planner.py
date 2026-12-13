@@ -55,6 +55,7 @@ def planner(qt_app: QApplication) -> Iterator[tuple[PassagePlanner, PassageStore
         PreviewPassage(scripture, parser),
         SavePassage(scripture, parser, store),
     )
+    assert not window.findChild(QPushButton, "savePassage").isEnabled()
     window.findChild(QLineEdit, "scriptureTranslation").setText("Studio translation")
     try:
         yield window, store
@@ -94,6 +95,7 @@ def test_producer_keeps_a_conflicting_pin_until_changing_it(
     cuts.item(1).setCheckState(Qt.CheckState.Checked)
     preview.click()
     assert status.toPlainText().splitlines()[:2] == ["Example 1:1", "Example 1:2–3"]
+    assert "Example 1:1–3 · 3 verses" in status.toPlainText().splitlines()
     save.click()
     (saved,) = store.plans
     assert saved.pins == frozenset({3})
@@ -112,19 +114,21 @@ def test_producer_cannot_save_an_unresolved_source_endpoint(
     assert not save.isEnabled()
     preview.click()
     assert status.toPlainText() == "Enter a Scripture range."
+    assert not save.isEnabled()
     reference.setText("Example 2")
     preview.click()
     assert "was not found" in status.toPlainText()
     reference.setText("Example 1:1–2")
-    text.setPlainText("1 Sing. Give thanks. 2 Listen,")
+    text.setPlainText("1 Sing. Give thanks. Then clap. 2 Listen,")
     preview.click()
     assert status.toPlainText().startswith("Source endpoint conflicts")
-    assert "Try ending the source after thanks." in status.toPlainText()
+    assert "Try ending the source after clap." in status.toPlainText()
     assert not save.isEnabled()
     reference.setText("Example 1:4")
     text.setPlainText("4 Hold")
     preview.click()
     assert "No legal alternatives" in status.toPlainText()
+    assert "Example 1:4 · 1 verse" in status.toPlainText().splitlines()
     save.click()
     assert not store.plans
 

@@ -53,3 +53,18 @@ def test_mapped_words_preserve_abbreviations_and_quoted_endings() -> None:
 def test_a_marker_without_words_cannot_count_as_a_verse() -> None:
     with pytest.raises(InvalidScripturePaste, match="Verse Titus 1:1 needs text"):
         map_scripture_words((VerseReference("Titus", 1, 1),), ("",))
+
+
+@pytest.mark.parametrize("text", ["", "14 Sing.", "16 Sing."])
+def test_the_paste_must_start_at_the_first_requested_verse(text: str) -> None:
+    expected = (VerseReference("Titus", 1, 15), VerseReference("Titus", 1, 16))
+    with pytest.raises(
+        InvalidScripturePaste, match="Expected verse Titus 1:15 at the start"
+    ):
+        GreedyScriptureParser().parse(text, expected)
+
+
+def test_a_strategy_must_supply_one_body_per_expected_verse() -> None:
+    expected = (VerseReference("Titus", 1, 15), VerseReference("Titus", 1, 16))
+    with pytest.raises(ValueError, match="shorter"):
+        map_scripture_words(expected, ("Sing;",))

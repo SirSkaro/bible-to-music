@@ -292,7 +292,7 @@ def main() -> int:
     if args.history is None:
         return run_gate(parser, args, ROOT)
     with TemporaryDirectory(prefix="bible-music-mutation-inputs-") as directory:
-        snapshot = Path(directory)
+        snapshot = Path(directory).resolve()
         copy_inputs(ROOT, snapshot)
         return run_gate(parser, args, snapshot)
 

@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (
     QInputDialog,
     QLabel,
     QListWidget,
+    QPlainTextEdit,
     QPushButton,
 )
 
@@ -168,7 +169,13 @@ def test_producer_opens_a_song_passage_with_its_exact_saved_plan_revision(
     songs = screen.findChild(QListWidget, "songPassages")
     assert songs.currentRow() == 0
     assert songs.item(0).text() == "Song passage 1 · Example 1:1 · Keeper selected"
+    text = screen.findChild(QPlainTextEdit, "songPassageText")
+    assert text.isReadOnly()
+    assert text.toPlainText() == "We sing with joy."
+    songs.setCurrentRow(-1)
+    assert text.toPlainText() == ""
     songs.setCurrentRow(1)
+    assert text.toPlainText() == "We remember these words."
     screen.findChild(QPushButton, "openSongPassage").click()
     (browse,) = workspace.browsed
     assert browse.song_passage == SongPassage(

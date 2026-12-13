@@ -142,7 +142,6 @@ def _song_range(edition: str, row: Row) -> ScriptureRange:
 def _encode_words(words: tuple[ScriptureWord, ...]) -> str:
     return dumps(
         [(word.text, word.verse, word.ending.name, word.verse_end) for word in words],
-        ensure_ascii=False,
     )
 
 

@@ -1,4 +1,5 @@
 import json
+import tempfile
 import tomllib
 from collections.abc import Callable, Iterable, Set
 from functools import partial
@@ -204,6 +205,11 @@ def test_package_mutation_workers_overlap_in_separate_source_copies(
 def test_mutation_history_reruns_the_edited_source_and_reuses_an_unchanged_kill(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    workspaces = tmp_path / "workspaces"
+    workspaces.mkdir()
+    workspace_link = tmp_path / "workspace-link"
+    workspace_link.symlink_to(workspaces, target_is_directory=True)
+    monkeypatch.setattr(tempfile, "tempdir", str(workspace_link))
     source = tmp_path / REVIEW
     source.parent.mkdir(parents=True)
     source.with_name("__init__.py").touch()
@@ -235,7 +241,9 @@ def test_mutation_history_reruns_the_edited_source_and_reuses_an_unchanged_kill(
         encoding="utf-8",
     )
     (tmp_path / "pyproject.toml").write_text(
-        "[tool.bible-music.verification]\nminimum-kill-percent = 50\n",
+        "[tool.bible-music.verification]\nminimum-kill-percent = 50\n"
+        "[tool.bible-music.verification.mutation-overrides]\n"
+        f'"{REVIEW.as_posix()}" = 50\n',
         encoding="utf-8",
     )
     history = tmp_path / "history.json"

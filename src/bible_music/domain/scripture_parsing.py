@@ -35,16 +35,14 @@ class GreedyScriptureParser:
                 f"Expected verse {expected[0].label} at the start."
             )
 
-        rest = _VERSE_MARKER.finditer(text, first.end())
-        markers = (
-            first,
-            *_remaining_markers(rest, expected[1:], qualified),
-        )
-        stops = (*(marker.start() for marker in markers[1:]), len(text))
-        return tuple(
-            text[marker.end() : stop].strip()
-            for marker, stop in zip(markers, stops, strict=True)
-        )
+        bodies: list[str] = []
+        start = first.end()
+        rest = _VERSE_MARKER.finditer(text, start)
+        for marker in _remaining_markers(rest, expected[1:], qualified):
+            bodies.append(text[start : marker.start()].strip())
+            start = marker.end()
+        bodies.append(text[start:].strip())
+        return tuple(bodies)
 
 
 def map_scripture_words(
@@ -63,11 +61,10 @@ def _words_in_verse(verse: VerseReference, body: str) -> tuple[ScriptureWord, ..
     )
     if not display_words:
         raise InvalidScripturePaste(f"Verse {verse.label} needs text after its marker.")
-    return tuple(
-        ScriptureWord(
-            token, verse.label, _ending(token), index == len(display_words) - 1
-        )
-        for index, token in enumerate(display_words)
+    *leading, final = display_words
+    return (
+        *(ScriptureWord(word, verse.label, _ending(word)) for word in leading),
+        ScriptureWord(final, verse.label, _ending(final), verse_end=True),
     )
 
 

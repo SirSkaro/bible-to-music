@@ -490,3 +490,90 @@ def test_a_reopened_passage_plan_checks_the_ending_facts_against_its_policy(
             approved_plan.pins,
             approval,
         )
+
+
+@pytest.mark.parametrize("change", [-1, 1])
+def test_a_reopened_plan_requires_mapped_words_for_its_exact_source_extent(
+    approved_plan: PassagePlan, change: int
+) -> None:
+    approval = approved_plan.approval
+    assert approval is not None
+    words = approval.scripture.words
+    changed_words = words[:-1] if change < 0 else (*words, words[-1])
+    changed = replace(
+        approval, scripture=replace(approval.scripture, words=changed_words)
+    )
+    with pytest.raises(ValueError, match="Mapped words must cover the source passage"):
+        PassagePlan.reconstitute(
+            approved_plan.plan_id,
+            approved_plan.source,
+            approved_plan.policy,
+            approved_plan.pins,
+            changed,
+        )
+
+
+@pytest.mark.parametrize(
+    ("ending", "verse_end"),
+    [(WordEnding.SEMICOLON, False), (WordEnding.SENTENCE, True)],
+)
+def test_a_reopened_plan_rejects_ending_facts_that_disagree_with_its_words(
+    approved_plan: PassagePlan, ending: WordEnding, verse_end: bool
+) -> None:
+    approval = approved_plan.approval
+    assert approval is not None
+    first, last = approval.song_passages
+    changed = replace(
+        approval,
+        song_passages=(replace(first, ending=ending, verse_end=verse_end), last),
+    )
+    with pytest.raises(ValueError, match="ending must match the mapped Scripture"):
+        PassagePlan.reconstitute(
+            approved_plan.plan_id,
+            approved_plan.source,
+            approved_plan.policy,
+            approved_plan.pins,
+            changed,
+        )
+
+
+def test_a_reopened_plan_rejects_a_false_verse_end_inside_a_verse(
+    edition: BibleEdition,
+) -> None:
+    plan = PassagePlan.create(
+        edition,
+        ScriptureRange(edition.id, 8, 21),
+        "1:3–4",
+        SongBoundaryPolicy(PermittedEnding.SENTENCE),
+        cuts=frozenset({12}),
+        translation="Synthetic translation",
+        pasted_text="3 then the bells rang. The choir waited; everyone listened. 4 Dr. Vale called, “Ready?”",
+    )
+    approval = plan.approval
+    assert approval is not None
+    first, last = approval.song_passages
+    changed = replace(approval, song_passages=(replace(first, verse_end=True), last))
+    with pytest.raises(ValueError, match="ending must match the mapped Scripture"):
+        PassagePlan.reconstitute(
+            plan.plan_id, plan.source, plan.policy, plan.pins, changed
+        )
+
+
+def test_an_approved_plan_keeps_ending_facts_for_a_source_starting_at_a_later_verse(
+    edition: BibleEdition,
+) -> None:
+    plan = PassagePlan.create(
+        edition,
+        ScriptureRange(edition.id, 5, 17),
+        "1:2–3",
+        SongBoundaryPolicy(PermittedEnding.SENTENCE_OR_SEMICOLON),
+        pins=frozenset({8}),
+        translation="Synthetic translation",
+        pasted_text="2 beside the river; 3 then the bells rang. The choir waited; everyone listened.",
+    )
+    assert plan.approval is not None
+    assert plan.approval.scripture.words[0].text == "beside"
+    assert [song.ending for song in plan.approval.song_passages] == [
+        WordEnding.SEMICOLON,
+        WordEnding.SENTENCE,
+    ]
