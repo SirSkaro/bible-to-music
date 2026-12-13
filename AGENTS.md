@@ -53,11 +53,13 @@ Skip tests and verification gates for documentation-only changes. Review the dif
 
 For code changes, use the Python 3.13 environment described in the [README](README.md#offline-verification). Focused gates are sufficient during development and for code changes that do not complete a feature. Select checks that cover the changed components and affected downstream behavior or contracts. When building a feature from the domain up, run focused domain checks after changing the domain, then run focused application and affected downstream checks as you wire in each layer.
 
-Run the full offline gate before declaring a feature done.
+For final feature verification, run the full pytest suite and the portfolio, lint and architecture checks.
 
 ```sh
-bash scripts/verify.sh
+bash scripts/verify.sh --scope unit,component,functional,nfr --nfr portfolio,lint,architecture
 ```
+
+Ask the producer to run [Mutation Tests](.run/Mutation%20Tests.run.xml) in PyCharm and share the `Log:` path printed in the Run window. Read the mutation result from that log before declaring the feature verified. While waiting for the log, report mutation verification as pending. The no-argument gate includes mutation testing, so use the explicit selectors above for the agent's final check.
 
 The default output is one line with the result and the path to the full console log in the system temporary directory. The command preserves the failing exit code. Read only the relevant section of the log when you need test failures, per-file mutation scores or timings. Put `--verbose` first to stream the full output, as in `bash scripts/verify.sh --verbose --nfr mutation`.
 
