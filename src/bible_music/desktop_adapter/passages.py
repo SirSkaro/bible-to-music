@@ -24,8 +24,14 @@ from bible_music.app.passage_planning.views import (
     SavedPassageView,
     SavedSongPassageView,
 )
-from bible_music.app.take_review.commands import SetRecordingLimitCommand
-from bible_music.app.take_review.errors import TakeReviewStorageError
+from bible_music.app.take_review.commands import (
+    DeleteProductionDataCommand,
+    SetRecordingLimitCommand,
+)
+from bible_music.app.take_review.errors import (
+    TakeReviewInputNotFound,
+    TakeReviewStorageError,
+)
 from bible_music.app.take_review.ports.inbound import (
     GetRecordingStoragePort,
     SetRecordingLimitPort,
@@ -33,6 +39,7 @@ from bible_music.app.take_review.ports.inbound import (
 from bible_music.app.take_review.queries import (
     BrowseTakesQuery,
     GetRecordingStorageQuery,
+    PreviewProductionDeletionQuery,
 )
 from bible_music.app.take_review.views import RecordingStorageView
 from bible_music.domain.scripture import (
@@ -42,6 +49,11 @@ from bible_music.domain.scripture import (
 )
 
 from .passage_planner import PassagePlanner
+from .production_deletion import (
+    ProductionDeletionActions,
+    confirm_deletion,
+    deletion_description,
+)
 from .take_review import TakeReviewWindow
 
 
@@ -54,17 +66,19 @@ class PassagesWindow(QWidget):
         *,
         recording_storage: GetRecordingStoragePort,
         set_recording_limit: SetRecordingLimitPort,
+        deletion: ProductionDeletionActions,
     ) -> None:
         super().__init__()
         self._list_passages = list_passages
         self._create_review = create_review
         self._get_recording_storage = recording_storage
         self._set_recording_limit = set_recording_limit
+        self._deletion = deletion
         self._recording_storage: RecordingStorageView | None = None
         self._review: TakeReviewWindow | None = None
         self._closing = False
         self._passages: dict[PassagePlanRevision, SavedPassageView] = {}
-        self._selected: PassagePlanRevision | None = None
+        self._selected: SavedPassageView | None = None
         self.setWindowTitle("Bible Music")
         layout = QVBoxLayout(self)
         self._pages = QStackedWidget()
@@ -117,9 +131,15 @@ class PassagesWindow(QWidget):
     def _make_detail(self) -> QWidget:
         page = QWidget()
         layout = QVBoxLayout(page)
+        actions = QHBoxLayout()
+        layout.addLayout(actions)
         back = _button("Back to Passages", "backToPassages")
         back.clicked.connect(self.show_home)
-        layout.addWidget(back, alignment=Qt.AlignmentFlag.AlignLeft)
+        actions.addWidget(back)
+        actions.addStretch()
+        self._delete_plan_button = _button("Delete passage plan…", "deletePassagePlan")
+        self._delete_plan_button.clicked.connect(self._delete_passage_plan)
+        actions.addWidget(self._delete_plan_button)
         self._source_heading = QLabel()
         self._source_heading.setTextFormat(Qt.TextFormat.PlainText)
         layout.addWidget(self._source_heading)
@@ -183,7 +203,7 @@ class PassagesWindow(QWidget):
             self._show_source(item.data(Qt.ItemDataRole.UserRole))
 
     def _show_source(self, saved: SavedPassageView, selected_row: int = 0) -> None:
-        self._selected = _plan_revision(saved)
+        self._selected = saved
         self._source_heading.setText(f"{saved.reference} · {saved.translation}")
         self._show_passage_recording_usage(saved)
         self._songs.clear()
@@ -196,6 +216,26 @@ class PassagesWindow(QWidget):
             )
         self._songs.setCurrentRow(selected_row)
         self._pages.setCurrentWidget(self._detail)
+
+    def _delete_passage_plan(self) -> None:
+        saved = self._selected
+        if saved is None:
+            return
+        plan = _plan_revision(saved)
+        try:
+            preview = self._deletion.preview(PreviewProductionDeletionQuery(plan))
+            if not confirm_deletion(
+                self,
+                f"Delete passage plan for {saved.reference}?",
+                *deletion_description(preview),
+            ):
+                return
+            self._deletion.delete(DeleteProductionDataCommand(plan))
+        except (TakeReviewInputNotFound, TakeReviewStorageError) as error:
+            self._show_error(str(error))
+            return
+        self._selected = None
+        self.show_home()
 
     def _show_song_text(self, item: QListWidgetItem | None) -> None:
         if item is None:
@@ -308,20 +348,21 @@ class PassagesWindow(QWidget):
         review.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         review.destroyed.connect(self._review_closed)
         self._review = review
+        self._delete_plan_button.setEnabled(False)
         review.show()
         review.browse()
 
     def _review_closed(self) -> None:
         self._review = None
+        self._delete_plan_button.setEnabled(True)
         if self._closing:
             self.close()
             return
         self._refresh_passages()
-        if (
-            self._pages.currentWidget() is self._detail
-            and self._selected in self._passages
-        ):
-            self._show_source(self._passages[self._selected], self._songs.currentRow())
+        if self._pages.currentWidget() is self._detail and self._selected is not None:
+            refreshed = self._passages.get(_plan_revision(self._selected))
+            if refreshed is not None:
+                self._show_source(refreshed, self._songs.currentRow())
 
     def closeEvent(self, event: QCloseEvent) -> None:
         self._closing = True

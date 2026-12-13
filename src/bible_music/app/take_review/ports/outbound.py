@@ -3,11 +3,12 @@ from typing import Optional, Protocol
 from bible_music.domain.arrangement import Arrangement
 from bible_music.domain.finalist_list import FinalistList
 from bible_music.domain.recording_storage import (
+    ProductionDeletion,
     RecordingLimit,
     WorkspaceRecordingStorage,
 )
 from bible_music.domain.rubric_review import ProducerRubric, RubricReview
-from bible_music.domain.scripture import SongPassage
+from bible_music.domain.scripture import PassagePlanRevision, SongPassage
 from bible_music.domain.take import AudioRevision, AudioRevisionRef, Take
 from bible_music.domain.take_review import (
     EvidenceSource,
@@ -55,6 +56,20 @@ class RecordingLimitWriter(Protocol):
     def set_recording_limit(
         self, limit: RecordingLimit
     ) -> WorkspaceRecordingStorage: ...
+
+
+class ProductionDeletionReader(Protocol):
+    def preview_deletion(
+        self, target: str | PassagePlanRevision
+    ) -> ProductionDeletion: ...
+
+
+class ProductionDeletionWriter(Protocol):
+    def delete_production_data(
+        self, target: str | PassagePlanRevision
+    ) -> ProductionDeletion:
+        """Remove the selected data and its dependents atomically."""
+        ...
 
 
 class WorkspaceDiskSpace(Protocol):

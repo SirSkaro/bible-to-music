@@ -2,6 +2,7 @@ from typing import Protocol
 
 from ..commands import (
     ChooseKeeperCommand,
+    DeleteProductionDataCommand,
     ExportKeeperCommand,
     ExportWavCommand,
     ListenToTakeCommand,
@@ -18,6 +19,7 @@ from ..queries import (
     GetSavedTakeReviewQuery,
     GetTakeQuery,
     ListSavedTakeReviewsQuery,
+    PreviewProductionDeletionQuery,
 )
 from ..views import (
     AuditionAudioView,
@@ -25,6 +27,7 @@ from ..views import (
     ExportWavView,
     FinalistListView,
     KeeperSelectionView,
+    ProductionDeletionView,
     RecordingStorageView,
     RubricReviewView,
     SavedTakeReviewsView,
@@ -45,6 +48,18 @@ class GetRecordingStoragePort(Protocol):
 
 class SetRecordingLimitPort(Protocol):
     def __call__(self, command: SetRecordingLimitCommand) -> RecordingStorageView: ...
+
+
+class PreviewProductionDeletionPort(Protocol):
+    def __call__(
+        self, query: PreviewProductionDeletionQuery
+    ) -> ProductionDeletionView: ...
+
+
+class DeleteProductionDataPort(Protocol):
+    def __call__(
+        self, command: DeleteProductionDataCommand
+    ) -> ProductionDeletionView: ...
 
 
 class GetTakePort(Protocol):

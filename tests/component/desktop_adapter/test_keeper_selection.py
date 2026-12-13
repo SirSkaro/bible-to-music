@@ -181,6 +181,7 @@ def workspace(qt_wait: Callable[[Callable[[], bool]], bool]) -> Iterator[Workspa
         Mock(return_value=BrowseTakesView(())),
         Mock(return_value=SavedTakeReviewsView(())),
         register_repair=Mock(),
+        deletion=Mock(),
         keepers=Keepers(record, choose, export, get_selection, compare),
     )
     window = TakeReviewWindow(TakeReviewPresenter(gateway, playback))

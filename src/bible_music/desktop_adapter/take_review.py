@@ -1,5 +1,6 @@
 """Render the take review view model and forward producer input."""
 
+from functools import partial
 from typing import Optional
 
 from PySide6.QtCore import QSignalBlocker, Qt
@@ -23,6 +24,7 @@ from PySide6.QtWidgets import (
 from reactivex.disposable import SingleAssignmentDisposable
 
 from .keeper_controls import KeeperControls
+from .production_deletion import confirm_deletion
 from .take_review_presenter import (
     AudioRevisionRow,
     ReviewRow,
@@ -208,6 +210,9 @@ class TakeReviewWindow(QWidget):
         self._register_repair_button = _button("Import repaired WAV…", "registerRepair")
         self._register_repair_button.clicked.connect(self._register_repair)
         controls.addWidget(self._register_repair_button)
+        self._delete_take_button = _button("Delete take…", "deleteTake")
+        self._delete_take_button.clicked.connect(self._delete_take)
+        controls.addWidget(self._delete_take_button)
 
         join_controls = QHBoxLayout()
         layout.addLayout(join_controls)
@@ -252,6 +257,7 @@ class TakeReviewWindow(QWidget):
         )
         self._join_times.setEnabled(view.register_repair_enabled)
         self._register_repair_button.setEnabled(view.register_repair_enabled)
+        self._delete_take_button.setEnabled(view.delete_take_enabled)
         self._play_repair_join.setEnabled(view.play_repair_join_enabled)
 
     def _audio_revision_changed(self, index: int) -> None:
@@ -263,6 +269,9 @@ class TakeReviewWindow(QWidget):
         self._presenter.register_repair(
             self._join_times.text(), self._choose_repair_source
         )
+
+    def _delete_take(self) -> None:
+        self._presenter.delete_take(partial(confirm_deletion, self))
 
     def _choose_repair_source(self) -> str:
         filename, _ = QFileDialog.getOpenFileName(

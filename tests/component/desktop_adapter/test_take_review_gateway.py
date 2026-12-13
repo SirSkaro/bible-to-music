@@ -106,6 +106,7 @@ def test_saved_review_gateway_returns_evidence_and_exact_audio_on_the_gui_thread
         browse_takes=Mock(spec_set=BrowseTakesPort),
         list_saved_reviews=Mock(spec_set=ListSavedTakeReviewsPort),
         register_repair=Mock(),
+        deletion=Mock(),
     )
 
     gateway.open_saved_review(
@@ -179,6 +180,7 @@ def test_repair_gateway_opens_the_verified_child_revision(
         browse_takes=Mock(spec_set=BrowseTakesPort),
         list_saved_reviews=Mock(spec_set=ListSavedTakeReviewsPort),
         register_repair=register,
+        deletion=Mock(),
     )
     opened: list[OpenedTake] = []
     failed: list[str] = []

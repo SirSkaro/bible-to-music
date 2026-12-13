@@ -202,6 +202,7 @@ def screen(qt_wait: Callable[[Callable[[], bool]], bool]) -> Iterator[Screen]:
         list_saved_reviews=list_saved_reviews,
         listen_to_take=listen,
         register_repair=Mock(),
+        deletion=Mock(),
     )
     window = TakeReviewWindow(TakeReviewPresenter(gateway, playback))
     gateway.setParent(window)
@@ -739,6 +740,7 @@ def _initial_view() -> TakeReviewVm:
         repair_joins=(),
         repair_join_index=0,
         register_repair_enabled=False,
+        delete_take_enabled=False,
         play_repair_join_enabled=False,
         keepers=KeeperPaneVm(
             available=False,

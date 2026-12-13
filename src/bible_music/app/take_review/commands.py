@@ -2,7 +2,13 @@
 
 from dataclasses import dataclass
 
+from bible_music.domain.scripture import PassagePlanRevision
 from bible_music.domain.take import AudioRevisionRef
+
+
+@dataclass(frozen=True)
+class DeleteProductionDataCommand:
+    target: str | PassagePlanRevision
 
 
 @dataclass(frozen=True)

@@ -30,13 +30,16 @@ from bible_music.app.take_review.listen_to_take import ListenToTake
 from bible_music.app.take_review.ports.outbound import BlindListener
 from bible_music.app.take_review.queries import BrowseTakesQuery
 from bible_music.app.take_review.recording_storage import (
+    DeleteProductionData,
     GetRecordingStorage,
+    PreviewProductionDeletion,
     SetRecordingLimit,
 )
 from bible_music.app.take_review.register_repair import RegisterRepair
 from bible_music.desktop_adapter.passage_planner import PassagePlanner
 from bible_music.desktop_adapter.passages import PassagesWindow
 from bible_music.desktop_adapter.playback import QtAudioPlayback
+from bible_music.desktop_adapter.production_deletion import ProductionDeletionActions
 from bible_music.desktop_adapter.take_review import TakeReviewWindow
 from bible_music.desktop_adapter.take_review_gateway import Keepers, QtTakeReviewGateway
 from bible_music.desktop_adapter.take_review_presenter import TakeReviewPresenter
@@ -46,6 +49,7 @@ from bible_music.listener_adapter.whisper import WhisperListener
 from bible_music.scripture_adapter.catalog import ScriptureReferenceIndex
 from bible_music.storage_adapter.finalists import SqliteFinalistStore
 from bible_music.storage_adapter.passages import SqlitePassageStore
+from bible_music.storage_adapter.production_deletion import SqliteProductionDeletion
 from bible_music.storage_adapter.recording_storage import (
     LocalWorkspaceDiskSpace,
     SqliteRecordingStorage,
@@ -77,6 +81,7 @@ def _wire_review(
     store = SqliteTakeReviewStore(connection)
     takes = SqliteTakeStore(connection, WavPackCodec())
     finalists = SqliteFinalistStore(connection)
+    deletion = SqliteProductionDeletion(connection)
     export = ExportWav(takes, LocalWavExporter(database))
     listen = None
     if listener is not None:
@@ -91,6 +96,9 @@ def _wire_review(
         browse_query=browse_query,
         list_saved_reviews=ListSavedTakeReviews(store),
         register_repair=RegisterRepair(takes, takes, LocalRepairWavReader()),
+        deletion=ProductionDeletionActions(
+            PreviewProductionDeletion(deletion), DeleteProductionData(deletion)
+        ),
         keepers=Keepers(
             record_rubric_review=RecordRubricReview(takes, store, finalists),
             choose_keeper=ChooseKeeper(takes, finalists, finalists),
@@ -120,6 +128,7 @@ def create_workspace_window(
         initialize_schema(opened)
     store = SqlitePassageStore(connection)
     storage = SqliteRecordingStorage(connection)
+    deletion = SqliteProductionDeletion(connection)
     disk = LocalWorkspaceDiskSpace(database)
     scripture = ScriptureReferenceIndex()
     parser = GreedyScriptureParser()
@@ -132,6 +141,9 @@ def create_workspace_window(
         planner,
         recording_storage=GetRecordingStorage(storage, disk),
         set_recording_limit=SetRecordingLimit(storage, disk),
+        deletion=ProductionDeletionActions(
+            PreviewProductionDeletion(deletion), DeleteProductionData(deletion)
+        ),
     )
 
 

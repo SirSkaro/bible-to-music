@@ -88,6 +88,10 @@ def saved_passage_with_keeper(review_database: Path, registered_choruses: None) 
             SELECT 'older-plan-arrangement', revision, plan_id, 'prior', edition,
                    source_start, source_stop, scripture_words
             FROM arrangement_revisions WHERE arrangement_id = 'terminal-chorus';
+            INSERT INTO arrangement_placements
+            SELECT 'older-plan-arrangement', arrangement_revision, position, section,
+                   voice, source_start, source_stop, repeat, echo_of, overlaps_with
+            FROM arrangement_placements WHERE arrangement_id = 'terminal-chorus';
             INSERT INTO registered_takes (take_id, audio_revision, arrangement_id, arrangement_revision)
             VALUES ('take-from-older-plan', 'original', 'older-plan-arrangement', '1');
             INSERT INTO take_audio_revisions (take_id, revision, sha256, payload)
@@ -131,6 +135,79 @@ def test_producer_reopens_a_source_passage_and_auditions_the_saved_keeper(
     keeper = tmp_path / "keeper.wav"
     producer.export_keeper(keeper)
     assert keeper.read_bytes() == repaired_wav
+
+
+@pytest.fixture
+def takes_with_a_shared_arrangement(
+    review_database: Path, saved_passage_with_keeper: None, saved_omission: str
+) -> None:
+    with connect(review_database) as connection, write_transaction(connection):
+        connection.executescript("""
+            INSERT INTO registered_takes VALUES ('another-chorus', 'original', 'repeated-chorus', '1');
+            INSERT INTO take_audio_revisions (take_id, revision, sha256, payload)
+            SELECT 'another-chorus', revision, sha256, payload
+            FROM take_audio_revisions WHERE take_id = 'repeated-chorus' AND revision = 'original';
+            """)
+
+
+def test_producer_deletes_a_repaired_take_and_can_still_audition_another_take(
+    producer_browsing_passages: PassagesScenario,
+    takes_with_a_shared_arrangement: None,
+    repeated_chorus_wav: bytes,
+) -> None:
+    producer = producer_browsing_passages
+    producer.open_workspace()
+    producer.open_source_passage("Example 1:1–2")
+    producer.open_song_passage(1)
+    producer.open_registered_take("repeated-chorus")
+    preview = producer.delete_open_take(confirm=False)
+    assert "Delete take repeated-chorus?" in preview
+    assert "Audio revisions · 2" in preview
+    assert "Reviews · 2" in preview
+    assert "Saved finalist lists · 1" in preview
+    assert "Arrangements kept · 1" in preview
+    codec = WavPackCodec()
+    recording_bytes = len(codec.encode(repeated_chorus_wav)) + len(
+        codec.encode(TERMINAL_WAV.read_bytes())
+    )
+    assert f"{recording_bytes:,} bytes" in preview
+    producer.audition_open_take(repeated_chorus_wav)
+
+    producer.delete_open_take(confirm=True)
+    producer.expect_takes("another-chorus", "terminal-chorus")
+    producer.restart()
+    producer.expect_saved_passage("Example 1:1–2", "Keepers selected · 0 of 2")
+    producer.open_source_passage("Example 1:1–2")
+    producer.open_song_passage(1)
+    producer.expect_takes("another-chorus", "terminal-chorus")
+    producer.open_registered_take("another-chorus")
+    producer.audition_open_take(repeated_chorus_wav)
+
+
+def test_producer_deletes_a_saved_passage_plan_and_auditions_a_take_from_another_revision(
+    producer_browsing_passages: PassagesScenario, saved_passage_with_keeper: None
+) -> None:
+    producer = producer_browsing_passages
+    producer.open_workspace()
+    producer.set_recording_limit(1_000_000)
+    producer.open_source_passage("Example 1:1–2")
+    preview = producer.delete_source_passage()
+    assert "Delete passage plan for Example 1:1–2?" in preview
+    assert "Takes · 2" in preview
+    assert "Audio revisions · 3" in preview
+    assert "Arrangements removed · 2" in preview
+    assert "Saved finalist lists · 1" in preview
+    producer.expect_passages_home()
+    producer.expect_no_saved_passage("Example 1:1–2")
+    survivor = TERMINAL_WAV.read_bytes()
+    producer.expect_recording_usage(len(WavPackCodec().encode(survivor)), 1_000_000)
+
+    producer.restart()
+    producer.expect_no_saved_passage("Example 1:1–2")
+    producer.open_existing_takes()
+    producer.expect_takes("take-from-older-plan")
+    producer.open_registered_take("take-from-older-plan")
+    producer.audition_open_take(survivor)
 
 
 def test_producer_corrects_and_saves_a_plan_for_a_whole_pasted_passage(

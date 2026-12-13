@@ -156,6 +156,14 @@ class TakeReviewGateway(Protocol):
         on_error: Callable[[str], None],
     ) -> None: ...
 
+    def delete_take(
+        self,
+        take_id: str,
+        confirm: Callable[[str, str], bool],
+        on_success: Callable[[bool], None],
+        on_error: Callable[[str], None],
+    ) -> None: ...
+
     def open_take(
         self,
         take_id: str,

@@ -12,6 +12,7 @@ from PySide6.QtCore import QObject, Qt, QThread, Slot
 
 from bible_music.app.take_review.commands import (
     ChooseKeeperCommand,
+    DeleteProductionDataCommand,
     ExportKeeperCommand,
     ExportWavCommand,
     ListenToTakeCommand,
@@ -45,6 +46,7 @@ from bible_music.app.take_review.queries import (
     GetSavedTakeReviewQuery,
     GetTakeQuery,
     ListSavedTakeReviewsQuery,
+    PreviewProductionDeletionQuery,
 )
 from bible_music.app.take_review.views import (
     AuditionWindowView,
@@ -52,6 +54,7 @@ from bible_music.app.take_review.views import (
     FinalistListView,
     KeeperSelectionView,
     ProducerRubricView,
+    ProductionDeletionView,
     RubricReviewView,
     SavedTakeReviewSummaryView,
     TakeReviewView,
@@ -59,6 +62,7 @@ from bible_music.app.take_review.views import (
 )
 from bible_music.domain.take import AudioRevisionRef
 
+from .production_deletion import ProductionDeletionActions, deletion_description
 from .take_review_gateway_contract import (
     ArrangementPlacement,
     AudioLoad,
@@ -122,6 +126,7 @@ class QtTakeReviewGateway(QObject):
         listen_to_take: Optional[ListenToTakePort] = None,
         *,
         register_repair: RegisterRepairPort,
+        deletion: ProductionDeletionActions,
         keepers: Optional[Keepers] = None,
         browse_query: BrowseTakesQuery = _ALL_REGISTERED_TAKES,
     ) -> None:
@@ -135,6 +140,7 @@ class QtTakeReviewGateway(QObject):
         self._browse_query = browse_query
         self._list_saved_reviews = list_saved_reviews
         self._register_repair = register_repair
+        self._deletion = deletion
         self._keepers = keepers
         self._task: Optional[_BackgroundTask] = None
 
@@ -152,6 +158,31 @@ class QtTakeReviewGateway(QObject):
         self._perform(
             lambda: _song_passage_takes(self._browse_takes(self._browse_query)),
             on_success,
+            on_error,
+        )
+
+    def delete_take(
+        self,
+        take_id: str,
+        confirm: Callable[[str, str], bool],
+        on_success: Callable[[bool], None],
+        on_error: Callable[[str], None],
+    ) -> None:
+        def previewed(deletion: ProductionDeletionView) -> None:
+            if confirm(*deletion_description(deletion)):
+                self._perform(
+                    partial(
+                        self._deletion.delete, DeleteProductionDataCommand(take_id)
+                    ),
+                    lambda _: on_success(True),
+                    on_error,
+                )
+            else:
+                on_success(False)
+
+        self._perform(
+            partial(self._deletion.preview, PreviewProductionDeletionQuery(take_id)),
+            previewed,
             on_error,
         )
 

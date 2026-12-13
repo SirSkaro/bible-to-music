@@ -28,16 +28,17 @@ The producer can review recordings under a versioned rubric, compare and auditio
 
 [^overlap-review]: If ambiguous overlaps become a recurring problem, consider a producer-requested second opinion. An LLM could reassess the finding against the arrangement and available evidence. A separate vocal isolation pass could supply new evidence for reviewing each part individually.
 
+### Delete production data
+
+The producer can delete an open take or a saved passage plan revision. Before confirmation, the workbench shows affected arrangements, takes, audio revisions, reviews and saved finalist lists, with an estimate of reusable recording space. Shared arrangements stay available to retained takes. [Production workflow](workflows/production.md#deletion-and-passage-cleanup)
+
 ## Follow-on slices
 
 | Stage | Producer outcome |
 | --- | --- |
-| Delete production data | Let the producer explicitly delete data they made, including a selected take or a passage plan. Preview dependent arrangements, takes, audio revisions, reviews and saved finalist lists. Show the space the operation would make reusable and require confirmation. |
 | Clean up a song passage | After choosing a keeper, preview removing the other takes for that song passage. The producer can retain the keeper’s take alone or every take in the saved finalist list. Keep the retained takes’ complete revision histories so the producer can revisit the choice. |
 
-### Deletion and passage cleanup
-
-Explicit deletion starts with data the producer selects. Audio belongs to its audio revision. Deleting a take includes its recordings and revision history, and the preview explains the effects on reviews and saved selections. The producer can deliberately delete a keeper through this workflow. A take shared by a retained selection, or an arrangement shared by a retained take, must be accounted for before deletion proceeds.
+### Passage cleanup
 
 Passage cleanup starts with a retention choice for one song passage. **Keep the keeper’s take** retains that take and all of its audio revisions. **Keep the saved finalists’ takes** also retains the other takes in the saved finalist list, even if the live ranking has since changed. Preview which takes, reviews and saved selections would be affected and how much recording storage would be freed. After reopening the workspace, the producer can audition a retained finalist, switch keepers, and export the exact chosen WAV. [Production workflow](workflows/production.md#deletion-and-passage-cleanup)
 

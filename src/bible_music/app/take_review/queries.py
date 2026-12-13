@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from bible_music.domain.scripture import SongPassage
+from bible_music.domain.scripture import PassagePlanRevision, SongPassage
 from bible_music.domain.take import AudioRevisionRef
 
 
@@ -17,6 +17,11 @@ class BrowseTakesQuery:
 @dataclass(frozen=True)
 class GetRecordingStorageQuery:
     """Report the workspace's recording usage, limit, and free disk space."""
+
+
+@dataclass(frozen=True)
+class PreviewProductionDeletionQuery:
+    target: str | PassagePlanRevision
 
 
 @dataclass(frozen=True)

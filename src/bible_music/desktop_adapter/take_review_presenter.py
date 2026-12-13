@@ -83,6 +83,7 @@ class TakeReviewVm:
     repair_joins: tuple[int, ...]
     repair_join_index: int
     register_repair_enabled: bool
+    delete_take_enabled: bool
     play_repair_join_enabled: bool
     keepers: KeeperPaneVm
 
@@ -263,6 +264,39 @@ class TakeReviewPresenter:
     def browse(self) -> None:
         self._perform(
             "Loading registered takes…", self._gateway.browse_takes, self._catalog
+        )
+
+    def delete_take(self, confirm: Callable[[str, str, str], bool]) -> None:
+        state = self._state.value
+        take = state.take
+        if take is None or not state.can_act_on_take:
+            return
+
+        def confirm_if_open(summary: str, details: str) -> bool:
+            return self._state.value.phase is _ScreenPhase.WORKING and confirm(
+                f"Delete take {take.take_id}?", summary, details
+            )
+
+        self._perform(
+            "Preparing to delete take…",
+            partial(self._gateway.delete_take, take.take_id, confirm_if_open),
+            partial(self._take_deleted, take.take_id, state.status),
+        )
+
+    def _take_deleted(
+        self, take_id: str, previous_status: str, deleted: bool
+    ) -> _State:
+        state = self._state.value
+        if not deleted:
+            return replace(state, status=previous_status)
+        self._keepers.reset()
+        catalog = []
+        for passage in state.catalog:
+            remaining = tuple(item for item in passage.take_ids if item != take_id)
+            if remaining:
+                catalog.append(replace(passage, take_ids=remaining))
+        return _State(
+            state.listener_available, status="Take deleted.", catalog=tuple(catalog)
         )
 
     def _catalog(self, passages: tuple[SongPassageTakes, ...]) -> _State:
@@ -541,6 +575,7 @@ def _to_view_model(state: _State, keepers: KeeperPaneVm) -> TakeReviewVm:
         repair_joins=state.repair_joins,
         repair_join_index=state.repair_join_index,
         register_repair_enabled=state.can_act_on_take,
+        delete_take_enabled=state.can_act_on_take,
         play_repair_join_enabled=can_play and bool(state.repair_joins),
         keepers=keepers,
     )

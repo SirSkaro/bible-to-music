@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (
     QInputDialog,
     QLabel,
     QListWidget,
+    QMessageBox,
     QPlainTextEdit,
     QPushButton,
 )
@@ -19,11 +20,18 @@ from bible_music.app.passage_planning.views import (
     SavedPassageView,
     SavedSongPassageView,
 )
-from bible_music.app.take_review.commands import SetRecordingLimitCommand
+from bible_music.app.take_review.commands import (
+    DeleteProductionDataCommand,
+    SetRecordingLimitCommand,
+)
 from bible_music.app.take_review.errors import TakeReviewStorageError
-from bible_music.app.take_review.queries import BrowseTakesQuery
+from bible_music.app.take_review.queries import (
+    BrowseTakesQuery,
+    PreviewProductionDeletionQuery,
+)
 from bible_music.app.take_review.views import (
     PassageRecordingUsageView,
+    ProductionDeletionView,
     RecordingStorageView,
 )
 from bible_music.desktop_adapter.passage_planner import PassagePlanner
@@ -92,6 +100,10 @@ class Workspace:
             )
         )
         self.set_recording_limit = Mock()
+        self.deletion = Mock()
+        self.deletion.preview.return_value = ProductionDeletionView(
+            (), (), (), (), (), (), (), 0
+        )
 
     def list_passages(self, query: ListPassagesQuery) -> ListPassagesView:
         if self.unavailable:
@@ -134,6 +146,7 @@ def workspace_screen(
         planner,
         recording_storage=workspace.recording_storage,
         set_recording_limit=workspace.set_recording_limit,
+        deletion=workspace.deletion,
     )
     screen.show()
     try:
@@ -253,6 +266,64 @@ def test_producer_sees_keeper_progress_after_returning_from_review(
     assert qt_wait(lambda: songs.item(1).text().endswith("Keeper selected"))
     screen.findChild(QPushButton, "backToPassages").click()
     assert sources.item(1).text().endswith("Keepers selected · 2 of 2")
+
+
+def test_passage_plan_deletion_is_unavailable_during_take_work(
+    workspace_screen: tuple[PassagesWindow, Workspace],
+    qt_wait: Callable[[Callable[[], bool]], bool],
+) -> None:
+    screen, workspace = workspace_screen
+    workspace.hold_browse = True
+    screen.findChild(QPushButton, "openSourcePassage").click()
+    delete = screen.findChild(QPushButton, "deletePassagePlan")
+    assert delete.isEnabled()
+
+    screen.findChild(QPushButton, "openSongPassage").click()
+
+    assert not delete.isEnabled()
+    delete.click()
+    workspace.deletion.preview.assert_not_called()
+    assert workspace.review is not None and not workspace.review.close()
+    assert not delete.isEnabled()
+    assert workspace.browse_finished is not None
+    workspace.browse_finished()
+    assert qt_wait(delete.isEnabled)
+
+
+def test_producer_can_cancel_passage_deletion_and_retry_after_a_failure(
+    workspace_screen: tuple[PassagesWindow, Workspace], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    screen, workspace = workspace_screen
+    screen.findChild(QPushButton, "openSourcePassage").click()
+    delete = screen.findChild(QPushButton, "deletePassagePlan")
+    choices = iter((QMessageBox.StandardButton.Cancel, QMessageBox.StandardButton.Yes))
+
+    def choose(dialog: QMessageBox) -> int:
+        dialog.button(next(choices)).click()
+        return dialog.result()
+
+    monkeypatch.setattr(QMessageBox, "exec", choose)
+
+    delete.click()
+    workspace.deletion.preview.assert_called_once_with(
+        PreviewProductionDeletionQuery(PassagePlanRevision("plan", "1"))
+    )
+    workspace.deletion.delete.assert_not_called()
+    assert delete.isVisible()
+
+    workspace.deletion.delete.side_effect = TakeReviewStorageError(
+        "Could not delete production data."
+    )
+    delete.click()
+
+    workspace.deletion.delete.assert_called_once_with(
+        DeleteProductionDataCommand(PassagePlanRevision("plan", "1"))
+    )
+    assert (
+        screen.findChild(QLabel, "passagesStatus").text()
+        == "Could not delete production data."
+    )
+    assert delete.isVisible() and delete.isEnabled()
 
 
 def test_producer_sees_a_workspace_read_failure_and_can_return_to_passages(

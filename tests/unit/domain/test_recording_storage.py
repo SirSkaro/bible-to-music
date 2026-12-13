@@ -3,6 +3,7 @@ from dataclasses import FrozenInstanceError
 import pytest
 
 from bible_music.domain.recording_storage import (
+    ProductionDeletion,
     RecordingLimit,
     WorkspaceRecordingStorage,
 )
@@ -43,3 +44,10 @@ def test_admission_uses_an_immutable_snapshot_of_usage_and_limit() -> None:
         limit.bytes = 0
     with pytest.raises(FrozenInstanceError):
         storage.used_bytes = 101
+
+
+def test_a_production_deletion_has_an_immutable_recording_size() -> None:
+    deletion = ProductionDeletion(("take-to-delete",), (), (), (), (), (), (), 180)
+
+    with pytest.raises(FrozenInstanceError):
+        deletion.recording_bytes = 0

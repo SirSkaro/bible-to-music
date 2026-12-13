@@ -16,6 +16,9 @@
           class ArrangementRevision {
           }
           style ArrangementRevision fill:#BBCC33
+          class ArrangementRevisionView {
+          }
+          style ArrangementRevisionView fill:#99DDFF
           class ArrangementView {
           }
           style ArrangementView fill:#99DDFF
@@ -100,6 +103,15 @@
           class ChooseKeeperPort {
           }
           style ChooseKeeperPort fill:#99DDFF
+          class DeleteProductionData {
+          }
+          style DeleteProductionData fill:#99DDFF
+          class DeleteProductionDataCommand {
+          }
+          style DeleteProductionDataCommand fill:#99DDFF
+          class DeleteProductionDataPort {
+          }
+          style DeleteProductionDataPort fill:#99DDFF
           class EvidenceSource {
           }
           style EvidenceSource fill:#BBCC33
@@ -358,12 +370,36 @@
           class PreviewPassageQuery {
           }
           style PreviewPassageQuery fill:#99DDFF
+          class PreviewProductionDeletion {
+          }
+          style PreviewProductionDeletion fill:#99DDFF
+          class PreviewProductionDeletionPort {
+          }
+          style PreviewProductionDeletionPort fill:#99DDFF
+          class PreviewProductionDeletionQuery {
+          }
+          style PreviewProductionDeletionQuery fill:#99DDFF
           class ProducerRubric {
           }
           style ProducerRubric fill:#BBCC33
           class ProducerRubricView {
           }
           style ProducerRubricView fill:#99DDFF
+          class ProductionDeletion {
+          }
+          style ProductionDeletion fill:#BBCC33
+          class ProductionDeletionActions {
+          }
+          style ProductionDeletionActions fill:#44BB99
+          class ProductionDeletionReader {
+          }
+          style ProductionDeletionReader fill:#99DDFF
+          class ProductionDeletionView {
+          }
+          style ProductionDeletionView fill:#99DDFF
+          class ProductionDeletionWriter {
+          }
+          style ProductionDeletionWriter fill:#99DDFF
           class QtAudioPlayback {
           }
           style QtAudioPlayback fill:#44BB99
@@ -547,6 +583,9 @@
           class SqlitePassageStore {
           }
           style SqlitePassageStore fill:#FFAABB
+          class SqliteProductionDeletion {
+          }
+          style SqliteProductionDeletion fill:#FFAABB
           class SqliteRecordingStorage {
           }
           style SqliteRecordingStorage fill:#FFAABB
@@ -559,6 +598,9 @@
           class Take {
           }
           style Take fill:#BBCC33
+          class TakeAudioReferenceView {
+          }
+          style TakeAudioReferenceView fill:#99DDFF
           class TakeAudioUnavailable {
           }
           style TakeAudioUnavailable fill:#99DDFF
@@ -691,6 +733,7 @@
           VerseView --|> View
           TakeReviewStore --|> SavedTakeReviewLookup
           ArrangementPlacementView --|> View
+          ArrangementRevisionView --|> View
           ArrangementView --|> View
           AudioRevisionView --|> View
           AuditionAudioView --|> View
@@ -704,11 +747,13 @@
           ObservedWordView --|> View
           PassageRecordingUsageView --|> View
           ProducerRubricView --|> View
+          ProductionDeletionView --|> View
           RecordingStorageView --|> View
           RubricReviewView --|> View
           SavedTakeReviewSummaryView --|> View
           SavedTakeReviewsView --|> View
           SongPassageTakesView --|> View
+          TakeAudioReferenceView --|> View
           TakeReviewView --|> View
           TakeView --|> View
           BoundaryConflictView --> BoundaryConflictKindView : kind
@@ -717,9 +762,11 @@
           PassagePlanPreviewView --> SourceEndpointView : source_endpoint
           ScriptureWordView --> WordEndingView : ending
           Keepers --> ChooseKeeperPort : choose_keeper
+          ProductionDeletionActions --> DeleteProductionDataPort : delete
           Keepers --> ExportKeeperPort : export_keeper
           Keepers --> GetFinalistsPort : get_finalists
           Keepers --> GetKeeperSelectionPort : get_keeper_selection
+          ProductionDeletionActions --> PreviewProductionDeletionPort : preview
           Keepers --> RecordRubricReviewPort : record_rubric_review
           TakeView --> ArrangementView : arrangement
           SavedTakeReviewSummaryView --> EvidenceSourceView : evidence_source

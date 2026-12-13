@@ -151,6 +151,9 @@
           class playback {
           }
           style playback fill:#44BB99
+          class production_deletion {
+          }
+          style production_deletion fill:#44BB99
           class take_review {
           }
           style take_review fill:#44BB99
@@ -229,6 +232,9 @@
           class passages {
           }
           style passages fill:#FFAABB
+          class production_deletion {
+          }
+          style production_deletion fill:#FFAABB
           class recording_storage {
           }
           style recording_storage fill:#FFAABB
@@ -295,6 +301,7 @@
           browse_takes --> outbound
           browse_takes --> queries
           browse_takes --> views
+          commands --> scripture
           commands --> take
           export_wav --> commands
           export_wav --> outbound
@@ -382,16 +389,21 @@
           passages --> queries
           passages --> views
           passages --> passage_planner
+          passages --> production_deletion
           passages --> take_review
           passages --> scripture
           playback --> take_review_gateway_contract
+          production_deletion --> inbound
+          production_deletion --> views
           take_review --> keeper_controls
+          take_review --> production_deletion
           take_review --> take_review_presenter
           take_review_gateway --> commands
           take_review_gateway --> errors
           take_review_gateway --> inbound
           take_review_gateway --> queries
           take_review_gateway --> views
+          take_review_gateway --> production_deletion
           take_review_gateway --> take_review_gateway_contract
           take_review_gateway --> take
           take_review_presenter --> keeper_presenter
@@ -402,7 +414,9 @@
           finalist_list --> take
           overlapping_lyrics --> arrangement
           passage_plan --> scripture
+          recording_storage --> arrangement
           recording_storage --> scripture
+          recording_storage --> take
           rubric_review --> arrangement
           rubric_review --> scripture
           rubric_review --> take
@@ -432,6 +446,7 @@
           desktop --> passage_planner
           desktop --> passages
           desktop --> playback
+          desktop --> production_deletion
           desktop --> take_review
           desktop --> take_review_gateway
           desktop --> take_review_presenter
@@ -441,6 +456,7 @@
           desktop --> catalog
           desktop --> finalists
           desktop --> passages
+          desktop --> production_deletion
           desktop --> recording_storage
           desktop --> sqlite
           desktop --> take_reviews
@@ -460,6 +476,12 @@
           passages --> passage_plan
           passages --> scripture
           passages --> sqlite
+          production_deletion --> errors
+          production_deletion --> arrangement
+          production_deletion --> recording_storage
+          production_deletion --> scripture
+          production_deletion --> take
+          production_deletion --> sqlite
           recording_storage --> errors
           recording_storage --> recording_storage
           recording_storage --> scripture

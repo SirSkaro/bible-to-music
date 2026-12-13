@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QListWidget,
+    QMessageBox,
     QPlainTextEdit,
     QPushButton,
     QScrollArea,
@@ -110,6 +111,34 @@ class QtPassagesDriver:
         recording = self._window.findChild(QMediaPlayer).sourceDevice()
         assert isinstance(recording, QBuffer) and bytes(recording.data()) == wav
 
+    def delete_open_take(self, *, confirm: bool) -> str:
+        preview = self._confirm_deletion("deleteTake", confirm)
+        if confirm:
+            self._expect_review_status("Take deleted.")
+        return preview
+
+    def _confirm_deletion(self, action: str, confirm: bool) -> str:
+        previews: list[str] = []
+
+        def choose(box: QMessageBox) -> int:
+            previews.append(
+                "\n".join((box.text(), box.informativeText(), box.detailedText()))
+            )
+            button = (
+                QMessageBox.StandardButton.Yes
+                if confirm
+                else QMessageBox.StandardButton.Cancel
+            )
+            box.button(button).click()
+            return box.result()
+
+        with self._monkeypatch.context() as dialog:
+            dialog.setattr(QMessageBox, "exec", choose)
+            self._click(action)
+            assert self._wait_until(lambda: bool(previews))
+        (preview,) = previews
+        return preview
+
     def _expect_review_status(self, message: str) -> None:
         assert self._window is not None
         status = self._window.findChild(QLabel, "reviewStatus")
@@ -137,6 +166,13 @@ class QtPassagesDriver:
             for index in range(rows.count())
         )
 
+    def expect_no_saved_passage(self, reference: str) -> None:
+        rows = self._list("sourcePassages")
+        assert all(
+            not rows.item(index).text().startswith(reference)
+            for index in range(rows.count())
+        )
+
     def open_source_passage(self, reference: str) -> None:
         rows = self._list("sourcePassages")
         (row,) = [
@@ -146,6 +182,9 @@ class QtPassagesDriver:
         ]
         rows.setCurrentItem(row)
         self._click("openSourcePassage")
+
+    def delete_source_passage(self) -> str:
+        return self._confirm_deletion("deletePassagePlan", confirm=True)
 
     def open_song_passage(self, number: int) -> None:
         self._list("songPassages").setCurrentRow(number - 1)
