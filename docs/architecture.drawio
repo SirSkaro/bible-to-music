@@ -133,7 +133,7 @@
         <mxCell id="dip-app" value="app owns the outbound protocols" style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=1;" parent="1" vertex="1">
           <mxGeometry x="1108" y="472" width="352" height="25" as="geometry" />
         </mxCell>
-        <mxCell id="dip-app-detail" value="Review and audition use VerifiedTakeAudio. Take review uses take deletion ports. Passages uses recording storage and passage plan deletion ports." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
+        <mxCell id="dip-app-detail" value="Take review owns the take deletion and recording storage ports. Passage planning owns passage plan deletion. Listening and audition use VerifiedTakeAudio." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
           <mxGeometry x="1108" y="500" width="352" height="86" as="geometry" />
         </mxCell>
         <mxCell id="dip-adapters" value="Adapters conform by method signature" style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=1;" parent="1" vertex="1">
@@ -142,7 +142,7 @@
         <mxCell id="dip-audio-detail" value="ScriptureReferenceIndex implements ScriptureLookup. WhisperListener implements BlindListener." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
           <mxGeometry x="1108" y="630" width="358" height="77" as="geometry" />
         </mxCell>
-        <mxCell id="dip-storage-detail" value="SqliteProductionDeletion implements both pairs of preview and delete ports. Passage, take, review and finalist stores share the workspace." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
+        <mxCell id="dip-storage-detail" value="SqliteRubricReviewStore persists judgments. SqliteFinalistStore persists shortlists. SqliteProductionDeletion uses one workspace transaction." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
           <mxGeometry x="1108" y="711" width="358" height="77" as="geometry" />
         </mxCell>
         <mxCell id="dip-main" value="main wires the implementations" style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=1;" parent="1" vertex="1">
@@ -169,7 +169,7 @@
         <mxCell id="desktop-playback" value="&lt;b&gt;QtAudioPlayback&lt;/b&gt;&lt;br&gt;Seek and playback" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#193746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
           <mxGeometry x="1500" y="606" width="176" height="66" as="geometry" />
         </mxCell>
-        <mxCell id="desktop-contract" value="&lt;b&gt;Presenter contracts&lt;/b&gt;&lt;br&gt;Gateway, playback, and result records" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#193746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
+        <mxCell id="desktop-contract" value="&lt;b&gt;Presenter contracts&lt;/b&gt;&lt;br&gt;Take review, keeper selection, and playback" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#193746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
           <mxGeometry x="1740" y="541" width="195" height="87" as="geometry" />
         </mxCell>
         <mxCell id="desktop-rxpy" value="RxPY" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#193746;strokeColor=#86999C;fillColor=#F1F4F4;" parent="1" vertex="1">
@@ -278,10 +278,10 @@
         <mxCell id="browse-open-take" value="&lt;b&gt;Browse takes&lt;/b&gt;&lt;br&gt;Browse the selected song passage or open existing takes." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
           <mxGeometry x="40" y="406" width="230" height="82" as="geometry" />
         </mxCell>
-        <mxCell id="browse-get-take" value="&lt;b&gt;BrowseTakes&lt;/b&gt;&lt;br&gt;Match the exact plan revision and song range, then group the take IDs." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#8474AA;fillColor=#EDE9F7;" parent="1" vertex="1">
+        <mxCell id="browse-get-take" value="&lt;b&gt;BrowseSongPassageTakes&lt;br&gt;BrowseExistingTakes&lt;/b&gt;&lt;br&gt;List take IDs by passage." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#8474AA;fillColor=#EDE9F7;" parent="1" vertex="1">
           <mxGeometry x="334" y="406" width="235" height="82" as="geometry" />
         </mxCell>
-        <mxCell id="browse-take-lookup" value="&lt;b&gt;SqliteTakeStore&lt;/b&gt;&lt;br&gt;Join takes to their exact arrangement revisions." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#519481;fillColor=#E2F2ED;" parent="1" vertex="1">
+        <mxCell id="browse-take-lookup" value="&lt;b&gt;SqliteTakeStore&lt;/b&gt;&lt;br&gt;Read take IDs and exact song passage identities." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#519481;fillColor=#E2F2ED;" parent="1" vertex="1">
           <mxGeometry x="635" y="406" width="275" height="82" as="geometry" />
         </mxCell>
         <mxCell id="browse-take-records" value="&lt;b&gt;SQLite&lt;/b&gt;&lt;br&gt;Take IDs and song passage metadata." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#86999C;fillColor=#F1F4F4;" parent="1" vertex="1">
@@ -299,7 +299,7 @@
         <mxCell id="open-take" value="&lt;b&gt;Open take&lt;/b&gt;&lt;br&gt;Open by ID or browser, then select an audio revision." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
           <mxGeometry x="40" y="510" width="230" height="82" as="geometry" />
         </mxCell>
-        <mxCell id="get-take" value="&lt;b&gt;GetTake&lt;/b&gt;&lt;br&gt;Read the selected revision, lineage, and arrangement." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#8474AA;fillColor=#EDE9F7;" parent="1" vertex="1">
+        <mxCell id="get-take" value="&lt;b&gt;GetTake / GetAudioRevision&lt;/b&gt;&lt;br&gt;Original by take ID.&lt;br&gt;Exact recording by revision." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#8474AA;fillColor=#EDE9F7;" parent="1" vertex="1">
           <mxGeometry x="334" y="510" width="235" height="82" as="geometry" />
         </mxCell>
         <mxCell id="take-lookup" value="&lt;b&gt;SqliteTakeStore&lt;/b&gt;&lt;br&gt;Reconstitute the take and its arrangement." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#519481;fillColor=#E2F2ED;" parent="1" vertex="1">
@@ -482,10 +482,10 @@
         <mxCell id="keepers-0" value="&lt;b&gt;KeeperPresenter&lt;/b&gt;&lt;br&gt;Record a rubric review, compare finalists, or audition a recording." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
           <mxGeometry x="40" y="1674" width="230" height="100" as="geometry" />
         </mxCell>
-        <mxCell id="keepers-1" value="&lt;b&gt;Rubric review and finalist list&lt;/b&gt;&lt;br&gt;Compare eligible reviews for one song passage and one rubric revision." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#8474AA;fillColor=#EDE9F7;" parent="1" vertex="1">
+        <mxCell id="keepers-1" value="&lt;b&gt;RecordRubricReview / GetFinalists&lt;/b&gt;&lt;br&gt;Review an exact recording. Compare by song passage and rubric." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#8474AA;fillColor=#EDE9F7;" parent="1" vertex="1">
           <mxGeometry x="334" y="1674" width="235" height="100" as="geometry" />
         </mxCell>
-        <mxCell id="keepers-2" value="&lt;b&gt;SqliteFinalistStore&lt;/b&gt;&lt;br&gt;Save a new review, or load the current judgments in registered take order." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#519481;fillColor=#E2F2ED;" parent="1" vertex="1">
+        <mxCell id="keepers-2" value="&lt;b&gt;SqliteRubricReviewStore&lt;/b&gt;&lt;br&gt;Save a judgment or read current judgments in take order." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#519481;fillColor=#E2F2ED;" parent="1" vertex="1">
           <mxGeometry x="635" y="1674" width="275" height="100" as="geometry" />
         </mxCell>
         <mxCell id="keepers-3" value="&lt;b&gt;SQLite&lt;/b&gt;&lt;br&gt;Producer rubric criteria and immutable reviews with exact recording references." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#86999C;fillColor=#F1F4F4;" parent="1" vertex="1">
@@ -503,10 +503,10 @@
         <mxCell id="keeper-export-0" value="&lt;b&gt;Choose or export keeper&lt;/b&gt;&lt;br&gt;Choose the auditioned revision from the displayed list." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
           <mxGeometry x="40" y="1814" width="230" height="100" as="geometry" />
         </mxCell>
-        <mxCell id="keeper-export-1" value="&lt;b&gt;ChooseKeeper / ExportKeeper&lt;/b&gt;&lt;br&gt;Save the offered list and selection. Resolve export from the saved keeper." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#8474AA;fillColor=#EDE9F7;" parent="1" vertex="1">
+        <mxCell id="keeper-export-1" value="&lt;b&gt;ChooseKeeper / ExportKeeper&lt;/b&gt;&lt;br&gt;Save the offered list. Verify the displayed keeper before export." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#8474AA;fillColor=#EDE9F7;" parent="1" vertex="1">
           <mxGeometry x="334" y="1814" width="235" height="100" as="geometry" />
         </mxCell>
-        <mxCell id="keeper-export-2" value="&lt;b&gt;Finalist store / verified audio&lt;/b&gt;&lt;br&gt;Restore the choice, verify the exact WAV and write the requested copy." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#519481;fillColor=#E2F2ED;" parent="1" vertex="1">
+        <mxCell id="keeper-export-2" value="&lt;b&gt;Finalist store / verified audio&lt;/b&gt;&lt;br&gt;Look up the keeper by song passage. Verify and export the exact WAV." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#519481;fillColor=#E2F2ED;" parent="1" vertex="1">
           <mxGeometry x="635" y="1814" width="275" height="100" as="geometry" />
         </mxCell>
         <mxCell id="keeper-export-3" value="&lt;b&gt;SQLite and WAV copy&lt;/b&gt;&lt;br&gt;Preserve ordered review IDs and the chosen revision." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#86999C;fillColor=#F1F4F4;" parent="1" vertex="1">
@@ -524,7 +524,7 @@
         <mxCell id="deletion-confirmation" value="&lt;b&gt;Delete take or passage plan&lt;/b&gt;&lt;br&gt;Show the affected data and ask the producer to confirm." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
           <mxGeometry x="40" y="1954" width="230" height="108" as="geometry" />
         </mxCell>
-        <mxCell id="deletion-use-cases" value="&lt;b&gt;Preview and delete&lt;/b&gt;&lt;br&gt;Take operations use a take ID. Passage plan operations use an exact revision." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#8474AA;fillColor=#EDE9F7;" parent="1" vertex="1">
+        <mxCell id="deletion-use-cases" value="&lt;b&gt;Preview and delete&lt;/b&gt;&lt;br&gt;Take review uses a take ID. Passage planning uses an exact plan revision." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#8474AA;fillColor=#EDE9F7;" parent="1" vertex="1">
           <mxGeometry x="334" y="1954" width="235" height="108" as="geometry" />
         </mxCell>
         <mxCell id="deletion-adapter" value="&lt;b&gt;SqliteProductionDeletion&lt;/b&gt;&lt;br&gt;Find dependents, total recording bytes and preserve shared arrangements." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#519481;fillColor=#E2F2ED;" parent="1" vertex="1">

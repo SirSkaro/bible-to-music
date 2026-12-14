@@ -5,6 +5,10 @@ from contextlib import AbstractContextManager
 from json import dumps
 from sqlite3 import Connection, Error
 
+from bible_music.app.passage_planning.errors import (
+    PassagePlanNotFound,
+    PassageStorageError,
+)
 from bible_music.app.take_review.errors import (
     TakeReviewInputNotFound,
     TakeReviewStorageError,
@@ -46,7 +50,7 @@ class SqliteProductionDeletion:
             with self._connect() as connection:
                 return _read_passage_plan_deletion_impact(connection, plan_revision)
         except Error as error:
-            raise TakeReviewStorageError("Could not preview deletion.") from error
+            raise PassageStorageError("Could not preview deletion.") from error
 
     def delete_passage_plan(self, plan_revision: PassagePlanRevision) -> DeletionImpact:
         try:
@@ -59,7 +63,7 @@ class SqliteProductionDeletion:
                 )
                 return impact
         except Error as error:
-            raise TakeReviewStorageError("Could not delete production data.") from error
+            raise PassageStorageError("Could not delete production data.") from error
 
 
 def _read_take_deletion_impact(connection: Connection, take_id: str) -> DeletionImpact:
@@ -151,7 +155,7 @@ def _passage_plan_contents(
         ).fetchone()
         is None
     ):
-        raise TakeReviewInputNotFound("The selected passage plan is unavailable.")
+        raise PassagePlanNotFound("The selected passage plan is unavailable.")
     takes = connection.execute(
         """
         SELECT take_id FROM registered_takes AS take

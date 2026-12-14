@@ -7,11 +7,13 @@ from bible_music.desktop_adapter.take_review_gateway_contract import (
     Finalist,
     FinalistComparison,
     Finalists,
+    KeeperGateway,
     KeeperSelection,
     OpenedTake,
     RegisteredTake,
     Rubric,
     RubricJudgment,
+    SongPassageReference,
     TakeReviewGateway,
 )
 from bible_music.desktop_adapter.take_review_presenter import (
@@ -23,19 +25,21 @@ pytestmark = [pytest.mark.unit, pytest.mark.q2]
 
 
 def test_keeper_actions_require_their_own_open_passage_and_selected_finalist() -> None:
-    gateway = Mock(spec_set=TakeReviewGateway)
+    take_gateway = Mock(spec_set=TakeReviewGateway)
+    gateway = Mock(spec_set=KeeperGateway)
     gateway.keepers_available.return_value = True
-    presenter = TakeReviewPresenter(gateway, Mock())
+    presenter = TakeReviewPresenter(take_gateway, Mock(), keeper_gateway=gateway)
     views: list[TakeReviewVm] = []
     presenter.vm.subscribe(views.append)
     rubric = Rubric("Learn the song", "1", "Clear words")
     judgment = RubricJudgment(rubric, True, 90, "Clear words", True, False, False)
-    take = RegisteredTake("take", "original", "arrangement", "1", ())
+    passage = SongPassageReference("plan", "1", "studio", 0, 2)
+    take = RegisteredTake("take", "original", "arrangement", "1", (), passage)
     choose_destination = Mock(return_value="keeper.wav")
 
     presenter.take_id_edited(take.take_id)
     presenter.open_take()
-    gateway.open_take.call_args.args[2](
+    take_gateway.open_take.call_args.args[2](
         OpenedTake(take, (), AudioLoad(None, "Missing"))
     )
     assert views[-1].keepers.can_compare
@@ -46,7 +50,7 @@ def test_keeper_actions_require_their_own_open_passage_and_selected_finalist() -
     presenter.keepers.choose_keeper()
     presenter.keepers.export_keeper(choose_destination)
     gateway.record_rubric_review.assert_not_called()
-    gateway.audition_finalist.assert_not_called()
+    gateway.audition_audio_revision.assert_not_called()
     gateway.choose_keeper.assert_not_called()
     choose_destination.assert_not_called()
 
@@ -64,14 +68,21 @@ def test_keeper_actions_require_their_own_open_passage_and_selected_finalist() -
     presenter.keepers.audition_finalist()
     presenter.keepers.choose_keeper()
     presenter.keepers.show_keeper_selection()
-    gateway.audition_finalist.assert_not_called()
+    gateway.audition_audio_revision.assert_not_called()
     gateway.choose_keeper.assert_not_called()
     gateway.get_keeper_selection.assert_not_called()
 
     presenter.open_take()
-    gateway.open_take.call_args.args[2](
+    take_gateway.open_take.call_args.args[2](
         OpenedTake(
-            RegisteredTake("another-song-passage-take", "original", "other", "1", ()),
+            RegisteredTake(
+                "another-song-passage-take",
+                "original",
+                "other",
+                "1",
+                (),
+                passage._replace(source_start=2, source_stop=4),
+            ),
             (),
             AudioLoad(None, "Missing"),
         )

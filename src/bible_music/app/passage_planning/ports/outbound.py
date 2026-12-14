@@ -1,7 +1,12 @@
 from typing import Protocol
 
 from bible_music.domain.passage_plan import PassagePlan
-from bible_music.domain.scripture import ScriptureRange, VerseReference
+from bible_music.domain.production_deletion import DeletionImpact
+from bible_music.domain.scripture import (
+    PassagePlanRevision,
+    ScriptureRange,
+    VerseReference,
+)
 
 
 class ScriptureLookup(Protocol):
@@ -21,4 +26,16 @@ class PassagePlanCatalog(Protocol):
         self,
     ) -> tuple[tuple[PassagePlan, frozenset[ScriptureRange]], ...]:
         """Return saved plans and their song passages with keepers in activity order."""
+        ...
+
+
+class PassagePlanDeletionPreview(Protocol):
+    def preview_passage_plan_deletion(
+        self, plan_revision: PassagePlanRevision
+    ) -> DeletionImpact: ...
+
+
+class PassagePlanDeletionWriter(Protocol):
+    def delete_passage_plan(self, plan_revision: PassagePlanRevision) -> DeletionImpact:
+        """Remove the exact passage plan revision and its dependent data atomically."""
         ...

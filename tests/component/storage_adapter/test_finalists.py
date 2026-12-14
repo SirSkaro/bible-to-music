@@ -10,6 +10,7 @@ from bible_music.domain.finalist_list import FinalistList
 from bible_music.domain.rubric_review import ProducerRubric, RubricReview
 from bible_music.domain.take import AudioRevisionRef
 from bible_music.storage_adapter.finalists import SqliteFinalistStore
+from bible_music.storage_adapter.rubric_reviews import SqliteRubricReviewStore
 from bible_music.storage_adapter.sqlite import (
     initialize_schema,
     migrate,
@@ -22,10 +23,20 @@ pytestmark = [pytest.mark.component, pytest.mark.q1]
 
 
 @pytest.fixture
-def finalists(connection: Connection) -> SqliteFinalistStore:
+def seeded_workspace(connection: Connection) -> Connection:
     initialize_schema(connection)
     seed_registered_recordings(connection)
-    return SqliteFinalistStore(lambda: nullcontext(connection))
+    return connection
+
+
+@pytest.fixture
+def finalists(seeded_workspace: Connection) -> SqliteFinalistStore:
+    return SqliteFinalistStore(lambda: nullcontext(seeded_workspace))
+
+
+@pytest.fixture
+def reviews(seeded_workspace: Connection) -> SqliteRubricReviewStore:
+    return SqliteRubricReviewStore(lambda: nullcontext(seeded_workspace))
 
 
 def seed_registered_recordings(connection: Connection) -> None:
@@ -78,34 +89,38 @@ def make_review(
 
 
 def test_a_new_rubric_review_supersedes_the_earlier_one_for_comparison(
-    connection: Connection, finalists: SqliteFinalistStore, rubric: ProducerRubric
+    connection: Connection, reviews: SqliteRubricReviewStore, rubric: ProducerRubric
 ) -> None:
     eligible = make_review(connection, "z-first", rubric)
     ineligible = make_review(connection, "z-first", rubric, score=None)
 
-    finalists.save_review(eligible)
-    finalists.save_review(ineligible)
-    finalists.save_review(eligible)
+    reviews.save_review(eligible)
+    reviews.save_review(ineligible)
+    reviews.save_review(eligible)
 
-    assert finalists.current_reviews(eligible.song_passage, rubric) == (ineligible,)
-    assert finalists.find_review(eligible.review_id) == eligible
+    assert reviews.current_reviews(eligible.song_passage, rubric) == (ineligible,)
+    assert reviews.find_review(eligible.review_id) == eligible
 
 
 def test_the_saved_keeper_restores_the_list_the_producer_auditioned(
-    connection: Connection, finalists: SqliteFinalistStore, rubric: ProducerRubric
+    connection: Connection,
+    finalists: SqliteFinalistStore,
+    reviews: SqliteRubricReviewStore,
+    rubric: ProducerRubric,
 ) -> None:
     first = make_review(connection, "z-first", rubric)
     second = make_review(connection, "a-second", rubric)
-    finalists.save_review(second)
-    finalists.save_review(first)
+    reviews.save_review(second)
+    reviews.save_review(first)
     passage = second.song_passage
     assert finalists.find_keeper(passage) is None
+    assert finalists.find_finalist_list(passage) is None
 
     shown = FinalistList.create(
-        passage, rubric, finalists.current_reviews(passage, rubric)
+        passage, rubric, reviews.current_reviews(passage, rubric)
     )
     chosen = shown.choose_keeper(second.audio_revision)
-    finalists.save_keeper(chosen)
+    finalists.save_finalist_list(chosen)
     with write_transaction(connection):
         connection.executescript("""
             INSERT INTO take_audio_revisions VALUES
@@ -116,16 +131,23 @@ def test_the_saved_keeper_restores_the_list_the_producer_auditioned(
             ) VALUES ('a-second', 'repair', 'original', 1000, '[500]');
             """)
     updated = make_review(connection, "a-second", rubric, score=95, audio_key="repair")
-    finalists.save_review(updated)
+    reviews.save_review(updated)
 
-    current = finalists.current_reviews(passage, rubric)
+    current = reviews.current_reviews(passage, rubric)
     assert current == (first, second, updated)
-    assert FinalistList.create(passage, rubric, current).finalists == (updated, first)
-    reopened = SqliteFinalistStore(lambda: nullcontext(connection)).find_keeper(passage)
-    assert reopened is not None
-    assert reopened.list_id == shown.list_id
-    assert reopened.finalists == (first, second)
-    assert reopened.keeper == AudioRevisionRef("a-second", "original")
+    ranked = FinalistList.create(passage, rubric, current)
+    assert tuple(entry.review_id for entry in ranked.finalists) == (
+        updated.review_id,
+        first.review_id,
+    )
+    reopened = SqliteFinalistStore(lambda: nullcontext(connection))
+    assert reopened.find_finalist_list(passage) == chosen
+    assert reopened.find_keeper(passage) == AudioRevisionRef("a-second", "original")
+    other_passage = replace(
+        passage, plan_revision=replace(passage.plan_revision, revision="2")
+    )
+    assert reopened.find_finalist_list(other_passage) is None
+    assert reopened.find_keeper(other_passage) is None
 
 
 @pytest.mark.parametrize(
@@ -134,12 +156,12 @@ def test_the_saved_keeper_restores_the_list_the_producer_auditioned(
 )
 def test_a_rubric_revision_keeps_the_same_criteria_across_song_passages(
     connection: Connection,
-    finalists: SqliteFinalistStore,
+    reviews: SqliteRubricReviewStore,
     rubric: ProducerRubric,
     changed_criteria: str,
 ) -> None:
     first = make_review(connection, "z-first", rubric)
-    finalists.save_review(first)
+    reviews.save_review(first)
     with write_transaction(connection):
         connection.executescript("""
             INSERT INTO arrangement_revisions VALUES
@@ -157,89 +179,104 @@ def test_a_rubric_revision_keeps_the_same_criteria_across_song_passages(
     other = make_review(connection, "other", other_rubric)
 
     with pytest.raises(ValueError, match="already has different criteria"):
-        finalists.save_review(other)
+        reviews.save_review(other)
 
-    assert finalists.list_rubrics(first.song_passage) == (rubric,)
-    assert finalists.list_rubrics(other.song_passage) == ()
-    assert finalists.find_review(other.review_id) is None
+    assert reviews.list_rubrics(first.song_passage) == (rubric,)
+    assert (
+        reviews.find_rubric(first.song_passage, rubric.name, rubric.revision) == rubric
+    )
+    assert reviews.list_rubrics(other.song_passage) == ()
+    assert reviews.find_review(other.review_id) is None
     new_rubric = replace(other_rubric, revision="2")
     revised = replace(other, rubric=new_rubric)
-    finalists.save_review(revised)
-    assert finalists.list_rubrics(other.song_passage) == (new_rubric,)
-    assert finalists.current_reviews(first.song_passage, new_rubric) == ()
+    reviews.save_review(revised)
+    assert reviews.list_rubrics(other.song_passage) == (new_rubric,)
+    assert reviews.find_rubric(other.song_passage, rubric.name, rubric.revision) is None
+    assert (
+        reviews.find_rubric(first.song_passage, new_rubric.name, new_rubric.revision)
+        is None
+    )
+    assert reviews.current_reviews(first.song_passage, new_rubric) == ()
 
 
 def test_a_keeper_can_be_replaced_and_retrying_an_older_choice_is_idempotent(
-    connection: Connection, finalists: SqliteFinalistStore, rubric: ProducerRubric
+    connection: Connection,
+    finalists: SqliteFinalistStore,
+    reviews: SqliteRubricReviewStore,
+    rubric: ProducerRubric,
 ) -> None:
     first = make_review(connection, "z-first", rubric)
     second = make_review(connection, "a-second", rubric)
-    finalists.save_review(first)
-    finalists.save_review(second)
+    reviews.save_review(first)
+    reviews.save_review(second)
     passage = second.song_passage
-    reviews = (first, second)
-    shown = FinalistList.create(passage, rubric, reviews)
+    compared = (first, second)
+    shown = FinalistList.create(passage, rubric, compared)
     initial = shown.choose_keeper(first.audio_revision)
-    finalists.save_keeper(initial)
+    finalists.save_finalist_list(initial)
 
     with pytest.raises(
         TakeReviewStorageError, match="match the recorded finalist list"
     ):
-        finalists.save_keeper(shown.choose_keeper(second.audio_revision))
+        finalists.save_finalist_list(shown.choose_keeper(second.audio_revision))
 
-    updated = FinalistList.create(passage, rubric, reviews).choose_keeper(
+    updated = FinalistList.create(passage, rubric, compared).choose_keeper(
         second.audio_revision
     )
-    finalists.save_keeper(updated)
-    finalists.save_keeper(initial)
+    finalists.save_finalist_list(updated)
+    finalists.save_finalist_list(initial)
 
-    assert finalists.find_keeper(passage) == updated
+    assert finalists.find_finalist_list(passage) == updated
+    assert finalists.find_keeper(passage) == second.audio_revision
 
 
 def test_a_failed_keeper_write_leaves_the_prior_choice_and_can_be_retried(
-    connection: Connection, finalists: SqliteFinalistStore, rubric: ProducerRubric
+    connection: Connection,
+    finalists: SqliteFinalistStore,
+    reviews: SqliteRubricReviewStore,
+    rubric: ProducerRubric,
 ) -> None:
     known = make_review(connection, "z-first", rubric)
     unsaved = make_review(connection, "a-second", rubric)
     passage = known.song_passage
-    finalists.save_review(known)
+    reviews.save_review(known)
     initial = FinalistList.create(passage, rubric, (known,)).choose_keeper(
         known.audio_revision
     )
-    finalists.save_keeper(initial)
+    finalists.save_finalist_list(initial)
     comparison = FinalistList.create(passage, rubric, (known, unsaved))
 
     with pytest.raises(ValueError, match="Choose a keeper"):
-        finalists.save_keeper(comparison)
+        finalists.save_finalist_list(comparison)
     selected = comparison.choose_keeper(unsaved.audio_revision)
     with pytest.raises(TakeReviewStorageError, match="Could not save the keeper"):
-        finalists.save_keeper(selected)
+        finalists.save_finalist_list(selected)
 
-    assert finalists.find_keeper(passage) == initial
-    finalists.save_review(unsaved)
-    finalists.save_keeper(selected)
-    assert finalists.find_keeper(passage) == selected
+    assert finalists.find_finalist_list(passage) == initial
+    reviews.save_review(unsaved)
+    finalists.save_finalist_list(selected)
+    assert finalists.find_finalist_list(passage) == selected
 
 
 def test_a_review_cannot_alter_a_saved_judgment_or_name_a_different_arrangement(
-    connection: Connection, finalists: SqliteFinalistStore, rubric: ProducerRubric
+    connection: Connection, reviews: SqliteRubricReviewStore, rubric: ProducerRubric
 ) -> None:
     review = make_review(connection, "z-first", rubric)
-    finalists.save_review(review)
+    reviews.save_review(review)
 
     with pytest.raises(TakeReviewStorageError, match="different review"):
-        finalists.save_review(replace(review, score=90))
+        reviews.save_review(replace(review, score=90))
 
     other = make_review(connection, "a-second", rubric)
     wrong_arrangement = replace(other.arrangement_revision, revision="different")
     with pytest.raises(TakeReviewStorageError, match="registered arrangement"):
-        finalists.save_review(replace(other, arrangement_revision=wrong_arrangement))
+        reviews.save_review(replace(other, arrangement_revision=wrong_arrangement))
 
-    assert finalists.current_reviews(review.song_passage, rubric) == (review,)
+    assert reviews.current_reviews(review.song_passage, rubric) == (review,)
 
 
 def test_optional_blind_evidence_must_be_for_the_same_audio_and_arrangement(
-    connection: Connection, finalists: SqliteFinalistStore, rubric: ProducerRubric
+    connection: Connection, reviews: SqliteRubricReviewStore, rubric: ProducerRubric
 ) -> None:
     connection.execute("""
         INSERT INTO take_reviews (
@@ -255,14 +292,14 @@ def test_optional_blind_evidence_must_be_for_the_same_audio_and_arrangement(
         make_review(connection, "a-second", rubric), blind_review_id="blind-one"
     )
 
-    finalists.save_review(matching)
+    reviews.save_review(matching)
     with pytest.raises(
         TakeReviewStorageError, match="Could not save the rubric review"
     ):
-        finalists.save_review(another_take)
+        reviews.save_review(another_take)
 
-    assert finalists.find_review(matching.review_id) == matching
-    assert finalists.find_review(another_take.review_id) is None
+    assert reviews.find_review(matching.review_id) == matching
+    assert reviews.find_review(another_take.review_id) is None
 
 
 def test_upgrade_keeps_the_registration_order_of_existing_takes(
@@ -277,10 +314,10 @@ def test_upgrade_keeps_the_registration_order_of_existing_takes(
     seed_registered_recordings(connection)
 
     initialize_schema(connection)
-    finalists = SqliteFinalistStore(lambda: nullcontext(connection))
+    reviews = SqliteRubricReviewStore(lambda: nullcontext(connection))
     first = make_review(connection, "z-first", rubric)
     second = make_review(connection, "a-second", rubric)
-    finalists.save_review(second)
-    finalists.save_review(first)
+    reviews.save_review(second)
+    reviews.save_review(first)
 
-    assert finalists.current_reviews(first.song_passage, rubric) == (first, second)
+    assert reviews.current_reviews(first.song_passage, rubric) == (first, second)

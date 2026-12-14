@@ -8,7 +8,7 @@ from bible_music.domain.recording_storage import (
     WorkspaceRecordingStorage,
 )
 from bible_music.domain.rubric_review import ProducerRubric, RubricReview
-from bible_music.domain.scripture import PassagePlanRevision, SongPassage
+from bible_music.domain.scripture import SongPassage
 from bible_music.domain.take import AudioRevision, AudioRevisionRef, Take
 from bible_music.domain.take_review import (
     EvidenceSource,
@@ -19,8 +19,14 @@ from bible_music.domain.take_review import (
 
 
 class RegisteredTakeCatalog(Protocol):
-    def list_registered_takes(self) -> tuple[tuple[SongPassage, Take], ...]:
-        """List registered takes and their song passages in display order."""
+    def list_registered_takes(self) -> tuple[tuple[SongPassage, str], ...]:
+        """List the identities of registered takes and their song passages in display order."""
+        ...
+
+
+class SongPassageTakeCatalog(Protocol):
+    def list_take_ids_for_song_passage(self, passage: SongPassage) -> tuple[str, ...]:
+        """List the identities of takes registered for the exact song passage."""
         ...
 
 
@@ -65,18 +71,6 @@ class TakeDeletionPreview(Protocol):
 class TakeDeletionWriter(Protocol):
     def delete_take(self, take_id: str) -> DeletionImpact:
         """Remove the take and its dependent data atomically."""
-        ...
-
-
-class PassagePlanDeletionPreview(Protocol):
-    def preview_passage_plan_deletion(
-        self, plan_revision: PassagePlanRevision
-    ) -> DeletionImpact: ...
-
-
-class PassagePlanDeletionWriter(Protocol):
-    def delete_passage_plan(self, plan_revision: PassagePlanRevision) -> DeletionImpact:
-        """Remove the exact passage plan revision and its dependent data atomically."""
         ...
 
 
@@ -131,8 +125,14 @@ class RubricReviewWriter(Protocol):
     def save_review(self, review: RubricReview) -> None: ...
 
 
-class RubricReviewReader(Protocol):
+class ReviewedRubricCatalog(Protocol):
     def list_rubrics(self, song_passage: SongPassage) -> tuple[ProducerRubric, ...]: ...
+
+
+class RubricComparisonReader(Protocol):
+    def find_rubric(
+        self, song_passage: SongPassage, name: str, revision: str
+    ) -> ProducerRubric | None: ...
 
     def current_reviews(
         self, song_passage: SongPassage, rubric: ProducerRubric
@@ -140,12 +140,18 @@ class RubricReviewReader(Protocol):
         """Read current judgments in original take and audio revision order."""
         ...
 
+
+class RubricReviewLookup(Protocol):
     def find_review(self, review_id: str) -> RubricReview | None: ...
 
 
-class KeeperWriter(Protocol):
-    def save_keeper(self, finalists: FinalistList) -> None: ...
+class FinalistListWriter(Protocol):
+    def save_finalist_list(self, finalists: FinalistList) -> None: ...
+
+
+class SavedFinalistListLookup(Protocol):
+    def find_finalist_list(self, song_passage: SongPassage) -> FinalistList | None: ...
 
 
 class SavedKeeperLookup(Protocol):
-    def find_keeper(self, song_passage: SongPassage) -> FinalistList | None: ...
+    def find_keeper(self, song_passage: SongPassage) -> AudioRevisionRef | None: ...

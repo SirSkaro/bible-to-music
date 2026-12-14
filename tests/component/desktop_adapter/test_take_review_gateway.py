@@ -6,7 +6,6 @@ from PySide6.QtCore import QThread
 
 from bible_music.app.take_review.commands import RegisterRepairCommand
 from bible_music.app.take_review.ports.inbound import (
-    BrowseTakesPort,
     ExportWavPort,
     GetAuditionAudioPort,
     GetTakePort,
@@ -27,6 +26,7 @@ from bible_music.app.take_review.views import (
     FindingView,
     ObservedWordView,
     ReviewOutcomeView,
+    SongPassageView,
     TakeReviewView,
     TakeView,
     TimingPrecisionView,
@@ -103,9 +103,10 @@ def test_saved_review_gateway_returns_evidence_and_exact_audio_on_the_gui_thread
         get_saved,
         get_audio,
         Mock(spec_set=ExportWavPort),
-        browse_takes=Mock(spec_set=BrowseTakesPort),
+        browse_takes=Mock(),
         list_saved_reviews=Mock(spec_set=ListSavedTakeReviewsPort),
         register_repair=Mock(),
+        get_audio_revision=Mock(),
         deletion=Mock(),
     )
 
@@ -165,6 +166,7 @@ def test_repair_gateway_opens_the_verified_child_revision(
             "arrangement-id",
             "1",
             ArrangementView(()),
+            SongPassageView("plan", "v1", "studio", 0, 3),
             (original, repair),
         ),
     )
@@ -177,9 +179,10 @@ def test_repair_gateway_opens_the_verified_child_revision(
         Mock(),
         get_audio,
         Mock(spec_set=ExportWavPort),
-        browse_takes=Mock(spec_set=BrowseTakesPort),
+        browse_takes=Mock(),
         list_saved_reviews=Mock(spec_set=ListSavedTakeReviewsPort),
         register_repair=register,
+        get_audio_revision=Mock(),
         deletion=Mock(),
     )
     opened: list[OpenedTake] = []

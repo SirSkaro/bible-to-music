@@ -72,9 +72,12 @@ def review_window(exporter: Mock) -> Iterator[TakeReviewWindow]:
         browse_takes=Mock(),
         list_saved_reviews=Mock(),
         register_repair=Mock(),
+        get_audio_revision=Mock(),
         deletion=Mock(),
     )
-    window = TakeReviewWindow(TakeReviewPresenter(gateway, Mock()))
+    window = TakeReviewWindow(
+        TakeReviewPresenter(gateway, Mock(), keeper_gateway=gateway)
+    )
     try:
         yield window
     finally:

@@ -24,11 +24,11 @@ from bible_music.app.take_review.errors import (
     TakeReviewStorageError,
 )
 from bible_music.app.take_review.ports.inbound import (
-    BrowseTakesPort,
     ChooseKeeperPort,
     DeleteTakePort,
     ExportKeeperPort,
     ExportWavPort,
+    GetAudioRevisionPort,
     GetAuditionAudioPort,
     GetFinalistsPort,
     GetKeeperSelectionPort,
@@ -41,7 +41,7 @@ from bible_music.app.take_review.ports.inbound import (
     RegisterRepairPort,
 )
 from bible_music.app.take_review.queries import (
-    BrowseTakesQuery,
+    GetAudioRevisionQuery,
     GetAuditionAudioQuery,
     GetFinalistsQuery,
     GetKeeperSelectionQuery,
@@ -53,14 +53,20 @@ from bible_music.app.take_review.queries import (
 from bible_music.app.take_review.views import (
     AuditionWindowView,
     BrowseTakesView,
-    DeletionImpactView,
     FinalistListView,
+    FinalistView,
     KeeperSelectionView,
     ProducerRubricView,
-    RubricReviewView,
     SavedTakeReviewSummaryView,
+    SongPassageView,
     TakeReviewView,
     TakeView,
+)
+from bible_music.app.views import DeletionImpactView
+from bible_music.domain.scripture import (
+    PassagePlanRevision,
+    ScriptureRange,
+    SongPassage,
 )
 from bible_music.domain.take import AudioRevisionRef
 
@@ -69,6 +75,7 @@ from .take_review_gateway_contract import (
     ArrangementPlacement,
     AudioLoad,
     AudioRevision,
+    AudioRevisionReference,
     AuditionAudio,
     AuditionWindow,
     Finalist,
@@ -84,11 +91,11 @@ from .take_review_gateway_contract import (
     RubricJudgment,
     SavedReview,
     SavedReviewResult,
+    SongPassageReference,
     SongPassageTakes,
 )
 
 _LOG = logging.getLogger(__name__)
-_ALL_REGISTERED_TAKES = BrowseTakesQuery()
 
 
 class TakeDeletionActions(NamedTuple):
@@ -128,23 +135,23 @@ class QtTakeReviewGateway(QObject):
         get_saved: GetSavedTakeReviewPort,
         get_audition_audio: GetAuditionAudioPort,
         export_wav: ExportWavPort,
-        browse_takes: BrowseTakesPort,
+        browse_takes: Callable[[], BrowseTakesView],
         list_saved_reviews: ListSavedTakeReviewsPort,
         listen_to_take: Optional[ListenToTakePort] = None,
         *,
+        get_audio_revision: GetAudioRevisionPort,
         register_repair: RegisterRepairPort,
         deletion: TakeDeletionActions,
         keepers: Optional[Keepers] = None,
-        browse_query: BrowseTakesQuery = _ALL_REGISTERED_TAKES,
     ) -> None:
         super().__init__()
         self._get_take = get_take
+        self._get_audio_revision = get_audio_revision
         self._get_saved = get_saved
         self._get_audition_audio = get_audition_audio
         self._export_wav = export_wav
         self._listen_to_take = listen_to_take
         self._browse_takes = browse_takes
-        self._browse_query = browse_query
         self._list_saved_reviews = list_saved_reviews
         self._register_repair = register_repair
         self._deletion = deletion
@@ -163,7 +170,7 @@ class QtTakeReviewGateway(QObject):
         on_error: Callable[[str], None],
     ) -> None:
         self._perform(
-            lambda: _song_passage_takes(self._browse_takes(self._browse_query)),
+            lambda: _song_passage_takes(self._browse_takes()),
             on_success,
             on_error,
         )
@@ -197,18 +204,39 @@ class QtTakeReviewGateway(QObject):
         cached_audio: Optional[AuditionAudio],
         on_success: Callable[[OpenedTake], None],
         on_error: Callable[[str], None],
-        audio_revision: Optional[str] = None,
     ) -> None:
-        def load() -> OpenedTake:
-            take = self._get_take(GetTakeQuery(take_id, audio_revision))
-            revision = AudioRevisionRef(take.take_id, take.audio_revision)
-            return OpenedTake(
-                _registered_take(take),
-                self._review_history(revision),
-                self._load_audio(revision, cached_audio),
-            )
+        self._perform(
+            lambda: self._opened_take(
+                self._get_take(GetTakeQuery(take_id)), cached_audio
+            ),
+            on_success,
+            on_error,
+        )
 
-        self._perform(load, on_success, on_error)
+    def open_audio_revision(
+        self,
+        take_id: str,
+        audio_revision: str,
+        cached_audio: Optional[AuditionAudio],
+        on_success: Callable[[OpenedTake], None],
+        on_error: Callable[[str], None],
+    ) -> None:
+        query = GetAudioRevisionQuery(AudioRevisionRef(take_id, audio_revision))
+        self._perform(
+            lambda: self._opened_take(self._get_audio_revision(query), cached_audio),
+            on_success,
+            on_error,
+        )
+
+    def _opened_take(
+        self, take: TakeView, cached_audio: Optional[AuditionAudio]
+    ) -> OpenedTake:
+        revision = AudioRevisionRef(take.take_id, take.audio_revision)
+        return OpenedTake(
+            _registered_take(take),
+            self._review_history(revision),
+            self._load_audio(revision, cached_audio),
+        )
 
     def register_repair(
         self,
@@ -294,7 +322,7 @@ class QtTakeReviewGateway(QObject):
 
     def record_rubric_review(
         self,
-        take: RegisteredTake,
+        recording: AudioRevisionReference,
         judgment: RubricJudgment,
         blind_review_id: Optional[str],
         on_success: Callable[[Rubric], None],
@@ -302,7 +330,7 @@ class QtTakeReviewGateway(QObject):
     ) -> None:
         name, revision, criteria = judgment.rubric
         command = RecordRubricReviewCommand(
-            AudioRevisionRef(take.take_id, take.audio_revision),
+            AudioRevisionRef(recording.take_id, recording.revision),
             name,
             revision,
             criteria,
@@ -321,56 +349,59 @@ class QtTakeReviewGateway(QObject):
 
     def get_keeper_selection(
         self,
-        take: RegisteredTake,
+        passage: SongPassageReference,
         on_success: Callable[[KeeperSelection], None],
         on_error: Callable[[str], None],
     ) -> None:
-        revision = AudioRevisionRef(take.take_id, take.audio_revision)
         self._perform(
-            lambda: self._load_keeper_selection(revision), on_success, on_error
+            lambda: self._load_keeper_selection(_song_passage(passage)),
+            on_success,
+            on_error,
         )
 
     def compare_finalists(
         self,
-        take: RegisteredTake,
+        passage: SongPassageReference,
         rubric_name: str,
         rubric_revision: str,
         count: int,
         on_success: Callable[[FinalistComparison], None],
         on_error: Callable[[str], None],
     ) -> None:
-        revision = AudioRevisionRef(take.take_id, take.audio_revision)
-
         def compare() -> FinalistComparison:
-            query = GetFinalistsQuery(revision, rubric_name, rubric_revision, count)
+            song_passage = _song_passage(passage)
+            query = GetFinalistsQuery(song_passage, rubric_name, rubric_revision, count)
             return FinalistComparison(
                 _finalists(self._keeper_ports.get_finalists(query)),
-                self._load_keeper_selection(revision),
+                self._load_keeper_selection(song_passage),
             )
 
         self._perform(compare, on_success, on_error)
 
-    def audition_finalist(
+    def audition_audio_revision(
         self,
-        finalist: Finalist,
+        recording: AudioRevisionReference,
         cached_audio: Optional[AuditionAudio],
         on_success: Callable[[AudioLoad], None],
         on_error: Callable[[str], None],
     ) -> None:
-        revision = AudioRevisionRef(finalist.take_id, finalist.audio_revision)
+        revision = AudioRevisionRef(recording.take_id, recording.revision)
         self._perform(
             lambda: self._load_audio(revision, cached_audio), on_success, on_error
         )
 
     def choose_keeper(
         self,
-        finalist: Finalist,
+        passage: SongPassageReference,
+        recording: AudioRevisionReference,
         review_ids: tuple[str, ...],
         on_success: Callable[[Finalists], None],
         on_error: Callable[[str], None],
     ) -> None:
         command = ChooseKeeperCommand(
-            AudioRevisionRef(finalist.take_id, finalist.audio_revision), review_ids
+            _song_passage(passage),
+            AudioRevisionRef(recording.take_id, recording.revision),
+            review_ids,
         )
         self._perform(
             lambda: _finalists(self._keeper_ports.choose_keeper(command)),
@@ -380,16 +411,16 @@ class QtTakeReviewGateway(QObject):
 
     def export_keeper(
         self,
-        take: RegisteredTake,
-        keeper: Finalist,
+        passage: SongPassageReference,
+        keeper: AudioRevisionReference,
         destination: str,
         on_success: Callable[[str], None],
         on_error: Callable[[str], None],
     ) -> None:
         command = ExportKeeperCommand(
-            AudioRevisionRef(take.take_id, take.audio_revision),
+            _song_passage(passage),
+            AudioRevisionRef(keeper.take_id, keeper.revision),
             destination,
-            AudioRevisionRef(keeper.take_id, keeper.audio_revision),
         )
         self._perform(
             lambda: self._keeper_ports.export_keeper(command).destination,
@@ -403,10 +434,8 @@ class QtTakeReviewGateway(QObject):
             raise LookupError("Keeper selection is unavailable.")
         return self._keepers
 
-    def _load_keeper_selection(self, revision: AudioRevisionRef) -> KeeperSelection:
-        view = self._keeper_ports.get_keeper_selection(
-            GetKeeperSelectionQuery(revision)
-        )
+    def _load_keeper_selection(self, passage: SongPassage) -> KeeperSelection:
+        view = self._keeper_ports.get_keeper_selection(GetKeeperSelectionQuery(passage))
         return _keeper_selection(view)
 
     def _perform[Result](
@@ -477,15 +506,8 @@ class QtTakeReviewGateway(QObject):
 
 def _song_passage_takes(browse: BrowseTakesView) -> tuple[SongPassageTakes, ...]:
     return tuple(
-        SongPassageTakes(
-            passage.plan_id,
-            passage.plan_revision,
-            passage.edition,
-            passage.source_start,
-            passage.source_stop,
-            passage.take_ids,
-        )
-        for passage in browse.passages
+        SongPassageTakes(_song_passage_reference(group.song_passage), group.take_ids)
+        for group in browse.passages
     )
 
 
@@ -493,9 +515,7 @@ def _rubric(view: ProducerRubricView) -> Rubric:
     return Rubric(view.name, view.revision, view.criteria)
 
 
-def _finalist(view: RubricReviewView) -> Finalist:
-    if view.score is None:
-        raise ValueError("A finalist needs a ranking score.")
+def _finalist(view: FinalistView) -> Finalist:
     return Finalist(
         view.review_id, view.take_id, view.audio_revision, view.score, view.reason
     )
@@ -516,6 +536,25 @@ def _keeper_selection(view: KeeperSelectionView) -> KeeperSelection:
     )
 
 
+def _song_passage(reference: SongPassageReference) -> SongPassage:
+    return SongPassage(
+        PassagePlanRevision(reference.plan_id, reference.plan_revision),
+        ScriptureRange(
+            reference.edition, reference.source_start, reference.source_stop
+        ),
+    )
+
+
+def _song_passage_reference(passage: SongPassageView) -> SongPassageReference:
+    return SongPassageReference(
+        passage.plan_id,
+        passage.plan_revision,
+        passage.edition,
+        passage.source_start,
+        passage.source_stop,
+    )
+
+
 def _registered_take(take: TakeView) -> RegisteredTake:
     return RegisteredTake(
         take.take_id,
@@ -533,6 +572,7 @@ def _registered_take(take: TakeView) -> RegisteredTake:
             )
             for line in take.arrangement.placements
         ),
+        _song_passage_reference(take.song_passage),
         tuple(
             AudioRevision(
                 item.revision, item.parent_revision, item.join_cues_ms, item.duration_ms

@@ -1,7 +1,13 @@
 from typing import Protocol
 
-from ..commands import SavePassageCommand
-from ..queries import ListPassagesQuery, PreviewPassageQuery
+from bible_music.app.views import DeletionImpactView
+
+from ..commands import DeletePassagePlanCommand, SavePassageCommand
+from ..queries import (
+    ListPassagesQuery,
+    PreviewPassagePlanDeletionQuery,
+    PreviewPassageQuery,
+)
 from ..views import ListPassagesView, PassagePlanPreviewView, SavedPassageView
 
 
@@ -21,3 +27,13 @@ class ListPassagesPort(Protocol):
     def __call__(self, query: ListPassagesQuery) -> ListPassagesView:
         """List workspace passages with keeper progress."""
         ...
+
+
+class PreviewPassagePlanDeletionPort(Protocol):
+    def __call__(
+        self, query: PreviewPassagePlanDeletionQuery
+    ) -> DeletionImpactView: ...
+
+
+class DeletePassagePlanPort(Protocol):
+    def __call__(self, command: DeletePassagePlanCommand) -> DeletionImpactView: ...

@@ -12,11 +12,13 @@ from bible_music.desktop_adapter.take_review_gateway_contract import (
     AuditionAudio,
     AuditionWindow,
     Finding,
+    KeeperGateway,
     OpenedReview,
     OpenedTake,
     RegisteredTake,
     ReviewSummary,
     SavedReview,
+    SongPassageReference,
     SongPassageTakes,
     TakeReviewGateway,
 )
@@ -26,12 +28,20 @@ from bible_music.desktop_adapter.take_review_presenter import (
 )
 
 pytestmark = [pytest.mark.unit, pytest.mark.q2]
+PASSAGE = SongPassageReference("plan", "1", "studio", 0, 2)
+
+
+def _presenter(
+    gateway: TakeReviewGateway, playback: AudioPlayback
+) -> TakeReviewPresenter:
+    keepers = Mock(spec_set=KeeperGateway, keepers_available=Mock(return_value=False))
+    return TakeReviewPresenter(gateway, playback, keeper_gateway=keepers)
 
 
 def test_producer_sees_saved_review_evidence_when_its_audio_is_unavailable() -> None:
     gateway = Mock(spec_set=TakeReviewGateway)
     gateway.listener_available.return_value = False
-    presenter = TakeReviewPresenter(gateway, Mock())
+    presenter = _presenter(gateway, Mock())
     views: list[TakeReviewVm] = []
     presenter.vm.subscribe(views.append)
 
@@ -77,14 +87,14 @@ def test_producer_sees_saved_review_evidence_when_its_audio_is_unavailable() -> 
 def test_review_requires_opening_the_entered_take(unopened_id: str) -> None:
     gateway = Mock(spec_set=TakeReviewGateway)
     gateway.listener_available.return_value = True
-    presenter = TakeReviewPresenter(gateway, Mock())
+    presenter = _presenter(gateway, Mock())
     views: list[TakeReviewVm] = []
     presenter.vm.subscribe(views.append)
     presenter.take_id_edited("take-1")
     presenter.open_take()
     gateway.open_take.call_args.args[2](
         OpenedTake(
-            RegisteredTake("take-1", "audio-1", "arrangement", "1", ()),
+            RegisteredTake("take-1", "audio-1", "arrangement", "1", (), PASSAGE),
             (),
             AudioLoad(None),
         )
@@ -102,7 +112,7 @@ def test_review_requires_opening_the_entered_take(unopened_id: str) -> None:
 def test_blank_take_id_prompts_for_an_identity() -> None:
     gateway = Mock(spec_set=TakeReviewGateway)
     gateway.listener_available.return_value = False
-    presenter = TakeReviewPresenter(gateway, Mock())
+    presenter = _presenter(gateway, Mock())
     views: list[TakeReviewVm] = []
     presenter.vm.subscribe(views.append)
     presenter.take_id_edited(" ")
@@ -116,7 +126,7 @@ def test_blank_take_id_prompts_for_an_identity() -> None:
 def test_the_producer_can_record_a_repair_with_the_listener_disabled() -> None:
     gateway = Mock(spec_set=TakeReviewGateway)
     gateway.listener_available.return_value = False
-    presenter = TakeReviewPresenter(gateway, Mock(spec_set=AudioPlayback))
+    presenter = _presenter(gateway, Mock(spec_set=AudioPlayback))
     views: list[TakeReviewVm] = []
     presenter.vm.subscribe(views.append)
     choose_source = Mock(return_value="render.wav")
@@ -128,7 +138,9 @@ def test_the_producer_can_record_a_repair_with_the_listener_disabled() -> None:
     presenter.take_id_edited("take-1")
     presenter.open_take()
     original = AudioRevision("original", None, (), None)
-    take = RegisteredTake("take-1", "original", "arrangement", "1", (), (original,))
+    take = RegisteredTake(
+        "take-1", "original", "arrangement", "1", (), PASSAGE, (original,)
+    )
     gateway.open_take.call_args.args[2](OpenedTake(take, (), AudioLoad(None)))
     assert views[-1].register_repair_enabled
     assert not views[-1].review_selected_enabled
@@ -179,13 +191,13 @@ def test_the_producer_can_record_a_repair_with_the_listener_disabled() -> None:
 def test_join_playback_is_bounded_by_the_selected_recording() -> None:
     gateway = Mock(spec_set=TakeReviewGateway)
     playback = Mock(spec_set=AudioPlayback)
-    presenter = TakeReviewPresenter(gateway, playback)
+    presenter = _presenter(gateway, playback)
     views: list[TakeReviewVm] = []
     presenter.vm.subscribe(views.append)
     presenter.play_repair_join()
     playback.play.assert_not_called()
     presenter.select_audio_revision("missing")
-    gateway.open_take.assert_not_called()
+    gateway.open_audio_revision.assert_not_called()
 
     original = AudioRevision("zz-original", None, (), None)
     repair = AudioRevision("aa-repair", "zz-original", (800, 2200), 3000)
@@ -196,6 +208,7 @@ def test_join_playback_is_bounded_by_the_selected_recording() -> None:
         "arrangement",
         "1",
         (),
+        PASSAGE,
         (original, repair, whole_mix_repair),
     )
     presenter.take_id_edited("take-1")
@@ -203,7 +216,7 @@ def test_join_playback_is_bounded_by_the_selected_recording() -> None:
     original_wav = AuditionAudio("take-1", "zz-original", b"verified original WAV")
     gateway.open_take.call_args.args[2](OpenedTake(take, (), AudioLoad(original_wav)))
     presenter.select_audio_revision("-".join(("zz", "original")))
-    assert gateway.open_take.call_count == 1
+    gateway.open_audio_revision.assert_not_called()
     assert not views[-1].play_repair_join_enabled
     presenter.play_repair_join()
     playback.play.assert_not_called()
@@ -211,15 +224,19 @@ def test_join_playback_is_bounded_by_the_selected_recording() -> None:
     presenter.select_audio_revision("bb-repair")
     no_cues = take._replace(audio_revision="bb-repair")
     global_wav = AuditionAudio("take-1", "bb-repair", b"verified whole-mix repair WAV")
-    gateway.open_take.call_args.args[2](OpenedTake(no_cues, (), AudioLoad(global_wav)))
+    gateway.open_audio_revision.call_args.args[3](
+        OpenedTake(no_cues, (), AudioLoad(global_wav))
+    )
     presenter.play_repair_join()
     playback.play.assert_not_called()
 
     presenter.select_audio_revision("-".join(("aa", "repair")))
-    assert gateway.open_take.call_args.kwargs == {"audio_revision": "aa-repair"}
+    assert gateway.open_audio_revision.call_args.args[:2] == ("take-1", "aa-repair")
     repaired = take._replace(audio_revision="-".join(("aa", "repair")))
     audio = AuditionAudio("take-1", "aa-repair", b"verified repair WAV")
-    gateway.open_take.call_args.args[2](OpenedTake(repaired, (), AudioLoad(audio)))
+    gateway.open_audio_revision.call_args.args[3](
+        OpenedTake(repaired, (), AudioLoad(audio))
+    )
 
     presenter.play_repair_join()
     playback.play.assert_called_once_with(audio.wav, AuditionWindow(0, 1800, "precise"))
@@ -236,7 +253,7 @@ def test_join_playback_is_bounded_by_the_selected_recording() -> None:
 def test_blank_saved_review_id_prompts_for_an_identity() -> None:
     gateway = Mock(spec_set=TakeReviewGateway)
     gateway.listener_available.return_value = False
-    presenter = TakeReviewPresenter(gateway, Mock())
+    presenter = _presenter(gateway, Mock())
     views: list[TakeReviewVm] = []
     presenter.vm.subscribe(views.append)
     presenter.saved_id_edited(" ")
@@ -250,7 +267,7 @@ def test_blank_saved_review_id_prompts_for_an_identity() -> None:
 def test_window_can_read_the_next_snapshot_after_a_failed_review() -> None:
     gateway = Mock(spec_set=TakeReviewGateway)
     gateway.listener_available.return_value = False
-    presenter = TakeReviewPresenter(gateway, Mock())
+    presenter = _presenter(gateway, Mock())
     views: list[TakeReviewVm] = []
     presenter.vm.subscribe(views.append)
     presenter.saved_id_edited("review-1")
@@ -269,7 +286,7 @@ def test_window_can_read_the_next_snapshot_after_a_failed_review() -> None:
 def test_a_review_retry_keeps_the_window_open_after_a_failed_close() -> None:
     gateway = Mock(spec_set=TakeReviewGateway)
     gateway.listener_available.return_value = False
-    presenter = TakeReviewPresenter(gateway, Mock())
+    presenter = _presenter(gateway, Mock())
     views: list[TakeReviewVm] = []
     presenter.vm.subscribe(views.append)
     presenter.saved_id_edited("review-1")
@@ -293,7 +310,7 @@ def test_a_review_retry_keeps_the_window_open_after_a_failed_close() -> None:
 def test_close_waits_for_the_active_operation_then_allows_the_window_to_close() -> None:
     gateway = Mock(spec_set=TakeReviewGateway)
     playback = Mock(spec_set=AudioPlayback)
-    presenter = TakeReviewPresenter(gateway, playback)
+    presenter = _presenter(gateway, playback)
     views: list[TakeReviewVm] = []
     presenter.vm.subscribe(views.append)
     presenter.browse()
@@ -313,7 +330,7 @@ def test_close_waits_for_the_active_operation_then_allows_the_window_to_close() 
 def test_export_requires_audio_for_the_open_review() -> None:
     gateway = Mock(spec_set=TakeReviewGateway)
     gateway.listener_available.return_value = False
-    presenter = TakeReviewPresenter(gateway, Mock())
+    presenter = _presenter(gateway, Mock())
     choose_destination = Mock(return_value="take.wav")
 
     presenter.export_wav(choose_destination)
@@ -332,7 +349,7 @@ def test_export_requires_audio_for_the_open_review() -> None:
 def test_audition_plays_the_first_finding_of_the_open_review() -> None:
     gateway = Mock(spec_set=TakeReviewGateway)
     playback = Mock(spec_set=AudioPlayback)
-    presenter = TakeReviewPresenter(gateway, playback)
+    presenter = _presenter(gateway, playback)
     presenter.saved_id_edited("review-1")
     presenter.open_saved_review()
     first = AuditionWindow(20, 50, "inferred")
@@ -353,7 +370,7 @@ def test_audition_plays_the_first_finding_of_the_open_review() -> None:
 def test_untimed_extra_lyrics_remain_visible_during_audition() -> None:
     gateway = Mock(spec_set=TakeReviewGateway)
     playback = Mock(spec_set=AudioPlayback)
-    presenter = TakeReviewPresenter(gateway, playback)
+    presenter = _presenter(gateway, playback)
     views: list[TakeReviewVm] = []
     presenter.vm.subscribe(views.append)
     presenter.saved_id_edited("review-1")
@@ -411,7 +428,7 @@ def test_unresolved_lyrics_show_the_region_without_selecting_an_occurrence(
     voices: tuple[str, ...], label: str, parts_line: tuple[str, ...]
 ) -> None:
     gateway = Mock(spec_set=TakeReviewGateway)
-    presenter = TakeReviewPresenter(gateway, Mock(spec_set=AudioPlayback))
+    presenter = _presenter(gateway, Mock(spec_set=AudioPlayback))
     views: list[TakeReviewVm] = []
     presenter.vm.subscribe(views.append)
     presenter.saved_id_edited("review-1")
@@ -445,7 +462,7 @@ def test_audition_ignores_stale_selection_and_has_no_window_for_an_untimed_findi
 ):
     gateway = Mock(spec_set=TakeReviewGateway)
     playback = Mock(spec_set=AudioPlayback)
-    presenter = TakeReviewPresenter(gateway, playback)
+    presenter = _presenter(gateway, playback)
     views: list[TakeReviewVm] = []
     presenter.vm.subscribe(views.append)
 
@@ -487,7 +504,7 @@ def test_audition_ignores_stale_selection_and_has_no_window_for_an_untimed_findi
 def test_play_requests_wait_for_available_audition_audio() -> None:
     gateway = Mock(spec_set=TakeReviewGateway)
     playback = Mock(spec_set=AudioPlayback)
-    presenter = TakeReviewPresenter(gateway, playback)
+    presenter = _presenter(gateway, playback)
     presenter.play_take()
     presenter.saved_id_edited("review-1")
     presenter.open_saved_review()
@@ -506,7 +523,7 @@ def test_play_requests_wait_for_available_audition_audio() -> None:
 
 def test_the_opened_take_shows_the_arranged_echo_and_overlap() -> None:
     gateway = Mock(spec_set=TakeReviewGateway)
-    presenter = TakeReviewPresenter(gateway, Mock(spec_set=AudioPlayback))
+    presenter = _presenter(gateway, Mock(spec_set=AudioPlayback))
     views: list[TakeReviewVm] = []
     presenter.vm.subscribe(views.append)
     presenter.take_id_edited("take-1")
@@ -521,7 +538,9 @@ def test_the_opened_take_shows_the_arranged_echo_and_overlap() -> None:
     )
     gateway.open_take.call_args.args[2](
         OpenedTake(
-            RegisteredTake("take-1", "audio-1", "arrangement", "1", placements),
+            RegisteredTake(
+                "take-1", "audio-1", "arrangement", "1", placements, PASSAGE
+            ),
             (),
             AudioLoad(None),
         )
@@ -538,18 +557,22 @@ def test_the_opened_take_shows_the_arranged_echo_and_overlap() -> None:
 def test_screen_snapshots_are_immutable() -> None:
     gateway = Mock(spec_set=TakeReviewGateway)
     gateway.listener_available.return_value = True
-    presenter = TakeReviewPresenter(gateway, Mock())
+    presenter = _presenter(gateway, Mock())
     views: list[TakeReviewVm] = []
     presenter.vm.subscribe(views.append)
     presenter.browse()
     gateway.browse_takes.call_args.args[0](
-        (SongPassageTakes("plan-1", "1", "edition", 0, 8, ("take-1",)),)
+        (
+            SongPassageTakes(
+                SongPassageReference("plan-1", "1", "edition", 0, 8), ("take-1",)
+            ),
+        )
     )
     presenter.select_browsed_take("take-1")
     presenter.open_browsed_take()
     gateway.open_take.call_args.args[2](
         OpenedTake(
-            RegisteredTake("take-1", "audio-1", "arrangement", "1", ()),
+            RegisteredTake("take-1", "audio-1", "arrangement", "1", (), PASSAGE),
             (
                 ReviewSummary(
                     "review-1",

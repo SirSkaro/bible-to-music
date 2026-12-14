@@ -18,9 +18,11 @@ import pytest
 
 from bible_music.app import passage_planning as passage_planning_app
 from bible_music.app import take_review as take_review_app
+from bible_music.app import views as shared_views
 from bible_music.app.take_review.get_take import GetTake
 from bible_music.app.take_review.queries import GetTakeQuery
 from bible_music.app.take_review.views import TakeReviewView
+from bible_music.domain.arrangement import Arrangement
 from bible_music.domain.passage_plan import PermittedEnding, SongBoundaryPolicy
 from bible_music.domain.scripture import (
     PassagePlanRevision,
@@ -32,7 +34,8 @@ from bible_music.domain.take import AudioRevisionRef, Take
 APPLICATIONS = (passage_planning_app, take_review_app)
 REQUEST_SCALARS = (bool, int, str, NoneType, Ellipsis)
 VIEW_SCALARS = (*REQUEST_SCALARS, bytes)
-VALUE_CONTAINERS = (tuple, frozenset, Union, UnionType)
+UNION_TYPES = (Union, UnionType)
+VALUE_CONTAINERS = (tuple, frozenset, *UNION_TYPES)
 OUTBOUND_SCALARS = (*VIEW_SCALARS, float, complex)
 REQUEST_DOMAIN_VALUES = frozenset(
     {
@@ -111,7 +114,7 @@ def assert_value_fields(
     if annotation in scalars:
         return
     if get_origin(annotation) in VALUE_CONTAINERS:
-        for argument in get_args(annotation):
+        for argument in contract_elements(annotation, field_path, scalars):
             assert_value_fields(argument, field_path, allowed, scalars)
         return
     assert isinstance(annotation, type) and allowed(annotation), (
@@ -127,6 +130,18 @@ def assert_value_fields(
         assert_value_fields(
             field_types[field.name], f"{field_path}.{field.name}", allowed, scalars
         )
+
+
+def contract_elements(
+    annotation: object, path: str, scalars: tuple[object, ...]
+) -> tuple[object, ...]:
+    elements = get_args(annotation)
+    if get_origin(annotation) in UNION_TYPES:
+        present = tuple(element for element in elements if element is not NoneType)
+        assert len(present) == 1 or all(element in scalars for element in present), (
+            f"{path} requires a dedicated contract for each structured alternative"
+        )
+    return elements
 
 
 def assert_request_type(annotation: object, path: str, application: ModuleType) -> None:
@@ -152,7 +167,7 @@ def assert_outbound_type(annotation: object, path: str) -> None:
     if annotation in OUTBOUND_SCALARS:
         return
     if get_origin(annotation) in VALUE_CONTAINERS:
-        for argument in get_args(annotation):
+        for argument in contract_elements(annotation, path, OUTBOUND_SCALARS):
             assert_outbound_type(argument, path)
         return
     assert isinstance(annotation, type) and annotation.__module__.startswith(
@@ -196,7 +211,10 @@ def test_public_use_case_returns_an_app_owned_immutable_view(
     )
 
     def view_value(value: type) -> bool:
-        return value.__module__ == f"{application.__name__}.views"
+        return value.__module__ in (
+            f"{application.__name__}.views",
+            shared_views.__name__,
+        )
 
     assert_value_fields(result_type, use_case.__qualname__, view_value, VIEW_SCALARS)
 
@@ -263,3 +281,19 @@ def test_request_contract_rejects_a_frozen_aggregate_inside_a_collection(
 def test_outbound_contract_rejects_application_types(annotation: object) -> None:
     with pytest.raises(AssertionError, match="exposes a type outside the domain"):
         assert_outbound_type(annotation, "port.method")
+
+
+def test_request_contract_requires_a_dedicated_target() -> None:
+    request = make_dataclass(
+        "AmbiguousQuery",
+        [("target", tuple[AudioRevisionRef | PassagePlanRevision, ...])],
+        frozen=True,
+        module=f"{take_review_app.__name__}.queries",
+    )
+    with pytest.raises(AssertionError, match="requires a dedicated contract"):
+        assert_request_type(request, "request", take_review_app)
+
+
+def test_outbound_contract_requires_a_dedicated_result() -> None:
+    with pytest.raises(AssertionError, match="requires a dedicated contract"):
+        assert_outbound_type(Take | Arrangement | None, "port.return")

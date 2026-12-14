@@ -6,6 +6,11 @@ import pytest
 
 from bible_music.app.take_review.errors import TakeReviewStorageError
 from bible_music.domain.arrangement import ArrangementRevision
+from bible_music.domain.scripture import (
+    PassagePlanRevision,
+    ScriptureRange,
+    SongPassage,
+)
 from bible_music.domain.take import AudioRevision, AudioRevisionRef, Take
 from bible_music.storage_adapter.audio_codec import AudioCodec, AudioCodecError
 from bible_music.storage_adapter.takes import SqliteTakeStore
@@ -18,6 +23,15 @@ pytestmark = [pytest.mark.unit, pytest.mark.q1]
     [
         ("find_take_with_arrangement", ("take",), "Could not read take 'take'"),
         ("list_registered_takes", (), "Could not list registered takes"),
+        (
+            "list_take_ids_for_song_passage",
+            (
+                SongPassage(
+                    PassagePlanRevision("plan", "1"), ScriptureRange("studio", 0, 2)
+                ),
+            ),
+            "Could not list takes for the song passage",
+        ),
         ("load", (AudioRevisionRef("take", "audio"),), "Could not load take 'take'"),
         (
             "read_audio",

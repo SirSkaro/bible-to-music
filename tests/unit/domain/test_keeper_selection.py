@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta, timezone
 import pytest
 
 from bible_music.domain.arrangement import Arrangement, LyricPlacement
-from bible_music.domain.finalist_list import FinalistList
+from bible_music.domain.finalist_list import FinalistEntry, FinalistList
 from bible_music.domain.rubric_review import ProducerRubric, RubricReview
 from bible_music.domain.scripture import (
     PassagePlanRevision,
@@ -68,17 +68,35 @@ def test_a_fresh_comparison_ranks_one_revision_per_take_and_keeps_ties_visible()
     finalists = FinalistList.create(replace(PASSAGE), replace(RUBRIC), reviews)
     chosen = finalists.choose_keeper(repair.audio_revision)
 
-    assert finalists.finalists == (earlier, repair, later)
+    assert tuple(entry.audio_revision for entry in finalists.finalists) == (
+        earlier.audio_revision,
+        repair.audio_revision,
+        later.audio_revision,
+    )
+    assert finalists.finalists[1] == FinalistEntry(
+        repair.review_id,
+        PASSAGE,
+        repair.audio_revision,
+        RUBRIC,
+        96,
+        "I assessed the chorus against my rubric.",
+    )
     assert finalists.keeper is None
     assert chosen.list_id == finalists.list_id
     assert chosen.keeper == repair.audio_revision
-    assert chosen.finalists == (earlier, repair, later)
-    assert FinalistList.create(PASSAGE, RUBRIC, reviews, 1).finalists == (earlier,)
-    assert FinalistList.create(PASSAGE, RUBRIC, reviews, 4).finalists == (
-        earlier,
-        repair,
-        later,
-        next_take,
+    assert chosen.finalists == finalists.finalists
+    assert tuple(
+        entry.audio_revision
+        for entry in FinalistList.create(PASSAGE, RUBRIC, reviews, 1).finalists
+    ) == (earlier.audio_revision,)
+    assert tuple(
+        entry.audio_revision
+        for entry in FinalistList.create(PASSAGE, RUBRIC, reviews, 4).finalists
+    ) == (
+        earlier.audio_revision,
+        repair.audio_revision,
+        later.audio_revision,
+        next_take.audio_revision,
     )
     assert FinalistList.create(PASSAGE, RUBRIC, (disqualified,)).finalists == ()
 
@@ -105,7 +123,12 @@ def test_a_comparison_enforces_comparable_rubric_and_passage(
 
 
 def test_restoring_a_finalist_list_preserves_the_audition_order_and_choice() -> None:
-    earlier, later = reviewed_take(80), reviewed_take(80)
+    earlier = FinalistEntry(
+        "earlier", PASSAGE, AudioRevisionRef("take-1", "a"), RUBRIC, 80, "Clear"
+    )
+    later = FinalistEntry(
+        "later", PASSAGE, AudioRevisionRef("take-2", "b"), RUBRIC, 80, "Sings well"
+    )
     restored = FinalistList.reconstitute(
         "list-1", PASSAGE, RUBRIC, (later, earlier), earlier.audio_revision
     )
@@ -116,6 +139,8 @@ def test_restoring_a_finalist_list_preserves_the_audition_order_and_choice() -> 
     assert restored.finalists == (later, earlier)
     assert restored.keeper == earlier.audio_revision
     with pytest.raises(FrozenInstanceError):
+        earlier.score = 100
+    with pytest.raises(FrozenInstanceError):
         restored.keeper = later.audio_revision
     with pytest.raises(ValueError, match="exact audio revisions"):
         restored.choose_keeper(
@@ -124,19 +149,29 @@ def test_restoring_a_finalist_list_preserves_the_audition_order_and_choice() -> 
 
 
 def test_a_saved_list_rejects_invalid_entries() -> None:
-    eligible, better = reviewed_take(80), reviewed_take(90)
+    eligible = FinalistEntry(
+        "review-1", PASSAGE, AudioRevisionRef("take-1", "a"), RUBRIC, 80, "Clear"
+    )
+    better = FinalistEntry(
+        "review-2", PASSAGE, AudioRevisionRef("take-2", "b"), RUBRIC, 90, "Sings well"
+    )
     with pytest.raises(ValueError, match="descending score"):
         FinalistList.reconstitute("list", PASSAGE, RUBRIC, (eligible, better), None)
     with pytest.raises(ValueError, match="only one finalist slot"):
         FinalistList.reconstitute("list", PASSAGE, RUBRIC, (eligible, eligible), None)
-    with pytest.raises(ValueError, match="ineligible recording"):
-        FinalistList.reconstitute("list", PASSAGE, RUBRIC, (reviewed_take(None),), None)
+    for score in (None, True, -1, 87.5, 101):
+        with pytest.raises(ValueError, match="whole-number score"):
+            replace(eligible, score=score)
+    for score in (0, 100):
+        assert replace(eligible, score=score).score == score
+    with pytest.raises(ValueError, match="reason"):
+        replace(eligible, reason=" ")
     with pytest.raises(ValueError, match="same song passage and rubric"):
         FinalistList.reconstitute(
             "list",
             PASSAGE,
             RUBRIC,
-            (reviewed_take(80, rubric=replace(RUBRIC, name="Other")),),
+            (replace(eligible, rubric=replace(RUBRIC, name="Other")),),
             None,
         )
 

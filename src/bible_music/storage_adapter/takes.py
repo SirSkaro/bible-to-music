@@ -1,7 +1,6 @@
 """Persist registered takes and retrieve their exact arrangements and audio."""
 
 import json
-from collections import defaultdict
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 from hashlib import sha256
@@ -16,22 +15,29 @@ from bible_music.domain.arrangement import (
     ArrangementRevision,
     LyricPlacement,
 )
-from bible_music.domain.scripture import (
-    PassagePlanRevision,
-    ScriptureRange,
-    SongPassage,
-)
+from bible_music.domain.scripture import ScriptureRange, SongPassage
 from bible_music.domain.take import AudioRevision, AudioRevisionRef, Take
 
+from ._song_passage import SONG_PASSAGE_FILTER, song_passage_from_row, song_passage_key
 from .audio_codec import AudioCodec, AudioCodecError
 from .sqlite import write_transaction
 
 _WAV_UNAVAILABLE = "WAV unavailable for this audio revision."
 _REPAIR_LINEAGE = """
-    SELECT repair.take_id, repair.revision, repair.parent_revision,
+    SELECT repair.revision, repair.parent_revision,
            repair.duration_ms, repair.join_cues_ms, audio.sha256
     FROM take_audio_repairs AS repair
     JOIN take_audio_revisions AS audio USING (take_id, revision)
+    WHERE repair.take_id = ?
+    ORDER BY repair.position
+"""
+_REGISTERED_TAKE_PASSAGES = """
+    FROM registered_takes AS take
+    JOIN arrangement_revisions AS arrangement
+      ON arrangement.arrangement_id = take.arrangement_id
+     AND arrangement.revision = take.arrangement_revision
+    JOIN take_audio_revisions AS audio
+      ON audio.take_id = take.take_id AND audio.revision = take.audio_revision
 """
 
 
@@ -126,39 +132,47 @@ class SqliteTakeStore:
                 row = _find_take_row(connection, take_id)
                 if row is None:
                     raise KeyError(take_id)
-                repairs = _repair_lineages(connection, take_id)
-                take = _take(row, tuple(repairs[take_id]))
+                take = _take(row, _read_repairs(connection, take_id))
                 return take, _load_arrangement(connection, take.arrangement_revision)
         except Error as error:
             raise TakeReviewStorageError(f"Could not read take {take_id!r}.") from error
 
-    def list_registered_takes(self) -> tuple[tuple[SongPassage, Take], ...]:
+    def list_registered_takes(self) -> tuple[tuple[SongPassage, str], ...]:
         try:
             with self._connect() as connection:
                 rows = connection.execute(
-                    """
-                    SELECT take.take_id, take.audio_revision, take.arrangement_id,
-                           take.arrangement_revision, arrangement.plan_id,
-                           arrangement.plan_revision, arrangement.edition,
-                           arrangement.source_start, arrangement.source_stop, audio.sha256
-                    FROM registered_takes AS take
-                    JOIN arrangement_revisions AS arrangement
-                      ON arrangement.arrangement_id = take.arrangement_id
-                     AND arrangement.revision = take.arrangement_revision
-                    JOIN take_audio_revisions AS audio
-                      ON audio.take_id = take.take_id AND audio.revision = take.audio_revision
+                    f"""
+                    SELECT take.take_id, arrangement.plan_id, arrangement.plan_revision,
+                           arrangement.edition, arrangement.source_start, arrangement.source_stop
+                    {_REGISTERED_TAKE_PASSAGES}
                     ORDER BY arrangement.plan_id, arrangement.plan_revision,
                              arrangement.edition, arrangement.source_start,
                              arrangement.source_stop, take.take_id
                     """
                 )
-                repairs = _repair_lineages(connection)
                 return tuple(
-                    (_song_passage(row), _take(row, tuple(repairs[row["take_id"]])))
-                    for row in rows
+                    (song_passage_from_row(row), row["take_id"]) for row in rows
                 )
         except Error as error:
             raise TakeReviewStorageError("Could not list registered takes.") from error
+
+    def list_take_ids_for_song_passage(self, passage: SongPassage) -> tuple[str, ...]:
+        try:
+            with self._connect() as connection:
+                rows = connection.execute(
+                    f"""
+                    SELECT take.take_id
+                    {_REGISTERED_TAKE_PASSAGES}
+                    WHERE {SONG_PASSAGE_FILTER}
+                    ORDER BY take.take_id
+                    """,
+                    song_passage_key(passage),
+                )
+                return tuple(row["take_id"] for row in rows)
+        except Error as error:
+            raise TakeReviewStorageError(
+                "Could not list takes for the song passage."
+            ) from error
 
     def load(self, audio_revision: AudioRevisionRef) -> tuple[Take, Arrangement]:
         take_id = audio_revision.take_id
@@ -167,8 +181,7 @@ class SqliteTakeStore:
                 row = _find_take_row(connection, take_id)
                 if row is None:
                     raise KeyError(audio_revision)
-                repairs = _repair_lineages(connection, take_id)
-                take = _take(row, tuple(repairs[take_id]))
+                take = _take(row, _read_repairs(connection, take_id))
                 take.audio_revision(audio_revision)
                 return take, _load_arrangement(connection, take.arrangement_revision)
         except Error as error:
@@ -223,27 +236,18 @@ def _take(row: Row, repairs: tuple[AudioRevision, ...]) -> Take:
     )
 
 
-def _repair_lineages(
-    connection: Connection, take_id: str | None = None
-) -> defaultdict[str, list[AudioRevision]]:
-    where = "" if take_id is None else "WHERE repair.take_id = ?"
-    parameters = () if take_id is None else (take_id,)
-    rows = connection.execute(
-        f"{_REPAIR_LINEAGE} {where} ORDER BY repair.position", parameters
-    )
-    lineages: defaultdict[str, list[AudioRevision]] = defaultdict(list)
-    for row in rows:
-        key = row["take_id"]
-        lineages[key].append(
-            AudioRevision(
-                AudioRevisionRef(key, row["revision"]),
-                row["sha256"],
-                parent=AudioRevisionRef(key, row["parent_revision"]),
-                duration_ms=row["duration_ms"],
-                join_cues_ms=tuple(json.loads(row["join_cues_ms"])),
-            )
+def _read_repairs(connection: Connection, take_id: str) -> tuple[AudioRevision, ...]:
+    rows = connection.execute(_REPAIR_LINEAGE, (take_id,))
+    return tuple(
+        AudioRevision(
+            AudioRevisionRef(take_id, row["revision"]),
+            row["sha256"],
+            parent=AudioRevisionRef(take_id, row["parent_revision"]),
+            duration_ms=row["duration_ms"],
+            join_cues_ms=tuple(json.loads(row["join_cues_ms"])),
         )
-    return lineages
+        for row in rows
+    )
 
 
 def _registered_parent(connection: Connection, parent: AudioRevisionRef) -> bool:
@@ -273,13 +277,6 @@ def _insert_recording(
     )
 
 
-def _song_passage(row: Row) -> SongPassage:
-    return SongPassage(
-        PassagePlanRevision(row["plan_id"], row["plan_revision"]),
-        ScriptureRange(row["edition"], row["source_start"], row["source_stop"]),
-    )
-
-
 def _load_arrangement(
     connection: Connection, revision: ArrangementRevision
 ) -> Arrangement:
@@ -302,7 +299,7 @@ def _load_arrangement(
     return Arrangement.reconstitute(
         revision.arrangement_id,
         revision.revision,
-        _song_passage(row),
+        song_passage_from_row(row),
         tuple(json.loads(row["scripture_words"])),
         tuple(_placement(placement, edition) for placement in placements),
     )

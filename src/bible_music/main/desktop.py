@@ -1,7 +1,7 @@
 """Launch the offline desktop workbench with a local SQLite workspace."""
 
 import argparse
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from functools import partial
 from pathlib import Path
 from sqlite3 import Error
@@ -10,11 +10,20 @@ from typing import Optional
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
 from PySide6.QtWidgets import QApplication
 
+from bible_music.app.passage_planning.delete_passage_plan import (
+    DeletePassagePlan,
+    PreviewPassagePlanDeletion,
+)
 from bible_music.app.passage_planning.list_passages import ListPassages
 from bible_music.app.passage_planning.preview_passage import PreviewPassage
 from bible_music.app.passage_planning.save_passage import SavePassage
-from bible_music.app.take_review.browse_takes import BrowseTakes
+from bible_music.app.take_review.browse_takes import (
+    BrowseExistingTakes,
+    BrowseSongPassageTakes,
+)
+from bible_music.app.take_review.delete_take import DeleteTake, PreviewTakeDeletion
 from bible_music.app.take_review.export_wav import ExportWav
+from bible_music.app.take_review.get_audio_revision import GetAudioRevision
 from bible_music.app.take_review.get_audition_audio import GetAuditionAudio
 from bible_music.app.take_review.get_saved_take_review import GetSavedTakeReview
 from bible_music.app.take_review.get_take import GetTake
@@ -23,23 +32,21 @@ from bible_music.app.take_review.keeper_selection import (
     ExportKeeper,
     GetFinalists,
     GetKeeperSelection,
-    RecordRubricReview,
 )
 from bible_music.app.take_review.list_saved_take_reviews import ListSavedTakeReviews
 from bible_music.app.take_review.listen_to_take import ListenToTake
 from bible_music.app.take_review.ports.outbound import BlindListener
-from bible_music.app.take_review.production_deletion import (
-    DeletePassagePlan,
-    DeleteTake,
-    PreviewPassagePlanDeletion,
-    PreviewTakeDeletion,
+from bible_music.app.take_review.queries import (
+    BrowseExistingTakesQuery,
+    BrowseSongPassageTakesQuery,
 )
-from bible_music.app.take_review.queries import BrowseTakesQuery
+from bible_music.app.take_review.record_rubric_review import RecordRubricReview
 from bible_music.app.take_review.recording_storage import (
     GetRecordingStorage,
     SetRecordingLimit,
 )
 from bible_music.app.take_review.register_repair import RegisterRepair
+from bible_music.app.take_review.views import BrowseTakesView
 from bible_music.desktop_adapter.passage_planner import PassagePlanner
 from bible_music.desktop_adapter.passages import (
     PassagePlanDeletionActions,
@@ -53,6 +60,7 @@ from bible_music.desktop_adapter.take_review_gateway import (
     TakeDeletionActions,
 )
 from bible_music.desktop_adapter.take_review_presenter import TakeReviewPresenter
+from bible_music.domain.scripture import SongPassage
 from bible_music.domain.scripture_parsing import GreedyScriptureParser
 from bible_music.listener_adapter.runtime import MODEL_DIRECTORY, load_whisper
 from bible_music.listener_adapter.whisper import WhisperListener
@@ -64,6 +72,7 @@ from bible_music.storage_adapter.recording_storage import (
     LocalWorkspaceDiskSpace,
     SqliteRecordingStorage,
 )
+from bible_music.storage_adapter.rubric_reviews import SqliteRubricReviewStore
 from bible_music.storage_adapter.sqlite import (
     UnsupportedSchemaVersion,
     connect,
@@ -81,16 +90,43 @@ def create_review_window(
 ) -> TakeReviewWindow:
     with connect(database) as opened:
         initialize_schema(opened)
-    return _wire_review(database, listener, BrowseTakesQuery())
+    return _wire_existing_takes(database, listener, frozenset())
+
+
+def _wire_existing_takes(
+    database: Path,
+    listener: Optional[BlindListener],
+    saved_song_passages: frozenset[SongPassage],
+) -> TakeReviewWindow:
+    takes = SqliteTakeStore(partial(connect, database), WavPackCodec())
+    browse = partial(
+        BrowseExistingTakes(takes), BrowseExistingTakesQuery(saved_song_passages)
+    )
+    return _wire_review(database, listener, takes, browse)
+
+
+def _wire_song_passage(
+    database: Path, listener: Optional[BlindListener], song_passage: SongPassage
+) -> TakeReviewWindow:
+    takes = SqliteTakeStore(partial(connect, database), WavPackCodec())
+    browse = partial(
+        BrowseSongPassageTakes(takes), BrowseSongPassageTakesQuery(song_passage)
+    )
+    window = _wire_review(database, listener, takes, browse)
+    window.restrict_to_catalog()
+    return window
 
 
 def _wire_review(
-    database: Path, listener: Optional[BlindListener], browse_query: BrowseTakesQuery
+    database: Path,
+    listener: Optional[BlindListener],
+    takes: SqliteTakeStore,
+    browse_takes: Callable[[], BrowseTakesView],
 ) -> TakeReviewWindow:
     connection = partial(connect, database)
     store = SqliteTakeReviewStore(connection)
-    takes = SqliteTakeStore(connection, WavPackCodec())
     finalists = SqliteFinalistStore(connection)
+    reviews = SqliteRubricReviewStore(connection)
     deletion = SqliteProductionDeletion(connection)
     export = ExportWav(takes, LocalWavExporter(database))
     listen = None
@@ -98,35 +134,35 @@ def _wire_review(
         listen = ListenToTake(takes, takes, listener, store)
     gateway = QtTakeReviewGateway(
         get_take=GetTake(takes),
+        get_audio_revision=GetAudioRevision(takes),
         get_saved=GetSavedTakeReview(store),
         get_audition_audio=GetAuditionAudio(takes),
         export_wav=export,
         listen_to_take=listen,
-        browse_takes=BrowseTakes(takes),
-        browse_query=browse_query,
+        browse_takes=browse_takes,
         list_saved_reviews=ListSavedTakeReviews(store),
         register_repair=RegisterRepair(takes, takes, LocalRepairWavReader()),
         deletion=TakeDeletionActions(
             PreviewTakeDeletion(deletion), DeleteTake(deletion)
         ),
         keepers=Keepers(
-            record_rubric_review=RecordRubricReview(takes, store, finalists),
-            choose_keeper=ChooseKeeper(takes, finalists, finalists),
-            export_keeper=ExportKeeper(takes, finalists, export),
-            get_keeper_selection=GetKeeperSelection(takes, finalists, finalists),
-            get_finalists=GetFinalists(takes, finalists),
+            record_rubric_review=RecordRubricReview(takes, store, reviews),
+            choose_keeper=ChooseKeeper(reviews, finalists),
+            export_keeper=ExportKeeper(finalists, export),
+            get_keeper_selection=GetKeeperSelection(reviews, finalists),
+            get_finalists=GetFinalists(reviews),
         ),
     )
     media = QMediaPlayer()
     output = QAudioOutput()
     playback = QtAudioPlayback(media, output)
-    window = TakeReviewWindow(TakeReviewPresenter(gateway, playback))
+    window = TakeReviewWindow(
+        TakeReviewPresenter(gateway, playback, keeper_gateway=gateway)
+    )
     gateway.setParent(window)
     playback.setParent(window)
     media.setParent(playback)
     output.setParent(media)
-    if browse_query.song_passage is not None:
-        window.restrict_to_catalog()
     return window
 
 
@@ -147,8 +183,9 @@ def create_workspace_window(
     )
     return PassagesWindow(
         ListPassages(store),
-        partial(_wire_review, database, listener),
         planner,
+        open_existing_takes=partial(_wire_existing_takes, database, listener),
+        open_song_passage=partial(_wire_song_passage, database, listener),
         recording_storage=GetRecordingStorage(storage, disk),
         set_recording_limit=SetRecordingLimit(storage, disk),
         deletion=PassagePlanDeletionActions(

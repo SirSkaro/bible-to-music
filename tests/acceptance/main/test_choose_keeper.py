@@ -102,7 +102,7 @@ def test_producer_keeps_the_auditioned_revision_after_a_stronger_repair(
     )
 
     producer.restart()
-    producer.open_take("repeated-chorus")
+    producer.open_take("terminal-chorus")
     producer.compare_under_rubric(
         "Learn the words", "1", "Require every word. Score ease of singing along."
     )

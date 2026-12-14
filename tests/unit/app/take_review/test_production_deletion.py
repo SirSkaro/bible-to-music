@@ -3,27 +3,24 @@ from unittest.mock import create_autospec
 
 import pytest
 
-from bible_music.app.take_review.commands import (
-    DeletePassagePlanCommand,
-    DeleteTakeCommand,
+from bible_music.app.passage_planning.commands import DeletePassagePlanCommand
+from bible_music.app.passage_planning.delete_passage_plan import (
+    DeletePassagePlan,
+    PreviewPassagePlanDeletion,
 )
-from bible_music.app.take_review.ports.outbound import (
+from bible_music.app.passage_planning.ports.outbound import (
     PassagePlanDeletionPreview,
     PassagePlanDeletionWriter,
+)
+from bible_music.app.passage_planning.queries import PreviewPassagePlanDeletionQuery
+from bible_music.app.take_review.commands import DeleteTakeCommand
+from bible_music.app.take_review.delete_take import DeleteTake, PreviewTakeDeletion
+from bible_music.app.take_review.ports.outbound import (
     TakeDeletionPreview,
     TakeDeletionWriter,
 )
-from bible_music.app.take_review.production_deletion import (
-    DeletePassagePlan,
-    DeleteTake,
-    PreviewPassagePlanDeletion,
-    PreviewTakeDeletion,
-)
-from bible_music.app.take_review.queries import (
-    PreviewPassagePlanDeletionQuery,
-    PreviewTakeDeletionQuery,
-)
-from bible_music.app.take_review.views import (
+from bible_music.app.take_review.queries import PreviewTakeDeletionQuery
+from bible_music.app.views import (
     ArrangementRevisionView,
     DeletionImpactView,
     TakeAudioReferenceView,

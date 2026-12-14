@@ -8,6 +8,7 @@ from bible_music.desktop_adapter.take_review_gateway_contract import (
     AuditionAudio,
     OpenedTake,
     RegisteredTake,
+    SongPassageReference,
     SongPassageTakes,
     TakeReviewGateway,
 )
@@ -23,7 +24,9 @@ pytestmark = [pytest.mark.unit, pytest.mark.q2]
 def review() -> tuple[TakeReviewPresenter, Mock, list[TakeReviewVm]]:
     gateway = Mock(spec_set=TakeReviewGateway)
     gateway.listener_available.return_value = True
-    presenter = TakeReviewPresenter(gateway, Mock())
+    presenter = TakeReviewPresenter(
+        gateway, Mock(), keeper_gateway=Mock(keepers_available=Mock(return_value=False))
+    )
     snapshots: list[TakeReviewVm] = []
     presenter.vm.subscribe(snapshots.append)
     return presenter, gateway, snapshots
@@ -34,7 +37,14 @@ def _open_take(presenter: TakeReviewPresenter, gateway: Mock) -> None:
     presenter.open_take()
     gateway.open_take.call_args.args[2](
         OpenedTake(
-            RegisteredTake("a-take", "original", "chorus", "1", ()),
+            RegisteredTake(
+                "a-take",
+                "original",
+                "chorus",
+                "1",
+                (),
+                SongPassageReference("plan", "1", "studio", 0, 2),
+            ),
             (),
             AudioLoad(AuditionAudio("a-take", "original", b"wav")),
         )
@@ -74,9 +84,12 @@ def test_deleted_take_and_its_playback_disappear_from_review(
     gateway.browse_takes.call_args.args[0](
         (
             SongPassageTakes(
-                "plan", "1", "edition", 0, 4, (catalog_take_id, *other_takes)
+                SongPassageReference("plan", "1", "edition", 0, 4),
+                (catalog_take_id, *other_takes),
             ),
-            SongPassageTakes("plan", "1", "edition", 4, 8, ("unrelated-take",)),
+            SongPassageTakes(
+                SongPassageReference("plan", "1", "edition", 4, 8), ("unrelated-take",)
+            ),
         )
     )
     _open_take(presenter, gateway)

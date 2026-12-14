@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 
 from bible_music.domain.passage_plan import SongBoundaryPolicy
+from bible_music.domain.scripture import PassagePlanRevision
 
 
 @dataclass(frozen=True)
@@ -19,3 +20,8 @@ class PreviewPassageQuery:
 @dataclass(frozen=True)
 class ListPassagesQuery:
     """List saved source passages in the workspace."""
+
+
+@dataclass(frozen=True)
+class PreviewPassagePlanDeletionQuery:
+    plan_revision: PassagePlanRevision

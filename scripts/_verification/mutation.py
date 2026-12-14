@@ -52,6 +52,8 @@ class MutationResult(TypedDict):
 # Cosmic Ray 8.9.0 generates no mutants for these declarations and straight-line use cases.
 MAY_HAVE_NO_MUTANTS = frozenset(
     {
+        SOURCE_PACKAGE / "app/deletion_impact.py",
+        SOURCE_PACKAGE / "app/passage_planning/delete_passage_plan.py",
         SOURCE_PACKAGE / "app/passage_planning/errors.py",
         SOURCE_PACKAGE / "app/passage_planning/list_passages.py",
         SOURCE_PACKAGE / "app/passage_planning/ports/inbound.py",
@@ -59,17 +61,18 @@ MAY_HAVE_NO_MUTANTS = frozenset(
         SOURCE_PACKAGE / "app/passage_planning/preview_passage.py",
         SOURCE_PACKAGE / "app/passage_planning/save_passage.py",
         SOURCE_PACKAGE / "app/take_review/browse_takes.py",
+        SOURCE_PACKAGE / "app/take_review/delete_take.py",
         SOURCE_PACKAGE / "app/take_review/errors.py",
         SOURCE_PACKAGE / "app/take_review/export_wav.py",
         SOURCE_PACKAGE / "app/take_review/get_audition_audio.py",
         SOURCE_PACKAGE / "app/take_review/list_saved_take_reviews.py",
         SOURCE_PACKAGE / "app/take_review/listen_to_take.py",
-        SOURCE_PACKAGE / "app/take_review/mapping/production_deletion.py",
+        SOURCE_PACKAGE / "app/take_review/mapping/rubric_review_view.py",
+        SOURCE_PACKAGE / "app/take_review/mapping/song_passage_view.py",
         SOURCE_PACKAGE / "app/take_review/ports/inbound.py",
-        SOURCE_PACKAGE / "app/take_review/ports/outbound.py",
-        SOURCE_PACKAGE / "app/take_review/production_deletion.py",
         SOURCE_PACKAGE / "app/take_review/recording_storage.py",
-        SOURCE_PACKAGE / "desktop_adapter/take_review_gateway_contract.py",
+        SOURCE_PACKAGE / "app/views.py",
+        SOURCE_PACKAGE / "storage_adapter/_song_passage.py",
         SOURCE_PACKAGE / "storage_adapter/audio_codec.py",
     }
 )

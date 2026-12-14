@@ -10,6 +10,9 @@
           class app {
           }
           style app fill:#99DDFF
+          class deletion_impact {
+          }
+          style deletion_impact fill:#99DDFF
           class passage_planning {
           }
           style passage_planning fill:#99DDFF
@@ -19,6 +22,9 @@
           class commands {
           }
           style commands fill:#99DDFF
+          class delete_passage_plan {
+          }
+          style delete_passage_plan fill:#99DDFF
           class errors {
           }
           style errors fill:#99DDFF
@@ -67,12 +73,18 @@
           class commands {
           }
           style commands fill:#99DDFF
+          class delete_take {
+          }
+          style delete_take fill:#99DDFF
           class errors {
           }
           style errors fill:#99DDFF
           class export_wav {
           }
           style export_wav fill:#99DDFF
+          class get_audio_revision {
+          }
+          style get_audio_revision fill:#99DDFF
           class get_audition_audio {
           }
           style get_audition_audio fill:#99DDFF
@@ -100,12 +112,15 @@
           class finalist_views {
           }
           style finalist_views fill:#99DDFF
-          class production_deletion {
-          }
-          style production_deletion fill:#99DDFF
           class recording_storage {
           }
           style recording_storage fill:#99DDFF
+          class rubric_review_view {
+          }
+          style rubric_review_view fill:#99DDFF
+          class song_passage_view {
+          }
+          style song_passage_view fill:#99DDFF
           class take_review_view {
           }
           style take_review_view fill:#99DDFF
@@ -121,12 +136,12 @@
           class outbound {
           }
           style outbound fill:#99DDFF
-          class production_deletion {
-          }
-          style production_deletion fill:#99DDFF
           class queries {
           }
           style queries fill:#99DDFF
+          class record_rubric_review {
+          }
+          style record_rubric_review fill:#99DDFF
           class recording_storage {
           }
           style recording_storage fill:#99DDFF
@@ -139,6 +154,9 @@
           class view_validation {
           }
           style view_validation fill:#99DDFF
+          class views {
+          }
+          style views fill:#99DDFF
           class desktop_adapter {
           }
           style desktop_adapter fill:#44BB99
@@ -232,6 +250,9 @@
           class storage_adapter {
           }
           style storage_adapter fill:#FFAABB
+          class _song_passage {
+          }
+          style _song_passage fill:#FFAABB
           class audio_codec {
           }
           style audio_codec fill:#FFAABB
@@ -247,6 +268,9 @@
           class recording_storage {
           }
           style recording_storage fill:#FFAABB
+          class rubric_reviews {
+          }
+          style rubric_reviews fill:#FFAABB
           class sqlite {
           }
           style sqlite fill:#FFAABB
@@ -265,12 +289,20 @@
           class wavpack {
           }
           style wavpack fill:#FFAABB
+          deletion_impact --> views
+          deletion_impact --> production_deletion
           _scripture --> errors
           _scripture --> outbound
           _scripture --> passage_plan
           _scripture --> scripture
           _scripture --> scripture_parsing
           commands --> passage_plan
+          commands --> scripture
+          delete_passage_plan --> deletion_impact
+          delete_passage_plan --> commands
+          delete_passage_plan --> outbound
+          delete_passage_plan --> queries
+          delete_passage_plan --> views
           errors --> passage_plan
           errors --> scripture_parsing
           list_passages --> saved_passage
@@ -284,7 +316,9 @@
           saved_passage --> passage_plan
           saved_passage --> scripture
           scripture --> scripture
+          inbound --> views
           outbound --> passage_plan
+          outbound --> production_deletion
           outbound --> scripture
           preview_passage --> _scripture
           preview_passage --> errors
@@ -296,6 +330,7 @@
           preview_passage --> passage_plan
           preview_passage --> scripture_parsing
           queries --> passage_plan
+          queries --> scripture
           save_passage --> _scripture
           save_passage --> commands
           save_passage --> errors
@@ -312,9 +347,19 @@
           browse_takes --> views
           commands --> scripture
           commands --> take
+          delete_take --> deletion_impact
+          delete_take --> commands
+          delete_take --> outbound
+          delete_take --> queries
+          delete_take --> views
           export_wav --> commands
           export_wav --> outbound
           export_wav --> views
+          get_audio_revision --> errors
+          get_audio_revision --> take_view
+          get_audio_revision --> outbound
+          get_audio_revision --> queries
+          get_audio_revision --> views
           get_audition_audio --> outbound
           get_audition_audio --> queries
           get_audition_audio --> views
@@ -327,19 +372,16 @@
           get_take --> outbound
           get_take --> queries
           get_take --> views
-          get_take --> take
           keeper_selection --> commands
           keeper_selection --> errors
           keeper_selection --> finalist_views
+          keeper_selection --> rubric_review_view
           keeper_selection --> inbound
           keeper_selection --> outbound
           keeper_selection --> queries
           keeper_selection --> views
-          keeper_selection --> arrangement
           keeper_selection --> finalist_list
           keeper_selection --> rubric_review
-          keeper_selection --> take
-          keeper_selection --> take_review
           list_saved_take_reviews --> take_review_view
           list_saved_take_reviews --> outbound
           list_saved_take_reviews --> queries
@@ -350,15 +392,18 @@
           listen_to_take --> outbound
           listen_to_take --> views
           listen_to_take --> take_review
+          browse_takes_view --> song_passage_view
           browse_takes_view --> scripture
-          browse_takes_view --> take
+          finalist_views --> rubric_review_view
           finalist_views --> finalist_list
-          finalist_views --> rubric_review
-          production_deletion --> production_deletion
           recording_storage --> recording_storage
+          rubric_review_view --> rubric_review
+          song_passage_view --> scripture
           take_review_view --> take_review
+          take_view --> song_passage_view
           take_view --> arrangement
           take_view --> take
+          inbound --> views
           outbound --> arrangement
           outbound --> finalist_list
           outbound --> production_deletion
@@ -367,13 +412,15 @@
           outbound --> scripture
           outbound --> take
           outbound --> take_review
-          production_deletion --> commands
-          production_deletion --> production_deletion
-          production_deletion --> outbound
-          production_deletion --> queries
-          production_deletion --> views
           queries --> scripture
           queries --> take
+          record_rubric_review --> commands
+          record_rubric_review --> errors
+          record_rubric_review --> rubric_review_view
+          record_rubric_review --> outbound
+          record_rubric_review --> views
+          record_rubric_review --> rubric_review
+          record_rubric_review --> take_review
           recording_storage --> commands
           recording_storage --> recording_storage
           recording_storage --> outbound
@@ -386,6 +433,7 @@
           register_repair --> outbound
           register_repair --> views
           views --> view_validation
+          views --> view_validation
           keeper_controls --> keeper_presenter
           keeper_controls --> take_review_gateway_contract
           keeper_presenter --> take_review_gateway_contract
@@ -395,6 +443,7 @@
           passage_planner --> queries
           passage_planner --> views
           passage_planner --> passage_plan
+          passages --> commands
           passages --> errors
           passages --> inbound
           passages --> queries
@@ -418,8 +467,10 @@
           take_review_gateway --> inbound
           take_review_gateway --> queries
           take_review_gateway --> views
+          take_review_gateway --> views
           take_review_gateway --> production_deletion
           take_review_gateway --> take_review_gateway_contract
+          take_review_gateway --> scripture
           take_review_gateway --> take
           take_review_presenter --> keeper_presenter
           take_review_presenter --> take_review_gateway_contract
@@ -443,11 +494,14 @@
           take_review --> take
           runtime --> whisper
           whisper --> take_review
+          desktop --> delete_passage_plan
           desktop --> list_passages
           desktop --> preview_passage
           desktop --> save_passage
           desktop --> browse_takes
+          desktop --> delete_take
           desktop --> export_wav
+          desktop --> get_audio_revision
           desktop --> get_audition_audio
           desktop --> get_saved_take_review
           desktop --> get_take
@@ -455,16 +509,18 @@
           desktop --> list_saved_take_reviews
           desktop --> listen_to_take
           desktop --> outbound
-          desktop --> production_deletion
           desktop --> queries
+          desktop --> record_rubric_review
           desktop --> recording_storage
           desktop --> register_repair
+          desktop --> views
           desktop --> passage_planner
           desktop --> passages
           desktop --> playback
           desktop --> take_review
           desktop --> take_review_gateway
           desktop --> take_review_presenter
+          desktop --> scripture
           desktop --> scripture_parsing
           desktop --> runtime
           desktop --> whisper
@@ -473,6 +529,7 @@
           desktop --> passages
           desktop --> production_deletion
           desktop --> recording_storage
+          desktop --> rubric_reviews
           desktop --> sqlite
           desktop --> take_reviews
           desktop --> takes
@@ -480,17 +537,19 @@
           desktop --> wav_import
           desktop --> wavpack
           catalog --> scripture
+          _song_passage --> scripture
           finalists --> errors
-          finalists --> arrangement
           finalists --> finalist_list
-          finalists --> rubric_review
           finalists --> scripture
           finalists --> take
+          finalists --> _song_passage
+          finalists --> rubric_reviews
           finalists --> sqlite
           passages --> errors
           passages --> passage_plan
           passages --> scripture
           passages --> sqlite
+          production_deletion --> errors
           production_deletion --> errors
           production_deletion --> arrangement
           production_deletion --> production_deletion
@@ -501,6 +560,13 @@
           recording_storage --> recording_storage
           recording_storage --> scripture
           recording_storage --> sqlite
+          rubric_reviews --> errors
+          rubric_reviews --> arrangement
+          rubric_reviews --> rubric_review
+          rubric_reviews --> scripture
+          rubric_reviews --> take
+          rubric_reviews --> _song_passage
+          rubric_reviews --> sqlite
           take_reviews --> errors
           take_reviews --> arrangement
           take_reviews --> take
@@ -510,6 +576,7 @@
           takes --> arrangement
           takes --> scripture
           takes --> take
+          takes --> _song_passage
           takes --> audio_codec
           takes --> sqlite
           wavpack --> audio_codec

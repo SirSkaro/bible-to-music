@@ -7,12 +7,15 @@ from ..views import (
     AudioRevisionView,
     TakeView,
 )
+from .song_passage_view import to_song_passage_view
 
 
 def to_take_view(
-    take: Take, arrangement: Arrangement, selected: AudioRevision | None = None
+    take: Take, arrangement: Arrangement, selected: AudioRevision
 ) -> TakeView:
-    start = arrangement.song_passage.scripture.start
+    passage = arrangement.song_passage
+    scripture = passage.scripture
+    start = scripture.start
     placements = tuple(
         ArrangementPlacementView(
             placement.section,
@@ -26,13 +29,13 @@ def to_take_view(
         )
         for placement in arrangement.placements
     )
-    revision = take.original_audio if selected is None else selected
     return TakeView(
-        revision.ref.take_id,
-        revision.ref.revision,
+        selected.ref.take_id,
+        selected.ref.revision,
         take.arrangement_revision.arrangement_id,
         take.arrangement_revision.revision,
         ArrangementView(placements),
+        to_song_passage_view(passage),
         tuple(_audio_revision_view(item) for item in take.revisions),
     )
 

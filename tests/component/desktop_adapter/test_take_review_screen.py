@@ -32,7 +32,6 @@ from bible_music.app.take_review.errors import (
     TakeReviewStorageError,
 )
 from bible_music.app.take_review.ports.inbound import (
-    BrowseTakesPort,
     ExportWavPort,
     GetAuditionAudioPort,
     GetSavedTakeReviewPort,
@@ -59,6 +58,7 @@ from bible_music.app.take_review.views import (
     SavedTakeReviewSummaryView,
     SavedTakeReviewsView,
     SongPassageTakesView,
+    SongPassageView,
     TakeReviewView,
     TakeView,
     TimingPrecisionView,
@@ -108,6 +108,7 @@ TAKE = TakeView(
     ArrangementView(
         (ArrangementPlacementView("Verse", "lead", ("with", "joy"), False),)
     ),
+    SongPassageView("plan", "v1", "studio", 0, 2),
 )
 SAVED_SUMMARY = SavedTakeReviewSummaryView(
     "earlier-review",
@@ -183,7 +184,7 @@ class Screen:
 
 @pytest.fixture
 def screen(qt_wait: Callable[[Callable[[], bool]], bool]) -> Iterator[Screen]:
-    browse_takes = Mock(spec_set=BrowseTakesPort, return_value=BrowseTakesView(()))
+    browse_takes = Mock(return_value=BrowseTakesView(()))
     get_take = Mock(spec_set=GetTakePort, return_value=TAKE)
     get_saved = Mock(spec_set=GetSavedTakeReviewPort, return_value=REVIEW)
     list_saved_reviews = Mock(
@@ -202,9 +203,12 @@ def screen(qt_wait: Callable[[Callable[[], bool]], bool]) -> Iterator[Screen]:
         list_saved_reviews=list_saved_reviews,
         listen_to_take=listen,
         register_repair=Mock(),
+        get_audio_revision=Mock(),
         deletion=Mock(),
     )
-    window = TakeReviewWindow(TakeReviewPresenter(gateway, playback))
+    window = TakeReviewWindow(
+        TakeReviewPresenter(gateway, playback, keeper_gateway=gateway)
+    )
     gateway.setParent(window)
     try:
         yield Screen(
@@ -269,7 +273,11 @@ def test_the_producer_opens_a_registered_take_from_its_song_passage(
 ) -> None:
     screen.click_and_wait("browseTakes", "No registered takes.")
     screen.browse_takes.return_value = BrowseTakesView(
-        (SongPassageTakesView("plan", "2", "edition", 9, 16, (TAKE.take_id,)),)
+        (
+            SongPassageTakesView(
+                SongPassageView("plan", "2", "edition", 9, 16), (TAKE.take_id,)
+            ),
+        )
     )
     screen.list_saved_reviews.return_value = SavedTakeReviewsView(())
     screen.window.restrict_to_catalog()

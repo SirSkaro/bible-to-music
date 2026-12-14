@@ -221,33 +221,21 @@ def test_browsing_lists_takes_by_the_passage_of_their_exact_arrangement_revision
     current = SongPassage(
         PassagePlanRevision("source", "3"), ScriptureRange("synthetic-1", 5, 8)
     )
-    previous_arrangement = ArrangementRevision("joy", "1")
-    current_arrangement = ArrangementRevision("joy", "2")
     assert store.list_registered_takes() == (
-        (
-            earlier,
-            Take(
-                previous_arrangement,
-                AudioRevision(
-                    AudioRevisionRef("earlier-plan", "audio-old"), WAV_DIGEST
-                ),
-            ),
-        ),
-        (
-            current,
-            Take(
-                current_arrangement,
-                AudioRevision(AudioRevisionRef("first", "audio-one"), WAV_DIGEST),
-            ),
-        ),
-        (
-            current,
-            Take(
-                current_arrangement,
-                AudioRevision(AudioRevisionRef("second", "audio-two"), WAV_DIGEST),
-            ),
-        ),
+        (earlier, "earlier-plan"),
+        (current, "first"),
+        (current, "second"),
     )
+    assert store.list_take_ids_for_song_passage(earlier) == ("earlier-plan",)
+    assert store.list_take_ids_for_song_passage(current) == ("first", "second")
+    other_edition = SongPassage(
+        current.plan_revision, ScriptureRange("synthetic-2", 5, 8)
+    )
+    other_range = SongPassage(
+        current.plan_revision, ScriptureRange("synthetic-1", 5, 9)
+    )
+    assert store.list_take_ids_for_song_passage(other_edition) == ()
+    assert store.list_take_ids_for_song_passage(other_range) == ()
 
 
 @pytest.mark.parametrize(
@@ -282,7 +270,7 @@ def test_repair_reopens_both_exact_recordings_and_the_join_cues(
     assert store.load(repair.ref) == (repaired, arrangement)
     assert store.load(original_ref) == (repaired, arrangement)
     assert store.find_take_with_arrangement("first") == (repaired, arrangement)
-    assert store.list_registered_takes() == ((arrangement.song_passage, repaired),)
+    assert store.list_registered_takes() == ((arrangement.song_passage, "first"),)
     assert store.read_audio(repair.ref) == repaired_wav
     assert store.read_audio(original_ref) == recorded_wav
 

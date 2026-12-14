@@ -5,7 +5,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import Enum, auto
 from functools import partial
-from typing import Optional, Union
+from typing import Optional
 
 from reactivex import Observable, operators
 from reactivex.subject import BehaviorSubject
@@ -17,8 +17,10 @@ from .take_review_gateway_contract import (
     AuditionAudio,
     AuditionWindow,
     Finding,
+    KeeperGateway,
     OpenedReview,
     OpenedTake,
+    PerformanceReference,
     RegisteredTake,
     ReviewSummary,
     SavedReview,
@@ -143,12 +145,18 @@ class _State:
 
 
 class TakeReviewPresenter:
-    def __init__(self, gateway: TakeReviewGateway, playback: AudioPlayback) -> None:
+    def __init__(
+        self,
+        gateway: TakeReviewGateway,
+        playback: AudioPlayback,
+        *,
+        keeper_gateway: KeeperGateway,
+    ) -> None:
         self._gateway = gateway
         self._playback = playback
         self._state = BehaviorSubject(_State(gateway.listener_available()))
         self._keepers = KeeperPresenter(
-            gateway,
+            keeper_gateway,
             playback,
             self._keeper_context,
             self._perform_keeper_operation,
@@ -218,10 +226,10 @@ class TakeReviewPresenter:
         self._perform(
             "Opening audio revision…",
             partial(
-                self._gateway.open_take,
+                self._gateway.open_audio_revision,
                 take.take_id,
+                audio_revision,
                 state.audio,
-                audio_revision=audio_revision,
             ),
             self._opened_take,
         )
@@ -298,15 +306,7 @@ class TakeReviewPresenter:
         )
 
     def _catalog(self, passages: tuple[SongPassageTakes, ...]) -> _State:
-        rows = tuple(
-            SongPassageRow(
-                f"{passage.edition} · words {passage.source_start + 1}–"
-                f"{passage.source_stop} · {passage.plan_id} "
-                f"(revision {passage.plan_revision})",
-                passage.take_ids,
-            )
-            for passage in passages
-        )
+        rows = tuple(_song_passage_row(group) for group in passages)
         return replace(
             self._state.value,
             catalog=rows,
@@ -389,9 +389,7 @@ class TakeReviewPresenter:
         state = self._state.value
         review = result.review
         take = state.take
-        if take is not None and _reviewed_performance(take) != _reviewed_performance(
-            review
-        ):
+        if take is not None and take.performance != review.performance:
             self._keepers.reset()
             state = replace(
                 state,
@@ -597,17 +595,6 @@ def _revision_rows(take: RegisteredTake) -> tuple[AudioRevisionRow, ...]:
     )
 
 
-def _reviewed_performance(
-    item: Union[RegisteredTake, SavedReview],
-) -> tuple[str, str, str, str]:
-    return (
-        item.take_id,
-        item.audio_revision,
-        item.arrangement_id,
-        item.arrangement_revision,
-    )
-
-
 def _audio_status(status: str, error: str) -> str:
     return f"{status} {error}" if error else status
 
@@ -619,6 +606,16 @@ def _review_row(summary: ReviewSummary) -> ReviewRow:
         summary.review_id,
         f"{date} · {_OUTCOME_TEXT[summary.outcome]} · {summary.listener} · "
         f"{source} · {summary.review_id}",
+    )
+
+
+def _song_passage_row(group: SongPassageTakes) -> SongPassageRow:
+    passage = group.song_passage
+    return SongPassageRow(
+        f"{passage.edition} · words {passage.source_start + 1}–"
+        f"{passage.source_stop} · {passage.plan_id} "
+        f"(revision {passage.plan_revision})",
+        group.take_ids,
     )
 
 
@@ -646,14 +643,15 @@ def _evidence_text(
     finding: Optional[Finding],
 ) -> str:
     revision = _selected_audio_revision(take)
-    parent = (
-        ()
-        if revision is None or revision.parent_revision is None
-        else (f"Parent audio revision: {revision.parent_revision}",)
-    )
-    if review is None:
-        return "" if take is None else "\n".join((*_revision_lines(take), *parent))
+    parent = None if revision is None else revision.parent_revision
+    if review is not None:
+        return _review_evidence(review, finding, parent)
+    return "" if take is None else "\n".join(_revision_lines(take.performance, parent))
 
+
+def _review_evidence(
+    review: SavedReview, finding: Optional[Finding], parent: Optional[str]
+) -> str:
     lines = [f"Outcome: {_OUTCOME_TEXT[review.outcome]}"]
     if finding is not None:
         lines.extend(_finding_evidence(finding))
@@ -664,8 +662,7 @@ def _evidence_text(
         (
             "",
             f"Review: {review.review_id}",
-            *_revision_lines(review),
-            *parent,
+            *_revision_lines(review.performance, parent),
             f"Listener: {review.listener} · {review.evidence_source.replace('_', ' ')}",
             "",
             f"Observed words: {' '.join(review.observed_words)}",
@@ -736,9 +733,13 @@ def _window_label(window: Optional[AuditionWindow]) -> str:
     return f"{window.start_ms}–{window.end_ms} ms ({window.precision})"
 
 
-def _revision_lines(item: Union[RegisteredTake, SavedReview]) -> tuple[str, ...]:
-    return (
-        f"Take: {item.take_id}",
-        f"Audio revision: {item.audio_revision}",
-        f"Arrangement: {item.arrangement_id} (revision {item.arrangement_revision})",
+def _revision_lines(
+    reference: PerformanceReference, parent: Optional[str]
+) -> tuple[str, ...]:
+    audio, arrangement = reference
+    lines = (
+        f"Take: {audio.take_id}",
+        f"Audio revision: {audio.revision}",
+        f"Arrangement: {arrangement.arrangement_id} (revision {arrangement.revision})",
     )
+    return (*lines, f"Parent audio revision: {parent}") if parent is not None else lines

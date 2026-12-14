@@ -29,7 +29,9 @@ from bible_music.app.take_review.commands import (
     SetRecordingLimitCommand,
 )
 from bible_music.app.take_review.queries import (
-    BrowseTakesQuery,
+    BrowseExistingTakesQuery,
+    BrowseSongPassageTakesQuery,
+    GetAudioRevisionQuery,
     GetAuditionAudioQuery,
     GetFinalistsQuery,
     GetKeeperSelectionQuery,
@@ -49,6 +51,7 @@ from bible_music.app.take_review.views import (
     ExpectedWordView,
     ExportWavView,
     FinalistListView,
+    FinalistView,
     FindingView,
     KeeperSelectionView,
     ObservedWordView,
@@ -60,11 +63,17 @@ from bible_music.app.take_review.views import (
     SavedTakeReviewSummaryView,
     SavedTakeReviewsView,
     SongPassageTakesView,
+    SongPassageView,
     TakeReviewView,
     TakeView,
     TimingPrecisionView,
 )
 from bible_music.domain.passage_plan import PermittedEnding, SongBoundaryPolicy
+from bible_music.domain.scripture import (
+    PassagePlanRevision,
+    ScriptureRange,
+    SongPassage,
+)
 from bible_music.domain.take import AudioRevisionRef
 
 pytestmark = [pytest.mark.unit, pytest.mark.q1]
@@ -74,7 +83,11 @@ WORD = ScriptureWordView("sing", "1:1", WordEndingView.SENTENCE, True)
 VERSE = VerseView("1:1", "Sing.")
 BOUNDARY = SongBoundaryView(1, WORD, None)
 TIMING = TimingPrecisionView.INFERRED
-PASSAGE_WITH_TAKES = SongPassageTakesView("plan", "v1", "synthetic", 0, 1, ("take",))
+PASSAGE_VIEW = SongPassageView("plan", "v1", "synthetic", 0, 1)
+PASSAGE_WITH_TAKES = SongPassageTakesView(PASSAGE_VIEW, ("take",))
+PASSAGE = SongPassage(
+    PassagePlanRevision("plan", "v1"), ScriptureRange("synthetic", 0, 1)
+)
 SUMMARY = SavedTakeReviewSummaryView(
     "review",
     "listener",
@@ -97,6 +110,7 @@ RUBRIC_REVIEW = RubricReviewView(
     None,
     "2026-01-01T12:30:00.000000+00:00",
 )
+FINALIST = FinalistView("rubric-review", "take", "audio", 80, "Clear chorus.")
 
 
 @pytest.mark.parametrize(
@@ -140,13 +154,22 @@ RUBRIC_REVIEW = RubricReviewView(
             "reference",
         ),
         (SavedSongPassageView(0, 1, True, "1:1", "Sing."), "has_keeper"),
-        (BrowseTakesQuery(), "song_passage"),
-        (BrowseTakesQuery(), "exclude_song_passages"),
+        (BrowseSongPassageTakesQuery(PASSAGE), "song_passage"),
+        (BrowseExistingTakesQuery(frozenset()), "saved_song_passages"),
         (BrowseTakesView((PASSAGE_WITH_TAKES,)), "passages"),
+        (PASSAGE_VIEW, "plan_revision"),
         (PASSAGE_WITH_TAKES, "take_ids"),
         (GetTakeQuery("take"), "take_id"),
+        (GetAudioRevisionQuery(AUDIO), "audio_revision"),
         (
-            TakeView("take", "audio", "arrangement", "v1", ArrangementView(())),
+            TakeView(
+                "take",
+                "audio",
+                "arrangement",
+                "v1",
+                ArrangementView(()),
+                PASSAGE_VIEW,
+            ),
             "audio_revision",
         ),
         (ArrangementView(()), "placements"),
@@ -189,8 +212,8 @@ RUBRIC_REVIEW = RubricReviewView(
             ),
             "review_id",
         ),
-        (ChooseKeeperCommand(AUDIO, ("rubric-review",)), "audio_revision"),
-        (ExportKeeperCommand(AUDIO, "keeper.wav"), "destination"),
+        (ChooseKeeperCommand(PASSAGE, AUDIO, ("rubric-review",)), "audio_revision"),
+        (ExportKeeperCommand(PASSAGE, AUDIO, "keeper.wav"), "destination"),
         (
             RecordRubricReviewCommand(
                 AUDIO,
@@ -205,11 +228,12 @@ RUBRIC_REVIEW = RubricReviewView(
             ),
             "reason",
         ),
-        (GetFinalistsQuery(AUDIO, "Memory", "1"), "count"),
-        (GetKeeperSelectionQuery(AUDIO), "audio_revision"),
+        (GetFinalistsQuery(PASSAGE, "Memory", "1"), "count"),
+        (GetKeeperSelectionQuery(PASSAGE), "song_passage"),
         (RUBRIC, "criteria"),
         (RUBRIC_REVIEW, "score"),
-        (FinalistListView(RUBRIC, (RUBRIC_REVIEW,), RUBRIC_REVIEW), "keeper"),
+        (FINALIST, "score"),
+        (FinalistListView(RUBRIC, (FINALIST,), FINALIST), "keeper"),
         (KeeperSelectionView((RUBRIC,), None), "saved"),
         (GetRecordingStorageQuery(), "unused"),
         (SetRecordingLimitCommand(100), "limit_bytes"),
@@ -232,8 +256,10 @@ RUBRIC_REVIEW = RubricReviewView(
         "browse-query",
         "browse-exclusions-query",
         "browse-view",
+        "song-passage-view",
         "song-passage-takes-view",
         "get-take-query",
+        "get-audio-revision-query",
         "take-view",
         "arrangement-view",
         "placement-view",
@@ -259,6 +285,7 @@ RUBRIC_REVIEW = RubricReviewView(
         "keeper-selection-query",
         "producer-rubric-view",
         "rubric-review-view",
+        "finalist-view",
         "finalist-list-view",
         "keeper-selection-view",
         "get-recording-storage-query",

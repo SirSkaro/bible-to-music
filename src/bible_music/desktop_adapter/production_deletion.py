@@ -3,7 +3,7 @@
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QMessageBox, QWidget
 
-from bible_music.app.take_review.views import DeletionImpactView
+from bible_music.app.views import DeletionImpactView
 
 
 def deletion_description(deletion: DeletionImpactView) -> tuple[str, str]:

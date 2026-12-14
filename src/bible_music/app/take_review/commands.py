@@ -2,18 +2,13 @@
 
 from dataclasses import dataclass
 
-from bible_music.domain.scripture import PassagePlanRevision
+from bible_music.domain.scripture import SongPassage
 from bible_music.domain.take import AudioRevisionRef
 
 
 @dataclass(frozen=True)
 class DeleteTakeCommand:
     take_id: str
-
-
-@dataclass(frozen=True)
-class DeletePassagePlanCommand:
-    plan_revision: PassagePlanRevision
 
 
 @dataclass(frozen=True)
@@ -55,12 +50,13 @@ class RecordRubricReviewCommand:
 
 @dataclass(frozen=True)
 class ChooseKeeperCommand:
+    song_passage: SongPassage
     audio_revision: AudioRevisionRef
     review_ids: tuple[str, ...]
 
 
 @dataclass(frozen=True)
 class ExportKeeperCommand:
-    audio_revision: AudioRevisionRef
+    song_passage: SongPassage
+    expected_keeper: AudioRevisionRef
     destination: str
-    expected_keeper: AudioRevisionRef | None = None

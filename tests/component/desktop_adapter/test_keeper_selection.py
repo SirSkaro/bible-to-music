@@ -25,6 +25,7 @@ from bible_music.app.take_review.commands import (
 )
 from bible_music.app.take_review.errors import TakeAudioUnavailable
 from bible_music.app.take_review.queries import (
+    GetAudioRevisionQuery,
     GetAuditionAudioQuery,
     GetFinalistsQuery,
     GetKeeperSelectionQuery,
@@ -38,11 +39,13 @@ from bible_music.app.take_review.views import (
     EvidenceSourceView,
     ExportWavView,
     FinalistListView,
+    FinalistView,
     KeeperSelectionView,
     ProducerRubricView,
     ReviewOutcomeView,
     RubricReviewView,
     SavedTakeReviewsView,
+    SongPassageView,
     TakeReviewView,
     TakeView,
 )
@@ -50,6 +53,11 @@ from bible_music.desktop_adapter.take_review import TakeReviewWindow
 from bible_music.desktop_adapter.take_review_gateway import Keepers, QtTakeReviewGateway
 from bible_music.desktop_adapter.take_review_gateway_contract import AudioPlayback
 from bible_music.desktop_adapter.take_review_presenter import TakeReviewPresenter
+from bible_music.domain.scripture import (
+    PassagePlanRevision,
+    ScriptureRange,
+    SongPassage,
+)
 from bible_music.domain.take import AudioRevisionRef
 
 pytestmark = [pytest.mark.component, pytest.mark.q2]
@@ -63,6 +71,7 @@ EARLIER_RUBRIC = ProducerRubricView(
 OPEN_REVISION = AudioRevisionRef("take-one", "original")
 REPAIR_REVISION = AudioRevisionRef("take-one", "repaired")
 FINALIST_REVISION = AudioRevisionRef("take-two", "finalist-repair")
+PASSAGE = SongPassage(PassagePlanRevision("plan", "2"), ScriptureRange("studio", 5, 15))
 FIRST = RubricReviewView(
     review_id="first-judgment",
     take_id=OPEN_REVISION.take_id,
@@ -76,15 +85,17 @@ FIRST = RubricReviewView(
     blind_review_id=None,
     created_at="2026-12-10T14:00:00+00:00",
 )
-SECOND = replace(
-    FIRST,
+TOP = FinalistView(
+    FIRST.review_id, FIRST.take_id, FIRST.audio_revision, 93, FIRST.reason
+)
+SECOND = FinalistView(
     review_id="second-judgment",
     take_id=FINALIST_REVISION.take_id,
     audio_revision=FINALIST_REVISION.revision,
     score=86,
     reason="The refrain is easier to sing along with.",
 )
-COMPARISON = FinalistListView(RUBRIC, (FIRST, SECOND), None)
+COMPARISON = FinalistListView(RUBRIC, (TOP, SECOND), None)
 CHOICE = replace(COMPARISON, keeper=SECOND)
 BLIND = TakeReviewView(
     "blind-lyrics",
@@ -103,14 +114,22 @@ BLIND = TakeReviewView(
 def _take(query: GetTakeQuery) -> TakeView:
     return TakeView(
         query.take_id,
-        query.audio_revision or "original",
+        "original",
         "arrangement",
         "1",
         ArrangementView(()),
+        SongPassageView("plan", "2", "studio", 5, 15),
         (
             AudioRevisionView("original", None, (), None),
             AudioRevisionView("repaired", "original", (800,), 2000),
         ),
+    )
+
+
+def _audio_revision(query: GetAudioRevisionQuery) -> TakeView:
+    reference = query.audio_revision
+    return replace(
+        _take(GetTakeQuery(reference.take_id)), audio_revision=reference.revision
     )
 
 
@@ -181,10 +200,13 @@ def workspace(qt_wait: Callable[[Callable[[], bool]], bool]) -> Iterator[Workspa
         Mock(return_value=BrowseTakesView(())),
         Mock(return_value=SavedTakeReviewsView(())),
         register_repair=Mock(),
+        get_audio_revision=_audio_revision,
         deletion=Mock(),
         keepers=Keepers(record, choose, export, get_selection, compare),
     )
-    window = TakeReviewWindow(TakeReviewPresenter(gateway, playback))
+    window = TakeReviewWindow(
+        TakeReviewPresenter(gateway, playback, keeper_gateway=gateway)
+    )
     gateway.setParent(window)
     window.show()
     try:
@@ -317,7 +339,7 @@ def test_producer_auditions_and_exports_the_exact_finalist_from_saved_selection(
         "Learn every word · revision 1"
     )
     workspace.compare.assert_called_once_with(
-        GetFinalistsQuery(OPEN_REVISION, RUBRIC.name, RUBRIC.revision, 4)
+        GetFinalistsQuery(PASSAGE, RUBRIC.name, RUBRIC.revision, 4)
     )
     assert not workspace.find(QPushButton, "chooseKeeper").isEnabled()
     rows = workspace.find(QListWidget, "finalistList")
@@ -327,7 +349,9 @@ def test_producer_auditions_and_exports_the_exact_finalist_from_saved_selection(
     workspace.playback.play.assert_called_once_with(b"WAV for finalist-repair", None)
     workspace.click("chooseKeeper", "Keeper saved.")
     workspace.choose.assert_called_once_with(
-        ChooseKeeperCommand(FINALIST_REVISION, (FIRST.review_id, SECOND.review_id))
+        ChooseKeeperCommand(
+            PASSAGE, FINALIST_REVISION, (FIRST.review_id, SECOND.review_id)
+        )
     )
     keeper = workspace.find(QLabel, "savedKeeper")
     assert keeper.text() == "Keeper · take-two · finalist-repair · 86/100"
@@ -341,7 +365,7 @@ def test_producer_auditions_and_exports_the_exact_finalist_from_saved_selection(
     workspace.get_selection.return_value = KeeperSelectionView((RUBRIC,), CHOICE)
     workspace.click("openKeeperSelection", "Keeper selection opened.")
     assert rubric_label.text() == "Saved shortlist · Learn every word · revision 1"
-    workspace.get_selection.assert_called_with(GetKeeperSelectionQuery(OPEN_REVISION))
+    workspace.get_selection.assert_called_with(GetKeeperSelectionQuery(PASSAGE))
     assert rows.count() == 2
     assert keeper.text() == "Keeper · take-two · finalist-repair · 86/100"
     monkeypatch.setattr(
@@ -349,7 +373,7 @@ def test_producer_auditions_and_exports_the_exact_finalist_from_saved_selection(
     )
     workspace.click("exportKeeper", "Keeper exported.")
     workspace.export.assert_called_once_with(
-        ExportKeeperCommand(OPEN_REVISION, "keeper.wav", FINALIST_REVISION)
+        ExportKeeperCommand(PASSAGE, FINALIST_REVISION, "keeper.wav")
     )
 
 

@@ -1,8 +1,9 @@
 from typing import Protocol
 
+from bible_music.app.views import DeletionImpactView
+
 from ..commands import (
     ChooseKeeperCommand,
-    DeletePassagePlanCommand,
     DeleteTakeCommand,
     ExportKeeperCommand,
     ExportWavCommand,
@@ -12,7 +13,9 @@ from ..commands import (
     SetRecordingLimitCommand,
 )
 from ..queries import (
-    BrowseTakesQuery,
+    BrowseExistingTakesQuery,
+    BrowseSongPassageTakesQuery,
+    GetAudioRevisionQuery,
     GetAuditionAudioQuery,
     GetFinalistsQuery,
     GetKeeperSelectionQuery,
@@ -20,13 +23,11 @@ from ..queries import (
     GetSavedTakeReviewQuery,
     GetTakeQuery,
     ListSavedTakeReviewsQuery,
-    PreviewPassagePlanDeletionQuery,
     PreviewTakeDeletionQuery,
 )
 from ..views import (
     AuditionAudioView,
     BrowseTakesView,
-    DeletionImpactView,
     ExportWavView,
     FinalistListView,
     KeeperSelectionView,
@@ -38,9 +39,15 @@ from ..views import (
 )
 
 
-class BrowseTakesPort(Protocol):
-    def __call__(self, query: BrowseTakesQuery) -> BrowseTakesView:
-        """List registered takes grouped by song passage."""
+class BrowseExistingTakesPort(Protocol):
+    def __call__(self, query: BrowseExistingTakesQuery) -> BrowseTakesView:
+        """List registered takes outside the saved song passages."""
+        ...
+
+
+class BrowseSongPassageTakesPort(Protocol):
+    def __call__(self, query: BrowseSongPassageTakesQuery) -> BrowseTakesView:
+        """List registered takes for the exact song passage."""
         ...
 
 
@@ -60,19 +67,15 @@ class DeleteTakePort(Protocol):
     def __call__(self, command: DeleteTakeCommand) -> DeletionImpactView: ...
 
 
-class PreviewPassagePlanDeletionPort(Protocol):
-    def __call__(
-        self, query: PreviewPassagePlanDeletionQuery
-    ) -> DeletionImpactView: ...
-
-
-class DeletePassagePlanPort(Protocol):
-    def __call__(self, command: DeletePassagePlanCommand) -> DeletionImpactView: ...
-
-
 class GetTakePort(Protocol):
     def __call__(self, query: GetTakeQuery) -> TakeView:
-        """Read the registered take at the selected revision and its exact arrangement."""
+        """Read the registered take at its original revision."""
+        ...
+
+
+class GetAudioRevisionPort(Protocol):
+    def __call__(self, query: GetAudioRevisionQuery) -> TakeView:
+        """Read the exact selected audio revision and its take and arrangement facts."""
         ...
 
 

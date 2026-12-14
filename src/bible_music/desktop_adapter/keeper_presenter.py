@@ -8,15 +8,16 @@ from typing import Optional, Protocol
 from .take_review_gateway_contract import (
     AudioLoad,
     AudioPlayback,
+    AudioRevisionReference,
     AuditionAudio,
     Finalist,
     FinalistComparison,
     Finalists,
+    KeeperGateway,
     KeeperSelection,
     RegisteredTake,
     Rubric,
     RubricJudgment,
-    TakeReviewGateway,
 )
 
 
@@ -74,7 +75,7 @@ class _State:
 class KeeperPresenter:
     def __init__(
         self,
-        gateway: TakeReviewGateway,
+        gateway: KeeperGateway,
         playback: AudioPlayback,
         context: Callable[[], KeeperContext],
         perform: RunKeeperOperation,
@@ -99,7 +100,7 @@ class KeeperPresenter:
         if take is not None:
             self._perform(
                 "Opening keeper selection…",
-                partial(self._gateway.get_keeper_selection, take),
+                partial(self._gateway.get_keeper_selection, take.song_passage),
                 self._opened_selection,
             )
 
@@ -120,7 +121,7 @@ class KeeperPresenter:
                 "Saving rubric review…",
                 partial(
                     self._gateway.record_rubric_review,
-                    take,
+                    take.performance.audio,
                     judgment,
                     context.blind_review_id if judgment.cite_blind_review else None,
                 ),
@@ -144,7 +145,7 @@ class KeeperPresenter:
                 "Comparing finalists…",
                 partial(
                     self._gateway.compare_finalists,
-                    take,
+                    take.song_passage,
                     rubric_name,
                     rubric_revision,
                     count,
@@ -174,17 +175,23 @@ class KeeperPresenter:
             self._refresh_view()
 
     def audition_finalist(self) -> None:
-        self._audition(self._state.selected_finalist, "finalist")
+        selected = self._state.selected_finalist
+        if selected is not None:
+            self._audition(selected.recording, "finalist")
 
     def audition_keeper(self) -> None:
-        self._audition(self._state.keeper, "keeper")
+        keeper = self._state.keeper
+        if keeper is not None:
+            self._audition(keeper.recording, "keeper")
 
-    def _audition(self, selection: Optional[Finalist], role: str) -> None:
+    def _audition(self, recording: AudioRevisionReference, role: str) -> None:
         context = self._context()
-        if self._comparing_take(context) is not None and selection is not None:
+        if self._comparing_take(context) is not None:
             self._perform(
                 f"Opening {role} audio…",
-                partial(self._gateway.audition_finalist, selection, context.audio),
+                partial(
+                    self._gateway.audition_audio_revision, recording, context.audio
+                ),
                 partial(self._play_audio, status=f"Playing {role}."),
             )
 
@@ -195,16 +202,18 @@ class KeeperPresenter:
         return status
 
     def choose_keeper(self) -> None:
+        take = self._comparing_take(self._context())
         finalists, finalist = self._state.finalists, self._state.selected_finalist
-        if (
-            self._comparing_take(self._context()) is not None
-            and finalists is not None
-            and finalist is not None
-        ):
+        if take is not None and finalists is not None and finalist is not None:
             review_ids = tuple(item.review_id for item in finalists.entries)
             self._perform(
                 "Saving keeper…",
-                partial(self._gateway.choose_keeper, finalist, review_ids),
+                partial(
+                    self._gateway.choose_keeper,
+                    take.song_passage,
+                    finalist.recording,
+                    review_ids,
+                ),
                 self._saved_keeper,
             )
 
@@ -221,7 +230,12 @@ class KeeperPresenter:
         if destination:
             self._perform(
                 "Exporting keeper…",
-                partial(self._gateway.export_keeper, take, keeper, destination),
+                partial(
+                    self._gateway.export_keeper,
+                    take.song_passage,
+                    keeper.recording,
+                    destination,
+                ),
                 _exported_keeper,
             )
 

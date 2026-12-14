@@ -6,12 +6,16 @@ from collections.abc import Callable
 from typing import NamedTuple, Optional, Protocol
 
 
-class SongPassageTakes(NamedTuple):
+class SongPassageReference(NamedTuple):
     plan_id: str
     plan_revision: str
     edition: str
     source_start: int
     source_stop: int
+
+
+class SongPassageTakes(NamedTuple):
+    song_passage: SongPassageReference
     take_ids: tuple[str, ...]
 
 
@@ -31,13 +35,38 @@ class AudioRevision(NamedTuple):
     duration_ms: Optional[int]
 
 
+class AudioRevisionReference(NamedTuple):
+    take_id: str
+    revision: str
+
+
+class ArrangementRevisionReference(NamedTuple):
+    arrangement_id: str
+    revision: str
+
+
+class PerformanceReference(NamedTuple):
+    audio: AudioRevisionReference
+    arrangement: ArrangementRevisionReference
+
+
 class RegisteredTake(NamedTuple):
     take_id: str
     audio_revision: str
     arrangement_id: str
     arrangement_revision: str
     placements: tuple[ArrangementPlacement, ...]
+    song_passage: SongPassageReference
     audio_revisions: tuple[AudioRevision, ...] = ()
+
+    @property
+    def performance(self) -> PerformanceReference:
+        return PerformanceReference(
+            AudioRevisionReference(self.take_id, self.audio_revision),
+            ArrangementRevisionReference(
+                self.arrangement_id, self.arrangement_revision
+            ),
+        )
 
 
 class ReviewSummary(NamedTuple):
@@ -74,6 +103,15 @@ class SavedReview(NamedTuple):
     outcome: str
     findings: tuple[Finding, ...]
     observed_words: tuple[str, ...]
+
+    @property
+    def performance(self) -> PerformanceReference:
+        return PerformanceReference(
+            AudioRevisionReference(self.take_id, self.audio_revision),
+            ArrangementRevisionReference(
+                self.arrangement_id, self.arrangement_revision
+            ),
+        )
 
 
 class AuditionAudio(NamedTuple):
@@ -126,6 +164,10 @@ class Finalist(NamedTuple):
     score: int
     reason: str
 
+    @property
+    def recording(self) -> AudioRevisionReference:
+        return AudioRevisionReference(self.take_id, self.audio_revision)
+
 
 class Finalists(NamedTuple):
     rubric: Rubric
@@ -148,8 +190,6 @@ class TakeReviewGateway(Protocol):
 
     def listener_available(self) -> bool: ...
 
-    def keepers_available(self) -> bool: ...
-
     def browse_takes(
         self,
         on_success: Callable[[tuple[SongPassageTakes, ...]], None],
@@ -170,7 +210,15 @@ class TakeReviewGateway(Protocol):
         cached_audio: Optional[AuditionAudio],
         on_success: Callable[[OpenedTake], None],
         on_error: Callable[[str], None],
-        audio_revision: Optional[str] = None,
+    ) -> None: ...
+
+    def open_audio_revision(
+        self,
+        take_id: str,
+        audio_revision: str,
+        cached_audio: Optional[AuditionAudio],
+        on_success: Callable[[OpenedTake], None],
+        on_error: Callable[[str], None],
     ) -> None: ...
 
     def register_repair(
@@ -209,9 +257,15 @@ class TakeReviewGateway(Protocol):
         on_error: Callable[[str], None],
     ) -> None: ...
 
+
+class KeeperGateway(Protocol):
+    """Complete the keeper pane's operations on the presentation thread."""
+
+    def keepers_available(self) -> bool: ...
+
     def record_rubric_review(
         self,
-        take: RegisteredTake,
+        recording: AudioRevisionReference,
         judgment: RubricJudgment,
         blind_review_id: Optional[str],
         on_success: Callable[[Rubric], None],
@@ -220,14 +274,14 @@ class TakeReviewGateway(Protocol):
 
     def get_keeper_selection(
         self,
-        take: RegisteredTake,
+        passage: SongPassageReference,
         on_success: Callable[[KeeperSelection], None],
         on_error: Callable[[str], None],
     ) -> None: ...
 
     def compare_finalists(
         self,
-        take: RegisteredTake,
+        passage: SongPassageReference,
         rubric_name: str,
         rubric_revision: str,
         count: int,
@@ -235,9 +289,9 @@ class TakeReviewGateway(Protocol):
         on_error: Callable[[str], None],
     ) -> None: ...
 
-    def audition_finalist(
+    def audition_audio_revision(
         self,
-        finalist: Finalist,
+        recording: AudioRevisionReference,
         cached_audio: Optional[AuditionAudio],
         on_success: Callable[[AudioLoad], None],
         on_error: Callable[[str], None],
@@ -245,7 +299,8 @@ class TakeReviewGateway(Protocol):
 
     def choose_keeper(
         self,
-        finalist: Finalist,
+        passage: SongPassageReference,
+        recording: AudioRevisionReference,
         review_ids: tuple[str, ...],
         on_success: Callable[[Finalists], None],
         on_error: Callable[[str], None],
@@ -253,8 +308,8 @@ class TakeReviewGateway(Protocol):
 
     def export_keeper(
         self,
-        take: RegisteredTake,
-        keeper: Finalist,
+        passage: SongPassageReference,
+        keeper: AudioRevisionReference,
         destination: str,
         on_success: Callable[[str], None],
         on_error: Callable[[str], None],

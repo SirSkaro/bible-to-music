@@ -7,12 +7,17 @@ from bible_music.app.view_validation import View
 
 
 @dataclass(frozen=True)
-class SongPassageTakesView(View):
+class SongPassageView(View):
     plan_id: str
     plan_revision: str
     edition: str
     source_start: int
     source_stop: int
+
+
+@dataclass(frozen=True)
+class SongPassageTakesView(View):
+    song_passage: SongPassageView
     take_ids: tuple[str, ...]
 
 
@@ -36,30 +41,6 @@ class RecordingStorageView(View):
     overage_bytes: int
     free_disk_bytes: int | None
     passage_plans: tuple[PassageRecordingUsageView, ...]
-
-
-@dataclass(frozen=True)
-class ArrangementRevisionView(View):
-    arrangement_id: str
-    revision: str
-
-
-@dataclass(frozen=True)
-class TakeAudioReferenceView(View):
-    take_id: str
-    revision: str
-
-
-@dataclass(frozen=True)
-class DeletionImpactView(View):
-    take_ids: tuple[str, ...]
-    audio_revisions: tuple[TakeAudioReferenceView, ...]
-    removed_arrangements: tuple[ArrangementRevisionView, ...]
-    retained_arrangements: tuple[ArrangementRevisionView, ...]
-    blind_review_ids: tuple[str, ...]
-    rubric_review_ids: tuple[str, ...]
-    finalist_list_ids: tuple[str, ...]
-    encoded_recording_bytes_to_remove: int
 
 
 @dataclass(frozen=True)
@@ -92,6 +73,7 @@ class TakeView(View):
     arrangement_id: str
     arrangement_revision: str
     arrangement: ArrangementView
+    song_passage: SongPassageView
     audio_revisions: tuple[AudioRevisionView, ...] = ()
 
 
@@ -209,10 +191,19 @@ class RubricReviewView(View):
 
 
 @dataclass(frozen=True)
+class FinalistView(View):
+    review_id: str
+    take_id: str
+    audio_revision: str
+    score: int
+    reason: str
+
+
+@dataclass(frozen=True)
 class FinalistListView(View):
     rubric: ProducerRubricView
-    finalists: tuple[RubricReviewView, ...]
-    keeper: RubricReviewView | None
+    finalists: tuple[FinalistView, ...]
+    keeper: FinalistView | None
 
 
 @dataclass(frozen=True)

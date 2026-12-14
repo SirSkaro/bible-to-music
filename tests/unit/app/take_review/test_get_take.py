@@ -4,9 +4,11 @@ from unittest.mock import create_autospec
 import pytest
 
 from bible_music.app.take_review.errors import TakeReviewInputNotFound
+from bible_music.app.take_review.get_audio_revision import GetAudioRevision
 from bible_music.app.take_review.get_take import GetTake
 from bible_music.app.take_review.ports.outbound import TakeLookup, TakeReviewLookup
-from bible_music.app.take_review.queries import GetTakeQuery
+from bible_music.app.take_review.queries import GetAudioRevisionQuery, GetTakeQuery
+from bible_music.domain.take import AudioRevisionRef
 from bible_music.domain.take_review import ListenerObservation
 
 pytestmark = [pytest.mark.unit, pytest.mark.q2]
@@ -38,25 +40,47 @@ def test_open_identifies_the_missing_take() -> None:
         GetTake(lookup)(GetTakeQuery("unknown"))
 
 
-def test_open_selects_a_registered_repair_and_rejects_an_unknown_revision(
+def test_opening_a_take_opens_the_original_even_after_a_repair(
+    registered_take: tuple[TakeReviewLookup, ListenerObservation],
+) -> None:
+    lookup, observation = registered_take
+    take, arrangement = lookup.load(observation.audio_revision)
+    repaired = take.record_repair(take.original_audio.ref, "f" * 64, 3000, (800,))
+    catalog = create_autospec(TakeLookup, instance=True)
+    catalog.find_take_with_arrangement.return_value = (repaired, arrangement)
+
+    assert (
+        GetTake(catalog)(GetTakeQuery("registered-take")).audio_revision == "original"
+    )
+
+
+def test_opening_an_exact_revision_selects_the_registered_repair(
     registered_take: tuple[TakeReviewLookup, ListenerObservation],
 ) -> None:
     lookup, observation = registered_take
     take, arrangement = lookup.load(observation.audio_revision)
     repaired = take.record_repair(take.original_audio.ref, "f" * 64, 3000, (800,))
     repair = repaired.revisions[-1].ref
-    catalog = create_autospec(TakeLookup, instance=True)
-    catalog.find_take_with_arrangement.return_value = (repaired, arrangement)
-    get_take = GetTake(catalog)
+    exact_lookup = create_autospec(TakeReviewLookup, instance=True)
+    exact_lookup.load.return_value = (repaired, arrangement)
 
-    selected = get_take(GetTakeQuery(repair.take_id, repair.revision))
+    selected = GetAudioRevision(exact_lookup)(GetAudioRevisionQuery(repair))
 
     assert selected.audio_revision == repair.revision
-    assert get_take(GetTakeQuery(repair.take_id)).audio_revision == "original"
+    assert selected.audio_revisions[-1].join_cues_ms == (800,)
+
+
+def test_opening_an_unknown_revision_reports_the_exact_recording() -> None:
+    exact_lookup = create_autospec(TakeReviewLookup, instance=True)
+    exact_lookup.load.side_effect = KeyError("unknown")
+
     with pytest.raises(
-        TakeReviewInputNotFound, match="Audio revision 'unknown' was not found"
+        TakeReviewInputNotFound,
+        match="Audio revision 'unknown' was not found for take 'registered-take'",
     ):
-        get_take(GetTakeQuery(repair.take_id, "unknown"))
+        GetAudioRevision(exact_lookup)(
+            GetAudioRevisionQuery(AudioRevisionRef("registered-take", "unknown"))
+        )
 
 
 def test_open_displays_the_arranged_echo_and_overlap(

@@ -122,7 +122,9 @@ def test_composition_uses_the_same_revision_store_for_repair_audition_and_export
     assert gateway.call_args.kwargs["get_audition_audio"] is audition.return_value
     assert gateway.call_args.kwargs["register_repair"] is repair.return_value
     assert gateway.call_args.kwargs["export_wav"] is export.return_value
-    presenter.assert_called_once_with(gateway.return_value, playback.return_value)
+    presenter.assert_called_once_with(
+        gateway.return_value, playback.return_value, keeper_gateway=gateway.return_value
+    )
     window.assert_called_once_with(presenter.return_value)
     window.return_value.restrict_to_catalog.assert_not_called()
     gateway.return_value.setParent.assert_called_once_with(window.return_value)
@@ -131,7 +133,9 @@ def test_composition_uses_the_same_revision_store_for_repair_audition_and_export
     output.return_value.setParent.assert_called_once_with(media.return_value)
 
 
-def test_composition_shares_keeper_storage_and_the_verified_export_path() -> None:
+def test_composition_wires_rubric_reviews_and_finalist_lists_to_their_own_ports() -> (
+    None
+):
     database = Path("production/workspace.sqlite")
     with (
         patch.object(desktop, "connect") as connect,
@@ -142,6 +146,7 @@ def test_composition_shares_keeper_storage_and_the_verified_export_path() -> Non
         patch.object(desktop, "SqliteTakeStore") as takes,
         patch.object(desktop, "SqliteTakeReviewStore") as blind,
         patch.object(desktop, "SqliteFinalistStore") as finalists,
+        patch.object(desktop, "SqliteRubricReviewStore") as reviews,
         patch.object(desktop, "RecordRubricReview") as record,
         patch.object(desktop, "GetKeeperSelection") as read,
         patch.object(desktop, "GetFinalists") as compare,
@@ -155,17 +160,13 @@ def test_composition_shares_keeper_storage_and_the_verified_export_path() -> Non
 
     connect.assert_called_once_with(database)
     record.assert_called_once_with(
-        takes.return_value, blind.return_value, finalists.return_value
+        takes.return_value, blind.return_value, reviews.return_value
     )
-    read.assert_called_once_with(
-        takes.return_value, finalists.return_value, finalists.return_value
-    )
-    compare.assert_called_once_with(takes.return_value, finalists.return_value)
-    choose.assert_called_once_with(
-        takes.return_value, finalists.return_value, finalists.return_value
-    )
+    read.assert_called_once_with(reviews.return_value, finalists.return_value)
+    compare.assert_called_once_with(reviews.return_value)
+    choose.assert_called_once_with(reviews.return_value, finalists.return_value)
     export_keeper.assert_called_once_with(
-        takes.return_value, finalists.return_value, export_wav.return_value
+        finalists.return_value, export_wav.return_value
     )
     assert gateway.call_args.kwargs["keepers"] == desktop.Keepers(
         record_rubric_review=record.return_value,

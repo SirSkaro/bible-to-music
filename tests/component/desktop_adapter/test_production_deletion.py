@@ -7,7 +7,7 @@ from PySide6.QtWidgets import QApplication, QMessageBox, QWidget
 
 from bible_music.app.take_review.commands import DeleteTakeCommand
 from bible_music.app.take_review.queries import PreviewTakeDeletionQuery
-from bible_music.app.take_review.views import (
+from bible_music.app.views import (
     ArrangementRevisionView,
     DeletionImpactView,
     TakeAudioReferenceView,
@@ -49,6 +49,7 @@ def test_take_deletion_previews_on_the_desktop_and_commits_only_after_confirmati
         Mock(),
         Mock(),
         register_repair=Mock(),
+        get_audio_revision=Mock(),
         deletion=TakeDeletionActions(preview, delete),
     )
     outcomes: list[bool] = []

@@ -141,20 +141,27 @@ forbidden_modules = ["faster_whisper"]
 allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
-name = "The desktop driver calls take review through inbound contracts"
+name = "The desktop driver calls application use cases through inbound contracts"
 type = "forbidden"
 source_modules = ["bible_music.desktop_adapter"]
 forbidden_modules = [
+    "bible_music.app.passage_planning.delete_passage_plan",
+    "bible_music.app.passage_planning.list_passages",
+    "bible_music.app.passage_planning.preview_passage",
+    "bible_music.app.passage_planning.save_passage",
     "bible_music.app.take_review.browse_takes",
+    "bible_music.app.take_review.delete_take",
     "bible_music.app.take_review.export_wav",
     "bible_music.app.take_review.get_audition_audio",
+    "bible_music.app.take_review.get_audio_revision",
     "bible_music.app.take_review.get_saved_take_review",
     "bible_music.app.take_review.list_saved_take_reviews",
     "bible_music.app.take_review.listen_to_take",
     "bible_music.app.take_review.get_take",
     "bible_music.app.take_review.keeper_selection",
-    "bible_music.app.take_review.production_deletion",
+    "bible_music.app.take_review.record_rubric_review",
     "bible_music.app.take_review.recording_storage",
+    "bible_music.app.take_review.register_repair",
 ]
 
 [[tool.importlinter.contracts]]
@@ -190,7 +197,7 @@ forbidden_modules = ["sqlite3"]
 [[tool.importlinter.contracts]]
 name = "Application views are independent of the domain"
 type = "forbidden"
-source_modules = ["bible_music.app.*.views", "bible_music.app.view_validation"]
+source_modules = ["bible_music.app.*.views", "bible_music.app.views", "bible_music.app.view_validation"]
 forbidden_modules = ["bible_music.domain"]
 
 [[tool.importlinter.contracts]]

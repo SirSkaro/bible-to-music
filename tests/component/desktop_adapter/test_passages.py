@@ -13,27 +13,24 @@ from PySide6.QtWidgets import (
     QPushButton,
 )
 
+from bible_music.app.passage_planning.commands import DeletePassagePlanCommand
 from bible_music.app.passage_planning.errors import PassageStorageError
-from bible_music.app.passage_planning.queries import ListPassagesQuery
+from bible_music.app.passage_planning.queries import (
+    ListPassagesQuery,
+    PreviewPassagePlanDeletionQuery,
+)
 from bible_music.app.passage_planning.views import (
     ListPassagesView,
     SavedPassageView,
     SavedSongPassageView,
 )
-from bible_music.app.take_review.commands import (
-    DeletePassagePlanCommand,
-    SetRecordingLimitCommand,
-)
+from bible_music.app.take_review.commands import SetRecordingLimitCommand
 from bible_music.app.take_review.errors import TakeReviewStorageError
-from bible_music.app.take_review.queries import (
-    BrowseTakesQuery,
-    PreviewPassagePlanDeletionQuery,
-)
 from bible_music.app.take_review.views import (
-    DeletionImpactView,
     PassageRecordingUsageView,
     RecordingStorageView,
 )
+from bible_music.app.views import DeletionImpactView
 from bible_music.desktop_adapter.passage_planner import PassagePlanner
 from bible_music.desktop_adapter.passages import PassagesWindow
 from bible_music.desktop_adapter.take_review import TakeReviewWindow
@@ -81,7 +78,8 @@ EARLIER = SavedPassageView(
 class Workspace:
     def __init__(self) -> None:
         self.passages = (PLAN, EARLIER)
-        self.browsed: list[BrowseTakesQuery] = []
+        self.opened_songs: list[SongPassage] = []
+        self.opened_existing_takes: list[frozenset[SongPassage]] = []
         self.unavailable = False
         self.browse_finished: Callable[[], None] | None = None
         self.hold_browse = False
@@ -110,8 +108,17 @@ class Workspace:
             raise PassageStorageError("Could not read saved passage plans.")
         return ListPassagesView(self.passages)
 
-    def open_review(self, query: BrowseTakesQuery) -> TakeReviewWindow:
-        self.browsed.append(query)
+    def open_song_passage(self, passage: SongPassage) -> TakeReviewWindow:
+        self.opened_songs.append(passage)
+        return self._make_review()
+
+    def open_existing_takes(
+        self, saved_song_passages: frozenset[SongPassage]
+    ) -> TakeReviewWindow:
+        self.opened_existing_takes.append(saved_song_passages)
+        return self._make_review()
+
+    def _make_review(self) -> TakeReviewWindow:
 
         def browse(
             on_success: Callable[[tuple[SongPassageTakes, ...]], None],
@@ -126,10 +133,13 @@ class Workspace:
             spec=TakeReviewGateway,
             browse_takes=Mock(side_effect=browse),
             listener_available=Mock(return_value=False),
-            keepers_available=Mock(return_value=False),
         )
         self.review = TakeReviewWindow(
-            TakeReviewPresenter(gateway, Mock(spec=AudioPlayback))
+            TakeReviewPresenter(
+                gateway,
+                Mock(spec=AudioPlayback),
+                keeper_gateway=Mock(keepers_available=Mock(return_value=False)),
+            )
         )
         return self.review
 
@@ -142,8 +152,9 @@ def workspace_screen(
     planner = PassagePlanner(Mock(), Mock())
     screen = PassagesWindow(
         workspace.list_passages,
-        workspace.open_review,
         planner,
+        open_existing_takes=workspace.open_existing_takes,
+        open_song_passage=workspace.open_song_passage,
         recording_storage=workspace.recording_storage,
         set_recording_limit=workspace.set_recording_limit,
         deletion=workspace.deletion,
@@ -190,8 +201,8 @@ def test_producer_opens_a_song_passage_with_its_exact_saved_plan_revision(
     songs.setCurrentRow(1)
     assert text.toPlainText() == "We remember these words."
     screen.findChild(QPushButton, "openSongPassage").click()
-    (browse,) = workspace.browsed
-    assert browse.song_passage == SongPassage(
+    (song,) = workspace.opened_songs
+    assert song == SongPassage(
         PassagePlanRevision("plan", "1"), ScriptureRange("edition", 16, 30)
     )
     assert workspace.review is not None and workspace.review.isVisible()
@@ -206,8 +217,8 @@ def test_existing_takes_excludes_exact_song_passages_with_saved_plans(
     screen.findChild(QPushButton, "openSourcePassage").click()
     screen.findChild(QPushButton, "backToPassages").click()
     screen.findChild(QPushButton, "existingTakes").click()
-    (browse,) = workspace.browsed
-    assert browse.exclude_song_passages == frozenset(
+    (planned,) = workspace.opened_existing_takes
+    assert planned == frozenset(
         {
             SongPassage(
                 PassagePlanRevision("plan", "1"), ScriptureRange("edition", 5, 16)
@@ -311,7 +322,7 @@ def test_producer_can_cancel_passage_deletion_and_retry_after_a_failure(
     workspace.deletion.delete.assert_not_called()
     assert delete.isVisible()
 
-    workspace.deletion.delete.side_effect = TakeReviewStorageError(
+    workspace.deletion.delete.side_effect = PassageStorageError(
         "Could not delete production data."
     )
     delete.click()

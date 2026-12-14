@@ -1,6 +1,6 @@
 from bible_music.domain.production_deletion import DeletionImpact
 
-from ..views import ArrangementRevisionView, DeletionImpactView, TakeAudioReferenceView
+from .views import ArrangementRevisionView, DeletionImpactView, TakeAudioReferenceView
 
 
 def to_deletion_impact_view(impact: DeletionImpact) -> DeletionImpactView:

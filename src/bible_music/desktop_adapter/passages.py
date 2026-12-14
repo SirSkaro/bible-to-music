@@ -18,32 +18,31 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from bible_music.app.passage_planning.errors import PassageStorageError
-from bible_music.app.passage_planning.ports.inbound import ListPassagesPort
-from bible_music.app.passage_planning.queries import ListPassagesQuery
+from bible_music.app.passage_planning.commands import DeletePassagePlanCommand
+from bible_music.app.passage_planning.errors import (
+    PassagePlanNotFound,
+    PassageStorageError,
+)
+from bible_music.app.passage_planning.ports.inbound import (
+    DeletePassagePlanPort,
+    ListPassagesPort,
+    PreviewPassagePlanDeletionPort,
+)
+from bible_music.app.passage_planning.queries import (
+    ListPassagesQuery,
+    PreviewPassagePlanDeletionQuery,
+)
 from bible_music.app.passage_planning.views import (
     SavedPassageView,
     SavedSongPassageView,
 )
-from bible_music.app.take_review.commands import (
-    DeletePassagePlanCommand,
-    SetRecordingLimitCommand,
-)
-from bible_music.app.take_review.errors import (
-    TakeReviewInputNotFound,
-    TakeReviewStorageError,
-)
+from bible_music.app.take_review.commands import SetRecordingLimitCommand
+from bible_music.app.take_review.errors import TakeReviewStorageError
 from bible_music.app.take_review.ports.inbound import (
-    DeletePassagePlanPort,
     GetRecordingStoragePort,
-    PreviewPassagePlanDeletionPort,
     SetRecordingLimitPort,
 )
-from bible_music.app.take_review.queries import (
-    BrowseTakesQuery,
-    GetRecordingStorageQuery,
-    PreviewPassagePlanDeletionQuery,
-)
+from bible_music.app.take_review.queries import GetRecordingStorageQuery
 from bible_music.app.take_review.views import RecordingStorageView
 from bible_music.domain.scripture import (
     PassagePlanRevision,
@@ -61,20 +60,27 @@ class PassagePlanDeletionActions(NamedTuple):
     delete: DeletePassagePlanPort
 
 
+class _SongPassageItem(NamedTuple):
+    song_passage: SongPassage
+    text: str
+
+
 class PassagesWindow(QWidget):
     def __init__(
         self,
         list_passages: ListPassagesPort,
-        create_review: Callable[[BrowseTakesQuery], TakeReviewWindow],
         new_passage: PassagePlanner,
         *,
+        open_existing_takes: Callable[[frozenset[SongPassage]], TakeReviewWindow],
+        open_song_passage: Callable[[SongPassage], TakeReviewWindow],
         recording_storage: GetRecordingStoragePort,
         set_recording_limit: SetRecordingLimitPort,
         deletion: PassagePlanDeletionActions,
     ) -> None:
         super().__init__()
         self._list_passages = list_passages
-        self._create_review = create_review
+        self._existing_takes_review = open_existing_takes
+        self._song_passage_review = open_song_passage
         self._get_recording_storage = recording_storage
         self._set_recording_limit = set_recording_limit
         self._deletion = deletion
@@ -188,12 +194,12 @@ class PassagesWindow(QWidget):
         for passage in passages:
             kept = sum(song.has_keeper for song in passage.song_passages)
             count = len(passage.song_passages)
-            _add_item(
-                self._sources,
+            item = QListWidgetItem(
                 f"{passage.reference} · {passage.translation}\n"
-                f"Keepers selected · {kept} of {count}",
-                passage,
+                f"Keepers selected · {kept} of {count}"
             )
+            item.setData(Qt.ItemDataRole.UserRole, passage)
+            self._sources.addItem(item)
         self._empty.setVisible(not self._passages)
         self._sources.setCurrentRow(0)
         self._enable_open_source(self._sources.currentItem())
@@ -213,11 +219,12 @@ class PassagesWindow(QWidget):
         self._songs.clear()
         for number, song in enumerate(saved.song_passages, start=1):
             keeper = " · Keeper selected" if song.has_keeper else ""
-            _add_item(
-                self._songs,
-                f"Song passage {number} · {song.reference}{keeper}",
-                (_song(saved, song), song.text),
+            item = QListWidgetItem(f"Song passage {number} · {song.reference}{keeper}")
+            item.setData(
+                Qt.ItemDataRole.UserRole,
+                _SongPassageItem(_song(saved, song), song.text),
             )
+            self._songs.addItem(item)
         self._songs.setCurrentRow(selected_row)
         self._pages.setCurrentWidget(self._detail)
 
@@ -235,7 +242,7 @@ class PassagesWindow(QWidget):
             ):
                 return
             self._deletion.delete(DeletePassagePlanCommand(plan))
-        except (TakeReviewInputNotFound, TakeReviewStorageError) as error:
+        except (PassagePlanNotFound, PassageStorageError) as error:
             self._show_error(str(error))
             return
         self._selected = None
@@ -245,8 +252,8 @@ class PassagesWindow(QWidget):
         if item is None:
             self._song_text.clear()
         else:
-            _, text = item.data(Qt.ItemDataRole.UserRole)
-            self._song_text.setPlainText(text)
+            song: _SongPassageItem = item.data(Qt.ItemDataRole.UserRole)
+            self._song_text.setPlainText(song.text)
 
     def _add_recording_storage(self, layout: QVBoxLayout) -> None:
         controls = QHBoxLayout()
@@ -328,11 +335,8 @@ class PassagesWindow(QWidget):
     def _open_song(self) -> None:
         item = self._songs.currentItem()
         if item:
-            song, _ = item.data(Qt.ItemDataRole.UserRole)
-            self._open_review(
-                BrowseTakesQuery(song_passage=song),
-                item.text(),
-            )
+            song: _SongPassageItem = item.data(Qt.ItemDataRole.UserRole)
+            self._show_review(self._song_passage_review(song.song_passage), item.text())
 
     def _open_existing_takes(self) -> None:
         planned = frozenset(
@@ -340,12 +344,9 @@ class PassagesWindow(QWidget):
             for passage in self._passages.values()
             for song in passage.song_passages
         )
-        self._open_review(
-            BrowseTakesQuery(exclude_song_passages=planned), "Existing takes"
-        )
+        self._show_review(self._existing_takes_review(planned), "Existing takes")
 
-    def _open_review(self, query: BrowseTakesQuery, title: str) -> None:
-        review = self._create_review(query)
+    def _show_review(self, review: TakeReviewWindow, title: str) -> None:
         review.setParent(self, Qt.WindowType.Window)
         review.setWindowTitle(f"Bible Music · {title}")
         review.setWindowModality(Qt.WindowModality.WindowModal)
@@ -385,14 +386,6 @@ def _song(passage: SavedPassageView, song: SavedSongPassageView) -> SongPassage:
 
 def _plan_revision(passage: SavedPassageView) -> PassagePlanRevision:
     return PassagePlanRevision(passage.plan_id, passage.revision)
-
-
-def _add_item(
-    rows: QListWidget, label: str, value: SavedPassageView | tuple[SongPassage, str]
-) -> None:
-    item = QListWidgetItem(label)
-    item.setData(Qt.ItemDataRole.UserRole, value)
-    rows.addItem(item)
 
 
 def _button(label: str, name: str) -> QPushButton:

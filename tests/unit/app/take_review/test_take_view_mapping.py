@@ -38,7 +38,7 @@ def test_arrangement_lyrics_resolve_word_offsets_relative_to_the_song_passage() 
         AudioRevision(AudioRevisionRef("take", "original"), sha256(b"WAV").hexdigest()),
     )
 
-    view = to_take_view(take, arrangement)
+    view = to_take_view(take, arrangement, take.original_audio)
 
     assert view.arrangement == ArrangementView(
         (

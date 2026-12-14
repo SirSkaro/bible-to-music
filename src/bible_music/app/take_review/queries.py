@@ -2,16 +2,18 @@
 
 from dataclasses import dataclass
 
-from bible_music.domain.scripture import PassagePlanRevision, SongPassage
+from bible_music.domain.scripture import SongPassage
 from bible_music.domain.take import AudioRevisionRef
 
 
 @dataclass(frozen=True)
-class BrowseTakesQuery:
-    """List registered takes grouped by song passage."""
+class BrowseExistingTakesQuery:
+    saved_song_passages: frozenset[SongPassage]
 
-    song_passage: SongPassage | None = None
-    exclude_song_passages: frozenset[SongPassage] = frozenset()
+
+@dataclass(frozen=True)
+class BrowseSongPassageTakesQuery:
+    song_passage: SongPassage
 
 
 @dataclass(frozen=True)
@@ -22,11 +24,6 @@ class GetRecordingStorageQuery:
 @dataclass(frozen=True)
 class PreviewTakeDeletionQuery:
     take_id: str
-
-
-@dataclass(frozen=True)
-class PreviewPassagePlanDeletionQuery:
-    plan_revision: PassagePlanRevision
 
 
 @dataclass(frozen=True)
@@ -47,17 +44,21 @@ class ListSavedTakeReviewsQuery:
 @dataclass(frozen=True)
 class GetTakeQuery:
     take_id: str
-    audio_revision: str | None = None
+
+
+@dataclass(frozen=True)
+class GetAudioRevisionQuery:
+    audio_revision: AudioRevisionRef
 
 
 @dataclass(frozen=True)
 class GetKeeperSelectionQuery:
-    audio_revision: AudioRevisionRef
+    song_passage: SongPassage
 
 
 @dataclass(frozen=True)
 class GetFinalistsQuery:
-    audio_revision: AudioRevisionRef
+    song_passage: SongPassage
     rubric_name: str
     rubric_revision: str
     count: int = 3
