@@ -200,16 +200,16 @@
         <mxCell id="finalists-m2" value="«value object»   Keeper selection" parent="finalists" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#192E39;fontSize=15;fontStyle=1;connectable=0;">
           <mxGeometry as="geometry" x="16" y="160" width="386" height="18" />
         </mxCell>
-        <mxCell id="finalists-d2" value="Exact chosen finalist and the auditioned shortlist" parent="finalists" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#405563;fontSize=14;fontStyle=0;connectable=0;">
+        <mxCell id="finalists-d2" value="Exact chosen finalist and its saved shortlist" parent="finalists" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#405563;fontSize=14;fontStyle=0;connectable=0;">
           <mxGeometry as="geometry" x="16" y="179" width="386" height="18" />
         </mxCell>
         <mxCell id="finalists-line" value="" parent="finalists" vertex="1" style="strokeColor=none;fillColor=#CDDBDA;connectable=0;">
           <mxGeometry as="geometry" x="16" y="205" width="386" height="1" />
         </mxCell>
-        <mxCell id="finalists-behavior" value="Rank finalists / choose keeper" parent="finalists" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#135B57;fontSize=15;fontStyle=1;connectable=0;">
+        <mxCell id="finalists-behavior" value="Rank finalists / choose keeper / retain keeper" parent="finalists" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#135B57;fontSize=15;fontStyle=1;connectable=0;">
           <mxGeometry as="geometry" x="16" y="213" width="386" height="19" />
         </mxCell>
-        <mxCell id="finalists-invariant" value="Use one entry per distinct take. Choose the&#10;keeper from the exact finalist entries." parent="finalists" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#192E39;fontSize=15;fontStyle=0;connectable=0;">
+        <mxCell id="finalists-invariant" value="One exact finalist per take. Cleanup can carry&#10;the exact keeper forward on a new shortlist." parent="finalists" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#192E39;fontSize=15;fontStyle=0;connectable=0;">
           <mxGeometry as="geometry" x="16" y="236" width="386" height="39" />
         </mxCell>
         <mxCell id="review" value="" parent="1" vertex="1" style="rounded=0;whiteSpace=wrap;html=0;fillColor=#FFFFFF;strokeColor=#8AA0A6;strokeWidth=1.5;container=1;collapsible=0;recursiveResize=0;">

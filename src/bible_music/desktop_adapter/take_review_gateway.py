@@ -12,6 +12,7 @@ from PySide6.QtCore import QObject, Qt, QThread, Slot
 
 from bible_music.app.take_review.commands import (
     ChooseKeeperCommand,
+    CleanUpSongPassageCommand,
     DeleteTakeCommand,
     ExportKeeperCommand,
     ExportWavCommand,
@@ -25,6 +26,7 @@ from bible_music.app.take_review.errors import (
 )
 from bible_music.app.take_review.ports.inbound import (
     ChooseKeeperPort,
+    CleanUpSongPassagePort,
     DeleteTakePort,
     ExportKeeperPort,
     ExportWavPort,
@@ -36,6 +38,7 @@ from bible_music.app.take_review.ports.inbound import (
     GetTakePort,
     ListenToTakePort,
     ListSavedTakeReviewsPort,
+    PreviewSongPassageCleanupPort,
     PreviewTakeDeletionPort,
     RecordRubricReviewPort,
     RegisterRepairPort,
@@ -48,6 +51,7 @@ from bible_music.app.take_review.queries import (
     GetSavedTakeReviewQuery,
     GetTakeQuery,
     ListSavedTakeReviewsQuery,
+    PreviewSongPassageCleanupQuery,
     PreviewTakeDeletionQuery,
 )
 from bible_music.app.take_review.views import (
@@ -59,11 +63,13 @@ from bible_music.app.take_review.views import (
     ProducerRubricView,
     SavedKeeperView,
     SavedTakeReviewSummaryView,
+    SongPassageCleanupView,
     SongPassageView,
     TakeReviewView,
     TakeView,
 )
 from bible_music.app.views import DeletionImpactView
+from bible_music.domain.production_deletion import SongPassageRetention
 from bible_music.domain.scripture import (
     PassagePlanRevision,
     ScriptureRange,
@@ -71,7 +77,7 @@ from bible_music.domain.scripture import (
 )
 from bible_music.domain.take import AudioRevisionRef
 
-from .production_deletion import deletion_description
+from .production_deletion import cleanup_description, deletion_description
 from .take_review_gateway_contract import (
     ArrangementPlacement,
     AudioLoad,
@@ -88,17 +94,24 @@ from .take_review_gateway_contract import (
     OpenedTake,
     PlacementOrigin,
     RegisteredTake,
+    RetainedTakes,
     ReviewSummary,
     Rubric,
     RubricJudgment,
     SavedKeeper,
     SavedReview,
     SavedReviewResult,
+    SongPassageCleanupResult,
     SongPassageReference,
     SongPassageTakes,
 )
 
 _LOG = logging.getLogger(__name__)
+
+_RETENTION_POLICIES = {
+    RetainedTakes.KEEPER: SongPassageRetention.KEEPER_TAKE,
+    RetainedTakes.SAVED_FINALISTS: SongPassageRetention.SAVED_FINALIST_TAKES,
+}
 
 
 class TakeDeletionActions(NamedTuple):
@@ -113,6 +126,8 @@ class Keepers:
     export_keeper: ExportKeeperPort
     get_keeper_selection: GetKeeperSelectionPort
     get_finalists: GetFinalistsPort
+    preview_cleanup: PreviewSongPassageCleanupPort
+    clean_up: CleanUpSongPassagePort
 
 
 class _BackgroundTask(QThread):
@@ -199,6 +214,43 @@ class QtTakeReviewGateway(QObject):
             partial(self._deletion.preview, PreviewTakeDeletionQuery(take_id)),
             previewed,
             on_error,
+        )
+
+    def clean_up_song_passage(
+        self,
+        passage: SongPassageReference,
+        retention: RetainedTakes,
+        confirm: Callable[[str, str], bool],
+        on_success: Callable[[SongPassageCleanupResult], None],
+        on_error: Callable[[str], None],
+    ) -> None:
+        song_passage = _song_passage(passage)
+        policy = _RETENTION_POLICIES[retention]
+
+        def previewed(preview: SongPassageCleanupView) -> None:
+            if not preview.deletion.take_ids:
+                on_success(
+                    SongPassageCleanupResult((), "There are no other takes to remove.")
+                )
+            elif confirm(*cleanup_description(preview)):
+                command = CleanUpSongPassageCommand(
+                    song_passage, policy, preview.saved_shortlist_id
+                )
+                self._perform(
+                    lambda: self._keeper_ports.clean_up(command),
+                    lambda impact: on_success(
+                        SongPassageCleanupResult(
+                            impact.take_ids, "Song passage cleaned up."
+                        )
+                    ),
+                    on_error,
+                )
+            else:
+                on_success(SongPassageCleanupResult((), "Cleanup canceled."))
+
+        query = PreviewSongPassageCleanupQuery(song_passage, policy)
+        self._perform(
+            lambda: self._keeper_ports.preview_cleanup(query), previewed, on_error
         )
 
     def open_take(

@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from bible_music.app.view_validation import View
+from bible_music.app.views import DeletionImpactView, TakeAudioReferenceView
 
 
 @dataclass(frozen=True)
@@ -24,6 +25,15 @@ class SongPassageTakesView(View):
 @dataclass(frozen=True)
 class BrowseTakesView(View):
     passages: tuple[SongPassageTakesView, ...]
+
+
+@dataclass(frozen=True)
+class SongPassageCleanupView(View):
+    saved_shortlist_id: str
+    keeper: TakeAudioReferenceView
+    retained_take_ids: tuple[str, ...]
+    deletion: DeletionImpactView
+    replaces_saved_shortlist: bool
 
 
 @dataclass(frozen=True)

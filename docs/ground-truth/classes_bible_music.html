@@ -118,6 +118,15 @@
           class ChooseKeeperPort {
           }
           style ChooseKeeperPort fill:#99DDFF
+          class CleanUpSongPassage {
+          }
+          style CleanUpSongPassage fill:#99DDFF
+          class CleanUpSongPassageCommand {
+          }
+          style CleanUpSongPassageCommand fill:#99DDFF
+          class CleanUpSongPassagePort {
+          }
+          style CleanUpSongPassagePort fill:#99DDFF
           class DeletePassagePlan {
           }
           style DeletePassagePlan fill:#99DDFF
@@ -451,6 +460,15 @@
           class PreviewPassageQuery {
           }
           style PreviewPassageQuery fill:#99DDFF
+          class PreviewSongPassageCleanup {
+          }
+          style PreviewSongPassageCleanup fill:#99DDFF
+          class PreviewSongPassageCleanupPort {
+          }
+          style PreviewSongPassageCleanupPort fill:#99DDFF
+          class PreviewSongPassageCleanupQuery {
+          }
+          style PreviewSongPassageCleanupQuery fill:#99DDFF
           class PreviewTakeDeletion {
           }
           style PreviewTakeDeletion fill:#99DDFF
@@ -511,6 +529,9 @@
           class RepairWavReader {
           }
           style RepairWavReader fill:#99DDFF
+          class RetainedTakes {
+          }
+          style RetainedTakes fill:#44BB99
           class ReviewOutcome {
           }
           style ReviewOutcome fill:#BBCC33
@@ -649,9 +670,27 @@
           class SongPassage {
           }
           style SongPassage fill:#BBCC33
+          class SongPassageCleanupImpact {
+          }
+          style SongPassageCleanupImpact fill:#BBCC33
+          class SongPassageCleanupPreview {
+          }
+          style SongPassageCleanupPreview fill:#99DDFF
+          class SongPassageCleanupResult {
+          }
+          style SongPassageCleanupResult fill:#44BB99
+          class SongPassageCleanupView {
+          }
+          style SongPassageCleanupView fill:#99DDFF
+          class SongPassageCleanupWriter {
+          }
+          style SongPassageCleanupWriter fill:#99DDFF
           class SongPassageReference {
           }
           style SongPassageReference fill:#44BB99
+          class SongPassageRetention {
+          }
+          style SongPassageRetention fill:#BBCC33
           class SongPassageRow {
           }
           style SongPassageRow fill:#44BB99
@@ -863,6 +902,7 @@
           SavedKeeperView --|> View
           SavedTakeReviewSummaryView --|> View
           SavedTakeReviewsView --|> View
+          SongPassageCleanupView --|> View
           SongPassageTakesView --|> View
           SongPassageView --|> View
           TakeReviewView --|> View
@@ -878,10 +918,12 @@
           PassagePlanPreviewView --> SourceEndpointView : source_endpoint
           ScriptureWordView --> WordEndingView : ending
           Keepers --> ChooseKeeperPort : choose_keeper
+          Keepers --> CleanUpSongPassagePort : clean_up
           TakeDeletionActions --> DeleteTakePort : delete
           Keepers --> ExportKeeperPort : export_keeper
           Keepers --> GetFinalistsPort : get_finalists
           Keepers --> GetKeeperSelectionPort : get_keeper_selection
+          Keepers --> PreviewSongPassageCleanupPort : preview_cleanup
           TakeDeletionActions --> PreviewTakeDeletionPort : preview
           Keepers --> RecordRubricReviewPort : record_rubric_review
           TakeView --> ArrangementView : arrangement
@@ -898,6 +940,8 @@
           TakeView --> SongPassageView : song_passage
           AuditionWindowView --> TimingPrecisionView : precision
           ObservedWordView --> TimingPrecisionView : precision
+          SongPassageCleanupView --> DeletionImpactView : deletion
+          SongPassageCleanupView --> TakeAudioReferenceView : keeper
           TakeReviewVm --> KeeperPaneVm : keepers
           ArrangementPlacement --> PlacementOrigin : origin
           _State --> _ScreenPhase : phase
@@ -907,11 +951,15 @@
           TakeReview --> ArrangementRevision : arrangement_revision
           KeeperSelection --> FinalistEntry : keeper
           KeeperSelection --> FinalistList : shortlist
+          SongPassageCleanupImpact --> KeeperSelection : saved_selection
           BoundaryConflict --> BoundaryConflictKind : kind
           SongBoundaryPolicy --> PermittedEnding : ending
           SavePassageCommand --> SongBoundaryPolicy : policy
           PreviewPassageQuery --> SongBoundaryPolicy : policy
           PassagePlan --> SongBoundaryPolicy : policy
+          SongPassageCleanupImpact --> DeletionImpact : deletion
+          CleanUpSongPassageCommand --> SongPassageRetention : retention
+          PreviewSongPassageCleanupQuery --> SongPassageRetention : retention
           WorkspaceRecordingStorage --> RecordingLimit : limit
           FinalistEntry --> ProducerRubric : rubric
           FinalistList --> ProducerRubric : rubric
@@ -927,10 +975,12 @@
           PassagePlanApproval --> ScriptureText : scripture
           SongBoundary --> ScriptureWord : before
           ChooseKeeperCommand --> SongPassage : song_passage
+          CleanUpSongPassageCommand --> SongPassage : song_passage
           ExportKeeperCommand --> SongPassage : song_passage
           BrowseSongPassageTakesQuery --> SongPassage : song_passage
           GetFinalistsQuery --> SongPassage : song_passage
           GetKeeperSelectionQuery --> SongPassage : song_passage
+          PreviewSongPassageCleanupQuery --> SongPassage : song_passage
           _SongPassageItem --> SongPassage : song_passage
           Arrangement --> SongPassage : song_passage
           FinalistEntry --> SongPassage : song_passage

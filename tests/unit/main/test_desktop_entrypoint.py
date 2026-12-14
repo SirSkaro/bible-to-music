@@ -147,11 +147,14 @@ def test_composition_wires_rubric_reviews_and_finalist_lists_to_their_own_ports(
         patch.object(desktop, "SqliteTakeReviewStore") as blind,
         patch.object(desktop, "SqliteFinalistStore") as finalists,
         patch.object(desktop, "SqliteRubricReviewStore") as reviews,
+        patch.object(desktop, "SqliteProductionDeletion") as deletion,
         patch.object(desktop, "RecordRubricReview") as record,
         patch.object(desktop, "GetKeeperSelection") as read,
         patch.object(desktop, "GetFinalists") as compare,
         patch.object(desktop, "ChooseKeeper") as choose,
         patch.object(desktop, "ExportKeeper") as export_keeper,
+        patch.object(desktop, "PreviewSongPassageCleanup") as preview_cleanup,
+        patch.object(desktop, "CleanUpSongPassage") as clean_up,
         patch.object(desktop, "ExportWav") as export_wav,
         patch.object(desktop, "QtTakeReviewGateway") as gateway,
         patch.object(desktop, "TakeReviewWindow"),
@@ -168,12 +171,16 @@ def test_composition_wires_rubric_reviews_and_finalist_lists_to_their_own_ports(
     export_keeper.assert_called_once_with(
         finalists.return_value, export_wav.return_value
     )
+    preview_cleanup.assert_called_once_with(deletion.return_value)
+    clean_up.assert_called_once_with(deletion.return_value)
     assert gateway.call_args.kwargs["keepers"] == desktop.Keepers(
         record_rubric_review=record.return_value,
         get_keeper_selection=read.return_value,
         get_finalists=compare.return_value,
         choose_keeper=choose.return_value,
         export_keeper=export_keeper.return_value,
+        preview_cleanup=preview_cleanup.return_value,
+        clean_up=clean_up.return_value,
     )
 
 

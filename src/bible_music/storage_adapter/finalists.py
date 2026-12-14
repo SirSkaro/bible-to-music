@@ -43,19 +43,7 @@ class SqliteFinalistStore:
     def save_keeper_selection(self, selection: KeeperSelection) -> None:
         try:
             with self._connect() as connection, write_transaction(connection):
-                _insert_keeper_selection(connection, selection)
-                rows = connection.execute(
-                    f"""
-                    {_SAVED_LIST}
-                    WHERE saved.list_id = ?
-                    ORDER BY finalist.position
-                    """,
-                    (selection.shortlist.list_id,),
-                ).fetchall()
-                if _keeper_selection(rows) != selection:
-                    raise TakeReviewStorageError(
-                        "The keeper must match the recorded finalist list and reviews."
-                    )
+                write_keeper_selection(connection, selection)
         except Error as error:
             raise TakeReviewStorageError("Could not save the keeper.") from error
 
@@ -64,15 +52,7 @@ class SqliteFinalistStore:
     ) -> KeeperSelection | None:
         try:
             with self._connect() as connection:
-                rows = connection.execute(
-                    f"""
-                    {_SAVED_LIST}
-                    WHERE saved.list_id = ({_LATEST_LIST_ID})
-                    ORDER BY finalist.position
-                    """,
-                    song_passage_key(song_passage),
-                ).fetchall()
-                return _keeper_selection(rows)
+                return read_keeper_selection(connection, song_passage)
         except Error as error:
             raise TakeReviewStorageError(
                 "Could not open the saved keeper selection."
@@ -93,6 +73,36 @@ class SqliteFinalistStore:
                 return None if row is None else audio_revision_from_row(row)
         except Error as error:
             raise TakeReviewStorageError("Could not open the saved keeper.") from error
+
+
+def read_keeper_selection(
+    connection: Connection, song_passage: SongPassage
+) -> KeeperSelection | None:
+    rows = connection.execute(
+        f"""
+        {_SAVED_LIST}
+        WHERE saved.list_id = ({_LATEST_LIST_ID})
+        ORDER BY finalist.position
+        """,
+        song_passage_key(song_passage),
+    ).fetchall()
+    return _keeper_selection(rows)
+
+
+def write_keeper_selection(connection: Connection, selection: KeeperSelection) -> None:
+    _insert_keeper_selection(connection, selection)
+    rows = connection.execute(
+        f"""
+        {_SAVED_LIST}
+        WHERE saved.list_id = ?
+        ORDER BY finalist.position
+        """,
+        (selection.shortlist.list_id,),
+    ).fetchall()
+    if _keeper_selection(rows) != selection:
+        raise TakeReviewStorageError(
+            "The keeper must match the recorded finalist list and reviews."
+        )
 
 
 def _insert_keeper_selection(

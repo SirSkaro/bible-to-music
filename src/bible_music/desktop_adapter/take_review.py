@@ -24,7 +24,7 @@ from PySide6.QtWidgets import (
 from reactivex.disposable import SingleAssignmentDisposable
 
 from .keeper_controls import KeeperControls
-from .production_deletion import confirm_deletion
+from .production_deletion import choose_retained_takes, confirm_deletion
 from .take_review_presenter import (
     AudioRevisionRow,
     ReviewRow,
@@ -273,6 +273,11 @@ class TakeReviewWindow(QWidget):
     def _delete_take(self) -> None:
         self._presenter.delete_take(partial(confirm_deletion, self))
 
+    def _clean_up_song_passage(self) -> None:
+        self._presenter.clean_up_song_passage(
+            partial(choose_retained_takes, self), partial(confirm_deletion, self)
+        )
+
     def _choose_repair_source(self) -> str:
         filename, _ = QFileDialog.getOpenFileName(
             self, "Import repaired WAV", "", "WAV audio (*.wav)"
@@ -325,7 +330,9 @@ class TakeReviewWindow(QWidget):
 
     def _toggle_keepers(self, shown: bool) -> None:
         if self._keeper_controls is None:
-            self._keeper_controls = KeeperControls(self._presenter.keepers)
+            self._keeper_controls = KeeperControls(
+                self._presenter.keepers, self._clean_up_song_passage
+            )
             self._layout.insertWidget(
                 self._layout.indexOf(self._status), self._keeper_controls
             )

@@ -8,6 +8,8 @@
 
 **Scope.** Apply the persisted lifecycle to `PassagePlan`, `Take`, `Arrangement`, the blind `TakeReview`, the producer’s `RubricReview`, and `FinalistList`. Passage planning can preview boundaries before approval. Saving an approved plan assigns its identity and revision and preserves its exact partition. Keep value object constructors available for callers assembling immutable references and values.
 
+Keeper-only cleanup creates a new `FinalistList` identity through a factory that requires the existing keeper selection. The new shortlist preserves the exact chosen finalist entry. [Passage cleanup](../workflows/production.md#deletion-and-passage-cleanup)
+
 **Reason.** The call site says which lifecycle transition is happening. Allocating a new identity stays separate from loading recorded state. A take review can reopen with the findings the producer saw even after assessment policy changes. Keeping the distinction in the domain API also makes it possible to verify who can reconstitute production state.
 
 **Verification.** Architecture tests check production call sites for root construction and access to reconstitution. Storage tests cover independently seeded reviews and restore exact take and arrangement revisions. Desktop acceptance exercises review and reopening through SQLite with a recorded listener. [ADR 0013](0013-offline-desktop-take-review.md)

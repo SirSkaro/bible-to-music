@@ -56,7 +56,8 @@ The producer pastes the numbered text through the end of the final verse. The wo
 | **Finalist** | A role earned by an eligible audio revision. Across all treatments, at most one revision from each distinct take may occupy a slot. |
 | **Finalist entry** · value object | The exact audio revision, rubric review identity, score and reason that earned a place on one song passage's shortlist under one rubric revision. |
 | **Keeper** | The role of the exact finalist revision the producer selected for export. Keep the producer’s choice even when it differs from the first-ranked recording. |
-| **Keeper selection** · value object | The chosen finalist entry together with the exact shortlist the producer auditioned. Saving the selection preserves the chosen revision and the review identities that informed it. |
+| **Keeper selection** · value object | The chosen finalist entry together with its saved shortlist. A new choice saves the list the producer auditioned. Keeper-only cleanup can replace an affected shortlist with a one-entry list that preserves the exact chosen revision and review. |
+| **Song passage cleanup** | Removal of takes outside the producer’s retention choice for one song passage. The choice retains the keeper’s take or every take in the saved shortlist, together with their complete revision histories. |
 
 **In conversation.** “The first three eligible takes were all in the same genre. I chose the second because I could hear every word. Its repair now ranks first. I can still export the original performance I chose.”
 

@@ -1,5 +1,6 @@
 """Present rubric review, finalist audition and keeper selection controls."""
 
+from collections.abc import Callable
 from typing import Optional
 
 from PySide6.QtCore import QSignalBlocker, Qt
@@ -26,7 +27,9 @@ from .take_review_gateway_contract import Rubric, RubricJudgment
 
 
 class KeeperControls(QScrollArea):
-    def __init__(self, presenter: KeeperPresenter) -> None:
+    def __init__(
+        self, presenter: KeeperPresenter, clean_up: Callable[[], None]
+    ) -> None:
         super().__init__()
         self._presenter = presenter
         self._rubrics: tuple[Rubric, ...] = ()
@@ -39,6 +42,7 @@ class KeeperControls(QScrollArea):
         layout = QHBoxLayout(panel)
         layout.addWidget(self._review_controls())
         layout.addWidget(self._finalist_controls())
+        self._cleanup.clicked.connect(clean_up)
         self.setWidget(panel)
 
     def _review_controls(self) -> QGroupBox:
@@ -136,6 +140,8 @@ class KeeperControls(QScrollArea):
         self._export.clicked.connect(self._export_keeper)
         keeper_actions.addWidget(self._export)
         layout.addLayout(keeper_actions)
+        self._cleanup = _button("Clean up song passage…", "cleanUpSongPassage")
+        layout.addWidget(self._cleanup, alignment=Qt.AlignmentFlag.AlignRight)
         return box
 
     def render(self, view: KeeperPaneVm) -> None:
@@ -157,6 +163,7 @@ class KeeperControls(QScrollArea):
         self._keeper.setText(view.keeper_label)
         self._audition_keeper.setEnabled(view.can_act_on_keeper)
         self._export.setEnabled(view.can_act_on_keeper)
+        self._cleanup.setEnabled(view.can_act_on_keeper)
 
     def _render_saved_rubrics(self, options: tuple[Rubric, ...]) -> None:
         if options == self._rubrics:

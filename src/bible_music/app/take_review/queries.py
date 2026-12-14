@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+from bible_music.domain.production_deletion import SongPassageRetention
 from bible_music.domain.scripture import SongPassage
 from bible_music.domain.take import AudioRevisionRef
 
@@ -24,6 +25,12 @@ class GetRecordingStorageQuery:
 @dataclass(frozen=True)
 class PreviewTakeDeletionQuery:
     take_id: str
+
+
+@dataclass(frozen=True)
+class PreviewSongPassageCleanupQuery:
+    song_passage: SongPassage
+    retention: SongPassageRetention
 
 
 @dataclass(frozen=True)

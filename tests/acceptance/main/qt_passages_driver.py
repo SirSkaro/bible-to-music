@@ -189,27 +189,63 @@ class QtPassagesDriver:
         self._list("songPassages").setCurrentRow(number - 1)
         self._click("openSongPassage")
 
+    def clean_up_song_passage(self, retention: str, *, confirm: bool) -> str:
+        def choose_retention(
+            parent: QWidget,
+            title: str,
+            label: str,
+            choices: list[str],
+            **options: object,
+        ) -> tuple[str, bool]:
+            assert retention in choices
+            return retention, True
+
+        with self._monkeypatch.context() as dialog:
+            dialog.setattr(QInputDialog, "getItem", choose_retention)
+            preview = self._confirm_deletion("cleanUpSongPassage", confirm)
+        self._expect_review_status(
+            "Song passage cleaned up." if confirm else "Cleanup canceled."
+        )
+        return preview
+
     def audition_keeper(self, take: str, revision: str, score: int, wav: bytes) -> None:
         assert self._window is not None
         browser = self._window.findChild(QTreeWidget, "takeBrowser")
         first_group = browser.topLevelItem(0)
         browser.setCurrentItem(first_group.child(0))
         self._click("openBrowsedTake")
-        keeper_selection = self._window.findChild(QPushButton, "showKeeperSelection")
-        assert self._wait_until(
-            lambda: keeper_selection.isVisible() and keeper_selection.isEnabled()
-        )
-        self._click("showKeeperSelection")
+        self.open_keeper_selection()
         keeper = self._window.findChild(QLabel, "savedKeeper")
         assert self._wait_until(
             lambda: keeper.text() == f"Keeper · {take} · {revision} · {score}/100"
         )
         self._click("auditionKeeper")
-        status = self._window.findChild(QLabel, "reviewStatus")
-        assert self._wait_until(lambda: status.text() == "Playing keeper.")
+        self._expect_audition("Playing keeper.", wav)
+
+    def open_keeper_selection(self) -> None:
+        assert self._window is not None
+        keeper_selection = self._window.findChild(QPushButton, "showKeeperSelection")
+        assert self._wait_until(
+            lambda: keeper_selection.isVisible() and keeper_selection.isEnabled()
+        )
+        self._click("showKeeperSelection")
+        self._expect_review_status("Keeper selection opened.")
+
+    def audition_finalist(self, position: int, wav: bytes) -> None:
+        self._list("finalistList").setCurrentRow(position - 1)
+        self._click("auditionFinalist")
+        self._expect_audition("Playing finalist.", wav)
+
+    def _expect_audition(self, message: str, wav: bytes) -> None:
+        self._expect_review_status(message)
+        assert self._window is not None
         media = self._window.findChild(QMediaPlayer)
         recording = media.sourceDevice()
         assert isinstance(recording, QBuffer) and bytes(recording.data()) == wav
+
+    def choose_finalist_as_keeper(self) -> None:
+        self._click("chooseKeeper")
+        self._expect_review_status("Keeper saved.")
 
     def export_keeper(self, destination: Path) -> None:
         def selected_file(*args: object) -> tuple[str, str]:

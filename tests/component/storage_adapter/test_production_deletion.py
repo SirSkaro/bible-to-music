@@ -15,7 +15,7 @@ from bible_music.app.take_review.errors import (
     TakeReviewStorageError,
 )
 from bible_music.domain.arrangement import ArrangementRevision
-from bible_music.domain.production_deletion import DeletionImpact
+from bible_music.domain.production_deletion import DeletionImpact, SongPassageRetention
 from bible_music.domain.scripture import (
     PassagePlanRevision,
     ScriptureRange,
@@ -205,6 +205,131 @@ def test_deleting_the_last_take_of_an_arrangement_removes_just_its_exact_revisio
     )
 
 
+def test_keeper_only_cleanup_preserves_the_exact_selection_and_other_passages(
+    connection: Connection,
+    deletion: SqliteProductionDeletion,
+    recording: tuple[bytes, bytes],
+) -> None:
+    with write_transaction(connection):
+        connection.executescript("""
+            INSERT INTO arrangement_revisions VALUES
+                ('amen', '1', 'plan', 'current', 'edition', 1, 2, '["amen"]');
+            INSERT INTO arrangement_placements (
+                arrangement_id, arrangement_revision, position, section, voice,
+                source_start, source_stop, origin
+            ) VALUES ('amen', '1', 0, 'verse', 'lead', 1, 2, 'first_use');
+            INSERT INTO registered_takes VALUES ('other-song', 'original', 'amen', '1');
+            INSERT INTO take_audio_revisions
+            SELECT 'other-song', revision, sha256, payload
+            FROM take_audio_revisions WHERE take_id = 'older-take';
+            """)
+    finalists = SqliteFinalistStore(lambda: nullcontext(connection))
+    takes = SqliteTakeStore(lambda: nullcontext(connection), WavPackCodec())
+    older = finalists.find_keeper_selection(PRIOR_SONG)
+    before = finalists.find_keeper_selection(SONG)
+    assert before is not None
+    retention = SongPassageRetention.KEEPER_TAKE
+
+    preview = deletion.preview_song_passage_cleanup(SONG, retention)
+
+    assert preview.saved_selection == before
+    assert preview.retained_take_ids == ("shared-take",)
+    assert preview.replaces_saved_shortlist
+    assert preview.deletion == DeletionImpact(
+        ("repaired-take",),
+        (ORIGINAL, REPAIR),
+        (),
+        (CHORUS,),
+        ("blind",),
+        ("repaired-review",),
+        ("current-list",),
+        2 * len(recording[1]),
+    )
+    assert takes.read_audio(REPAIR) == recording[0]
+    assert (
+        deletion.clean_up_song_passage(SONG, retention, "current-list")
+        == preview.deletion
+    )
+
+    saved = finalists.find_keeper_selection(SONG)
+    assert saved is not None and saved.shortlist.list_id != "current-list"
+    assert saved.shortlist.finalists == (before.keeper,)
+    assert saved.keeper == before.keeper
+    assert takes.read_audio(saved.keeper.audio_revision) == recording[0]
+    assert finalists.find_keeper_selection(PRIOR_SONG) == older
+    assert takes.read_audio(OLDER) == recording[0]
+    assert takes.read_audio(AudioRevisionRef("other-song", "original")) == recording[0]
+    with pytest.raises(TakeAudioUnavailable):
+        takes.read_audio(REPAIR)
+
+
+def test_keeper_only_cleanup_rolls_back_the_replacement_if_removal_fails(
+    connection: Connection,
+    deletion: SqliteProductionDeletion,
+    recording: tuple[bytes, bytes],
+) -> None:
+    connection.executescript("""
+        CREATE TRIGGER reject_cleanup BEFORE DELETE ON registered_takes
+        BEGIN
+            SELECT RAISE(ABORT, 'Test write failure');
+        END;
+    """)
+    finalists = SqliteFinalistStore(lambda: nullcontext(connection))
+    takes = SqliteTakeStore(lambda: nullcontext(connection), WavPackCodec())
+    before = finalists.find_keeper_selection(SONG)
+
+    with pytest.raises(
+        TakeReviewStorageError, match="Could not clean up the song passage"
+    ):
+        deletion.clean_up_song_passage(
+            SONG, SongPassageRetention.KEEPER_TAKE, "current-list"
+        )
+
+    assert before is not None
+    assert finalists.find_keeper_selection(SONG) == before
+    assert takes.read_audio(REPAIR) == recording[0]
+
+
+@pytest.mark.parametrize("stale_id", ("a-prior-shortlist", "z-prior-shortlist"))
+def test_cleanup_rejects_a_saved_selection_that_changed_after_the_preview(
+    deletion: SqliteProductionDeletion,
+    stale_id: str,
+) -> None:
+    retention = SongPassageRetention.KEEPER_TAKE
+    before = deletion.preview_song_passage_cleanup(SONG, retention)
+
+    with pytest.raises(TakeReviewInputNotFound, match="Preview cleanup again"):
+        deletion.clean_up_song_passage(SONG, retention, stale_id)
+
+    assert deletion.preview_song_passage_cleanup(SONG, retention) == before
+
+
+def test_cleanup_requires_a_saved_keeper_for_the_exact_song_passage(
+    deletion: SqliteProductionDeletion,
+) -> None:
+    other_song = SongPassage(PLAN, ScriptureRange("edition", 1, 2))
+    retention = SongPassageRetention.SAVED_FINALIST_TAKES
+    with pytest.raises(TakeReviewInputNotFound, match="Choose a keeper"):
+        deletion.preview_song_passage_cleanup(other_song, retention)
+    with pytest.raises(TakeReviewInputNotFound, match="Choose a keeper"):
+        deletion.clean_up_song_passage(other_song, retention, "current-list")
+
+
+def test_cleanup_without_other_takes_preserves_the_saved_shortlist(
+    deletion: SqliteProductionDeletion,
+) -> None:
+    retention = SongPassageRetention.SAVED_FINALIST_TAKES
+    preview = deletion.preview_song_passage_cleanup(SONG, retention)
+
+    assert preview.deletion == DeletionImpact((), (), (), (), (), (), (), 0)
+    assert not preview.replaces_saved_shortlist
+    assert (
+        deletion.clean_up_song_passage(SONG, retention, "current-list")
+        == preview.deletion
+    )
+    assert deletion.preview_song_passage_cleanup(SONG, retention) == preview
+
+
 def test_failed_deletion_leaves_recordings_and_saved_selections_available(
     connection: Connection,
     deletion: SqliteProductionDeletion,
@@ -258,3 +383,7 @@ def test_deletion_preview_reports_a_storage_read_failure(
         deletion.preview_take_deletion("take")
     with pytest.raises(PassageStorageError, match="Could not preview deletion"):
         deletion.preview_passage_plan_deletion(PLAN)
+    with pytest.raises(
+        TakeReviewStorageError, match="Could not preview song passage cleanup"
+    ):
+        deletion.preview_song_passage_cleanup(SONG, SongPassageRetention.KEEPER_TAKE)

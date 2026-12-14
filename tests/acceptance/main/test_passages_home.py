@@ -138,6 +138,123 @@ def test_producer_reopens_a_source_passage_and_auditions_the_saved_keeper(
 
 
 @pytest.fixture
+def song_passage_ready_for_cleanup(
+    review_database: Path, saved_passage_with_keeper: None
+) -> None:
+    with connect(review_database) as connection, write_transaction(connection):
+        connection.executescript("""
+            INSERT INTO registered_takes
+            VALUES ('higher-ranked-take', 'original', 'terminal-chorus', '1');
+            INSERT INTO take_audio_revisions (take_id, revision, sha256, payload)
+            SELECT 'higher-ranked-take', 'original', sha256, payload
+            FROM take_audio_revisions WHERE take_id = 'repeated-chorus' AND revision = 'original';
+            INSERT INTO take_audio_revisions (take_id, revision, sha256, payload)
+            SELECT 'terminal-chorus', 'finalist-repair', sha256, payload
+            FROM take_audio_revisions WHERE take_id = 'repeated-chorus' AND revision = 'original';
+            INSERT INTO take_audio_repairs (take_id, revision, parent_revision, duration_ms, join_cues_ms)
+            VALUES ('terminal-chorus', 'finalist-repair', 'original', 2850, '[1000]');
+            INSERT INTO rubric_reviews (
+                review_id, take_id, audio_revision, arrangement_id, arrangement_revision,
+                rubric_name, rubric_revision, eligible, score, reason, created_at
+            ) VALUES
+                ('other-finalist-review', 'terminal-chorus', 'finalist-repair', 'terminal-chorus',
+                 '1', 'Learn the words', '1', 1, 75, 'Clear performance',
+                 '2025-01-01T00:00:00.000000+00:00'),
+                ('newer-review', 'higher-ranked-take', 'original', 'terminal-chorus',
+                 '1', 'Learn the words', '1', 1, 99, 'Very easy to sing',
+                 '2025-02-01T00:00:00.000000+00:00'),
+                ('past-keeper-review', 'repeated-chorus', 'original', 'repeated-chorus',
+                 '1', 'Learn the words', '1', 1, 82, 'Earlier keeper',
+                 '2024-12-01T00:00:00.000000+00:00');
+            INSERT INTO saved_finalists VALUES ('shortlist', 1, 'other-finalist-review');
+            INSERT INTO saved_finalist_lists (
+                position, list_id, plan_id, plan_revision, edition, source_start, source_stop,
+                rubric_name, rubric_revision, keeper_review_id
+            ) VALUES (0, 'earlier-shortlist', 'synthetic-plan', '1', 'synthetic-edition-1', 10, 16,
+                      'Learn the words', '1', 'past-keeper-review');
+            INSERT INTO saved_finalists VALUES ('earlier-shortlist', 0, 'past-keeper-review');
+            """)
+
+
+def test_producer_keeps_the_saved_finalists_then_switches_keepers_after_reopening(
+    producer_browsing_passages: PassagesScenario,
+    song_passage_ready_for_cleanup: None,
+    repeated_chorus_wav: bytes,
+    tmp_path: Path,
+) -> None:
+    producer = producer_browsing_passages
+    producer.open_workspace()
+    producer.open_source_passage("Example 1:1–2")
+    producer.open_song_passage(1)
+    producer.open_registered_take("higher-ranked-take")
+    producer.open_keeper_selection()
+    preview = producer.clean_up_song_passage(
+        "Keep the saved finalists’ takes", confirm=True
+    )
+    assert "Takes · 1" in preview
+    assert "higher-ranked-take" in preview
+    assert "Rubric review · newer-review" in preview
+    assert "Saved finalist lists · 0" in preview
+    removed_bytes = len(WavPackCodec().encode(repeated_chorus_wav))
+    assert f"Estimated reusable recording space · {removed_bytes:,} bytes" in preview
+    producer.expect_takes("repeated-chorus", "terminal-chorus")
+
+    producer.restart()
+    producer.expect_saved_passage("Example 1:1–2", "Keepers selected · 1 of 2")
+    producer.open_source_passage("Example 1:1–2")
+    producer.open_song_passage(1)
+    producer.expect_takes("repeated-chorus", "terminal-chorus")
+    producer.open_registered_take("terminal-chorus")
+    producer.audition_open_take(TERMINAL_WAV.read_bytes())
+    producer.audition_keeper(
+        "repeated-chorus", "repaired", 80, TERMINAL_WAV.read_bytes()
+    )
+    producer.audition_finalist(2, repeated_chorus_wav)
+    producer.choose_finalist_as_keeper()
+    destination = tmp_path / "new-keeper.wav"
+    producer.export_keeper(destination)
+    assert destination.read_bytes() == repeated_chorus_wav
+
+
+def test_producer_keeps_only_the_keeper_take_and_exports_the_same_repair(
+    producer_browsing_passages: PassagesScenario,
+    song_passage_ready_for_cleanup: None,
+    repeated_chorus_wav: bytes,
+    tmp_path: Path,
+) -> None:
+    producer = producer_browsing_passages
+    producer.open_workspace()
+    producer.open_source_passage("Example 1:1–2")
+    producer.open_song_passage(1)
+    producer.open_registered_take("repeated-chorus")
+    producer.open_keeper_selection()
+    preview = producer.clean_up_song_passage("Keep the keeper’s take", confirm=False)
+    assert "Keeper retained · repeated-chorus · repaired" in preview
+    assert (
+        "The saved shortlist will be replaced with a list containing only the keeper."
+        in preview
+    )
+    assert "Takes · 2" in preview
+    assert "Audio revisions · 3" in preview
+    assert "Saved finalist lists · 1" in preview
+    producer.expect_takes("higher-ranked-take", "repeated-chorus", "terminal-chorus")
+
+    producer.clean_up_song_passage("Keep the keeper’s take", confirm=True)
+    producer.restart()
+    producer.expect_saved_passage("Example 1:1–2", "Keepers selected · 1 of 2")
+    producer.open_source_passage("Example 1:1–2")
+    producer.open_song_passage(1)
+    producer.expect_takes("repeated-chorus")
+    producer.open_registered_take("repeated-chorus")
+    producer.audition_open_take(repeated_chorus_wav)
+    repaired_wav = TERMINAL_WAV.read_bytes()
+    producer.audition_keeper("repeated-chorus", "repaired", 80, repaired_wav)
+    destination = tmp_path / "keeper.wav"
+    producer.export_keeper(destination)
+    assert destination.read_bytes() == repaired_wav
+
+
+@pytest.fixture
 def takes_with_a_shared_arrangement(
     review_database: Path, saved_passage_with_keeper: None, saved_omission: str
 ) -> None:

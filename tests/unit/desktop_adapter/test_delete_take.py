@@ -51,24 +51,30 @@ def _open_take(presenter: TakeReviewPresenter, gateway: Mock) -> None:
     )
 
 
-def test_producer_can_delete_only_the_open_take_while_review_is_idle(
+def test_producer_can_remove_production_data_only_for_an_open_take_while_idle(
     review: tuple[TakeReviewPresenter, Mock, list[TakeReviewVm]],
 ) -> None:
     presenter, gateway, snapshots = review
     confirmation = Mock()
+    choose_retention = Mock()
     presenter.delete_take(confirmation)
+    presenter.clean_up_song_passage(choose_retention, confirmation)
     _open_take(presenter, gateway)
     assert snapshots[-1].delete_take_enabled
     presenter.take_id_edited("some-other-take")
     assert not snapshots[-1].delete_take_enabled
     presenter.delete_take(confirmation)
+    presenter.clean_up_song_passage(choose_retention, confirmation)
     presenter.take_id_edited("a-take")
 
     presenter.register_repair("", Mock(return_value="repair.wav"))
 
     assert not snapshots[-1].delete_take_enabled
     presenter.delete_take(confirmation)
+    presenter.clean_up_song_passage(choose_retention, confirmation)
     gateway.delete_take.assert_not_called()
+    gateway.clean_up_song_passage.assert_not_called()
+    choose_retention.assert_not_called()
 
 
 @pytest.mark.parametrize(

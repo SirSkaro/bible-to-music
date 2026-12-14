@@ -161,16 +161,7 @@ class SqliteTakeStore:
     def list_take_ids_for_song_passage(self, passage: SongPassage) -> tuple[str, ...]:
         try:
             with self._connect() as connection:
-                rows = connection.execute(
-                    f"""
-                    SELECT take.take_id
-                    {_REGISTERED_TAKE_PASSAGES}
-                    WHERE {SONG_PASSAGE_FILTER}
-                    ORDER BY take.take_id
-                    """,
-                    song_passage_key(passage),
-                )
-                return tuple(row["take_id"] for row in rows)
+                return read_song_passage_take_ids(connection, passage)
         except Error as error:
             raise TakeReviewStorageError(
                 "Could not list takes for the song passage."
@@ -212,6 +203,21 @@ class SqliteTakeStore:
         if sha256(wav).hexdigest() != row["sha256"]:
             raise TakeAudioUnavailable(_WAV_UNAVAILABLE)
         return wav
+
+
+def read_song_passage_take_ids(
+    connection: Connection, passage: SongPassage
+) -> tuple[str, ...]:
+    rows = connection.execute(
+        f"""
+        SELECT take.take_id
+        {_REGISTERED_TAKE_PASSAGES}
+        WHERE {SONG_PASSAGE_FILTER}
+        ORDER BY take.take_id
+        """,
+        song_passage_key(passage),
+    )
+    return tuple(row["take_id"] for row in rows)
 
 
 def _find_take_row(connection: Connection, take_id: str) -> Row | None:

@@ -1,9 +1,12 @@
-"""Present the same confirmation for take and passage-plan deletion."""
+"""Present the impact of removing production data."""
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QMessageBox, QWidget
+from PySide6.QtWidgets import QInputDialog, QMessageBox, QWidget
 
+from bible_music.app.take_review.views import SongPassageCleanupView
 from bible_music.app.views import DeletionImpactView
+
+from .take_review_gateway_contract import RetainedTakes
 
 
 def deletion_description(deletion: DeletionImpactView) -> tuple[str, str]:
@@ -47,6 +50,28 @@ def deletion_description(deletion: DeletionImpactView) -> tuple[str, str]:
         "\n".join((label, *entries)) for label, entries in sections if entries
     )
     return summary, details
+
+
+def cleanup_description(cleanup: SongPassageCleanupView) -> tuple[str, str]:
+    summary, details = deletion_description(cleanup.deletion)
+    keeper = f"Keeper retained · {cleanup.keeper.take_id} · {cleanup.keeper.revision}"
+    if cleanup.replaces_saved_shortlist:
+        keeper += "\nThe saved shortlist will be replaced with a list containing only the keeper."
+    kept = "\n".join(
+        ("Takes kept with all audio revisions", *cleanup.retained_take_ids)
+    )
+    return f"{keeper}\n\n{summary}", f"{kept}\n\n{details}"
+
+
+def choose_retained_takes(parent: QWidget) -> RetainedTakes | None:
+    choice, accepted = QInputDialog.getItem(
+        parent,
+        "Clean up song passage",
+        "Which takes do you want to keep?",
+        [option.value for option in RetainedTakes],
+        editable=False,
+    )
+    return RetainedTakes(choice) if accepted else None
 
 
 def confirm_deletion(

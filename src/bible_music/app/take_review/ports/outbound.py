@@ -2,7 +2,11 @@ from typing import Optional, Protocol
 
 from bible_music.domain.arrangement import Arrangement
 from bible_music.domain.finalist_list import KeeperSelection
-from bible_music.domain.production_deletion import DeletionImpact
+from bible_music.domain.production_deletion import (
+    DeletionImpact,
+    SongPassageCleanupImpact,
+    SongPassageRetention,
+)
 from bible_music.domain.recording_storage import (
     RecordingLimit,
     WorkspaceRecordingStorage,
@@ -71,6 +75,23 @@ class TakeDeletionPreview(Protocol):
 class TakeDeletionWriter(Protocol):
     def delete_take(self, take_id: str) -> DeletionImpact:
         """Remove the take and its dependent data atomically."""
+        ...
+
+
+class SongPassageCleanupPreview(Protocol):
+    def preview_song_passage_cleanup(
+        self, song_passage: SongPassage, retention: SongPassageRetention
+    ) -> SongPassageCleanupImpact: ...
+
+
+class SongPassageCleanupWriter(Protocol):
+    def clean_up_song_passage(
+        self,
+        song_passage: SongPassage,
+        retention: SongPassageRetention,
+        expected_shortlist_id: str,
+    ) -> DeletionImpact:
+        """Remove other takes and preserve the keeper in one transaction."""
         ...
 
 

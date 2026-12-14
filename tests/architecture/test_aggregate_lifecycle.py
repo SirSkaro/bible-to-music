@@ -16,6 +16,10 @@ ROOT_TYPES = {
     "bible_music.domain.take_review.TakeReview",
 }
 FACTORIES = {"create", "reconstitute"}
+KEEPER_ONLY_FACTORY = (
+    "bible_music.domain.finalist_list.FinalistList",
+    "create_keeper_only_selection",
+)
 
 pytestmark = [pytest.mark.nfr, pytest.mark.q4]
 
@@ -68,11 +72,15 @@ def _lifecycle_calls(path: Path) -> Iterator[tuple[int, str, bool]]:
         qualified_owner = f"{module}.{owner}"
         target = qualified_owner if local == "cls" else names.get(local, local)
         target += separator + member
+        factory_name = scopes[0].name if scopes else ""
         inside_factory = (
             qualified_owner == target
             and bool(scopes)
             and isinstance(scopes[0], ast.FunctionDef)
-            and scopes[0].name in FACTORIES
+            and (
+                factory_name in FACTORIES
+                or (qualified_owner, factory_name) == KEEPER_ONLY_FACTORY
+            )
         )
         yield call.lineno, target, inside_factory
 

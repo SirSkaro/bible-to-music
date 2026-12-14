@@ -32,15 +32,11 @@ The producer can review recordings under a versioned rubric, compare and auditio
 
 The producer can delete an open take or a saved passage plan revision. Before confirmation, the workbench shows affected arrangements, takes, audio revisions, reviews and saved finalist lists, with an estimate of reusable recording space. Shared arrangements stay available to retained takes. [Production workflow](workflows/production.md#deletion-and-passage-cleanup)
 
-## Follow-on slices
-
-| Stage | Producer outcome |
-| --- | --- |
-| Clean up a song passage | After choosing a keeper, preview removing the other takes for that song passage. The producer can retain the keeper’s take alone or every take in the saved finalist list. Keep the retained takes’ complete revision histories so the producer can revisit the choice. |
-
 ### Passage cleanup
 
-Passage cleanup starts with a retention choice for one song passage. **Keep the keeper’s take** retains that take and all of its audio revisions. **Keep the saved finalists’ takes** also retains the other takes in the saved finalist list, even if the live ranking has since changed. Preview which takes, reviews and saved selections would be affected and how much recording storage would be freed. After reopening the workspace, the producer can audition a retained finalist, switch keepers, and export the exact chosen WAV. [Production workflow](workflows/production.md#deletion-and-passage-cleanup)
+After choosing a keeper, the producer can use **Clean up song passage…** to preview removing other takes. **Keep the keeper’s take** retains the chosen take and its complete audio revision history. **Keep the saved finalists’ takes** retains the complete histories of every take on the saved shortlist. The preview shows affected production data, any replacement of the saved shortlist, and the recording bytes available for reuse. After reopening the workspace, the producer can audition retained finalists and export the exact keeper WAV. [Production workflow](workflows/production.md#deletion-and-passage-cleanup)
+
+## Follow-on slices
 
 Add targeted listening when there are labeled pronunciation or other rubric examples to judge it against. Passage planning, arrangement, and generation are a parallel track for producing new songs. [Production workflow](workflows/production.md)
 

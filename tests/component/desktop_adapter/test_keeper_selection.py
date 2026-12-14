@@ -8,9 +8,11 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QFileDialog,
+    QInputDialog,
     QLabel,
     QLineEdit,
     QListWidget,
+    QMessageBox,
     QPlainTextEdit,
     QPushButton,
     QScrollArea,
@@ -20,6 +22,7 @@ from PySide6.QtWidgets import (
 
 from bible_music.app.take_review.commands import (
     ChooseKeeperCommand,
+    CleanUpSongPassageCommand,
     ExportKeeperCommand,
     RecordRubricReviewCommand,
 )
@@ -30,6 +33,7 @@ from bible_music.app.take_review.queries import (
     GetFinalistsQuery,
     GetKeeperSelectionQuery,
     GetTakeQuery,
+    PreviewSongPassageCleanupQuery,
 )
 from bible_music.app.take_review.views import (
     ArrangementView,
@@ -46,14 +50,17 @@ from bible_music.app.take_review.views import (
     RubricReviewView,
     SavedKeeperView,
     SavedTakeReviewsView,
+    SongPassageCleanupView,
     SongPassageView,
     TakeReviewView,
     TakeView,
 )
+from bible_music.app.views import DeletionImpactView, TakeAudioReferenceView
 from bible_music.desktop_adapter.take_review import TakeReviewWindow
 from bible_music.desktop_adapter.take_review_gateway import Keepers, QtTakeReviewGateway
 from bible_music.desktop_adapter.take_review_gateway_contract import AudioPlayback
 from bible_music.desktop_adapter.take_review_presenter import TakeReviewPresenter
+from bible_music.domain.production_deletion import SongPassageRetention
 from bible_music.domain.scripture import (
     PassagePlanRevision,
     ScriptureRange,
@@ -149,6 +156,8 @@ class Workspace:
     get_selection: Mock
     choose: Mock
     export: Mock
+    preview_cleanup: Mock
+    clean_up: Mock
     get_audio: Mock
     playback: Mock
     wait: Callable[[Callable[[], bool]], bool]
@@ -193,6 +202,8 @@ def workspace(qt_wait: Callable[[Callable[[], bool]], bool]) -> Iterator[Workspa
     )
     audio = Mock(side_effect=_audio)
     playback = Mock(spec_set=AudioPlayback)
+    preview_cleanup = Mock()
+    clean_up = Mock()
     gateway = QtTakeReviewGateway(
         Mock(side_effect=_take),
         Mock(return_value=BLIND),
@@ -203,7 +214,9 @@ def workspace(qt_wait: Callable[[Callable[[], bool]], bool]) -> Iterator[Workspa
         register_repair=Mock(),
         get_audio_revision=_audio_revision,
         deletion=Mock(),
-        keepers=Keepers(record, choose, export, get_selection, compare),
+        keepers=Keepers(
+            record, choose, export, get_selection, compare, preview_cleanup, clean_up
+        ),
     )
     window = TakeReviewWindow(
         TakeReviewPresenter(gateway, playback, keeper_gateway=gateway)
@@ -218,6 +231,8 @@ def workspace(qt_wait: Callable[[Callable[[], bool]], bool]) -> Iterator[Workspa
             get_selection,
             choose,
             export,
+            preview_cleanup,
+            clean_up,
             audio,
             playback,
             qt_wait,
@@ -227,6 +242,119 @@ def workspace(qt_wait: Callable[[Callable[[], bool]], bool]) -> Iterator[Workspa
             assert qt_wait(lambda: not window.isVisible())
         window.deleteLater()
         QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
+@pytest.mark.parametrize(
+    ("take_ids", "retention", "replace_shortlist", "confirmed", "status"),
+    [
+        (
+            (),
+            SongPassageRetention.KEEPER_TAKE,
+            False,
+            False,
+            "There are no other takes to remove.",
+        ),
+        (
+            ("take-one",),
+            SongPassageRetention.KEEPER_TAKE,
+            True,
+            False,
+            "Cleanup canceled.",
+        ),
+        (
+            ("take-one",),
+            SongPassageRetention.KEEPER_TAKE,
+            True,
+            True,
+            "Song passage cleaned up.",
+        ),
+        (
+            ("take-three",),
+            SongPassageRetention.SAVED_FINALIST_TAKES,
+            False,
+            True,
+            "Song passage cleaned up.",
+        ),
+    ],
+    ids=("already-clean", "canceled", "keeper-only", "saved-finalists"),
+)
+def test_cleanup_previews_the_saved_choice_and_only_writes_on_confirmation(
+    workspace: Workspace,
+    monkeypatch: pytest.MonkeyPatch,
+    take_ids: tuple[str, ...],
+    retention: SongPassageRetention,
+    replace_shortlist: bool,
+    confirmed: bool,
+    status: str,
+) -> None:
+    workspace.open_take()
+    workspace.open_rubric_panel()
+    cleanup_button = workspace.find(QPushButton, "cleanUpSongPassage")
+    assert not cleanup_button.isEnabled()
+    workspace.get_selection.return_value = KeeperSelectionView((RUBRIC,), CHOICE)
+    workspace.click("openKeeperSelection", "Keeper selection opened.")
+    assert cleanup_button.isEnabled()
+
+    impact = DeletionImpactView(take_ids, (), (), (), (), (), (), 0)
+    workspace.preview_cleanup.return_value = SongPassageCleanupView(
+        "saved-list",
+        TakeAudioReferenceView("take-two", "finalist-repair"),
+        ("take-two",),
+        impact,
+        replace_shortlist,
+    )
+    workspace.clean_up.return_value = impact
+    choose_retention = Mock(return_value=("", False))
+    monkeypatch.setattr(QInputDialog, "getItem", choose_retention)
+    cleanup_button.click()
+    workspace.preview_cleanup.assert_not_called()
+    retention_label = (
+        "Keep the keeper’s take"
+        if retention is SongPassageRetention.KEEPER_TAKE
+        else "Keep the saved finalists’ takes"
+    )
+    choose_retention.return_value = (retention_label, True)
+    dialog_text: list[str] = []
+
+    def choose(dialog: QMessageBox) -> int:
+        workspace.clean_up.assert_not_called()
+        assert not cleanup_button.isEnabled()
+        dialog_text.append(dialog.informativeText())
+        button = (
+            QMessageBox.StandardButton.Yes
+            if confirmed
+            else QMessageBox.StandardButton.Cancel
+        )
+        dialog.button(button).click()
+        return dialog.result()
+
+    monkeypatch.setattr(QMessageBox, "exec", choose)
+    workspace.click("cleanUpSongPassage", status)
+
+    assert choose_retention.call_args.args[3] == [
+        "Keep the saved finalists’ takes",
+        "Keep the keeper’s take",
+    ]
+    assert choose_retention.call_args.kwargs["editable"] is False
+    workspace.preview_cleanup.assert_called_once_with(
+        PreviewSongPassageCleanupQuery(PASSAGE, retention)
+    )
+    if take_ids:
+        (summary,) = dialog_text
+        assert "Keeper retained · take-two · finalist-repair" in summary
+        assert (
+            "replaced with a list containing only the keeper" in summary
+        ) == replace_shortlist
+    else:
+        assert not dialog_text
+    if confirmed:
+        workspace.clean_up.assert_called_once_with(
+            CleanUpSongPassageCommand(PASSAGE, retention, "saved-list")
+        )
+        assert not workspace.find(QPushButton, "playTake").isEnabled()
+    else:
+        workspace.clean_up.assert_not_called()
+        assert workspace.find(QPushButton, "playTake").isEnabled()
 
 
 def test_producer_records_ineligibility_with_the_open_blind_review(

@@ -24,6 +24,7 @@ from bible_music.app.take_review.queries import GetTakeQuery
 from bible_music.app.take_review.views import TakeReviewView
 from bible_music.domain.arrangement import Arrangement
 from bible_music.domain.passage_plan import PermittedEnding, SongBoundaryPolicy
+from bible_music.domain.production_deletion import SongPassageRetention
 from bible_music.domain.scripture import (
     PassagePlanRevision,
     ScriptureRange,
@@ -45,6 +46,7 @@ REQUEST_DOMAIN_VALUES = frozenset(
         ScriptureRange,
         SongBoundaryPolicy,
         SongPassage,
+        SongPassageRetention,
     }
 )
 

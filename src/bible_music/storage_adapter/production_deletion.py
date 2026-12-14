@@ -14,11 +14,18 @@ from bible_music.app.take_review.errors import (
     TakeReviewStorageError,
 )
 from bible_music.domain.arrangement import ArrangementRevision
-from bible_music.domain.production_deletion import DeletionImpact
-from bible_music.domain.scripture import PassagePlanRevision
+from bible_music.domain.finalist_list import FinalistList
+from bible_music.domain.production_deletion import (
+    DeletionImpact,
+    SongPassageCleanupImpact,
+    SongPassageRetention,
+)
+from bible_music.domain.scripture import PassagePlanRevision, SongPassage
 from bible_music.domain.take import AudioRevisionRef
 
+from .finalists import read_keeper_selection, write_keeper_selection
 from .sqlite import write_transaction
+from .takes import read_song_passage_take_ids
 
 
 class SqliteProductionDeletion:
@@ -65,15 +72,56 @@ class SqliteProductionDeletion:
         except Error as error:
             raise PassageStorageError("Could not delete production data.") from error
 
+    def preview_song_passage_cleanup(
+        self, song_passage: SongPassage, retention: SongPassageRetention
+    ) -> SongPassageCleanupImpact:
+        try:
+            with self._connect() as connection:
+                return _read_song_passage_cleanup(connection, song_passage, retention)
+        except Error as error:
+            raise TakeReviewStorageError(
+                "Could not preview song passage cleanup."
+            ) from error
+
+    def clean_up_song_passage(
+        self,
+        song_passage: SongPassage,
+        retention: SongPassageRetention,
+        expected_shortlist_id: str,
+    ) -> DeletionImpact:
+        try:
+            with self._connect() as connection, write_transaction(connection):
+                cleanup = _read_song_passage_cleanup(
+                    connection, song_passage, retention
+                )
+                if cleanup.saved_selection.shortlist.list_id != expected_shortlist_id:
+                    raise TakeReviewInputNotFound(
+                        "The saved keeper selection changed. Preview cleanup again."
+                    )
+                if cleanup.replaces_saved_shortlist:
+                    write_keeper_selection(
+                        connection,
+                        FinalistList.create_keeper_only_selection(
+                            cleanup.saved_selection
+                        ),
+                    )
+                _remove_production_data(connection, cleanup.deletion)
+                return cleanup.deletion
+        except Error as error:
+            raise TakeReviewStorageError(
+                "Could not clean up the song passage."
+            ) from error
+
 
 def _read_take_deletion_impact(connection: Connection, take_id: str) -> DeletionImpact:
-    removed, retained = _take_arrangements(connection, take_id)
-    return _read_deletion_impact(
-        connection,
-        take_ids=(take_id,),
-        removed_arrangements=removed,
-        retained_arrangements=retained,
-    )
+    if (
+        connection.execute(
+            "SELECT 1 FROM registered_takes WHERE take_id = ?", (take_id,)
+        ).fetchone()
+        is None
+    ):
+        raise TakeReviewInputNotFound(f"Take {take_id!r} is unavailable.")
+    return _read_takes_deletion_impact(connection, (take_id,))
 
 
 def _read_passage_plan_deletion_impact(
@@ -85,6 +133,37 @@ def _read_passage_plan_deletion_impact(
         take_ids=take_ids,
         removed_arrangements=arrangements,
         retained_arrangements=(),
+    )
+
+
+def _read_song_passage_cleanup(
+    connection: Connection, song_passage: SongPassage, retention: SongPassageRetention
+) -> SongPassageCleanupImpact:
+    saved = read_keeper_selection(connection, song_passage)
+    if saved is None:
+        raise TakeReviewInputNotFound(
+            "Choose a keeper for this song passage before cleanup."
+        )
+    retained = retention.retained_take_ids(saved)
+    take_ids = tuple(
+        take_id
+        for take_id in read_song_passage_take_ids(connection, song_passage)
+        if take_id not in retained
+    )
+    return SongPassageCleanupImpact(
+        saved, retained, _read_takes_deletion_impact(connection, take_ids)
+    )
+
+
+def _read_takes_deletion_impact(
+    connection: Connection, take_ids: tuple[str, ...]
+) -> DeletionImpact:
+    removed, retained = _classify_affected_arrangements(connection, take_ids)
+    return _read_deletion_impact(
+        connection,
+        take_ids=take_ids,
+        removed_arrangements=removed,
+        retained_arrangements=retained,
     )
 
 
@@ -182,29 +261,35 @@ def _passage_plan_contents(
     )
 
 
-def _take_arrangements(
-    connection: Connection, take_id: str
+def _classify_affected_arrangements(
+    connection: Connection, take_ids: tuple[str, ...]
 ) -> tuple[tuple[ArrangementRevision, ...], tuple[ArrangementRevision, ...]]:
-    row = connection.execute(
+    rows = connection.execute(
         """
-        SELECT arrangement_id, arrangement_revision FROM registered_takes WHERE take_id = ?
+        WITH removed_takes AS (
+            SELECT value AS take_id FROM json_each(?)
+        ), affected_arrangements AS (
+            SELECT DISTINCT arrangement_id, arrangement_revision
+            FROM registered_takes JOIN removed_takes USING (take_id)
+        )
+        SELECT arrangement_id, arrangement_revision, EXISTS (
+            SELECT 1 FROM registered_takes AS survivor
+            WHERE survivor.arrangement_id = affected.arrangement_id
+              AND survivor.arrangement_revision = affected.arrangement_revision
+              AND survivor.take_id NOT IN (SELECT take_id FROM removed_takes)
+        ) AS shared
+        FROM affected_arrangements AS affected
+        ORDER BY arrangement_id, arrangement_revision
         """,
-        (take_id,),
-    ).fetchone()
-    if row is None:
-        raise TakeReviewInputNotFound(f"Take {take_id!r} is unavailable.")
-    arrangement_id, revision = row
-    arrangement = ArrangementRevision(arrangement_id, revision)
-    shared = connection.execute(
-        """
-        SELECT 1 FROM registered_takes
-        WHERE arrangement_id = ? AND arrangement_revision = ? AND take_id <> ? LIMIT 1
-        """,
-        (arrangement_id, revision, take_id),
-    ).fetchone()
-    if shared is not None:
-        return (), (arrangement,)
-    return (arrangement,), ()
+        (dumps(take_ids),),
+    )
+    removed: list[ArrangementRevision] = []
+    retained: list[ArrangementRevision] = []
+    for arrangement_id, revision, shared in rows:
+        (retained if shared else removed).append(
+            ArrangementRevision(arrangement_id, revision)
+        )
+    return tuple(removed), tuple(retained)
 
 
 def _arrangement_keys(

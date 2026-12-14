@@ -23,9 +23,11 @@ from .take_review_gateway_contract import (
     PerformanceReference,
     PlacementOrigin,
     RegisteredTake,
+    RetainedTakes,
     ReviewSummary,
     SavedReview,
     SavedReviewResult,
+    SongPassageCleanupResult,
     SongPassageTakes,
     TakeReviewGateway,
 )
@@ -281,30 +283,81 @@ class TakeReviewPresenter:
         if take is None or not state.can_act_on_take:
             return
 
-        def confirm_if_open(summary: str, details: str) -> bool:
-            return self._state.value.phase is _ScreenPhase.WORKING and confirm(
-                f"Delete take {take.take_id}?", summary, details
-            )
-
         self._perform(
             "Preparing to delete take…",
-            partial(self._gateway.delete_take, take.take_id, confirm_if_open),
+            partial(
+                self._gateway.delete_take,
+                take.take_id,
+                partial(
+                    self._confirm_deletion_if_open,
+                    confirm,
+                    f"Delete take {take.take_id}?",
+                ),
+            ),
             partial(self._take_deleted, take.take_id),
         )
 
-    def _take_deleted(self, take_id: str, deleted: bool) -> _State:
+    def clean_up_song_passage(
+        self,
+        choose_retention: Callable[[], Optional[RetainedTakes]],
+        confirm: Callable[[str, str, str], bool],
+    ) -> None:
         state = self._state.value
+        take = state.take
+        if take is None or not state.can_act_on_take:
+            return
+        retention = choose_retention()
+        if retention is None:
+            return
+        self._perform(
+            "Preparing song passage cleanup…",
+            partial(
+                self._gateway.clean_up_song_passage,
+                take.song_passage,
+                retention,
+                partial(
+                    self._confirm_deletion_if_open,
+                    confirm,
+                    "Remove other takes from this song passage?",
+                ),
+            ),
+            self._song_passage_cleaned_up,
+        )
+
+    def _confirm_deletion_if_open(
+        self,
+        confirm: Callable[[str, str, str], bool],
+        question: str,
+        summary: str,
+        details: str,
+    ) -> bool:
+        return self._state.value.phase is _ScreenPhase.WORKING and confirm(
+            question, summary, details
+        )
+
+    def _take_deleted(self, take_id: str, deleted: bool) -> _State:
         if not deleted:
-            return replace(state, status="Deletion canceled.")
+            return replace(self._state.value, status="Deletion canceled.")
+        return self._after_take_removal((take_id,), "Take deleted.")
+
+    def _song_passage_cleaned_up(self, result: SongPassageCleanupResult) -> _State:
+        if not result.removed_take_ids:
+            return replace(self._state.value, status=result.status)
+        return self._after_take_removal(result.removed_take_ids, result.status)
+
+    def _after_take_removal(
+        self, removed_take_ids: tuple[str, ...], status: str
+    ) -> _State:
+        state = self._state.value
         self._keepers.reset()
         catalog = []
         for passage in state.catalog:
-            remaining = tuple(item for item in passage.take_ids if item != take_id)
+            remaining = tuple(
+                item for item in passage.take_ids if item not in removed_take_ids
+            )
             if remaining:
                 catalog.append(replace(passage, take_ids=remaining))
-        return _State(
-            state.listener_available, status="Take deleted.", catalog=tuple(catalog)
-        )
+        return _State(state.listener_available, status=status, catalog=tuple(catalog))
 
     def _catalog(self, passages: tuple[SongPassageTakes, ...]) -> _State:
         rows = tuple(_song_passage_row(group) for group in passages)

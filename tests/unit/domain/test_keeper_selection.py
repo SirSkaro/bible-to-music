@@ -9,6 +9,11 @@ from bible_music.domain.finalist_list import (
     FinalistList,
     KeeperSelection,
 )
+from bible_music.domain.production_deletion import (
+    DeletionImpact,
+    SongPassageCleanupImpact,
+    SongPassageRetention,
+)
 from bible_music.domain.rubric_review import ProducerRubric, RubricReview
 from bible_music.domain.scripture import (
     PassagePlanRevision,
@@ -107,6 +112,54 @@ def test_a_fresh_comparison_ranks_one_revision_per_take_and_keeps_ties_visible()
 def test_a_comparison_needs_a_positive_requested_count(count: int) -> None:
     with pytest.raises(ValueError, match="at least one"):
         FinalistList.create(PASSAGE, RUBRIC, (), count)
+
+
+def test_cleanup_retains_takes_from_the_saved_choice() -> None:
+    highest = reviewed_take(93)
+    chosen = reviewed_take(80)
+    shortlist = FinalistList.create(PASSAGE, RUBRIC, (chosen, highest))
+    saved = shortlist.choose_keeper(chosen.audio_revision)
+
+    assert SongPassageRetention.KEEPER_TAKE.retained_take_ids(saved) == (
+        chosen.audio_revision.take_id,
+    )
+    assert SongPassageRetention.SAVED_FINALIST_TAKES.retained_take_ids(saved) == (
+        highest.audio_revision.take_id,
+        chosen.audio_revision.take_id,
+    )
+
+
+def test_a_keeper_only_selection_preserves_the_exact_chosen_entry() -> None:
+    top = reviewed_take(94)
+    original = reviewed_take(80)
+    repair = replace(
+        original,
+        audio_revision=AudioRevisionRef(original.audio_revision.take_id, "repair"),
+    )
+    shortlist = FinalistList.create(PASSAGE, RUBRIC, (top, repair))
+    saved = shortlist.choose_keeper(repair.audio_revision)
+
+    retained = FinalistList.create_keeper_only_selection(saved)
+
+    assert retained.shortlist.list_id != saved.shortlist.list_id
+    assert retained.shortlist.finalists == (saved.keeper,)
+    assert retained.keeper == saved.keeper
+
+
+def test_the_cleanup_impact_identifies_replacement_of_the_saved_shortlist() -> None:
+    reviewed = reviewed_take(79)
+    shortlist = FinalistList.create(PASSAGE, RUBRIC, (reviewed,))
+    saved = shortlist.choose_keeper(reviewed.audio_revision)
+    deletion = DeletionImpact((), (), (), (), (), (), ("an-older-shortlist",), 0)
+    impact = SongPassageCleanupImpact(
+        saved, (reviewed.audio_revision.take_id,), deletion
+    )
+
+    assert impact.replaces_saved_shortlist is False
+    replaced = replace(deletion, finalist_list_ids=(shortlist.list_id,))
+    assert replace(impact, deletion=replaced).replaces_saved_shortlist is True
+    with pytest.raises(FrozenInstanceError):
+        impact.deletion = replaced
 
 
 @pytest.mark.parametrize(

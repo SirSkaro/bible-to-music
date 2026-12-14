@@ -70,6 +70,9 @@
           class browse_takes {
           }
           style browse_takes fill:#99DDFF
+          class clean_up_song_passage {
+          }
+          style clean_up_song_passage fill:#99DDFF
           class commands {
           }
           style commands fill:#99DDFF
@@ -118,6 +121,9 @@
           class rubric_review_view {
           }
           style rubric_review_view fill:#99DDFF
+          class song_passage_cleanup {
+          }
+          style song_passage_cleanup fill:#99DDFF
           class song_passage_view {
           }
           style song_passage_view fill:#99DDFF
@@ -345,6 +351,14 @@
           browse_takes --> outbound
           browse_takes --> queries
           browse_takes --> views
+          clean_up_song_passage --> deletion_impact
+          clean_up_song_passage --> commands
+          clean_up_song_passage --> song_passage_cleanup
+          clean_up_song_passage --> outbound
+          clean_up_song_passage --> queries
+          clean_up_song_passage --> views
+          clean_up_song_passage --> views
+          commands --> production_deletion
           commands --> scripture
           commands --> take
           delete_take --> deletion_impact
@@ -398,6 +412,9 @@
           finalist_views --> finalist_list
           recording_storage --> recording_storage
           rubric_review_view --> rubric_review
+          song_passage_cleanup --> deletion_impact
+          song_passage_cleanup --> views
+          song_passage_cleanup --> production_deletion
           song_passage_view --> scripture
           take_review_view --> take_review
           take_view --> song_passage_view
@@ -412,6 +429,7 @@
           outbound --> scripture
           outbound --> take
           outbound --> take_review
+          queries --> production_deletion
           queries --> scripture
           queries --> take
           record_rubric_review --> commands
@@ -433,6 +451,7 @@
           register_repair --> outbound
           register_repair --> views
           views --> view_validation
+          views --> views
           views --> view_validation
           keeper_controls --> keeper_presenter
           keeper_controls --> take_review_gateway_contract
@@ -459,6 +478,8 @@
           passages --> scripture
           playback --> take_review_gateway_contract
           production_deletion --> views
+          production_deletion --> views
+          production_deletion --> take_review_gateway_contract
           take_review --> keeper_controls
           take_review --> production_deletion
           take_review --> take_review_presenter
@@ -470,6 +491,7 @@
           take_review_gateway --> views
           take_review_gateway --> production_deletion
           take_review_gateway --> take_review_gateway_contract
+          take_review_gateway --> production_deletion
           take_review_gateway --> scripture
           take_review_gateway --> take
           take_review_presenter --> keeper_presenter
@@ -481,6 +503,7 @@
           overlapping_lyrics --> arrangement
           passage_plan --> scripture
           production_deletion --> arrangement
+          production_deletion --> finalist_list
           production_deletion --> take
           recording_storage --> scripture
           rubric_review --> arrangement
@@ -499,6 +522,7 @@
           desktop --> preview_passage
           desktop --> save_passage
           desktop --> browse_takes
+          desktop --> clean_up_song_passage
           desktop --> delete_take
           desktop --> export_wav
           desktop --> get_audio_revision
@@ -552,10 +576,13 @@
           production_deletion --> errors
           production_deletion --> errors
           production_deletion --> arrangement
+          production_deletion --> finalist_list
           production_deletion --> production_deletion
           production_deletion --> scripture
           production_deletion --> take
+          production_deletion --> finalists
           production_deletion --> sqlite
+          production_deletion --> takes
           recording_storage --> errors
           recording_storage --> recording_storage
           recording_storage --> scripture

@@ -21,6 +21,10 @@ from bible_music.app.take_review.browse_takes import (
     BrowseExistingTakes,
     BrowseSongPassageTakes,
 )
+from bible_music.app.take_review.clean_up_song_passage import (
+    CleanUpSongPassage,
+    PreviewSongPassageCleanup,
+)
 from bible_music.app.take_review.delete_take import DeleteTake, PreviewTakeDeletion
 from bible_music.app.take_review.export_wav import ExportWav
 from bible_music.app.take_review.get_audio_revision import GetAudioRevision
@@ -151,6 +155,8 @@ def _wire_review(
             export_keeper=ExportKeeper(finalists, export),
             get_keeper_selection=GetKeeperSelection(reviews, finalists),
             get_finalists=GetFinalists(reviews),
+            preview_cleanup=PreviewSongPassageCleanup(deletion),
+            clean_up=CleanUpSongPassage(deletion),
         ),
     )
     media = QMediaPlayer()

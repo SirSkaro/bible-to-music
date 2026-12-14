@@ -97,6 +97,15 @@ class FinalistList:
         )
 
     @classmethod
+    def create_keeper_only_selection(
+        cls, saved: "KeeperSelection"
+    ) -> "KeeperSelection":
+        """Replace a removed shortlist while preserving the producer's exact choice."""
+        keeper = saved.keeper
+        shortlist = cls(uuid4().hex, keeper.song_passage, keeper.rubric, (keeper,))
+        return KeeperSelection(shortlist, keeper)
+
+    @classmethod
     def reconstitute(
         cls,
         list_id: str,
@@ -109,7 +118,7 @@ class FinalistList:
 
 @dataclass(frozen=True)
 class KeeperSelection:
-    """The chosen finalist and the exact shortlist the producer auditioned."""
+    """The chosen finalist and its saved shortlist."""
 
     shortlist: FinalistList
     keeper: FinalistEntry

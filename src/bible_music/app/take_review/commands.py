@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+from bible_music.domain.production_deletion import SongPassageRetention
 from bible_music.domain.scripture import SongPassage
 from bible_music.domain.take import AudioRevisionRef
 
@@ -9,6 +10,13 @@ from bible_music.domain.take import AudioRevisionRef
 @dataclass(frozen=True)
 class DeleteTakeCommand:
     take_id: str
+
+
+@dataclass(frozen=True)
+class CleanUpSongPassageCommand:
+    song_passage: SongPassage
+    retention: SongPassageRetention
+    expected_shortlist_id: str
 
 
 @dataclass(frozen=True)

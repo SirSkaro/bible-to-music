@@ -4,6 +4,7 @@ from bible_music.app.views import DeletionImpactView
 
 from ..commands import (
     ChooseKeeperCommand,
+    CleanUpSongPassageCommand,
     DeleteTakeCommand,
     ExportKeeperCommand,
     ExportWavCommand,
@@ -23,6 +24,7 @@ from ..queries import (
     GetSavedTakeReviewQuery,
     GetTakeQuery,
     ListSavedTakeReviewsQuery,
+    PreviewSongPassageCleanupQuery,
     PreviewTakeDeletionQuery,
 )
 from ..views import (
@@ -35,6 +37,7 @@ from ..views import (
     RubricReviewView,
     SavedKeeperView,
     SavedTakeReviewsView,
+    SongPassageCleanupView,
     TakeReviewView,
     TakeView,
 )
@@ -66,6 +69,16 @@ class PreviewTakeDeletionPort(Protocol):
 
 class DeleteTakePort(Protocol):
     def __call__(self, command: DeleteTakeCommand) -> DeletionImpactView: ...
+
+
+class PreviewSongPassageCleanupPort(Protocol):
+    def __call__(
+        self, query: PreviewSongPassageCleanupQuery
+    ) -> SongPassageCleanupView: ...
+
+
+class CleanUpSongPassagePort(Protocol):
+    def __call__(self, command: CleanUpSongPassageCommand) -> DeletionImpactView: ...
 
 
 class GetTakePort(Protocol):

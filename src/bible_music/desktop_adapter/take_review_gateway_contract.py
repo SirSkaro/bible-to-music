@@ -20,6 +20,16 @@ class SongPassageTakes(NamedTuple):
     take_ids: tuple[str, ...]
 
 
+class RetainedTakes(StrEnum):
+    SAVED_FINALISTS = "Keep the saved finalists’ takes"
+    KEEPER = "Keep the keeper’s take"
+
+
+class SongPassageCleanupResult(NamedTuple):
+    removed_take_ids: tuple[str, ...]
+    status: str
+
+
 class PlacementOrigin(StrEnum):
     FIRST_USE = "first_use"
     REPEAT = "repeat"
@@ -212,6 +222,15 @@ class TakeReviewGateway(Protocol):
         take_id: str,
         confirm: Callable[[str, str], bool],
         on_success: Callable[[bool], None],
+        on_error: Callable[[str], None],
+    ) -> None: ...
+
+    def clean_up_song_passage(
+        self,
+        passage: SongPassageReference,
+        retention: RetainedTakes,
+        confirm: Callable[[str, str], bool],
+        on_success: Callable[[SongPassageCleanupResult], None],
         on_error: Callable[[str], None],
     ) -> None: ...
 

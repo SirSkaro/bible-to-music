@@ -8,6 +8,8 @@
 
 Saving a keeper requires a selection that names the chosen finalist and its exact shortlist. The comparison query supplies a shortlist for audition, and the keeper lookup used by export supplies the exact recording reference. [Explicit entity roles](0020-dedicated-business-contracts.md)
 
+The cleanup query names a song passage and a retention choice. The cleanup command also names the saved shortlist used for the preview. This gives the writer enough information to check the producer’s choice and preserve it in the transaction that removes the other takes. [SQLite persistence](0010-local-sqlite-persistence.md)
+
 **Reason.** App use cases coordinate domain operations and should be able to receive the inputs they need from a real provider or a test double through the same contract. An adapter translates technical representations at the boundary. The producer-facing view follows what the caller needs to see.
 
 **Verification.** Match inbound signatures to their use cases and inspect request and view fields recursively. Give each structured target its own operation and use optional types for expected absence. Check outbound protocol method arguments and results, including inherited methods and nested annotations, for domain and primitive types. Reject app commands, queries, views, use-case types, and technical adapter types in those signatures.
