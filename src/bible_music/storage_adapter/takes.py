@@ -14,6 +14,8 @@ from bible_music.domain.arrangement import (
     Arrangement,
     ArrangementRevision,
     LyricPlacement,
+    ScriptureEcho,
+    ScriptureUse,
 )
 from bible_music.domain.scripture import ScriptureRange, SongPassage
 from bible_music.domain.take import AudioRevision, AudioRevisionRef, Take
@@ -306,11 +308,11 @@ def _load_arrangement(
 
 
 def _placement(row: Row, edition: str) -> LyricPlacement:
+    origin = row["origin"]
     return LyricPlacement(
         row["section"],
         row["voice"],
         ScriptureRange(edition, row["source_start"], row["source_stop"]),
-        bool(row["repeat"]),
-        echo_of=row["echo_of"],
+        ScriptureEcho(row["echo_of"]) if origin == "echo" else ScriptureUse(origin),
         overlaps_with=row["overlaps_with"],
     )

@@ -5,7 +5,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import Enum, auto
 from functools import partial
-from typing import Optional
+from typing import Optional, cast
 
 from reactivex import Observable, operators
 from reactivex.subject import BehaviorSubject
@@ -21,6 +21,7 @@ from .take_review_gateway_contract import (
     OpenedReview,
     OpenedTake,
     PerformanceReference,
+    PlacementOrigin,
     RegisteredTake,
     ReviewSummary,
     SavedReview,
@@ -538,11 +539,18 @@ def _to_view_model(state: _State, keepers: KeeperPaneVm) -> TakeReviewVm:
     take = state.take
     finding = state.selected_finding
     can_play = state.idle and state.audio is not None
+    revision = _selected_audio_revision(take)
+    parent = None if revision is None else revision.parent_revision
+    evidence = ""
+    if state.review is not None:
+        evidence = _review_evidence(state.review, finding, parent)
+    elif take is not None:
+        evidence = "\n".join(_revision_lines(take.performance, parent))
     return TakeReviewVm(
         take_id=state.take_id,
         saved_review_id=state.saved_review_id,
         status=state.status,
-        evidence=_evidence_text(take, state.review, finding),
+        evidence=evidence,
         arrangement="" if take is None else _arrangement_text(take),
         catalog=state.catalog,
         history=tuple(_review_row(summary) for summary in state.history),
@@ -622,31 +630,22 @@ def _song_passage_row(group: SongPassageTakes) -> SongPassageRow:
 def _arrangement_text(take: RegisteredTake) -> str:
     lines: list[str] = []
     for placement in take.placements:
-        if placement.echo_of is not None:
-            repeat = f" (echo of placement {placement.echo_of + 1})"
-        else:
-            repeat = " (repeat)" if placement.repeat else ""
+        match placement.origin:
+            case PlacementOrigin.ECHO:
+                origin = f" (echo of placement {cast(int, placement.echo_of) + 1})"
+            case PlacementOrigin.REPEAT:
+                origin = " (repeat)"
+            case PlacementOrigin.FIRST_USE:
+                origin = ""
         overlap = ""
         if placement.overlaps_with is not None:
             voice = take.placements[placement.overlaps_with].voice
             overlap = f" (overlaps {voice})"
         lines.append(
-            f"{placement.section} · {placement.voice}{repeat}{overlap}: "
+            f"{placement.section} · {placement.voice}{origin}{overlap}: "
             f"{' '.join(placement.words)}"
         )
     return "\n".join(lines)
-
-
-def _evidence_text(
-    take: Optional[RegisteredTake],
-    review: Optional[SavedReview],
-    finding: Optional[Finding],
-) -> str:
-    revision = _selected_audio_revision(take)
-    parent = None if revision is None else revision.parent_revision
-    if review is not None:
-        return _review_evidence(review, finding, parent)
-    return "" if take is None else "\n".join(_revision_lines(take.performance, parent))
 
 
 def _review_evidence(

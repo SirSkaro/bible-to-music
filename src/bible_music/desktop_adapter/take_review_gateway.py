@@ -57,6 +57,7 @@ from bible_music.app.take_review.views import (
     FinalistView,
     KeeperSelectionView,
     ProducerRubricView,
+    SavedKeeperView,
     SavedTakeReviewSummaryView,
     SongPassageView,
     TakeReviewView,
@@ -85,10 +86,12 @@ from .take_review_gateway_contract import (
     KeeperSelection,
     OpenedReview,
     OpenedTake,
+    PlacementOrigin,
     RegisteredTake,
     ReviewSummary,
     Rubric,
     RubricJudgment,
+    SavedKeeper,
     SavedReview,
     SavedReviewResult,
     SongPassageReference,
@@ -395,7 +398,7 @@ class QtTakeReviewGateway(QObject):
         passage: SongPassageReference,
         recording: AudioRevisionReference,
         review_ids: tuple[str, ...],
-        on_success: Callable[[Finalists], None],
+        on_success: Callable[[SavedKeeper], None],
         on_error: Callable[[str], None],
     ) -> None:
         command = ChooseKeeperCommand(
@@ -404,7 +407,7 @@ class QtTakeReviewGateway(QObject):
             review_ids,
         )
         self._perform(
-            lambda: _finalists(self._keeper_ports.choose_keeper(command)),
+            lambda: _saved_keeper(self._keeper_ports.choose_keeper(command)),
             on_success,
             on_error,
         )
@@ -525,14 +528,17 @@ def _finalists(view: FinalistListView) -> Finalists:
     return Finalists(
         _rubric(view.rubric),
         tuple(_finalist(item) for item in view.finalists),
-        None if view.keeper is None else _finalist(view.keeper),
     )
+
+
+def _saved_keeper(view: SavedKeeperView) -> SavedKeeper:
+    return SavedKeeper(_finalists(view.shortlist), _finalist(view.keeper))
 
 
 def _keeper_selection(view: KeeperSelectionView) -> KeeperSelection:
     return KeeperSelection(
         tuple(_rubric(item) for item in view.rubrics),
-        None if view.saved is None else _finalists(view.saved),
+        None if view.saved is None else _saved_keeper(view.saved),
     )
 
 
@@ -566,7 +572,7 @@ def _registered_take(take: TakeView) -> RegisteredTake:
                 line.section,
                 line.voice,
                 line.words,
-                line.repeat,
+                PlacementOrigin(line.origin),
                 echo_of=line.echo_of,
                 overlaps_with=line.overlaps_with,
             )

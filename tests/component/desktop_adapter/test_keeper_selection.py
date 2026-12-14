@@ -44,6 +44,7 @@ from bible_music.app.take_review.views import (
     ProducerRubricView,
     ReviewOutcomeView,
     RubricReviewView,
+    SavedKeeperView,
     SavedTakeReviewsView,
     SongPassageView,
     TakeReviewView,
@@ -95,8 +96,8 @@ SECOND = FinalistView(
     score=86,
     reason="The refrain is easier to sing along with.",
 )
-COMPARISON = FinalistListView(RUBRIC, (TOP, SECOND), None)
-CHOICE = replace(COMPARISON, keeper=SECOND)
+COMPARISON = FinalistListView(RUBRIC, (TOP, SECOND))
+CHOICE = SavedKeeperView(COMPARISON, SECOND)
 BLIND = TakeReviewView(
     "blind-lyrics",
     OPEN_REVISION.take_id,

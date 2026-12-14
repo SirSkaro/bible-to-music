@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from enum import Enum
 from uuid import uuid4
 
 from .scripture import ScriptureRange, SongPassage
@@ -11,13 +12,26 @@ class ArrangementRevision:
 
 
 @dataclass(frozen=True)
+class ScriptureEcho:
+    earlier_placement: int
+
+
+class ScriptureUse(Enum):
+    FIRST_USE = "first_use"
+    REPEAT = "repeat"
+
+
+@dataclass(frozen=True)
 class LyricPlacement:
     section: str
     voice: str
     source: ScriptureRange
-    repeat: bool = False
-    echo_of: int | None = None
+    origin: ScriptureUse | ScriptureEcho = ScriptureUse.FIRST_USE
     overlaps_with: int | None = None
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.origin, (ScriptureUse, ScriptureEcho)):
+            raise TypeError("Choose an explicit Scripture origin for the placement.")
 
 
 @dataclass(frozen=True)
@@ -81,10 +95,11 @@ class Arrangement:
             if not scripture.contains(source):
                 raise ValueError("A lyric placement must be inside its song passage.")
             self._validate_overlap(index, placement)
-            if placement.echo_of is not None:
-                self._validate_echo(index, placement.echo_of, source)
+            origin = placement.origin
+            if isinstance(origin, ScriptureEcho):
+                self._validate_echo(index, origin.earlier_placement, source)
                 continue
-            if placement.repeat:
+            if origin is ScriptureUse.REPEAT:
                 if source not in placed:
                     raise ValueError(
                         "A repeated placement needs an earlier placement of that span."

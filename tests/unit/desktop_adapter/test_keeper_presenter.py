@@ -57,7 +57,7 @@ def test_keeper_actions_require_their_own_open_passage_and_selected_finalist() -
     presenter.keepers.compare_finalists(rubric.name, rubric.revision, 3)
     finalist = Finalist("review", "take", "original", 90, "Clear words")
     comparison = FinalistComparison(
-        Finalists(rubric, (finalist,), None), KeeperSelection((rubric,), None)
+        Finalists(rubric, (finalist,)), KeeperSelection((rubric,), None)
     )
     gateway.compare_finalists.call_args.args[-2](comparison)
     presenter.keepers.select_finalist(0)

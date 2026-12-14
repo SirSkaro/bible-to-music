@@ -142,7 +142,7 @@
         <mxCell id="dip-audio-detail" value="ScriptureReferenceIndex implements ScriptureLookup. WhisperListener implements BlindListener." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
           <mxGeometry x="1108" y="630" width="358" height="77" as="geometry" />
         </mxCell>
-        <mxCell id="dip-storage-detail" value="SqliteRubricReviewStore persists judgments. SqliteFinalistStore persists shortlists. SqliteProductionDeletion uses one workspace transaction." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
+        <mxCell id="dip-storage-detail" value="SqliteRubricReviewStore persists judgments. SqliteFinalistStore saves the keeper with its shortlist. Deletion uses one transaction." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
           <mxGeometry x="1108" y="711" width="358" height="77" as="geometry" />
         </mxCell>
         <mxCell id="dip-main" value="main wires the implementations" style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=1;" parent="1" vertex="1">
@@ -503,10 +503,10 @@
         <mxCell id="keeper-export-0" value="&lt;b&gt;Choose or export keeper&lt;/b&gt;&lt;br&gt;Choose the auditioned revision from the displayed list." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
           <mxGeometry x="40" y="1814" width="230" height="100" as="geometry" />
         </mxCell>
-        <mxCell id="keeper-export-1" value="&lt;b&gt;ChooseKeeper / ExportKeeper&lt;/b&gt;&lt;br&gt;Save the offered list. Verify the displayed keeper before export." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#8474AA;fillColor=#EDE9F7;" parent="1" vertex="1">
+        <mxCell id="keeper-export-1" value="&lt;b&gt;ChooseKeeper / ExportKeeper&lt;/b&gt;&lt;br&gt;Save the keeper with its shortlist. Verify the displayed keeper for export." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#8474AA;fillColor=#EDE9F7;" parent="1" vertex="1">
           <mxGeometry x="334" y="1814" width="235" height="100" as="geometry" />
         </mxCell>
-        <mxCell id="keeper-export-2" value="&lt;b&gt;Finalist store / verified audio&lt;/b&gt;&lt;br&gt;Look up the keeper by song passage. Verify and export the exact WAV." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#519481;fillColor=#E2F2ED;" parent="1" vertex="1">
+        <mxCell id="keeper-export-2" value="&lt;b&gt;Keeper selection / verified audio&lt;/b&gt;&lt;br&gt;Save the choice and shortlist. Look up the exact keeper WAV for export." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#519481;fillColor=#E2F2ED;" parent="1" vertex="1">
           <mxGeometry x="635" y="1814" width="275" height="100" as="geometry" />
         </mxCell>
         <mxCell id="keeper-export-3" value="&lt;b&gt;SQLite and WAV copy&lt;/b&gt;&lt;br&gt;Preserve ordered review IDs and the chosen revision." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#86999C;fillColor=#F1F4F4;" parent="1" vertex="1">

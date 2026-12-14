@@ -3,11 +3,16 @@ from hashlib import sha256
 import pytest
 
 from bible_music.app.take_review.mapping.take_view import to_take_view
-from bible_music.app.take_review.views import ArrangementPlacementView, ArrangementView
+from bible_music.app.take_review.views import (
+    ArrangementPlacementView,
+    ArrangementView,
+    PlacementOriginView,
+)
 from bible_music.domain.arrangement import (
     Arrangement,
     ArrangementRevision,
     LyricPlacement,
+    ScriptureUse,
 )
 from bible_music.domain.scripture import (
     PassagePlanRevision,
@@ -30,7 +35,7 @@ def test_arrangement_lyrics_resolve_word_offsets_relative_to_the_song_passage() 
         (
             LyricPlacement("verse", "lead", ScriptureRange("synthetic", 2, 4)),
             LyricPlacement("chorus", "lead", chorus),
-            LyricPlacement("chorus", "choir", chorus, repeat=True),
+            LyricPlacement("chorus", "choir", chorus, origin=ScriptureUse.REPEAT),
         ),
     )
     take = Take(
@@ -42,12 +47,20 @@ def test_arrangement_lyrics_resolve_word_offsets_relative_to_the_song_passage() 
 
     assert view.arrangement == ArrangementView(
         (
-            ArrangementPlacementView("verse", "lead", ("we", "sing"), False),
             ArrangementPlacementView(
-                "chorus", "lead", ("with", "joy", "and", "thanks"), False
+                "verse", "lead", ("we", "sing"), PlacementOriginView.FIRST_USE
             ),
             ArrangementPlacementView(
-                "chorus", "choir", ("with", "joy", "and", "thanks"), True
+                "chorus",
+                "lead",
+                ("with", "joy", "and", "thanks"),
+                PlacementOriginView.FIRST_USE,
+            ),
+            ArrangementPlacementView(
+                "chorus",
+                "choir",
+                ("with", "joy", "and", "thanks"),
+                PlacementOriginView.REPEAT,
             ),
         )
     )

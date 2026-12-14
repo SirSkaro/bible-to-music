@@ -12,7 +12,12 @@ from bible_music.app.take_review.errors import (
     TakeAudioUnavailable,
     TakeReviewStorageError,
 )
-from bible_music.domain.arrangement import ArrangementRevision, LyricPlacement
+from bible_music.domain.arrangement import (
+    ArrangementRevision,
+    LyricPlacement,
+    ScriptureEcho,
+    ScriptureUse,
+)
 from bible_music.domain.scripture import (
     PassagePlanRevision,
     ScriptureRange,
@@ -66,11 +71,11 @@ def arranged_connection(connection: Connection) -> Connection:
             ('joy', '2', 'source', '3', 'synthetic-1', 5, 8, '["sing", "with", "joy"]');
         INSERT INTO arrangement_placements (
             arrangement_id, arrangement_revision, position, section, voice,
-            source_start, source_stop, repeat
+            source_start, source_stop, origin
         ) VALUES
-            ('joy', '2', 2, 'chorus', 'harmony', 7, 8, 1),
-            ('joy', '2', 0, 'verse', 'lead', 5, 7, 0),
-            ('joy', '2', 1, 'chorus', 'lead', 7, 8, 0);
+            ('joy', '2', 2, 'chorus', 'harmony', 7, 8, 'repeat'),
+            ('joy', '2', 0, 'verse', 'lead', 5, 7, 'first_use'),
+            ('joy', '2', 1, 'chorus', 'lead', 7, 8, 'first_use');
         """
     )
     return connection
@@ -101,7 +106,7 @@ def test_registered_take_reopens_with_its_exact_arrangement_and_wav(
     assert arrangement.placements == (
         LyricPlacement("verse", "lead", ScriptureRange("synthetic-1", 5, 7)),
         LyricPlacement("chorus", "lead", chorus),
-        LyricPlacement("chorus", "harmony", chorus, repeat=True),
+        LyricPlacement("chorus", "harmony", chorus, origin=ScriptureUse.REPEAT),
     )
     assert store.read_audio(audio) == recorded_wav
 
@@ -110,7 +115,7 @@ def test_registered_arrangement_restores_its_echo_and_overlap(
     arranged_connection: Connection, store: SqliteTakeStore
 ) -> None:
     arranged_connection.execute("""
-        UPDATE arrangement_placements SET echo_of = 1, overlaps_with = 1
+        UPDATE arrangement_placements SET origin = 'echo', echo_of = 1, overlaps_with = 1
         WHERE arrangement_id = 'joy' AND arrangement_revision = '2' AND position = 2
         """)
 
@@ -120,8 +125,7 @@ def test_registered_arrangement_restores_its_echo_and_overlap(
         "chorus",
         "harmony",
         ScriptureRange("synthetic-1", 7, 8),
-        repeat=True,
-        echo_of=1,
+        origin=ScriptureEcho(1),
         overlaps_with=1,
     )
 

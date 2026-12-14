@@ -33,6 +33,7 @@ from ..views import (
     KeeperSelectionView,
     RecordingStorageView,
     RubricReviewView,
+    SavedKeeperView,
     SavedTakeReviewsView,
     TakeReviewView,
     TakeView,
@@ -128,7 +129,7 @@ class GetKeeperSelectionPort(Protocol):
 
 
 class ChooseKeeperPort(Protocol):
-    def __call__(self, command: ChooseKeeperCommand) -> FinalistListView: ...
+    def __call__(self, command: ChooseKeeperCommand) -> SavedKeeperView: ...
 
 
 class ExportKeeperPort(Protocol):

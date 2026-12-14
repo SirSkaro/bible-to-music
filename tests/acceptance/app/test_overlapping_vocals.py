@@ -12,7 +12,11 @@ from bible_music.app.take_review.ports.outbound import (
     VerifiedTakeAudio,
 )
 from bible_music.app.take_review.views import ReviewOutcomeView, TakeReviewView
-from bible_music.domain.arrangement import Arrangement, LyricPlacement
+from bible_music.domain.arrangement import (
+    Arrangement,
+    LyricPlacement,
+    ScriptureEcho,
+)
 from bible_music.domain.scripture import (
     PassagePlanRevision,
     ScriptureRange,
@@ -59,7 +63,7 @@ def _registered_performance(
 ) -> VocalReviewScenario:
     song = SongPassage(PassagePlanRevision("hope", "1"), COMPLETE_LINE)
     echo = LyricPlacement(
-        "verse", "backing", OPENING, repeat=True, echo_of=0, overlaps_with=overlap
+        "verse", "backing", OPENING, origin=ScriptureEcho(0), overlaps_with=overlap
     )
     arrangement = Arrangement.create(
         "1", song, ("hold", "fast", "to", "hope"), (*lead, echo)

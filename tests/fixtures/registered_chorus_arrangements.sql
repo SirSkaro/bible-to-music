@@ -9,11 +9,11 @@ INSERT INTO arrangement_revisions (
 
 INSERT INTO arrangement_placements (
     arrangement_id, arrangement_revision, position, section, voice,
-    source_start, source_stop, repeat
+    source_start, source_stop, origin
 ) VALUES
-    ('repeated-chorus', '1', 0, 'Verse', 'lead', 10, 14, 0),
-    ('repeated-chorus', '1', 1, 'Chorus', 'lead', 14, 16, 0),
-    ('repeated-chorus', '1', 2, 'Chorus', 'lead', 14, 16, 1),
-    ('terminal-chorus', '1', 0, 'Verse', 'lead', 10, 12, 0),
-    ('terminal-chorus', '1', 1, 'Pre-chorus', 'lead', 12, 14, 0),
-    ('terminal-chorus', '1', 2, 'Chorus', 'lead', 14, 16, 0);
+    ('repeated-chorus', '1', 0, 'Verse', 'lead', 10, 14, 'first_use'),
+    ('repeated-chorus', '1', 1, 'Chorus', 'lead', 14, 16, 'first_use'),
+    ('repeated-chorus', '1', 2, 'Chorus', 'lead', 14, 16, 'repeat'),
+    ('terminal-chorus', '1', 0, 'Verse', 'lead', 10, 12, 'first_use'),
+    ('terminal-chorus', '1', 1, 'Pre-chorus', 'lead', 12, 14, 'first_use'),
+    ('terminal-chorus', '1', 2, 'Chorus', 'lead', 14, 16, 'first_use');

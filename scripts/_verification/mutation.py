@@ -49,7 +49,7 @@ class MutationResult(TypedDict):
     output: str | None
 
 
-# Cosmic Ray 8.9.0 generates no mutants for these declarations and straight-line use cases.
+# Cosmic Ray 8.9.0 can generate no mutants for these declarations, mappings, and use cases.
 MAY_HAVE_NO_MUTANTS = frozenset(
     {
         SOURCE_PACKAGE / "app/deletion_impact.py",
@@ -67,6 +67,7 @@ MAY_HAVE_NO_MUTANTS = frozenset(
         SOURCE_PACKAGE / "app/take_review/get_audition_audio.py",
         SOURCE_PACKAGE / "app/take_review/list_saved_take_reviews.py",
         SOURCE_PACKAGE / "app/take_review/listen_to_take.py",
+        SOURCE_PACKAGE / "app/take_review/mapping/finalist_views.py",
         SOURCE_PACKAGE / "app/take_review/mapping/rubric_review_view.py",
         SOURCE_PACKAGE / "app/take_review/mapping/song_passage_view.py",
         SOURCE_PACKAGE / "app/take_review/ports/inbound.py",

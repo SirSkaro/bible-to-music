@@ -78,8 +78,8 @@ def deletion(
                 ('chorus', '1', 'plan', 'prior', 'edition', 0, 1, '["sing"]');
             INSERT INTO arrangement_placements (
                 arrangement_id, arrangement_revision, position, section, voice,
-                source_start, source_stop, repeat
-            ) SELECT arrangement_id, revision, 0, 'verse', 'lead', 0, 1, 0 FROM arrangement_revisions;
+                source_start, source_stop, origin
+            ) SELECT arrangement_id, revision, 0, 'verse', 'lead', 0, 1, 'first_use' FROM arrangement_revisions;
             INSERT INTO registered_takes VALUES
                 ('repaired-take', 'original', 'chorus', '2'),
                 ('shared-take', 'original', 'chorus', '2'),
@@ -186,10 +186,10 @@ def test_deleting_one_plan_revision_preserves_the_older_keepers_exact_recording(
     assert keepers == frozenset((SONG.scripture,))
     assert legacy.find("legacy") is None
     assert storage.read_recording_storage().used_bytes == len(packed)
-    saved = finalists.find_finalist_list(PRIOR_SONG)
-    assert saved is not None and saved.keeper == OLDER
+    saved = finalists.find_keeper_selection(PRIOR_SONG)
+    assert saved is not None and saved.keeper.audio_revision == OLDER
     assert takes.read_audio(OLDER) == wav
-    assert tuple(item.audio_revision for item in saved.finalists) == (OLDER,)
+    assert tuple(item.audio_revision for item in saved.shortlist.finalists) == (OLDER,)
 
 
 def test_deleting_the_last_take_of_an_arrangement_removes_just_its_exact_revision(
@@ -228,10 +228,10 @@ def test_failed_deletion_leaves_recordings_and_saved_selections_available(
         deletion.delete_passage_plan(PLAN)
 
     assert deletion.preview_passage_plan_deletion(PLAN) == before
-    saved = SqliteFinalistStore(lambda: nullcontext(connection)).find_finalist_list(
+    saved = SqliteFinalistStore(lambda: nullcontext(connection)).find_keeper_selection(
         SONG
     )
-    assert saved is not None and saved.keeper == SHARED
+    assert saved is not None and saved.keeper.audio_revision == SHARED
     takes = SqliteTakeStore(lambda: nullcontext(connection), WavPackCodec())
     assert takes.read_audio(REPAIR) == recording[0]
 

@@ -68,14 +68,14 @@ def registered_echo(
     words = ["hold", "firm" if solo_before_overlap else "fast", "to", "hope"]
     placements = (
         (
-            (0, "Verse", "lead", 0, 2, False, None, None),
-            (1, "Chorus", "lead", 2, 4, False, None, None),
-            (2, "Chorus", "backing", 2, 4, True, 1, 1),
+            (0, "Verse", "lead", 0, 2, "first_use", None, None),
+            (1, "Chorus", "lead", 2, 4, "first_use", None, None),
+            (2, "Chorus", "backing", 2, 4, "echo", 1, 1),
         )
         if solo_before_overlap
         else (
-            (0, "Verse", "lead", 0, 4, False, None, None),
-            (1, "Verse", "backing", 0, 2, True, 0, 0),
+            (0, "Verse", "lead", 0, 4, "first_use", None, None),
+            (1, "Verse", "backing", 0, 2, "echo", 0, 0),
         )
     )
     with connect(review_database) as connection:
@@ -97,7 +97,7 @@ def registered_echo(
                 """
                 INSERT INTO arrangement_placements (
                     arrangement_id, arrangement_revision, position, section, voice,
-                    source_start, source_stop, repeat, echo_of, overlaps_with
+                    source_start, source_stop, origin, echo_of, overlaps_with
                 ) VALUES ('overlapping-vocals', '1', ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 placements,

@@ -11,6 +11,8 @@ from bible_music.domain.arrangement import (
     ArrangementRevision,
     ExpectedWord,
     LyricPlacement,
+    ScriptureEcho,
+    ScriptureUse,
 )
 from bible_music.domain.scripture import (
     PassagePlanRevision,
@@ -45,7 +47,7 @@ def repeated_chorus_arrangement() -> Arrangement:
         (
             LyricPlacement("verse", "lead", ScriptureRange("edition", 10, 14)),
             LyricPlacement("chorus", "lead", chorus),
-            LyricPlacement("chorus", "lead", chorus, repeat=True),
+            LyricPlacement("chorus", "lead", chorus, origin=ScriptureUse.REPEAT),
         ),
     )
 
@@ -765,7 +767,9 @@ def overlapping_echo_arrangement() -> Arrangement:
         (
             LyricPlacement("verse", "lead", opening),
             LyricPlacement("verse", "lead", ending),
-            LyricPlacement("verse", "backing", opening, echo_of=0, overlaps_with=1),
+            LyricPlacement(
+                "verse", "backing", opening, origin=ScriptureEcho(0), overlaps_with=1
+            ),
         ),
     )
 
@@ -1212,7 +1216,7 @@ def verses_around_an_overlapping_chorus() -> Arrangement:
                 "chorus",
                 "backing",
                 ScriptureRange(edition, 4, 6),
-                echo_of=1,
+                origin=ScriptureEcho(1),
                 overlaps_with=2,
             ),
             LyricPlacement("verse", "lead", ScriptureRange(edition, 8, 12)),

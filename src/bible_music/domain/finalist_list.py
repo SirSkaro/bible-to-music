@@ -1,5 +1,5 @@
 from collections.abc import Iterable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from itertools import pairwise
 from uuid import uuid4
 
@@ -32,13 +32,12 @@ class FinalistEntry:
 
 @dataclass(frozen=True)
 class FinalistList:
-    """The ordered shortlist and the producer's selection from that comparison."""
+    """The ordered shortlist for one song passage and rubric."""
 
     list_id: str
     song_passage: SongPassage
     rubric: ProducerRubric
     finalists: tuple[FinalistEntry, ...]
-    keeper: AudioRevisionRef | None
 
     def __post_init__(self) -> None:
         _require_comparable(
@@ -55,11 +54,6 @@ class FinalistList:
             if take_id in takes:
                 raise ValueError("A take can occupy only one finalist slot.")
             takes.add(take_id)
-        revisions = {entry.audio_revision for entry in self.finalists}
-        if self.keeper is not None and self.keeper not in revisions:
-            raise ValueError(
-                "Choose a keeper from the exact audio revisions on the finalist list."
-            )
 
     @classmethod
     def create(
@@ -92,12 +86,15 @@ class FinalistList:
         by_take: dict[str, FinalistEntry] = {}
         for entry in ranked:
             by_take.setdefault(entry.audio_revision.take_id, entry)
-        return cls(
-            uuid4().hex, song_passage, rubric, tuple(by_take.values())[:count], None
-        )
+        return cls(uuid4().hex, song_passage, rubric, tuple(by_take.values())[:count])
 
-    def choose_keeper(self, audio_revision: AudioRevisionRef) -> "FinalistList":
-        return replace(self, keeper=audio_revision)
+    def choose_keeper(self, audio_revision: AudioRevisionRef) -> "KeeperSelection":
+        for entry in self.finalists:
+            if entry.audio_revision == audio_revision:
+                return KeeperSelection(self, entry)
+        raise ValueError(
+            "Choose a keeper from the exact audio revisions on the finalist list."
+        )
 
     @classmethod
     def reconstitute(
@@ -106,9 +103,20 @@ class FinalistList:
         song_passage: SongPassage,
         rubric: ProducerRubric,
         finalists: tuple[FinalistEntry, ...],
-        keeper: AudioRevisionRef | None,
     ) -> "FinalistList":
-        return cls(list_id, song_passage, rubric, finalists, keeper)
+        return cls(list_id, song_passage, rubric, finalists)
+
+
+@dataclass(frozen=True)
+class KeeperSelection:
+    """The chosen finalist and the exact shortlist the producer auditioned."""
+
+    shortlist: FinalistList
+    keeper: FinalistEntry
+
+    def __post_init__(self) -> None:
+        if self.keeper not in self.shortlist.finalists:
+            raise ValueError("The keeper must be an exact finalist on the shortlist.")
 
 
 def _require_comparable(

@@ -213,8 +213,6 @@ def test_a_saved_review_and_its_wav_reopen_after_the_workspace_is_upgraded(
     fixtures = Path(__file__).parents[2] / "fixtures"
     seed = fixtures / "saved_omission_v1.sql"
     connection.executescript(seed.read_text(encoding="utf-8"))
-    arrangements = fixtures / "registered_chorus_arrangements.sql"
-    connection.executescript(arrangements.read_text(encoding="utf-8"))
     wav = (fixtures / "replays/repeated-chorus/take.wav").read_bytes()
     codec = WavPackCodec()
     with write_transaction(connection):

@@ -90,7 +90,7 @@ def saved_passage_with_keeper(review_database: Path, registered_choruses: None) 
             FROM arrangement_revisions WHERE arrangement_id = 'terminal-chorus';
             INSERT INTO arrangement_placements
             SELECT 'older-plan-arrangement', arrangement_revision, position, section,
-                   voice, source_start, source_stop, repeat, echo_of, overlaps_with
+                   voice, source_start, source_stop, origin, echo_of, overlaps_with
             FROM arrangement_placements WHERE arrangement_id = 'terminal-chorus';
             INSERT INTO registered_takes (take_id, audio_revision, arrangement_id, arrangement_revision)
             VALUES ('take-from-older-plan', 'original', 'older-plan-arrangement', '1');

@@ -111,11 +111,11 @@ def registered_take_with_multiple_omissions(
         connection.execute("""
             INSERT INTO arrangement_placements (
                 arrangement_id, arrangement_revision, position, section, voice,
-                source_start, source_stop, repeat
+                source_start, source_stop, origin
             ) VALUES
-                ('multiple-omissions', '1', 0, 'Verse', 'lead', 10, 16, 0),
-                ('multiple-omissions', '1', 1, 'Chorus', 'lead', 16, 18, 0),
-                ('multiple-omissions', '1', 2, 'Chorus', 'lead', 16, 18, 1)
+                ('multiple-omissions', '1', 0, 'Verse', 'lead', 10, 16, 'first_use'),
+                ('multiple-omissions', '1', 1, 'Chorus', 'lead', 16, 18, 'first_use'),
+                ('multiple-omissions', '1', 2, 'Chorus', 'lead', 16, 18, 'repeat')
             """)
         connection.execute("""
             INSERT INTO registered_takes (

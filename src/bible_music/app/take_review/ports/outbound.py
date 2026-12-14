@@ -1,7 +1,7 @@
 from typing import Optional, Protocol
 
 from bible_music.domain.arrangement import Arrangement
-from bible_music.domain.finalist_list import FinalistList
+from bible_music.domain.finalist_list import KeeperSelection
 from bible_music.domain.production_deletion import DeletionImpact
 from bible_music.domain.recording_storage import (
     RecordingLimit,
@@ -145,12 +145,18 @@ class RubricReviewLookup(Protocol):
     def find_review(self, review_id: str) -> RubricReview | None: ...
 
 
-class FinalistListWriter(Protocol):
-    def save_finalist_list(self, finalists: FinalistList) -> None: ...
+class KeeperSelectionWriter(Protocol):
+    def save_keeper_selection(self, selection: KeeperSelection) -> None:
+        """Save the chosen finalist and its shortlist together."""
+        ...
 
 
-class SavedFinalistListLookup(Protocol):
-    def find_finalist_list(self, song_passage: SongPassage) -> FinalistList | None: ...
+class SavedKeeperSelectionLookup(Protocol):
+    def find_keeper_selection(
+        self, song_passage: SongPassage
+    ) -> KeeperSelection | None:
+        """Read the latest saved choice with its shortlist for the song passage."""
+        ...
 
 
 class SavedKeeperLookup(Protocol):

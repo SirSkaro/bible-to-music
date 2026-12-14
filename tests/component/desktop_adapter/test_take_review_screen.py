@@ -54,6 +54,7 @@ from bible_music.app.take_review.views import (
     EvidenceSourceView,
     ExpectedWordView,
     FindingView,
+    PlacementOriginView,
     ReviewOutcomeView,
     SavedTakeReviewSummaryView,
     SavedTakeReviewsView,
@@ -106,7 +107,11 @@ TAKE = TakeView(
     REVIEW.arrangement_id,
     REVIEW.arrangement_revision,
     ArrangementView(
-        (ArrangementPlacementView("Verse", "lead", ("with", "joy"), False),)
+        (
+            ArrangementPlacementView(
+                "Verse", "lead", ("with", "joy"), PlacementOriginView.FIRST_USE
+            ),
+        )
     ),
     SongPassageView("plan", "v1", "studio", 0, 2),
 )

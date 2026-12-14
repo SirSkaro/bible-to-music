@@ -1,5 +1,20 @@
 BEGIN;
 
+INSERT INTO arrangement_revisions (
+    arrangement_id, revision, plan_id, plan_revision, edition, source_start,
+    source_stop, scripture_words
+) VALUES
+    ('repeated-chorus', '1', 'repeated-chorus-plan', '1', 'synthetic-1',
+     10, 16, '["we", "sing", "with", "joy", "give", "thanks"]');
+
+INSERT INTO arrangement_placements (
+    arrangement_id, arrangement_revision, position, section, voice,
+    source_start, source_stop, repeat
+) VALUES
+    ('repeated-chorus', '1', 0, 'Verse', 'lead', 10, 14, 0),
+    ('repeated-chorus', '1', 1, 'Chorus', 'lead', 14, 16, 0),
+    ('repeated-chorus', '1', 2, 'Chorus', 'lead', 14, 16, 1);
+
 INSERT INTO take_reviews (
     review_id, take_id, audio_revision, arrangement_id, arrangement_revision,
     listener, evidence_source, outcome

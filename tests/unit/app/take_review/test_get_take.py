@@ -8,6 +8,8 @@ from bible_music.app.take_review.get_audio_revision import GetAudioRevision
 from bible_music.app.take_review.get_take import GetTake
 from bible_music.app.take_review.ports.outbound import TakeLookup, TakeReviewLookup
 from bible_music.app.take_review.queries import GetAudioRevisionQuery, GetTakeQuery
+from bible_music.app.take_review.views import PlacementOriginView
+from bible_music.domain.arrangement import ScriptureEcho
 from bible_music.domain.take import AudioRevisionRef
 from bible_music.domain.take_review import ListenerObservation
 
@@ -89,7 +91,7 @@ def test_open_displays_the_arranged_echo_and_overlap(
     take_lookup, observation = registered_take
     take, arrangement = take_lookup.load(observation.audio_revision)
     lead, chorus, final = arrangement.placements
-    echo = replace(final, voice="backing", echo_of=1, overlaps_with=1)
+    echo = replace(final, voice="backing", origin=ScriptureEcho(1), overlaps_with=1)
     lookup = create_autospec(TakeLookup, instance=True)
     lookup.find_take_with_arrangement.return_value = (
         take,
@@ -99,6 +101,7 @@ def test_open_displays_the_arranged_echo_and_overlap(
     opened = GetTake(lookup)(GetTakeQuery("registered-take"))
 
     backing = opened.arrangement.placements[2]
+    assert backing.origin is PlacementOriginView.ECHO
     assert (backing.voice, backing.words, backing.echo_of, backing.overlaps_with) == (
         "backing",
         ("give", "thanks"),

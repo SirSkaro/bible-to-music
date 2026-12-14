@@ -11,7 +11,6 @@ from bible_music.domain.scripture import (
     ScriptureRange,
     SongPassage,
 )
-from bible_music.domain.take import AudioRevisionRef
 from bible_music.storage_adapter.finalists import SqliteFinalistStore
 from bible_music.storage_adapter.rubric_reviews import SqliteRubricReviewStore
 
@@ -54,13 +53,11 @@ def test_rubric_review_storage_reports_the_operation_that_failed(
     [
         (lambda store: store.find_keeper(PASSAGE), "Could not open the saved keeper"),
         (
-            lambda store: store.find_finalist_list(PASSAGE),
-            "Could not open the saved finalist list",
+            lambda store: store.find_keeper_selection(PASSAGE),
+            "Could not open the saved keeper selection",
         ),
         (
-            lambda store: store.save_finalist_list(
-                Mock(keeper=AudioRevisionRef("take", "rev"))
-            ),
+            lambda store: store.save_keeper_selection(Mock()),
             "Could not save the keeper",
         ),
     ],

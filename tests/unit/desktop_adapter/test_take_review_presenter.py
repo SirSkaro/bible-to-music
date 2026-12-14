@@ -15,6 +15,7 @@ from bible_music.desktop_adapter.take_review_gateway_contract import (
     KeeperGateway,
     OpenedReview,
     OpenedTake,
+    PlacementOrigin,
     RegisteredTake,
     ReviewSummary,
     SavedReview,
@@ -529,12 +530,24 @@ def test_the_opened_take_shows_the_arranged_echo_and_overlap() -> None:
     presenter.take_id_edited("take-1")
     presenter.open_take()
     placements = (
-        ArrangementPlacement("Intro", "lead", ("sing",), False),
-        ArrangementPlacement("Verse", "lead", ("hold", "fast"), False),
+        ArrangementPlacement("Intro", "lead", ("sing",), PlacementOrigin.FIRST_USE),
         ArrangementPlacement(
-            "Verse", "backing", ("hold",), False, echo_of=1, overlaps_with=1
+            "Verse", "lead", ("hold", "fast"), PlacementOrigin.FIRST_USE
         ),
-        ArrangementPlacement("Chorus", "lead", ("hold", "fast"), True),
+        ArrangementPlacement(
+            "Verse",
+            "backing",
+            ("hold",),
+            PlacementOrigin.ECHO,
+            echo_of=1,
+            overlaps_with=1,
+        ),
+        ArrangementPlacement(
+            "Chorus", "lead", ("hold", "fast"), PlacementOrigin.REPEAT
+        ),
+        ArrangementPlacement(
+            "Chorus", "backing", ("sing",), PlacementOrigin.ECHO, echo_of=0
+        ),
     )
     gateway.open_take.call_args.args[2](
         OpenedTake(
@@ -551,6 +564,7 @@ def test_the_opened_take_shows_the_arranged_echo_and_overlap() -> None:
         "Verse · lead: hold fast",
         "Verse · backing (echo of placement 2) (overlaps lead): hold",
         "Chorus · lead (repeat): hold fast",
+        "Chorus · backing (echo of placement 1): sing",
     ]
 
 

@@ -8,6 +8,7 @@ from bible_music.domain.arrangement import (
     Arrangement,
     ArrangementRevision,
     LyricPlacement,
+    ScriptureUse,
 )
 from bible_music.domain.scripture import (
     PassagePlanRevision,
@@ -53,7 +54,9 @@ def registered_take() -> tuple[TakeReviewLookup, ListenerObservation]:
         (
             lead,
             chorus,
-            LyricPlacement("final chorus", "lead", chorus.source, repeat=True),
+            LyricPlacement(
+                "final chorus", "lead", chorus.source, origin=ScriptureUse.REPEAT
+            ),
         ),
     )
     revision = AudioRevisionRef("registered-take", "original")

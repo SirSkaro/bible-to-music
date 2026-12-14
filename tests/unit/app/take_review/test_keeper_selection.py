@@ -17,13 +17,13 @@ from bible_music.app.take_review.keeper_selection import (
 )
 from bible_music.app.take_review.ports.inbound import ExportWavPort
 from bible_music.app.take_review.ports.outbound import (
-    FinalistListWriter,
+    KeeperSelectionWriter,
     ReviewedRubricCatalog,
     RubricComparisonReader,
     RubricReviewLookup,
     RubricReviewWriter,
-    SavedFinalistListLookup,
     SavedKeeperLookup,
+    SavedKeeperSelectionLookup,
     SavedTakeReviewLookup,
     TakeReviewLookup,
 )
@@ -231,9 +231,9 @@ def test_finalists_can_be_limited_and_a_saved_keeper_can_be_reopened(
         lower.review_id: lower,
         higher.review_id: higher,
     }.get
-    writer = create_autospec(FinalistListWriter, instance=True)
-    lists = create_autospec(SavedFinalistListLookup, instance=True)
-    lists.find_finalist_list.return_value = None
+    writer = create_autospec(KeeperSelectionWriter, instance=True)
+    lists = create_autospec(SavedKeeperSelectionLookup, instance=True)
+    lists.find_keeper_selection.return_value = None
 
     passage = lower.song_passage
     selection = GetKeeperSelection(catalog, lists)
@@ -244,7 +244,6 @@ def test_finalists_can_be_limited_and_a_saved_keeper_can_be_reopened(
     get_finalists = GetFinalists(comparison)
     top = get_finalists(GetFinalistsQuery(passage, "Memory", "1", 1))
     assert tuple(item.review_id for item in top.finalists) == (higher.review_id,)
-    assert top.keeper is None
     default_request = GetFinalistsQuery(passage, "Memory", "1")
     assert default_request.count == 3
     offered = get_finalists(default_request)
@@ -255,9 +254,11 @@ def test_finalists_can_be_limited_and_a_saved_keeper_can_be_reopened(
     chosen = ChooseKeeper(exact_reviews, writer)(
         ChooseKeeperCommand(passage, lower.audio_revision, offered_ids)
     )
-    (saved,) = writer.save_finalist_list.call_args.args
-    lists.find_finalist_list.return_value = saved
-    assert chosen.keeper is not None
+    (saved,) = writer.save_keeper_selection.call_args.args
+    lists.find_keeper_selection.return_value = saved
+    assert saved.keeper.audio_revision == lower.audio_revision
+    assert tuple(entry.review_id for entry in saved.shortlist.finalists) == offered_ids
+    assert chosen.shortlist == offered
     assert chosen.keeper.review_id == lower.review_id
     assert selection(query).saved == chosen
 
@@ -276,7 +277,7 @@ def test_a_keeper_choice_requires_the_offered_finalists_in_order(
         lower.review_id: lower,
         higher.review_id: higher,
     }.get
-    keepers = create_autospec(FinalistListWriter, instance=True)
+    keepers = create_autospec(KeeperSelectionWriter, instance=True)
     choose = ChooseKeeper(reviews, keepers)
     passage = lower.song_passage
 
@@ -291,7 +292,7 @@ def test_a_keeper_choice_requires_the_offered_finalists_in_order(
     with pytest.raises(TakeReviewInputNotFound, match="Rubric review 'missing'"):
         choose(ChooseKeeperCommand(passage, lower.audio_revision, ("missing",)))
 
-    keepers.save_finalist_list.assert_not_called()
+    keepers.save_keeper_selection.assert_not_called()
 
 
 def test_a_comparison_requires_the_requested_rubric_for_the_song_passage(

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from enum import StrEnum
 from typing import NamedTuple, Optional, Protocol
 
 
@@ -19,11 +20,17 @@ class SongPassageTakes(NamedTuple):
     take_ids: tuple[str, ...]
 
 
+class PlacementOrigin(StrEnum):
+    FIRST_USE = "first_use"
+    REPEAT = "repeat"
+    ECHO = "echo"
+
+
 class ArrangementPlacement(NamedTuple):
     section: str
     voice: str
     words: tuple[str, ...]
-    repeat: bool
+    origin: PlacementOrigin
     echo_of: Optional[int] = None
     overlaps_with: Optional[int] = None
 
@@ -172,12 +179,16 @@ class Finalist(NamedTuple):
 class Finalists(NamedTuple):
     rubric: Rubric
     entries: tuple[Finalist, ...]
-    keeper: Optional[Finalist]
+
+
+class SavedKeeper(NamedTuple):
+    shortlist: Finalists
+    keeper: Finalist
 
 
 class KeeperSelection(NamedTuple):
     rubrics: tuple[Rubric, ...]
-    saved: Optional[Finalists]
+    saved: Optional[SavedKeeper]
 
 
 class FinalistComparison(NamedTuple):
@@ -302,7 +313,7 @@ class KeeperGateway(Protocol):
         passage: SongPassageReference,
         recording: AudioRevisionReference,
         review_ids: tuple[str, ...],
-        on_success: Callable[[Finalists], None],
+        on_success: Callable[[SavedKeeper], None],
         on_error: Callable[[str], None],
     ) -> None: ...
 

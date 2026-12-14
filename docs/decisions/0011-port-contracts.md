@@ -6,6 +6,8 @@
 
 **Outbound contracts.** Express the external capability in the language the application uses to coordinate domain decisions. Use primitives and domain types for arguments and results. The review store accepts a `TakeReview` in `save_if_absent` and returns the review recorded under its identity. A lookup can express absence explicitly. The Scripture lookup returns the ordered `VerseReference` values needed by the domain’s paste parser. Choose the result shape for the capability and its callers. For example, `GetAuditionAudio` returns immutable WAV bytes in a dedicated view. Browse and history queries return metadata. The general policy about requiring aggregate-root results remains open.
 
+Saving a keeper requires a selection that names the chosen finalist and its exact shortlist. The comparison query supplies a shortlist for audition, and the keeper lookup used by export supplies the exact recording reference. [Explicit entity roles](0020-dedicated-business-contracts.md)
+
 **Reason.** App use cases coordinate domain operations and should be able to receive the inputs they need from a real provider or a test double through the same contract. An adapter translates technical representations at the boundary. The producer-facing view follows what the caller needs to see.
 
 **Verification.** Match inbound signatures to their use cases and inspect request and view fields recursively. Give each structured target its own operation and use optional types for expected absence. Check outbound protocol method arguments and results, including inherited methods and nested annotations, for domain and primitive types. Reject app commands, queries, views, use-case types, and technical adapter types in those signatures.

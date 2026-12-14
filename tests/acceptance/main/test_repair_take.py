@@ -86,8 +86,8 @@ def registered_original(review_database: Path, original_wav: bytes) -> None:
             connection.execute("""
                 INSERT INTO arrangement_placements (
                     arrangement_id, arrangement_revision, position, section, voice,
-                    source_start, source_stop, repeat
-                ) VALUES ('hold-on', '1', 0, 'Verse', 'lead', 0, 4, 0)
+                    source_start, source_stop, origin
+                ) VALUES ('hold-on', '1', 0, 'Verse', 'lead', 0, 4, 'first_use')
                 """)
             connection.execute("""
                 INSERT INTO registered_takes (

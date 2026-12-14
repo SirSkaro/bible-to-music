@@ -190,9 +190,6 @@
           class FinalistListView {
           }
           style FinalistListView fill:#99DDFF
-          class FinalistListWriter {
-          }
-          style FinalistListWriter fill:#99DDFF
           class FinalistView {
           }
           style FinalistView fill:#99DDFF
@@ -301,9 +298,15 @@
           class KeeperSelection {
           }
           style KeeperSelection fill:#44BB99
+          class KeeperSelection {
+          }
+          style KeeperSelection fill:#BBCC33
           class KeeperSelectionView {
           }
           style KeeperSelectionView fill:#99DDFF
+          class KeeperSelectionWriter {
+          }
+          style KeeperSelectionWriter fill:#99DDFF
           class Keepers {
           }
           style Keepers fill:#44BB99
@@ -421,6 +424,12 @@
           class PermittedEnding {
           }
           style PermittedEnding fill:#BBCC33
+          class PlacementOrigin {
+          }
+          style PlacementOrigin fill:#44BB99
+          class PlacementOriginView {
+          }
+          style PlacementOriginView fill:#99DDFF
           class PlannedSongPassage {
           }
           style PlannedSongPassage fill:#BBCC33
@@ -550,12 +559,18 @@
           class SavePassagePort {
           }
           style SavePassagePort fill:#99DDFF
-          class SavedFinalistListLookup {
+          class SavedKeeper {
           }
-          style SavedFinalistListLookup fill:#99DDFF
+          style SavedKeeper fill:#44BB99
           class SavedKeeperLookup {
           }
           style SavedKeeperLookup fill:#99DDFF
+          class SavedKeeperSelectionLookup {
+          }
+          style SavedKeeperSelectionLookup fill:#99DDFF
+          class SavedKeeperView {
+          }
+          style SavedKeeperView fill:#99DDFF
           class SavedPassageView {
           }
           style SavedPassageView fill:#99DDFF
@@ -583,6 +598,9 @@
           class SavedTakeReviewsView {
           }
           style SavedTakeReviewsView fill:#99DDFF
+          class ScriptureEcho {
+          }
+          style ScriptureEcho fill:#BBCC33
           class ScriptureLookup {
           }
           style ScriptureLookup fill:#99DDFF
@@ -601,6 +619,9 @@
           class ScriptureText {
           }
           style ScriptureText fill:#BBCC33
+          class ScriptureUse {
+          }
+          style ScriptureUse fill:#BBCC33
           class ScriptureWord {
           }
           style ScriptureWord fill:#BBCC33
@@ -839,6 +860,7 @@
           ProducerRubricView --|> View
           RecordingStorageView --|> View
           RubricReviewView --|> View
+          SavedKeeperView --|> View
           SavedTakeReviewSummaryView --|> View
           SavedTakeReviewsView --|> View
           SongPassageTakesView --|> View
@@ -865,6 +887,9 @@
           TakeView --> ArrangementView : arrangement
           SavedTakeReviewSummaryView --> EvidenceSourceView : evidence_source
           TakeReviewView --> EvidenceSourceView : evidence_source
+          SavedKeeperView --> FinalistListView : shortlist
+          SavedKeeperView --> FinalistView : keeper
+          ArrangementPlacementView --> PlacementOriginView : origin
           FinalistListView --> ProducerRubricView : rubric
           RubricReviewView --> ProducerRubricView : rubric
           SavedTakeReviewSummaryView --> ReviewOutcomeView : outcome
@@ -874,11 +899,14 @@
           AuditionWindowView --> TimingPrecisionView : precision
           ObservedWordView --> TimingPrecisionView : precision
           TakeReviewVm --> KeeperPaneVm : keepers
+          ArrangementPlacement --> PlacementOrigin : origin
           _State --> _ScreenPhase : phase
           Arrangement --> ArrangementRevision : revision
           RubricReview --> ArrangementRevision : arrangement_revision
           Take --> ArrangementRevision : arrangement_revision
           TakeReview --> ArrangementRevision : arrangement_revision
+          KeeperSelection --> FinalistEntry : keeper
+          KeeperSelection --> FinalistList : shortlist
           BoundaryConflict --> BoundaryConflictKind : kind
           SongBoundaryPolicy --> PermittedEnding : ending
           SavePassageCommand --> SongBoundaryPolicy : policy

@@ -26,6 +26,12 @@ pytestmark = [pytest.mark.component, pytest.mark.q1]
 def seeded_workspace(connection: Connection) -> Connection:
     initialize_schema(connection)
     seed_registered_recordings(connection)
+    connection.execute("""
+        INSERT INTO arrangement_placements (
+            arrangement_id, arrangement_revision, position, section, voice,
+            source_start, source_stop, origin
+        ) VALUES ('arrangement', '1', 0, 'verse', 'lead', 0, 1, 'first_use')
+        """)
     return connection
 
 
@@ -44,10 +50,6 @@ def seed_registered_recordings(connection: Connection) -> None:
         connection.executescript("""
             INSERT INTO arrangement_revisions VALUES
                 ('arrangement', '1', 'plan', '1', 'edition', 0, 1, '["sing"]');
-            INSERT INTO arrangement_placements (
-                arrangement_id, arrangement_revision, position, section, voice,
-                source_start, source_stop, repeat
-            ) VALUES ('arrangement', '1', 0, 'verse', 'lead', 0, 1, 0);
             INSERT INTO registered_takes VALUES
                 ('z-first', 'original', 'arrangement', '1'),
                 ('a-second', 'original', 'arrangement', '1');
@@ -114,13 +116,13 @@ def test_the_saved_keeper_restores_the_list_the_producer_auditioned(
     reviews.save_review(first)
     passage = second.song_passage
     assert finalists.find_keeper(passage) is None
-    assert finalists.find_finalist_list(passage) is None
+    assert finalists.find_keeper_selection(passage) is None
 
     shown = FinalistList.create(
         passage, rubric, reviews.current_reviews(passage, rubric)
     )
     chosen = shown.choose_keeper(second.audio_revision)
-    finalists.save_finalist_list(chosen)
+    finalists.save_keeper_selection(chosen)
     with write_transaction(connection):
         connection.executescript("""
             INSERT INTO take_audio_revisions VALUES
@@ -141,12 +143,12 @@ def test_the_saved_keeper_restores_the_list_the_producer_auditioned(
         first.review_id,
     )
     reopened = SqliteFinalistStore(lambda: nullcontext(connection))
-    assert reopened.find_finalist_list(passage) == chosen
+    assert reopened.find_keeper_selection(passage) == chosen
     assert reopened.find_keeper(passage) == AudioRevisionRef("a-second", "original")
     other_passage = replace(
         passage, plan_revision=replace(passage.plan_revision, revision="2")
     )
-    assert reopened.find_finalist_list(other_passage) is None
+    assert reopened.find_keeper_selection(other_passage) is None
     assert reopened.find_keeper(other_passage) is None
 
 
@@ -168,8 +170,8 @@ def test_a_rubric_revision_keeps_the_same_criteria_across_song_passages(
                 ('arrangement', '2', 'plan', '2', 'edition', 0, 1, '["sing"]');
             INSERT INTO arrangement_placements (
                 arrangement_id, arrangement_revision, position, section, voice,
-                source_start, source_stop, repeat
-            ) VALUES ('arrangement', '2', 0, 'verse', 'lead', 0, 1, 0);
+                source_start, source_stop, origin
+            ) VALUES ('arrangement', '2', 0, 'verse', 'lead', 0, 1, 'first_use');
             INSERT INTO registered_takes VALUES ('other', 'original', 'arrangement', '2');
             INSERT INTO take_audio_revisions VALUES
                 ('other', 'original',
@@ -213,20 +215,20 @@ def test_a_keeper_can_be_replaced_and_retrying_an_older_choice_is_idempotent(
     compared = (first, second)
     shown = FinalistList.create(passage, rubric, compared)
     initial = shown.choose_keeper(first.audio_revision)
-    finalists.save_finalist_list(initial)
+    finalists.save_keeper_selection(initial)
 
     with pytest.raises(
         TakeReviewStorageError, match="match the recorded finalist list"
     ):
-        finalists.save_finalist_list(shown.choose_keeper(second.audio_revision))
+        finalists.save_keeper_selection(shown.choose_keeper(second.audio_revision))
 
     updated = FinalistList.create(passage, rubric, compared).choose_keeper(
         second.audio_revision
     )
-    finalists.save_finalist_list(updated)
-    finalists.save_finalist_list(initial)
+    finalists.save_keeper_selection(updated)
+    finalists.save_keeper_selection(initial)
 
-    assert finalists.find_finalist_list(passage) == updated
+    assert finalists.find_keeper_selection(passage) == updated
     assert finalists.find_keeper(passage) == second.audio_revision
 
 
@@ -243,19 +245,17 @@ def test_a_failed_keeper_write_leaves_the_prior_choice_and_can_be_retried(
     initial = FinalistList.create(passage, rubric, (known,)).choose_keeper(
         known.audio_revision
     )
-    finalists.save_finalist_list(initial)
+    finalists.save_keeper_selection(initial)
     comparison = FinalistList.create(passage, rubric, (known, unsaved))
 
-    with pytest.raises(ValueError, match="Choose a keeper"):
-        finalists.save_finalist_list(comparison)
     selected = comparison.choose_keeper(unsaved.audio_revision)
     with pytest.raises(TakeReviewStorageError, match="Could not save the keeper"):
-        finalists.save_finalist_list(selected)
+        finalists.save_keeper_selection(selected)
 
-    assert finalists.find_finalist_list(passage) == initial
+    assert finalists.find_keeper_selection(passage) == initial
     reviews.save_review(unsaved)
-    finalists.save_finalist_list(selected)
-    assert finalists.find_finalist_list(passage) == selected
+    finalists.save_keeper_selection(selected)
+    assert finalists.find_keeper_selection(passage) == selected
 
 
 def test_a_review_cannot_alter_a_saved_judgment_or_name_a_different_arrangement(
@@ -312,6 +312,12 @@ def test_upgrade_keeps_the_registration_order_of_existing_takes(
     )
     migrate(connection, tuple(file.read_text(encoding="utf-8") for file in migrations))
     seed_registered_recordings(connection)
+    connection.execute("""
+        INSERT INTO arrangement_placements (
+            arrangement_id, arrangement_revision, position, section, voice,
+            source_start, source_stop, repeat
+        ) VALUES ('arrangement', '1', 0, 'verse', 'lead', 0, 1, 0)
+        """)
 
     initialize_schema(connection)
     reviews = SqliteRubricReviewStore(lambda: nullcontext(connection))

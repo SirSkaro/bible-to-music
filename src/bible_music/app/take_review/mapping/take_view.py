@@ -1,10 +1,11 @@
-from bible_music.domain.arrangement import Arrangement
+from bible_music.domain.arrangement import Arrangement, LyricPlacement, ScriptureEcho
 from bible_music.domain.take import AudioRevision, Take
 
 from ..views import (
     ArrangementPlacementView,
     ArrangementView,
     AudioRevisionView,
+    PlacementOriginView,
     TakeView,
 )
 from .song_passage_view import to_song_passage_view
@@ -17,15 +18,11 @@ def to_take_view(
     scripture = passage.scripture
     start = scripture.start
     placements = tuple(
-        ArrangementPlacementView(
-            placement.section,
-            placement.voice,
+        _placement_view(
+            placement,
             arrangement.scripture_words[
                 placement.source.start - start : placement.source.stop - start
             ],
-            placement.repeat,
-            echo_of=placement.echo_of,
-            overlaps_with=placement.overlaps_with,
         )
         for placement in arrangement.placements
     )
@@ -37,6 +34,24 @@ def to_take_view(
         ArrangementView(placements),
         to_song_passage_view(passage),
         tuple(_audio_revision_view(item) for item in take.revisions),
+    )
+
+
+def _placement_view(
+    placement: LyricPlacement, words: tuple[str, ...]
+) -> ArrangementPlacementView:
+    origin = placement.origin
+    if isinstance(origin, ScriptureEcho):
+        kind, echo_of = PlacementOriginView.ECHO, origin.earlier_placement
+    else:
+        kind, echo_of = PlacementOriginView(origin.value), None
+    return ArrangementPlacementView(
+        placement.section,
+        placement.voice,
+        words,
+        kind,
+        echo_of,
+        placement.overlaps_with,
     )
 
 

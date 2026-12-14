@@ -24,6 +24,7 @@ _MIGRATIONS = (
     "0014_store_passage_plans.sql",
     "0015_store_recording_limit.sql",
     "0016_require_supplied_scripture.sql",
+    "0017_explicit_lyric_origins.sql",
 )
 
 

@@ -43,12 +43,18 @@ class RecordingStorageView(View):
     passage_plans: tuple[PassageRecordingUsageView, ...]
 
 
+class PlacementOriginView(StrEnum):
+    FIRST_USE = "first_use"
+    REPEAT = "repeat"
+    ECHO = "echo"
+
+
 @dataclass(frozen=True)
 class ArrangementPlacementView(View):
     section: str
     voice: str
     words: tuple[str, ...]
-    repeat: bool
+    origin: PlacementOriginView
     echo_of: int | None = None
     overlaps_with: int | None = None
 
@@ -203,10 +209,15 @@ class FinalistView(View):
 class FinalistListView(View):
     rubric: ProducerRubricView
     finalists: tuple[FinalistView, ...]
-    keeper: FinalistView | None
+
+
+@dataclass(frozen=True)
+class SavedKeeperView(View):
+    shortlist: FinalistListView
+    keeper: FinalistView
 
 
 @dataclass(frozen=True)
 class KeeperSelectionView(View):
     rubrics: tuple[ProducerRubricView, ...]
-    saved: FinalistListView | None
+    saved: SavedKeeperView | None

@@ -18,6 +18,7 @@ from .take_review_gateway_contract import (
     RegisteredTake,
     Rubric,
     RubricJudgment,
+    SavedKeeper,
 )
 
 
@@ -62,6 +63,7 @@ class RunKeeperOperation(Protocol):
 class _State:
     rubrics: tuple[Rubric, ...] = ()
     finalists: Optional[Finalists] = None
+    finalist_heading: str = "Comparison"
     finalist_index: Optional[int] = None
     keeper: Optional[Finalist] = None
 
@@ -108,7 +110,8 @@ class KeeperPresenter:
         saved = selection.saved
         self._state = _State(
             rubrics=selection.rubrics,
-            finalists=saved,
+            finalists=None if saved is None else saved.shortlist,
+            finalist_heading="Saved shortlist",
             keeper=None if saved is None else saved.keeper,
         )
         return "Keeper selection opened."
@@ -217,8 +220,13 @@ class KeeperPresenter:
                 self._saved_keeper,
             )
 
-    def _saved_keeper(self, finalists: Finalists) -> str:
-        self._state = replace(self._state, finalists=finalists, keeper=finalists.keeper)
+    def _saved_keeper(self, saved: SavedKeeper) -> str:
+        self._state = replace(
+            self._state,
+            finalists=saved.shortlist,
+            finalist_heading="Saved shortlist",
+            keeper=saved.keeper,
+        )
         return "Keeper saved."
 
     def export_keeper(self, choose_destination: Callable[[], str]) -> None:
@@ -251,11 +259,10 @@ class KeeperPresenter:
         can_compare = self._comparing_take(context) is not None
         rubric_label = ""
         if finalists is not None:
-            list_label = (
-                "Saved shortlist" if finalists.keeper is not None else "Comparison"
-            )
             rubric = finalists.rubric
-            rubric_label = f"{list_label} · {rubric.name} · revision {rubric.revision}"
+            rubric_label = (
+                f"{state.finalist_heading} · {rubric.name} · revision {rubric.revision}"
+            )
         return KeeperPaneVm(
             available=self._available,
             audio_reference=None

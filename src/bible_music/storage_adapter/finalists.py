@@ -1,11 +1,15 @@
-"""Persist the finalist list the producer chose a keeper from."""
+"""Persist a keeper with the shortlist the producer chose it from."""
 
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 from sqlite3 import Connection, Error, Row
 
 from bible_music.app.take_review.errors import TakeReviewStorageError
-from bible_music.domain.finalist_list import FinalistEntry, FinalistList
+from bible_music.domain.finalist_list import (
+    FinalistEntry,
+    FinalistList,
+    KeeperSelection,
+)
 from bible_music.domain.scripture import SongPassage
 from bible_music.domain.take import AudioRevisionRef
 
@@ -36,28 +40,28 @@ class SqliteFinalistStore:
     ) -> None:
         self._connect = connect
 
-    def save_finalist_list(self, finalists: FinalistList) -> None:
-        if finalists.keeper is None:
-            raise ValueError("Choose a keeper before saving the finalist list.")
+    def save_keeper_selection(self, selection: KeeperSelection) -> None:
         try:
             with self._connect() as connection, write_transaction(connection):
-                _insert_finalists(connection, finalists)
+                _insert_keeper_selection(connection, selection)
                 rows = connection.execute(
                     f"""
                     {_SAVED_LIST}
                     WHERE saved.list_id = ?
                     ORDER BY finalist.position
                     """,
-                    (finalists.list_id,),
+                    (selection.shortlist.list_id,),
                 ).fetchall()
-                if _finalist_list(rows) != finalists:
+                if _keeper_selection(rows) != selection:
                     raise TakeReviewStorageError(
                         "The keeper must match the recorded finalist list and reviews."
                     )
         except Error as error:
             raise TakeReviewStorageError("Could not save the keeper.") from error
 
-    def find_finalist_list(self, song_passage: SongPassage) -> FinalistList | None:
+    def find_keeper_selection(
+        self, song_passage: SongPassage
+    ) -> KeeperSelection | None:
         try:
             with self._connect() as connection:
                 rows = connection.execute(
@@ -68,10 +72,10 @@ class SqliteFinalistStore:
                     """,
                     song_passage_key(song_passage),
                 ).fetchall()
-                return _finalist_list(rows)
+                return _keeper_selection(rows)
         except Error as error:
             raise TakeReviewStorageError(
-                "Could not open the saved finalist list."
+                "Could not open the saved keeper selection."
             ) from error
 
     def find_keeper(self, song_passage: SongPassage) -> AudioRevisionRef | None:
@@ -91,12 +95,10 @@ class SqliteFinalistStore:
             raise TakeReviewStorageError("Could not open the saved keeper.") from error
 
 
-def _insert_finalists(connection: Connection, finalists: FinalistList) -> None:
-    keeper_review_id = next(
-        entry.review_id
-        for entry in finalists.finalists
-        if entry.audio_revision == finalists.keeper
-    )
+def _insert_keeper_selection(
+    connection: Connection, selection: KeeperSelection
+) -> None:
+    finalists = selection.shortlist
     inserted = connection.execute(
         """
         INSERT INTO saved_finalist_lists (
@@ -110,7 +112,7 @@ def _insert_finalists(connection: Connection, finalists: FinalistList) -> None:
             *song_passage_key(finalists.song_passage),
             finalists.rubric.name,
             finalists.rubric.revision,
-            keeper_review_id,
+            selection.keeper.review_id,
         ),
     ).rowcount
     if inserted:
@@ -123,17 +125,17 @@ def _insert_finalists(connection: Connection, finalists: FinalistList) -> None:
         )
 
 
-def _finalist_list(rows: list[Row]) -> FinalistList | None:
+def _keeper_selection(rows: list[Row]) -> KeeperSelection | None:
     if not rows:
         return None
     chosen = next(row for row in rows if row["chosen"])
-    return FinalistList.reconstitute(
+    shortlist = FinalistList.reconstitute(
         list_id=chosen["list_id"],
         song_passage=song_passage_from_row(chosen),
         rubric=rubric_from_row(chosen),
         finalists=tuple(_entry(row) for row in rows),
-        keeper=audio_revision_from_row(chosen),
     )
+    return KeeperSelection(shortlist, _entry(chosen))
 
 
 def _entry(row: Row) -> FinalistEntry:

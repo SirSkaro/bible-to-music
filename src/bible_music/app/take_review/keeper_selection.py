@@ -3,19 +3,19 @@ from bible_music.domain.rubric_review import RubricReview
 
 from .commands import ChooseKeeperCommand, ExportKeeperCommand, ExportWavCommand
 from .errors import TakeReviewInputNotFound
-from .mapping.finalist_views import to_finalist_list_view
+from .mapping.finalist_views import to_finalist_list_view, to_saved_keeper_view
 from .mapping.rubric_review_view import to_producer_rubric_view
 from .ports.inbound import ExportWavPort
 from .ports.outbound import (
-    FinalistListWriter,
+    KeeperSelectionWriter,
     ReviewedRubricCatalog,
     RubricComparisonReader,
     RubricReviewLookup,
-    SavedFinalistListLookup,
     SavedKeeperLookup,
+    SavedKeeperSelectionLookup,
 )
 from .queries import GetFinalistsQuery, GetKeeperSelectionQuery
-from .views import ExportWavView, FinalistListView, KeeperSelectionView
+from .views import ExportWavView, FinalistListView, KeeperSelectionView, SavedKeeperView
 
 
 class GetFinalists:
@@ -42,18 +42,18 @@ class GetKeeperSelection:
     def __init__(
         self,
         rubrics: ReviewedRubricCatalog,
-        lists: SavedFinalistListLookup,
+        selections: SavedKeeperSelectionLookup,
     ) -> None:
         self._rubrics = rubrics
-        self._lists = lists
+        self._selections = selections
 
     def __call__(self, query: GetKeeperSelectionQuery) -> KeeperSelectionView:
         passage = query.song_passage
         rubrics = self._rubrics.list_rubrics(passage)
-        saved = self._lists.find_finalist_list(passage)
+        saved = self._selections.find_keeper_selection(passage)
         return KeeperSelectionView(
             tuple(to_producer_rubric_view(rubric) for rubric in rubrics),
-            to_finalist_list_view(saved) if saved is not None else None,
+            to_saved_keeper_view(saved) if saved is not None else None,
         )
 
 
@@ -61,12 +61,12 @@ class ChooseKeeper:
     def __init__(
         self,
         reviews: RubricReviewLookup,
-        lists: FinalistListWriter,
+        selections: KeeperSelectionWriter,
     ) -> None:
         self._reviews = reviews
-        self._lists = lists
+        self._selections = selections
 
-    def __call__(self, command: ChooseKeeperCommand) -> FinalistListView:
+    def __call__(self, command: ChooseKeeperCommand) -> SavedKeeperView:
         if not command.review_ids:
             raise ValueError("Choose a keeper from a list of finalists.")
         reviews = tuple(
@@ -79,8 +79,8 @@ class ChooseKeeper:
         ranked_ids = tuple(entry.review_id for entry in finalists.finalists)
         if ranked_ids == command.review_ids:
             selected = finalists.choose_keeper(command.audio_revision)
-            self._lists.save_finalist_list(selected)
-            return to_finalist_list_view(selected)
+            self._selections.save_keeper_selection(selected)
+            return to_saved_keeper_view(selected)
         raise ValueError(
             "The saved choice must use the list of finalists in its displayed order."
         )
