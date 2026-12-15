@@ -409,19 +409,31 @@ def test_unrecognized_authority_cannot_override_a_producer_choice() -> None:
         Direction("Unknown", "Folk")
 
 
-def test_arrangement_tokens_follow_lyric_spelling_without_changing_display_words(
-    song: SongPassage, terminal: Treatment
+@pytest.mark.parametrize(
+    ("printed", "lyrics"),
+    [
+        pytest.param("“Don’t”", ("Don’t",), id="curly-apostrophe"),
+        pytest.param("'Don't'", ("Don't",), id="internal-apostrophe-only"),
+        pytest.param("well-known", ("well-known",), id="hyphen-minus"),
+        pytest.param("well‐known", ("well", "known"), id="unicode-hyphen"),
+        pytest.param("give—thanks", ("give", "thanks"), id="em-dash"),
+        pytest.param("cafe\u0301.”", ("café",), id="composed-accent"),
+        pytest.param("i\u0307sa", ("i\u0307sa",), id="combining-dot"),
+    ],
+)
+def test_lyric_words_keep_their_scripture_position_and_leave_display_text_intact(
+    song: SongPassage, terminal: Treatment, printed: str, lyrics: tuple[str, ...]
 ) -> None:
-    display = ("“Don’t", "forget—", "well‐known", "cafe\u0301.”")
+    display = ("We", "sing", printed, "today.")
     chorus = LyricPlacement("Chorus", "Lead", song.scripture)
     arranged = Arrangement.create("1", song, display, (chorus,), terminal)
+
     assert arranged.placement_words(0) == display
     assert arranged.expected_words() == (
-        ExpectedWord("Don’t", 5, 0),
-        ExpectedWord("forget", 6, 0),
-        ExpectedWord("well", 7, 0),
-        ExpectedWord("known", 7, 0),
-        ExpectedWord("café", 8, 0),
+        ExpectedWord("We", 5, 0),
+        ExpectedWord("sing", 6, 0),
+        *(ExpectedWord(lyric, 7, 0) for lyric in lyrics),
+        ExpectedWord("today", 8, 0),
     )
 
 

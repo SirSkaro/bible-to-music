@@ -1,12 +1,12 @@
 # Bible Music futures roadmap
 
-**Next up is [F2](#f2-unify-lyric-tokenization).** The [offline arrangement feature](roadmap.md#1-creative-direction-and-arrangement) is working. This round improves the design of the workbench people can use today. Resume [artist-proposed song boundaries](roadmap.md#2-artist-proposed-song-boundaries) after this round. No new producer actions, provider integrations or paid calls are needed.
+**Next up is [F3](#f3-clarify-arrangement-responsibilities).** The [offline arrangement feature](roadmap.md#1-creative-direction-and-arrangement) is working. This round improves the design of the workbench people can use today. Resume [artist-proposed song boundaries](roadmap.md#2-artist-proposed-song-boundaries) after this round. No new producer actions, provider integrations or paid calls are needed.
 
 | Cycle | Design question | Priority | Status |
 | --- | --- | --- | --- |
 | [F1](#f1-audit-domain-invariants) | Which states exist only to accommodate SQLite or test fixtures? | High | Complete |
-| [F2](#f2-unify-lyric-tokenization) | What counts as one word on both sides of a review? | High | Next · defect reproduced |
-| [F3](#f3-clarify-arrangement-responsibilities) | Who validates the lyric sequence and the musical form? | High | Planned |
+| [F2](#f2-unify-lyric-tokenization) | What counts as one word on both sides of a review? | High | Complete |
+| [F3](#f3-clarify-arrangement-responsibilities) | Who validates the lyric sequence and the musical form? | High | Next |
 | [F4](#f4-own-the-preview-lifecycle) | When can the producer still approve a preview? | High | Inconsistency reproduced |
 | [F5](#f5-resolve-fixed-choices-once) | Which decisions has the producer already made? | Medium | Planned |
 | [F6](#f6-strengthen-approval-contracts) | What does every arrangement at the approval boundary guarantee? | Medium | Covered by F1 |
@@ -66,11 +66,18 @@ All four affected packages met their per-file mutation floors. History was enabl
 
 ## F2. Unify lyric tokenization
 
-The [arrangement](../src/bible_music/domain/arrangement.py) extracts words before case folding. The [Whisper adapter](../src/bible_music/listener_adapter/whisper.py) normalizes spelling first and uses its own regular expression. [Take review](../src/bible_music/domain/take_review.py) normalizes again for comparison. A canned model returning `İsa` from 1 to 2 seconds produced `i` and `sa` with no timings. The arrangement expected one word and the review was inconclusive.
+The [domain](../src/bible_music/domain/lyric_words.py) owns word boundaries and comparable spelling. Previously, Whisper folded case before extracting words. That split `İsa` into two untimed words and made the review inconclusive. Now both sides identify whole words first and keep combining marks with the preceding letter. [Review](../src/bible_music/domain/take_review.py) applies the same spelling rules to recorded evidence, including overlapping voices. [Comparison rules](decisions/0013-offline-desktop-take-review.md#lyric-comparison)
 
-Give the domain one definition of word boundaries and comparable spelling. Preserve original display text, placement, Scripture offsets and the lack of an offset for custom words. Leave interpretation of model timestamps with the adapter.
+| Decision | Evidence |
+| --- | --- |
+| The [arrangement](../src/bible_music/domain/arrangement.py) keeps display text separate from lyric words. | [Domain examples](../tests/unit/domain/test_creative_direction.py) preserve placement and Scripture position through punctuation, apostrophes, hyphens and accents. A custom refrain keeps its placement without a Scripture position. |
+| The [Whisper adapter](../src/bible_music/listener_adapter/whisper.py) interprets model timestamps. | With the [canned model](../tests/unit/listener_adapter/test_whisper.py), `İsa` matches one word timed at approximately 1000–2000 ms. A single interval for `give—thanks` or `give thanks` leaves both words untimed. |
 
-**Completion evidence.** Identical `İsa` matches as one word with approximate timing from 1000 to 2000 ms. Test curly and straight apostrophes, hyphens, an em dash, composed and decomposed accents, punctuation and multiple words from one model token. A single timestamp covering several words cannot establish individual times. Use [domain examples](../tests/unit/domain/test_creative_direction.py) and the [canned Whisper model](../tests/unit/listener_adapter/test_whisper.py). Preserve genuine omissions, substitutions and unresolved findings.
+**Verification.** All 949 tests passed, including [omissions, substitutions and unresolved differences](../tests/unit/domain/test_take_review.py). The portfolio contained 634 unit, 178 component and 26 functional examples. Lint and all nine architecture contracts passed.
+
+Both affected packages met their mutation floors with history enabled. The domain run reused 934 kills and ran 1,340 fresh verdicts in 279 seconds. It confirmed 18/18 in `lyric_words.py`, 213/217 in `arrangement.py` and 810/869 in `take_review.py`. The listener run reused 17 kills and ran 148 fresh verdicts in 34 seconds, confirming 142/148 in `whisper.py`.
+
+A one-off comparison of the bundled [World English Bible Classic](scripture-editions.md) found the same expected words at all 920,890 mapped positions as before F2. Supplying each verse’s text as the transcription yielded a match for all 38,029 verses with text. The file also contains 29 empty entries. This check exercised text handling only.
 
 ## F3. Clarify arrangement responsibilities
 

@@ -49,6 +49,7 @@ The producer pastes the numbered text through the end of the final verse. The wo
 | Term | Meaning in this project |
 | --- | --- |
 | **Listener observation** | What a listener reports hearing in the specified audio. A blind observation uses audio and a neutral identifier. Record the model or human source, audio revision, heard words and any word timings. |
+| **Lyric word** | One word used to compare what the arrangement calls for with what the listener heard. For example, `Don’t` is one word and `give—thanks` is two. Each expected word keeps its placement. Words from the same Scripture position share that position. A custom refrain has no Scripture positions. [Comparison rules](../decisions/0013-offline-desktop-take-review.md#lyric-comparison) |
 | **Word timing** · value object | A reported start and end in milliseconds together with the precision of those bounds. A listener can report a word without a timing. In that case its precision is also unknown. |
 | **Finding** | A reviewable concern, its evidence and uncertainty. A lyric finding accounts for a located difference between the arrangement and the listener observation. It records each expected word's lyric placement and, for Scripture, its source position, identifies the heard words in the observation, and names the intended vocal part or possible parts where supported. Say whether the evidence came from the full mix or an isolated vocal. |
 | **Omission** | An arranged word or phrase that the listener observation leaves out. |

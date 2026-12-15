@@ -105,7 +105,9 @@ Faster-whisper 1.2.1 uses an audio decoding argument that PyAV 19 removed. The p
 
 ## Offline verification
 
-`PassagePlan.preview` uses edition-marked words. `TakeReview.create` compares the ordered lyric placements and the listener’s words for a match or uniquely located omissions, substitutions, and extra lyrics. It applies the same Unicode, case and apostrophe normalization to expected and observed words. An inconclusive review can still show clear findings alongside unresolved lyric differences when matching words establish where each occurs. Unresolved differences show the arranged and heard words and can be checked with whole-take playback.
+`preview_source_passage` uses edition-marked words. For review, the arrangement and Whisper use the same [lyric word rules](docs/decisions/0013-offline-desktop-take-review.md#lyric-comparison). They identify whole words before folding case, so `İsa` keeps its timing as a single word.
+
+`TakeReview.create` compares the ordered lyric placements and the listener’s words for a match or uniquely located omissions, substitutions, and extra lyrics. An inconclusive review can still show clear findings alongside unresolved lyric differences when matching words establish where each occurs. Unresolved differences show the arranged and heard words and can be checked with whole-take playback.
 
 Create a fresh CPython 3.13 environment and install the development and desktop extras. The direct Python dependencies are pinned in `pyproject.toml`. Pip resolves indirect dependencies and selects distributions compatible with your platform. The Qt wheels support macOS 13 or later on ARM64 and x86-64. On Linux they require glibc 2.34 or later on x86-64 and glibc 2.39 or later on ARM64. [Dependency policy](docs/decisions/0005-reproducible-development-builds.md)
 

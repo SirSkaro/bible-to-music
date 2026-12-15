@@ -1,19 +1,16 @@
 """Translate a local Whisper transcription into full-mix word evidence."""
 
-import re
 from collections.abc import Callable, Iterable, Iterator
 from io import BytesIO
 from math import isfinite
 from typing import BinaryIO, Protocol
 
+from bible_music.domain.lyric_words import transcribed_words
 from bible_music.domain.take_review import (
     ObservedWord,
     TimingPrecision,
     WordTiming,
-    normalize_lyric_spelling,
 )
-
-_WORD = re.compile(r"[^\W_]+(?:['-][^\W_]+)*")
 
 
 class TranscriptionWord(Protocol):
@@ -82,8 +79,7 @@ def _observed_words(segments: Iterable[TranscriptionSegment]) -> Iterator[Observ
                 "Whisper returned a segment without word evidence."
             )
         for word in segment.words:
-            text = normalize_lyric_spelling(word.word)
-            tokens = _WORD.findall(text)
+            tokens = transcribed_words(word.word)
             timing = _timing(word.start, word.end) if len(tokens) == 1 else None
             for token in tokens:
                 yield ObservedWord(token, timing)

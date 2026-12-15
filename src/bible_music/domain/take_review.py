@@ -3,10 +3,10 @@ from datetime import UTC, datetime, timedelta
 from enum import Enum, auto
 from itertools import groupby, pairwise
 from typing import Optional
-from unicodedata import normalize
 from uuid import uuid4
 
 from .arrangement import Arrangement, ArrangementRevision, ExpectedWord
+from .lyric_words import normalize_lyric_spelling
 from .overlapping_lyrics import VocalAlignment, align_vocals
 from .take import AudioRevisionRef, Take
 
@@ -177,12 +177,16 @@ def require_review_revisions(
         ) from None
 
 
+def _spellings(words: tuple[ExpectedWord | ObservedWord, ...]) -> tuple[str, ...]:
+    return tuple(normalize_lyric_spelling(word.text) for word in words)
+
+
 def assess_lyrics(
     expected_words: tuple[ExpectedWord, ...], observed_words: tuple[ObservedWord, ...]
 ) -> tuple[ReviewOutcome, tuple[Finding, ...]]:
     """Assess arranged lyrics against recorded words and their timings."""
-    expected = tuple(normalize_lyric_spelling(word.text) for word in expected_words)
-    observed = tuple(normalize_lyric_spelling(word.text) for word in observed_words)
+    expected = _spellings(expected_words)
+    observed = _spellings(observed_words)
     if expected == observed:
         return ReviewOutcome.MATCH, ()
 
@@ -202,10 +206,7 @@ def _assess_arrangement(
     if not observed:
         return ReviewOutcome.INCONCLUSIVE, ()
     alignment = align_vocals(
-        arrangement,
-        expected,
-        tuple(normalize_lyric_spelling(word.text) for word in expected),
-        tuple(normalize_lyric_spelling(word.text) for word in observed),
+        arrangement, expected, _spellings(expected), _spellings(observed)
     )
     if not any(alignment.heard_matches):
         return ReviewOutcome.INCONCLUSIVE, ()
@@ -448,11 +449,6 @@ def _vocal_context(
         ),
         TimingPrecision.INFERRED,
     )
-
-
-def normalize_lyric_spelling(text: str) -> str:
-    """Standardize Unicode forms, case and apostrophes for lyric comparison."""
-    return normalize("NFKC", text).casefold().replace("’", "'")
 
 
 def _match_lengths(

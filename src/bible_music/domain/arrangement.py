@@ -1,15 +1,11 @@
-import re
 from dataclasses import dataclass
 from enum import Enum
 from typing import ClassVar, Optional, Union
-from unicodedata import normalize
 from uuid import uuid4
 
 from .creative_direction import Structure, Treatment
+from .lyric_words import lyric_words
 from .scripture import ScriptureRange, SongPassage
-
-# Keep contractions and hyphenated words together when comparing with a listener.
-_LYRIC_WORD = re.compile(r"[^\W_]+(?:['’-][^\W_]+)*")
 
 
 @dataclass(frozen=True)
@@ -240,8 +236,7 @@ class Arrangement:
                     else None
                 )
                 words.extend(
-                    ExpectedWord(token, source, index)
-                    for token in _LYRIC_WORD.findall(normalize("NFKC", word))
+                    ExpectedWord(token, source, index) for token in lyric_words(word)
                 )
         return tuple(words)
 

@@ -4,12 +4,21 @@ from typing import BinaryIO
 
 import pytest
 
+from bible_music.domain.arrangement import Arrangement, LyricPlacement
+from bible_music.domain.scripture import (
+    PassagePlanRevision,
+    ScriptureRange,
+    SongPassage,
+)
 from bible_music.domain.take_review import (
     ObservedWord,
+    ReviewOutcome,
     TimingPrecision,
     WordTiming,
+    assess_lyrics,
 )
 from bible_music.listener_adapter.whisper import ListenerUnavailable, WhisperListener
+from tests.fixtures.treatments import VERSE_ONLY
 
 pytestmark = [pytest.mark.unit, pytest.mark.q1]
 
@@ -58,28 +67,64 @@ def test_listener_reports_ordered_words_with_approximate_or_unavailable_timing()
     )
 
 
-def test_listener_extracts_words_from_the_model_tokens() -> None:
+def listen_to(*tokens: ModelWord) -> tuple[ObservedWord, ...]:
     model = CannedModel()
-    model.segments = (
-        Segment(
-            (
-                ModelWord(" Don't!", 0.0, 0.2),
-                ModelWord("JESUS!", None, None),
-                ModelWord("give—thanks", 0.2, 0.8),
-                ModelWord("...", 0.8, 0.9),
-            )
-        ),
+    model.segments = (Segment(tokens),)
+    listener = WhisperListener(lambda: (model, "canned model"))
+    _, words = listener.listen(b"wav bytes", "clip-002")
+    return words
+
+
+@pytest.mark.parametrize(
+    ("arranged", "transcribed", "spelling"),
+    [
+        pytest.param("İsa", "İsa", "i\u0307sa", id="case-fold-adds-dot"),
+        pytest.param("İsa", "i\u0307sa", "i\u0307sa", id="dot-in-transcript"),
+        pytest.param("Don’t", " Don't!", "don't", id="straight-apostrophe"),
+        pytest.param("Don't", "“Don’t”", "don't", id="curly-apostrophe"),
+        pytest.param("well-known", "WELL-KNOWN.", "well-known", id="hyphen-minus"),
+        pytest.param("café", "cafe\u0301", "café", id="decomposed-accent"),
+    ],
+)
+def test_one_arranged_word_matches_with_its_own_approximate_timing(
+    arranged: str, transcribed: str, spelling: str
+) -> None:
+    verse = ScriptureRange("edition", 5, 6)
+    arrangement = Arrangement.create(
+        "1",
+        SongPassage(PassagePlanRevision("plan", "1"), verse),
+        (arranged,),
+        (LyricPlacement("Verse", "lead", verse),),
+        VERSE_ONLY,
     )
 
-    _, words = WhisperListener(lambda: (model, "canned model")).listen(
-        b"wav bytes", "clip-002"
+    words = listen_to(ModelWord(transcribed, 1.0, 2.0))
+
+    assert words == (
+        ObservedWord(spelling, WordTiming(1000, 2000, TimingPrecision.APPROXIMATE)),
+    )
+    assert assess_lyrics(arrangement.expected_words(), words) == (
+        ReviewOutcome.MATCH,
+        (),
+    )
+
+
+@pytest.mark.parametrize("transcribed", ["give—thanks", "give thanks"])
+def test_one_interval_covering_two_words_cannot_time_either_word(
+    transcribed: str,
+) -> None:
+    words = listen_to(
+        ModelWord("We", 0.0, 0.2),
+        ModelWord(transcribed, 0.2, 0.8),
+        ModelWord("...", 0.8, 0.9),
+        ModelWord("JESUS!", None, None),
     )
 
     assert words == (
-        ObservedWord("don't", WordTiming(0, 200, TimingPrecision.APPROXIMATE)),
-        ObservedWord("jesus"),
+        ObservedWord("we", WordTiming(0, 200, TimingPrecision.APPROXIMATE)),
         ObservedWord("give"),
         ObservedWord("thanks"),
+        ObservedWord("jesus"),
     )
 
 
@@ -97,12 +142,7 @@ def test_listener_extracts_words_from_the_model_tokens() -> None:
 def test_listener_preserves_a_word_when_its_timing_is_unusable(
     start: float, end: float | None
 ) -> None:
-    model = CannedModel()
-    model.segments = (Segment((ModelWord("joy", start, end),)),)
-
-    _, words = WhisperListener(lambda: (model, "canned model")).listen(
-        b"wav bytes", "clip-002"
-    )
+    words = listen_to(ModelWord("joy", start, end))
 
     assert words == (ObservedWord("joy"),)
 

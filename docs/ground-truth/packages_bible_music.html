@@ -247,6 +247,9 @@
           class finalist_list {
           }
           style finalist_list fill:#BBCC33
+          class lyric_words {
+          }
+          style lyric_words fill:#BBCC33
           class offline_artist {
           }
           style offline_artist fill:#BBCC33
@@ -570,6 +573,7 @@
           take_review_presenter --> keeper_presenter
           take_review_presenter --> take_review_gateway_contract
           arrangement --> creative_direction
+          arrangement --> lyric_words
           arrangement --> scripture
           artist_proposal --> arrangement
           artist_proposal --> creative_direction
@@ -593,9 +597,11 @@
           scripture_parsing --> scripture
           take --> arrangement
           take_review --> arrangement
+          take_review --> lyric_words
           take_review --> overlapping_lyrics
           take_review --> take
           runtime --> whisper
+          whisper --> lyric_words
           whisper --> take_review
           desktop --> arranging
           desktop --> delete_passage_plan
