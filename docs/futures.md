@@ -1,13 +1,13 @@
 # Bible Music futures roadmap
 
-**Next up is [F3](#f3-clarify-arrangement-responsibilities).** The [offline arrangement feature](roadmap.md#1-creative-direction-and-arrangement) is working. This round improves the design of the workbench people can use today. Resume [artist-proposed song boundaries](roadmap.md#2-artist-proposed-song-boundaries) after this round. No new producer actions, provider integrations or paid calls are needed.
+**Next up is [F4](#f4-own-the-preview-lifecycle).** The [offline arrangement feature](roadmap.md#1-creative-direction-and-arrangement) is working. This round improves the design of the workbench people can use today. Resume [artist-proposed song boundaries](roadmap.md#2-artist-proposed-song-boundaries) after this round. No new producer actions, provider integrations or paid calls are needed.
 
 | Cycle | Design question | Priority | Status |
 | --- | --- | --- | --- |
 | [F1](#f1-audit-domain-invariants) | Which states exist only to accommodate SQLite or test fixtures? | High | Complete |
 | [F2](#f2-unify-lyric-tokenization) | What counts as one word on both sides of a review? | High | Complete |
-| [F3](#f3-clarify-arrangement-responsibilities) | Who validates the lyric sequence and the musical form? | High | Next |
-| [F4](#f4-own-the-preview-lifecycle) | When can the producer still approve a preview? | High | Inconsistency reproduced |
+| [F3](#f3-clarify-arrangement-responsibilities) | Who validates the lyric sequence and the musical form? | High | Complete |
+| [F4](#f4-own-the-preview-lifecycle) | When can the producer still approve a preview? | High | Next · Inconsistency reproduced |
 | [F5](#f5-resolve-fixed-choices-once) | Which decisions has the producer already made? | Medium | Planned |
 | [F6](#f6-strengthen-approval-contracts) | What does every arrangement at the approval boundary guarantee? | Medium | Covered by F1 |
 | [F7](#f7-extract-arrangement-presentation) | Which display decisions need Qt? | Medium | Follows F4 |
@@ -81,11 +81,22 @@ A one-off comparison of the bundled [World English Bible Classic](scripture-edit
 
 ## F3. Clarify arrangement responsibilities
 
-[Arrangement](../src/bible_music/domain/arrangement.py) validates coverage, repeats, echoes, vocal overlap, refrain permission and musical structure, then extracts expected words. Coverage and chorus discovery both stop at a custom refrain. The two equivalent loop mutations exposed repeated knowledge of the terminal placement rule.
+The [arrangement](../src/bible_music/domain/arrangement.py) binds one immutable lyric sequence to a treatment. Creation and reconstitution validate the same performance. The named factories still accept the song passage, words, placements and treatment. Test fixtures now use those factories too. The application, artist and SQLite adapter keep their existing contracts. [Creative authority](decisions/0004-song-passages-and-creative-authority.md) · [Aggregate lifecycle](decisions/0016-explicit-aggregate-lifecycle.md)
 
-Keep the aggregate root responsible for the validity of the whole performance. Explore an immutable **lyric sequence** for placements, coverage, origins and vocal relationships, and a **musical form** rule for the producer's chosen structure. Keep permission for extra words explicit. Localize the terminal refrain rule and avoid duplicating the existing [Structure](../src/bible_music/domain/creative_direction.py) vocabulary.
+| Decision | Evidence |
+| --- | --- |
+| The lyric sequence owns coverage and origins. | [Arrangement examples](../tests/unit/domain/test_arrangement.py) locate the first missing word, distinguish exact repeats from subspan echoes and preserve the performance when a caller later edits its input list. |
+| The sequence separates a single closing refrain from Scripture. The root checks permission against the treatment. | The [refrain examples](../tests/unit/domain/test_creative_direction.py) reject a second refrain, a changed word or even an extra space. Singing “sing” in the refrain cannot fill a gap at Scripture word 7. Coverage and chorus discovery now receive only Scripture placements. |
+| The musical form rule uses the existing `Structure` choices. | An echo can continue the terminal chorus. Quoting the entire chorus as an echo still leaves the repeated chorus structure one occurrence short. A verse echo cannot stand in for a chorus. |
+| The sequence identifies which two voices sing together. Review decides what the listener evidence supports. | A choir can echo one line while the lead sings another. [Vocal alignment](../src/bible_music/domain/overlapping_lyrics.py) now keeps the original placement numbers even when a line has no lyric words. The [review example](../tests/unit/domain/test_take_review.py) previously reported an inconclusive result for a valid interleaving after such a line. |
 
-**Completion evidence.** The [arrangement](../tests/unit/domain/test_arrangement.py) and [creative direction](../tests/unit/domain/test_creative_direction.py) examples still locate the first missing word, distinguish exact repeats from subspan echoes, reject a verse echo presented as a chorus, preserve simultaneous voices and allow only the authorized refrain once at the end. Review still identifies each word's placement and origin.
+**Verification.** All 967 tests passed, including the [approval and restart scenarios](../tests/acceptance/main/test_passages_home.py). The portfolio contained 652 unit, 178 component and 26 functional examples. Lint and all nine architecture contracts passed.
+
+A one-off comparison with the pre-F3 implementation exercised 9,408 combinations of structure, section order, reuse, overlap and refrain placement. Both versions accepted the same 65 combinations and returned identical display words, expected words, Scripture positions and placement numbers for them.
+
+A separate offline review combined an overlapping echo with the custom refrain “Let us sing!” Omitting “us” identified the choir and refrain placement with no Scripture position. Omitting “to” from “hold fast to hope” identified the lead and Scripture position 12 in the zero-based source.
+
+The domain met every per-file mutation floor. A shared fixture change invalidated earlier history, so the first run took 300 seconds for 2,259 fresh verdicts. The final run reused 1,611 kills and ran 648 fresh verdicts in 77 seconds. It confirmed 250/251 in `arrangement.py`, 312/340 in `overlapping_lyrics.py` and 790/848 in `take_review.py`. The new examples cover a custom refrain mislabeled as a chorus, a final solo placement in a long song and immutability of the sequence itself. The remaining arrangement mutation replaces `<` with `!=` for the next placement index. After reading a valid placement, that index can reach the sequence length but cannot exceed it.
 
 ## F4. Own the preview lifecycle
 

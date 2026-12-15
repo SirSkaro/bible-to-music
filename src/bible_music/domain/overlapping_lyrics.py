@@ -2,9 +2,9 @@
 
 from collections.abc import Iterator
 from dataclasses import dataclass
-from itertools import groupby, product
+from itertools import product
 
-from .arrangement import Arrangement, ExpectedWord
+from .arrangement import ExpectedWord, LyricSequence
 
 
 @dataclass(frozen=True)
@@ -28,27 +28,17 @@ class _AlignmentPaths:
     skippable_heard: set[int]
 
 
-def _placement_lines(words: tuple[ExpectedWord, ...]) -> tuple[tuple[int, ...], ...]:
-    return tuple(
-        tuple(index for index, _ in line)
-        for _, line in groupby(
-            enumerate(words), key=lambda pair: pair[1].placement_index
-        )
-    )
-
-
 def _vocal_steps(
-    arrangement: Arrangement, words: tuple[ExpectedWord, ...]
+    lyrics: LyricSequence, words: tuple[ExpectedWord, ...]
 ) -> tuple[tuple[_Step, ...], ...]:
-    lines = _placement_lines(words)
+    lines: list[list[int]] = [[] for _ in lyrics.placements]
+    for position, word in enumerate(words):
+        lines[word.placement_index].append(position)
+
     steps: list[tuple[_Step, ...]] = []
     placements = iter(enumerate(lines))
     for index, line in placements:
-        next_placement = index + 1
-        if (
-            next_placement < len(lines)
-            and arrangement.placements[next_placement].overlaps_with == index
-        ):
+        if lyrics.overlapping_placement(index) is not None:
             _, backing = next(placements)
             steps.extend(_overlap_steps(len(steps), line, backing))
         else:
@@ -60,7 +50,7 @@ def _vocal_steps(
 
 
 def _overlap_steps(
-    start: int, first: tuple[int, ...], second: tuple[int, ...]
+    start: int, first: list[int], second: list[int]
 ) -> Iterator[tuple[_Step, ...]]:
     # A position records how many words have been consumed in each voice.
     width = len(second) + 1
@@ -76,12 +66,12 @@ def _overlap_steps(
 
 
 def align_vocals(
-    arrangement: Arrangement,
+    lyrics: LyricSequence,
     words: tuple[ExpectedWord, ...],
     expected: tuple[str, ...],
     heard: tuple[str, ...],
 ) -> VocalAlignment:
-    steps = _vocal_steps(arrangement, words)
+    steps = _vocal_steps(lyrics, words)
     # The score counts exact lyric matches. Word skips let us explain differences
     # without forcing a word in the mix to count for more than one placement.
     remaining = _suffix_scores(steps, expected, heard)

@@ -8,7 +8,7 @@
 
 **Scope.** Apply the persisted lifecycle to `PassagePlan`, `Take`, `Arrangement`, the blind `TakeReview`, the producer’s `RubricReview`, and `FinalistList`. Boundary exploration returns a `PassagePlanPreview`. Creating a `PassagePlan` assigns its identity and revision and requires an approved partition. Reconstitution requires the same approval facts.
 
-A previewed or recorded `Arrangement` always includes its `Treatment`. The root validates the proposed performance against that treatment at creation and reconstitution. Approval is the producer’s decision to save the previewed revision for a song passage. The existence of a treatment alone conveys no approval. Keep value object constructors available for callers assembling immutable references and values.
+Both `Arrangement` factories build the same immutable `LyricSequence` from the song passage, Scripture words and ordered placements. The root checks the sequence against its required `Treatment`, including [musical form and permission for custom words](0004-song-passages-and-creative-authority.md). Approval is the producer’s decision to save the previewed revision for a song passage. The existence of a treatment alone conveys no approval. Keep value object constructors available for callers assembling immutable references and values.
 
 Keeper-only cleanup creates a new `FinalistList` identity through a factory that requires the existing keeper selection. The new shortlist preserves the exact chosen finalist entry. [Passage cleanup](../workflows/production.md#deletion-and-passage-cleanup)
 

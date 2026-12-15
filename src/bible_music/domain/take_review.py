@@ -5,7 +5,7 @@ from itertools import groupby, pairwise
 from typing import Optional
 from uuid import uuid4
 
-from .arrangement import Arrangement, ArrangementRevision, ExpectedWord
+from .arrangement import Arrangement, ArrangementRevision, ExpectedWord, LyricSequence
 from .lyric_words import normalize_lyric_spelling
 from .overlapping_lyrics import VocalAlignment, align_vocals
 from .take import AudioRevisionRef, Take
@@ -135,7 +135,7 @@ class TakeReview:
         observation: ListenerObservation,
     ) -> "TakeReview":
         require_review_revisions(take, arrangement, observation.audio_revision)
-        outcome, findings = _assess_arrangement(arrangement, observation.words)
+        outcome, findings = _assess_performance(arrangement.lyrics, observation.words)
         return cls(
             uuid4().hex,
             arrangement.revision,
@@ -195,27 +195,25 @@ def assess_lyrics(
     return _findings_outcome(findings), findings
 
 
-def _assess_arrangement(
-    arrangement: Arrangement, observed: tuple[ObservedWord, ...]
+def _assess_performance(
+    lyrics: LyricSequence, observed: tuple[ObservedWord, ...]
 ) -> tuple[ReviewOutcome, tuple[Finding, ...]]:
-    expected = arrangement.expected_words()
-    if not any(
-        placement.overlaps_with is not None for placement in arrangement.placements
-    ):
+    expected = lyrics.expected_words()
+    if not lyrics.has_overlaps:
         return assess_lyrics(expected, observed)
     if not observed:
         return ReviewOutcome.INCONCLUSIVE, ()
     alignment = align_vocals(
-        arrangement, expected, _spellings(expected), _spellings(observed)
+        lyrics, expected, _spellings(expected), _spellings(observed)
     )
     if not any(alignment.heard_matches):
         return ReviewOutcome.INCONCLUSIVE, ()
-    findings = _vocal_findings(arrangement, expected, observed, alignment)
+    findings = _vocal_findings(lyrics, expected, observed, alignment)
     return (_findings_outcome(findings) if findings else ReviewOutcome.MATCH), findings
 
 
 def _vocal_findings(
-    arrangement: Arrangement,
+    lyrics: LyricSequence,
     expected: tuple[ExpectedWord, ...],
     observed: tuple[ObservedWord, ...],
     alignment: VocalAlignment,
@@ -227,7 +225,7 @@ def _vocal_findings(
     for word, heard, skipped in zip(
         expected, alignment.heard_matches, alignment.omission_positions, strict=True
     ):
-        voice = arrangement.placements[word.placement_index].voice
+        voice = lyrics.placements[word.placement_index].voice
         for index in heard:
             possible_sources[index].append(word)
         if not heard:
@@ -239,7 +237,7 @@ def _vocal_findings(
     for gap, words in missing.items():
         first, last, voice = gap
         if _is_solo_substitution(
-            arrangement, gap, missing, possible_sources, alignment.skippable_heard
+            lyrics, gap, missing, possible_sources, alignment.skippable_heard
         ):
             finding = _heard_difference(tuple(words), observed, first, last, (voice,))
             substituted.update(finding.observed_word_indexes)
@@ -247,10 +245,10 @@ def _vocal_findings(
             window = _vocal_context(observed, first, last)
             finding = Finding(tuple(words), window, voices=(voice,))
         differences.append((first, finding))
-    differences.extend(_ambiguous_vocals(arrangement, observed, ambiguous))
+    differences.extend(_ambiguous_vocals(lyrics, observed, ambiguous))
     differences.extend(
         _extra_vocal_words(
-            arrangement,
+            lyrics,
             observed,
             possible_sources,
             alignment.skippable_heard,
@@ -263,7 +261,7 @@ def _vocal_findings(
 
 
 def _is_solo_substitution(
-    arrangement: Arrangement,
+    lyrics: LyricSequence,
     gap: tuple[int, int, str],
     missing: dict[tuple[int, int, str], list[ExpectedWord]],
     sources: list[list[ExpectedWord]],
@@ -275,7 +273,7 @@ def _is_solo_substitution(
     if first - 1 in skippable or stop in skippable:
         return False
     if any(
-        _overlapping_placement(arrangement, word.placement_index) is not None
+        lyrics.overlapping_placement(word.placement_index) is not None
         for word in missing[gap]
     ):
         return False
@@ -287,7 +285,7 @@ def _is_solo_substitution(
 
 
 def _ambiguous_vocals(
-    arrangement: Arrangement,
+    lyrics: LyricSequence,
     observed: tuple[ObservedWord, ...],
     ambiguous: list[tuple[int, int, ExpectedWord]],
 ) -> list[tuple[int, Finding]]:
@@ -314,8 +312,7 @@ def _ambiguous_vocals(
                 unresolved=True,
                 voices=tuple(
                     dict.fromkeys(
-                        arrangement.placements[word.placement_index].voice
-                        for word in words
+                        lyrics.placements[word.placement_index].voice for word in words
                     )
                 ),
             ),
@@ -325,7 +322,7 @@ def _ambiguous_vocals(
 
 
 def _extra_vocal_words(
-    arrangement: Arrangement,
+    lyrics: LyricSequence,
     observed: tuple[ObservedWord, ...],
     sources: list[list[ExpectedWord]],
     skippable: frozenset[int],
@@ -345,9 +342,9 @@ def _extra_vocal_words(
             placement is not None
             and first - 1 not in skippable
             and stop not in skippable
-            and _overlapping_placement(arrangement, placement) is None
+            and lyrics.overlapping_placement(placement) is None
         ):
-            voices = (arrangement.placements[placement].voice,)
+            voices = (lyrics.placements[placement].voice,)
             differences.append(
                 (first, _heard_difference((), observed, first, stop, voices))
             )
@@ -360,7 +357,7 @@ def _extra_vocal_words(
                     observed,
                     index,
                     index + 1,
-                    _voice_around_extra(arrangement, observed, index, sources),
+                    _voice_around_extra(lyrics, observed, index, sources),
                 ),
             )
             for index in positions
@@ -369,7 +366,7 @@ def _extra_vocal_words(
 
 
 def _voice_around_extra(
-    arrangement: Arrangement,
+    lyrics: LyricSequence,
     observed: tuple[ObservedWord, ...],
     index: int,
     sources: list[list[ExpectedWord]],
@@ -377,12 +374,12 @@ def _voice_around_extra(
     placement = _bracketing_placement(sources, index, index + 1)
     if placement is None:
         return ()
-    other = _overlapping_placement(arrangement, placement)
+    other = lyrics.overlapping_placement(placement)
     if other is not None and not _outside_vocal_context(
         other, index, observed, sources
     ):
         return ()
-    return (arrangement.placements[placement].voice,)
+    return (lyrics.placements[placement].voice,)
 
 
 def _bracketing_placement(
@@ -395,20 +392,6 @@ def _bracketing_placement(
         return None
     placement = before[0].placement_index
     return placement if placement == after[0].placement_index else None
-
-
-def _overlapping_placement(arrangement: Arrangement, index: int) -> int | None:
-    previous = arrangement.placements[index].overlaps_with
-    if previous is not None:
-        return previous
-    return next(
-        (
-            other
-            for other, placement in enumerate(arrangement.placements)
-            if placement.overlaps_with == index
-        ),
-        None,
-    )
 
 
 def _outside_vocal_context(

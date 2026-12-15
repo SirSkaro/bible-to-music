@@ -33,6 +33,7 @@ from bible_music.domain.take_review import (
     WordTiming,
     assess_lyrics,
 )
+from tests.fixtures.arrangements import with_placements
 from tests.fixtures.treatments import REPEATED_CHORUS, VERSE_ONLY
 
 pytestmark = [pytest.mark.unit, pytest.mark.q2]
@@ -42,8 +43,9 @@ pytestmark = [pytest.mark.unit, pytest.mark.q2]
 def repeated_chorus_arrangement() -> Arrangement:
     source = ScriptureRange("edition", 10, 16)
     chorus = ScriptureRange("edition", 14, 16)
-    return Arrangement(
-        ArrangementRevision("arrangement", "1"),
+    return Arrangement.reconstitute(
+        "arrangement",
+        "1",
         SongPassage(PassagePlanRevision("plan", "1"), source),
         ("we", "sing", "with", "joy", "give", "thanks"),
         (
@@ -138,8 +140,9 @@ def test_a_repair_gets_its_own_review_against_the_same_arrangement(
 
 def test_review_compares_lyric_spelling_and_preserves_the_omission_evidence() -> None:
     verse = ScriptureRange("edition", 10, 14)
-    arrangement = Arrangement(
-        ArrangementRevision("arrangement", "1"),
+    arrangement = Arrangement.reconstitute(
+        "arrangement",
+        "1",
         SongPassage(PassagePlanRevision("plan", "1"), verse),
         ("the", "Lord’s", "Great", "glory"),
         (LyricPlacement("Verse", "lead", verse),),
@@ -199,8 +202,9 @@ def test_review_locates_a_substitution_and_extra_lyrics_between_choruses(
 
 def arrangement_with(words: tuple[str, ...]) -> Arrangement:
     source = ScriptureRange("edition", 300, 300 + len(words))
-    return Arrangement(
-        ArrangementRevision("arrangement", "1"),
+    return Arrangement.reconstitute(
+        "arrangement",
+        "1",
         SongPassage(PassagePlanRevision("plan", "1"), source),
         words,
         (LyricPlacement("verse", "lead", source),),
@@ -385,8 +389,9 @@ def test_review_cannot_locate_an_omission_between_identical_words_late_in_a_take
     None
 ):
     source = ScriptureRange("edition", 10, 16)
-    arrangement = Arrangement(
-        ArrangementRevision("arrangement", "1"),
+    arrangement = Arrangement.reconstitute(
+        "arrangement",
+        "1",
         SongPassage(PassagePlanRevision("plan", "1"), source),
         ("we", "sing", "with", "joy", "joy", "today"),
         (LyricPlacement("verse", "lead", source),),
@@ -814,6 +819,29 @@ def test_review_accepts_either_order_between_overlapping_parts(
     assert (review.outcome, review.findings) == (ReviewOutcome.MATCH, ())
 
 
+def test_a_placement_without_sung_words_does_not_shift_the_overlapping_voices() -> None:
+    song = SongPassage(
+        PassagePlanRevision("plan", "1"), ScriptureRange("edition", 10, 14)
+    )
+    arranged = Arrangement.create(
+        "1",
+        song,
+        ("—", "hold", "fast", "amen"),
+        (
+            LyricPlacement("verse", "lead", ScriptureRange("edition", 10, 11)),
+            LyricPlacement("verse", "lead", ScriptureRange("edition", 11, 13)),
+            LyricPlacement(
+                "verse", "choir", ScriptureRange("edition", 13, 14), overlaps_with=1
+            ),
+        ),
+        VERSE_ONLY,
+    )
+
+    heard = (ObservedWord("hold"), ObservedWord("amen"), ObservedWord("fast"))
+
+    assert assess_words(arranged, heard).outcome is ReviewOutcome.MATCH
+
+
 def test_review_brackets_a_lead_omission_when_the_echo_sings_the_word_later(
     overlapping_echo_arrangement: Arrangement,
 ) -> None:
@@ -850,12 +878,10 @@ def test_one_heard_word_cannot_confirm_both_overlapping_voices(
     overlapping_echo_arrangement: Arrangement,
 ) -> None:
     first, _, backing = overlapping_echo_arrangement.placements
-    arrangement = replace(
+    arrangement = with_placements(
         overlapping_echo_arrangement,
-        placements=(
-            replace(first, source=overlapping_echo_arrangement.song_passage.scripture),
-            replace(backing, overlaps_with=0),
-        ),
+        replace(first, source=overlapping_echo_arrangement.song_passage.scripture),
+        replace(backing, overlaps_with=0),
     )
     words = (
         ObservedWord("hold", WordTiming(300, 550)),
@@ -1112,13 +1138,11 @@ def test_complete_lead_does_not_cover_a_separate_unheard_backing_placement(
     overlapping_echo_arrangement: Arrangement,
 ) -> None:
     first, second, backing = overlapping_echo_arrangement.placements
-    arrangement = replace(
+    arrangement = with_placements(
         overlapping_echo_arrangement,
-        placements=(
-            replace(first, source=ScriptureRange("edition", 10, 13)),
-            replace(second, source=ScriptureRange("edition", 13, 14)),
-            backing,
-        ),
+        replace(first, source=ScriptureRange("edition", 10, 13)),
+        replace(second, source=ScriptureRange("edition", 13, 14)),
+        backing,
     )
     words = (
         ObservedWord("hold", WordTiming(300, 550)),
@@ -1141,12 +1165,10 @@ def test_one_timed_word_can_have_two_possible_sources_even_with_an_unheard_tail(
     overlapping_echo_arrangement: Arrangement,
 ) -> None:
     first, _, backing = overlapping_echo_arrangement.placements
-    arrangement = replace(
+    arrangement = with_placements(
         overlapping_echo_arrangement,
-        placements=(
-            replace(first, source=overlapping_echo_arrangement.song_passage.scripture),
-            replace(backing, overlaps_with=0),
-        ),
+        replace(first, source=overlapping_echo_arrangement.song_passage.scripture),
+        replace(backing, overlaps_with=0),
     )
     review = assess_words(arrangement, (ObservedWord("hold", WordTiming(100, 500)),))
     assert review.outcome is ReviewOutcome.INCONCLUSIVE
@@ -1477,7 +1499,7 @@ def test_overlap_preserves_a_located_difference_in_the_first_verse(
 
     placements = list(verses_around_an_echo.placements)
     placements[3] = replace(placements[3], overlaps_with=None)
-    sequential = replace(verses_around_an_echo, placements=tuple(placements))
+    sequential = with_placements(verses_around_an_echo, *placements)
     without_overlap = assess_words(sequential, heard)
 
     assert (with_overlap.outcome, with_overlap.findings) == (outcome, (finding,))

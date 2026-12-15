@@ -48,8 +48,9 @@ def registered_take() -> tuple[TakeReviewLookup, ListenerObservation]:
     )
     lead = LyricPlacement("verse", "lead", ScriptureRange("synthetic", 10, 14))
     chorus = LyricPlacement("chorus", "lead", ScriptureRange("synthetic", 14, 16))
-    arrangement = Arrangement(
-        ArrangementRevision("arrangement", "1"),
+    arrangement = Arrangement.reconstitute(
+        "arrangement",
+        "1",
         song,
         ("we", "sing", "with", "joy", "give", "thanks"),
         (

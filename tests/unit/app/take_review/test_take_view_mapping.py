@@ -29,8 +29,9 @@ def test_arrangement_lyrics_resolve_word_offsets_relative_to_the_song_passage() 
     scripture = ScriptureRange("synthetic", 2, 8)
     chorus = ScriptureRange("synthetic", 4, 8)
     revision = ArrangementRevision("arrangement", "v1")
-    arrangement = Arrangement(
-        revision,
+    arrangement = Arrangement.reconstitute(
+        revision.arrangement_id,
+        revision.revision,
         SongPassage(PassagePlanRevision("plan", "v1"), scripture),
         ("we", "sing", "with", "joy", "and", "thanks"),
         (

@@ -181,7 +181,13 @@ def test_approval_preserves_echo_and_overlap_references(
 def test_cannot_approve_different_words_on_the_same_song(
     store: SqliteArrangementStore, terminal: Arrangement, first_word: str
 ) -> None:
-    stale = replace(terminal, scripture_words=(first_word, "these", "words."))
+    stale = Arrangement.create(
+        "1",
+        SONG,
+        (first_word, "these", "words."),
+        terminal.placements,
+        terminal.treatment,
+    )
     with pytest.raises(ArrangementStorageError, match="words"):
         store.save_arrangement(stale)
     assert store.latest_arrangement(SONG) is None

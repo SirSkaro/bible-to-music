@@ -24,6 +24,8 @@ from bible_music.domain.scripture import (
     ScriptureRange,
     SongPassage,
 )
+from tests.fixtures.arrangements import with_placements
+from tests.fixtures.treatments import VERSE_ONLY
 
 pytestmark = [pytest.mark.unit, pytest.mark.q2]
 
@@ -58,13 +60,27 @@ def test_producer_fixes_a_single_terminal_chorus(
 
     assert approved.treatment == terminal
     assert approved.placement_words(1) == ("for", "joy.")
-    with pytest.raises(ValueError, match="single chorus at the end"):
-        replace(approved, placements=(chorus, verse))
 
 
-def test_approved_custom_refrain_preserves_its_own_origin(
-    song: SongPassage, terminal: Treatment
+@pytest.mark.parametrize("repeat", [False, True], ids=["before-verse", "sung-twice"])
+def test_a_terminal_chorus_must_appear_once_at_the_end(
+    song: SongPassage, terminal: Treatment, repeat: bool
 ) -> None:
+    verse = LyricPlacement("Verse", "Lead", ScriptureRange("edition", 5, 7))
+    chorus = LyricPlacement("Chorus", "Lead", ScriptureRange("edition", 7, 9))
+    placements = (
+        (verse, chorus, replace(chorus, origin=ScriptureUse.REPEAT))
+        if repeat
+        else (chorus, verse)
+    )
+    with pytest.raises(ValueError, match="single chorus at the end"):
+        Arrangement.create(
+            "1", song, ("We", "sing", "for", "joy."), placements, terminal
+        )
+
+
+@pytest.fixture
+def shared_refrain(song: SongPassage, terminal: Treatment) -> Arrangement:
     brief = replace(
         terminal.brief,
         structure=Direction(Authority.FIXED, "Shared custom refrain"),
@@ -74,7 +90,7 @@ def test_approved_custom_refrain_preserves_its_own_origin(
     verse = LyricPlacement("Verse", "lead", song.scripture)
     refrain = RefrainPlacement("Refrain", "all", " ".join(("Sing,", "sing!")))
 
-    arrangement = Arrangement.reconstitute(
+    return Arrangement.reconstitute(
         "approved",
         "2",
         song,
@@ -82,10 +98,14 @@ def test_approved_custom_refrain_preserves_its_own_origin(
         (verse, refrain),
         treatment,
     )
-    assert arrangement.placements[-1].overlaps_with is None
-    assert arrangement.treatment == treatment
-    assert arrangement.placement_words(1) == ("Sing,", "sing!")
-    assert arrangement.expected_words() == (
+
+
+def test_approved_custom_refrain_preserves_its_own_origin(
+    shared_refrain: Arrangement,
+) -> None:
+    assert shared_refrain.placements[-1].overlaps_with is None
+    assert shared_refrain.placement_words(1) == ("Sing,", "sing!")
+    assert shared_refrain.expected_words() == (
         ExpectedWord("We", 5, 0),
         ExpectedWord("sing", 6, 0),
         ExpectedWord("for", 7, 0),
@@ -93,11 +113,17 @@ def test_approved_custom_refrain_preserves_its_own_origin(
         ExpectedWord("Sing", None, 1),
         ExpectedWord("sing", None, 1),
     )
-    for unauthorized in ("Good!", "Sing, sing! Again!"):
-        with pytest.raises(ValueError, match="authorized"):
-            replace(
-                arrangement, placements=(verse, replace(refrain, text=unauthorized))
-            )
+
+
+@pytest.mark.parametrize(
+    "unauthorized", ["Good!", "Sing, sing! Again!", "Sing, sing! "]
+)
+def test_reopening_requires_the_exact_authorized_words(
+    shared_refrain: Arrangement, unauthorized: str
+) -> None:
+    verse, refrain = shared_refrain.placements
+    with pytest.raises(ValueError, match="authorized"):
+        with_placements(shared_refrain, verse, replace(refrain, text=unauthorized))
 
 
 def test_producer_can_fix_explicit_choices_inside_a_verbatim_prompt(
@@ -219,47 +245,61 @@ def test_delegation_still_requires_a_complete_authorized_treatment(
         replace(treatment, **{choice: invalid})
 
 
-@pytest.mark.parametrize(
-    "case",
-    [
-        "early",
-        "missing",
-        "twice",
-        "wrong section",
-        "no permission",
-        "different structure",
-    ],
-)
-def test_refrain_permission_applies_only_to_the_terminal_refrain(
-    song: SongPassage, terminal: Treatment, case: str
-) -> None:
-    brief = replace(
-        terminal.brief, structure=Direction(Authority.DELEGATED), refrain="Sing"
-    )
-    treatment = replace(terminal, brief=brief, structure=Structure.REFRAIN)
-    verse = LyricPlacement("Verse", "Lead", song.scripture)
-    refrain = RefrainPlacement("Refrain", "Choir", "Sing")
-    placements = {
-        "early": (refrain, verse),
-        "twice": (verse, refrain, refrain),
-        "missing": (verse,),
-        "wrong section": (verse, replace(refrain, section="Verse")),
-        "no permission": (verse, refrain),
-        "different structure": (verse, refrain),
-    }[case]
-    if case == "no permission":
-        treatment = terminal
-    elif case == "different structure":
-        treatment = replace(treatment, structure=Structure.VERSE)
+def test_an_authorized_refrain_must_close_the_song(shared_refrain: Arrangement) -> None:
+    verse, refrain = shared_refrain.placements
     with pytest.raises(ValueError, match="refrain"):
-        Arrangement.create(
-            "1", song, ("We", "sing", "for", "joy."), placements, treatment
-        )
+        with_placements(shared_refrain, refrain, verse)
 
 
-def test_each_repeated_chorus_reuses_the_same_declared_source(
-    song: SongPassage, terminal: Treatment
+def test_an_authorized_refrain_can_only_appear_once(
+    shared_refrain: Arrangement,
 ) -> None:
+    verse, refrain = shared_refrain.placements
+    with pytest.raises(ValueError, match="refrain"):
+        with_placements(shared_refrain, verse, refrain, refrain)
+
+
+def test_the_shared_refrain_structure_requires_the_refrain(
+    shared_refrain: Arrangement,
+) -> None:
+    verse, _ = shared_refrain.placements
+    with pytest.raises(ValueError, match="refrain"):
+        with_placements(shared_refrain, verse)
+
+
+def test_a_word_in_the_refrain_cannot_cover_a_gap_in_scripture(
+    shared_refrain: Arrangement,
+) -> None:
+    verse, refrain = shared_refrain.placements
+    opening = replace(verse, source=ScriptureRange("edition", 5, 6))
+    ending = replace(verse, source=ScriptureRange("edition", 7, 9))
+
+    with pytest.raises(ValueError, match="missing “sing” at word 7"):
+        with_placements(shared_refrain, opening, ending, refrain)
+
+
+@pytest.mark.parametrize("section", ["Verse", "Chorus"])
+def test_authorized_extra_words_belong_only_in_the_refrain_section(
+    shared_refrain: Arrangement, section: str
+) -> None:
+    verse, refrain = shared_refrain.placements
+    with pytest.raises(ValueError, match="refrain"):
+        with_placements(shared_refrain, verse, replace(refrain, section=section))
+
+
+@pytest.mark.parametrize(
+    "permission", ["", "Sing, sing!"], ids=["no-permission", "words-authorized"]
+)
+def test_verse_only_excludes_a_custom_refrain(
+    shared_refrain: Arrangement, permission: str
+) -> None:
+    brief = replace(VERSE_ONLY.brief, refrain=permission)
+    with pytest.raises(ValueError, match="refrain"):
+        replace(shared_refrain, treatment=replace(VERSE_ONLY, brief=brief))
+
+
+@pytest.fixture
+def repeated_chorus(song: SongPassage, terminal: Treatment) -> Arrangement:
     brief = replace(
         terminal.brief, structure=Direction(Authority.FIXED, Structure.REPEATED)
     )
@@ -267,22 +307,52 @@ def test_each_repeated_chorus_reuses_the_same_declared_source(
     chorus = LyricPlacement("Chorus", "Choir", ScriptureRange("edition", 5, 7))
     verse = LyricPlacement("Verse", "Lead", ScriptureRange("edition", 7, 9))
     repeat = replace(chorus, origin=ScriptureUse.REPEAT)
-    approved = Arrangement.create(
+    return Arrangement.create(
         "1", song, ("We", "sing", "for", "joy."), (chorus, verse, repeat), treatment
     )
-    assert approved.expected_words()[-2:] == (
+
+
+def test_each_repeated_chorus_keeps_its_source(repeated_chorus: Arrangement) -> None:
+    assert repeated_chorus.expected_words()[-2:] == (
         ExpectedWord("We", 5, 2),
         ExpectedWord("sing", 6, 2),
     )
 
+
+def test_a_repeated_chorus_cannot_be_sung_only_once(
+    repeated_chorus: Arrangement,
+) -> None:
+    chorus, verse, _ = repeated_chorus.placements
     with pytest.raises(ValueError, match="repeated chorus"):
-        replace(approved, placements=(chorus, verse))
+        with_placements(repeated_chorus, chorus, verse)
+
+
+def test_an_echo_of_the_entire_chorus_still_counts_as_one_chorus(
+    repeated_chorus: Arrangement,
+) -> None:
+    chorus, verse, _ = repeated_chorus.placements
+    echo = replace(chorus, voice="Response", origin=ScriptureEcho(0))
+
     with pytest.raises(ValueError, match="repeated chorus"):
-        replace(
-            approved, placements=(chorus, verse, replace(repeat, source=verse.source))
+        with_placements(repeated_chorus, chorus, echo, verse)
+
+
+def test_a_repeat_of_the_verse_cannot_count_as_a_repeat_of_the_chorus(
+    repeated_chorus: Arrangement,
+) -> None:
+    chorus, verse, repeat = repeated_chorus.placements
+    with pytest.raises(ValueError, match="repeated chorus"):
+        with_placements(
+            repeated_chorus, chorus, verse, replace(repeat, source=verse.source)
         )
+
+
+def test_two_different_choruses_are_not_a_repeated_chorus(
+    repeated_chorus: Arrangement,
+) -> None:
+    chorus, verse, _ = repeated_chorus.placements
     with pytest.raises(ValueError, match="repeated chorus"):
-        replace(approved, placements=(chorus, replace(verse, section="Chorus")))
+        with_placements(repeated_chorus, chorus, replace(verse, section="Chorus"))
 
 
 @pytest.mark.parametrize("section", ["Chorus", "Refrain", "Unspecified"])
@@ -325,11 +395,6 @@ def test_terminal_chorus_can_include_an_overlapping_echo(
         "1", song, ("We", "sing", "for", "joy."), (verse, chorus, echo), terminal
     )
     assert arrangement.expected_words()[-1] == ExpectedWord("joy", 8, 2)
-    with pytest.raises(ValueError, match="single chorus at the end"):
-        replace(
-            arrangement,
-            placements=(verse, chorus, replace(chorus, origin=ScriptureUse.REPEAT)),
-        )
 
 
 def test_a_verse_echo_cannot_masquerade_as_a_terminal_chorus(

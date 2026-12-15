@@ -430,6 +430,9 @@
           class LyricPlacement {
           }
           style LyricPlacement fill:#BBCC33
+          class LyricSequence {
+          }
+          style LyricSequence fill:#BBCC33
           class ObservedWord {
           }
           style ObservedWord fill:#BBCC33
@@ -1063,6 +1066,7 @@
           RubricReview --> ArrangementRevision : arrangement_revision
           Take --> ArrangementRevision : arrangement_revision
           TakeReview --> ArrangementRevision : arrangement_revision
+          Arrangement --> LyricSequence : lyrics
           Direction --> Authority : authority
           ProducerBrief --> Direction : structure
           ProducerBrief --> Direction : genre
@@ -1110,7 +1114,7 @@
           GetKeeperSelectionQuery --> SongPassage : song_passage
           PreviewSongPassageCleanupQuery --> SongPassage : song_passage
           _SongPassageItem --> SongPassage : song_passage
-          Arrangement --> SongPassage : song_passage
+          LyricSequence --> SongPassage : song_passage
           FinalistEntry --> SongPassage : song_passage
           FinalistList --> SongPassage : song_passage
           RubricReview --> SongPassage : song_passage

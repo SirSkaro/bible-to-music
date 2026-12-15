@@ -12,6 +12,7 @@ from bible_music.app.take_review.views import PlacementOriginView
 from bible_music.domain.arrangement import ScriptureEcho
 from bible_music.domain.take import AudioRevisionRef
 from bible_music.domain.take_review import ListenerObservation
+from tests.fixtures.arrangements import with_placements
 
 pytestmark = [pytest.mark.unit, pytest.mark.q2]
 
@@ -95,7 +96,7 @@ def test_open_displays_the_arranged_echo_and_overlap(
     lookup = create_autospec(TakeLookup, instance=True)
     lookup.find_take_with_arrangement.return_value = (
         take,
-        replace(arrangement, placements=(lead, chorus, echo, final)),
+        with_placements(arrangement, lead, chorus, echo, final),
     )
 
     opened = GetTake(lookup)(GetTakeQuery("registered-take"))
