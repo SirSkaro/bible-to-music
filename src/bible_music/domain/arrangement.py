@@ -1,8 +1,15 @@
-from dataclasses import dataclass
+import re
+from dataclasses import dataclass, field
 from enum import Enum
+from typing import Optional, Union
+from unicodedata import normalize
 from uuid import uuid4
 
+from .creative_direction import Structure, Treatment
 from .scripture import ScriptureRange, SongPassage
+
+# Keep contractions and hyphenated words together when comparing with a listener.
+_LYRIC_WORD = re.compile(r"[^\W_]+(?:['’-][^\W_]+)*")
 
 
 @dataclass(frozen=True)
@@ -26,8 +33,8 @@ class LyricPlacement:
     section: str
     voice: str
     source: ScriptureRange
-    origin: ScriptureUse | ScriptureEcho = ScriptureUse.FIRST_USE
-    overlaps_with: int | None = None
+    origin: Union[ScriptureUse, ScriptureEcho] = ScriptureUse.FIRST_USE
+    overlaps_with: Optional[int] = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.origin, (ScriptureUse, ScriptureEcho)):
@@ -35,9 +42,21 @@ class LyricPlacement:
 
 
 @dataclass(frozen=True)
+class RefrainPlacement:
+    section: str
+    voice: str
+    text: str
+
+    overlaps_with: None = field(default=None, init=False)
+
+
+Placement = Union[LyricPlacement, RefrainPlacement]
+
+
+@dataclass(frozen=True)
 class ExpectedWord:
     text: str
-    source_word_index: int
+    source_word_index: Optional[int]
     placement_index: int
 
 
@@ -48,7 +67,8 @@ class Arrangement:
     revision: ArrangementRevision
     song_passage: SongPassage
     scripture_words: tuple[str, ...]
-    placements: tuple[LyricPlacement, ...]
+    placements: tuple[Placement, ...]
+    treatment: Optional[Treatment] = None
 
     @classmethod
     def create(
@@ -56,13 +76,15 @@ class Arrangement:
         revision: str,
         song_passage: SongPassage,
         scripture_words: tuple[str, ...],
-        placements: tuple[LyricPlacement, ...],
+        placements: tuple[Placement, ...],
+        treatment: Optional[Treatment] = None,
     ) -> "Arrangement":
         return cls(
             ArrangementRevision(uuid4().hex, revision),
             song_passage,
             scripture_words,
             placements,
+            treatment,
         )
 
     @classmethod
@@ -72,13 +94,15 @@ class Arrangement:
         revision: str,
         song_passage: SongPassage,
         scripture_words: tuple[str, ...],
-        placements: tuple[LyricPlacement, ...],
+        placements: tuple[Placement, ...],
+        treatment: Optional[Treatment] = None,
     ) -> "Arrangement":
         return cls(
             ArrangementRevision(arrangement_id, revision),
             song_passage,
             scripture_words,
             placements,
+            treatment,
         )
 
     def __post_init__(self) -> None:
@@ -88,9 +112,18 @@ class Arrangement:
                 "Supply one normalized word for each position in the song passage."
             )
 
+        self._validate_coverage()
+        if self.treatment is not None:
+            self._validate_structure(self.treatment.structure)
+
+    def _validate_coverage(self) -> None:
+        scripture = self.song_passage.scripture
         remaining = set(range(scripture.start, scripture.stop))
         placed: set[ScriptureRange] = set()
         for index, placement in enumerate(self.placements):
+            if isinstance(placement, RefrainPlacement):
+                self._validate_refrain(index, placement)
+                break
             source = placement.source
             if not scripture.contains(source):
                 raise ValueError("A lyric placement must be inside its song passage.")
@@ -111,11 +144,76 @@ class Arrangement:
             remaining.difference_update(positions)
             placed.add(source)
         if remaining:
-            raise ValueError("Lyric placements must cover the complete song passage.")
+            position = min(remaining)
+            word = self.scripture_words[position - scripture.start]
+            raise ValueError(
+                f"Lyric placements must cover the complete song passage. The arrangement is missing “{word}” at word {position + 1}."
+            )
+
+    def _validate_refrain(self, index: int, placement: RefrainPlacement) -> None:
+        match self.treatment:
+            case Treatment(structure=Structure.REFRAIN, brief=brief):
+                match placement.section.casefold(), self.placements[index:]:
+                    case "refrain", (RefrainPlacement(text=text),) if (
+                        text == brief.refrain
+                    ):
+                        return
+        raise ValueError("Only the authorized refrain can add words at the end.")
+
+    def _validate_structure(self, structure: Structure) -> None:
+        if any(not placement.voice.strip() for placement in self.placements):
+            raise ValueError("Name the voice for every placement.")
+        choruses = self._choruses()
+        if structure in (Structure.REFRAIN, Structure.VERSE) and choruses:
+            raise ValueError(f"A chorus section conflicts with {structure}.")
+        match structure:
+            case Structure.REFRAIN:
+                if not isinstance(self.placements[-1], RefrainPlacement):
+                    raise ValueError("Place the authorized refrain at the end.")
+            case Structure.REPEATED:
+                _require_repeated_chorus(choruses)
+            case Structure.TERMINAL:
+                match choruses, self.placements[-1].section.casefold():
+                    case (_,), "chorus":
+                        return
+                raise ValueError("Arrange a single chorus at the end.")
+
+    def _choruses(self) -> tuple[LyricPlacement, ...]:
+        choruses: list[LyricPlacement] = []
+        previous_section = ""
+        for placement in self.placements:
+            section = placement.section.casefold()
+            match placement, section:
+                case RefrainPlacement(), _:
+                    break
+                case _, "verse":
+                    pass
+                case LyricPlacement(origin=ScriptureEcho(target)), "chorus":
+                    match previous_section, self.placements[target].section.casefold():
+                        case "chorus", "chorus":
+                            pass
+                        case _:
+                            raise ValueError("A chorus echo needs a previous chorus.")
+                case LyricPlacement(), "chorus":
+                    choruses.append(placement)
+                case _:
+                    raise ValueError("Place Scripture in a verse or chorus section.")
+            previous_section = section
+        return tuple(choruses)
+
+    def placement_words(self, index: int) -> tuple[str, ...]:
+        placement = self.placements[index]
+        if isinstance(placement, RefrainPlacement):
+            return tuple(placement.text.split())
+        source = placement.source
+        start = self.song_passage.scripture.start
+        return self.scripture_words[source.start - start : source.stop - start]
 
     def _validate_echo(self, index: int, target: int, source: ScriptureRange) -> None:
-        if not 0 <= target < index or not self.placements[target].source.contains(
-            source
+        if (
+            not 0 <= target < index
+            or not isinstance(self.placements[target], LyricPlacement)
+            or not self.placements[target].source.contains(source)
         ):
             raise ValueError("An echo needs an earlier placement containing its words.")
 
@@ -132,9 +230,27 @@ class Arrangement:
             raise ValueError("An overlap needs two placements in different voices.")
 
     def expected_words(self) -> tuple[ExpectedWord, ...]:
-        start = self.song_passage.scripture.start
-        return tuple(
-            ExpectedWord(self.scripture_words[index - start], index, placement_index)
-            for placement_index, placement in enumerate(self.placements)
-            for index in range(placement.source.start, placement.source.stop)
-        )
+        words: list[ExpectedWord] = []
+        for index, placement in enumerate(self.placements):
+            for offset, word in enumerate(self.placement_words(index)):
+                source = (
+                    placement.source.start + offset
+                    if isinstance(placement, LyricPlacement)
+                    else None
+                )
+                words.extend(
+                    ExpectedWord(token, source, index)
+                    for token in _LYRIC_WORD.findall(normalize("NFKC", word))
+                )
+        return tuple(words)
+
+
+def _require_repeated_chorus(choruses: tuple[LyricPlacement, ...]) -> None:
+    match choruses:
+        case first, *repeats if repeats:
+            if all(
+                (chorus.source, chorus.origin) == (first.source, ScriptureUse.REPEAT)
+                for chorus in repeats
+            ):
+                return
+    raise ValueError("A repeated chorus needs repeats of the same Scripture span.")

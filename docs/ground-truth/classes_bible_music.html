@@ -4,15 +4,39 @@
       <div class="mermaid">
     
         classDiagram
+          class ApproveArrangement {
+          }
+          style ApproveArrangement fill:#99DDFF
+          class ApproveArrangementCommand {
+          }
+          style ApproveArrangementCommand fill:#99DDFF
+          class ApproveArrangementPort {
+          }
+          style ApproveArrangementPort fill:#99DDFF
           class Arrangement {
           }
           style Arrangement fill:#BBCC33
+          class ArrangementActions {
+          }
+          style ArrangementActions fill:#44BB99
+          class ArrangementArtist {
+          }
+          style ArrangementArtist fill:#99DDFF
+          class ArrangementEditor {
+          }
+          style ArrangementEditor fill:#44BB99
           class ArrangementPlacement {
           }
           style ArrangementPlacement fill:#44BB99
           class ArrangementPlacementView {
           }
           style ArrangementPlacementView fill:#99DDFF
+          class ArrangementPreview {
+          }
+          style ArrangementPreview fill:#99DDFF
+          class ArrangementReader {
+          }
+          style ArrangementReader fill:#99DDFF
           class ArrangementRevision {
           }
           style ArrangementRevision fill:#BBCC33
@@ -22,9 +46,21 @@
           class ArrangementRevisionView {
           }
           style ArrangementRevisionView fill:#99DDFF
+          class ArrangementStorageError {
+          }
+          style ArrangementStorageError fill:#99DDFF
           class ArrangementView {
           }
           style ArrangementView fill:#99DDFF
+          class ArrangementView {
+          }
+          style ArrangementView fill:#99DDFF
+          class ArrangementWriter {
+          }
+          style ArrangementWriter fill:#99DDFF
+          class ArtistProposal {
+          }
+          style ArtistProposal fill:#BBCC33
           class AudioCodec {
           }
           style AudioCodec fill:#FFAABB
@@ -70,6 +106,9 @@
           class AuditionWindowView {
           }
           style AuditionWindowView fill:#99DDFF
+          class Authority {
+          }
+          style Authority fill:#BBCC33
           class BibleEdition {
           }
           style BibleEdition fill:#BBCC33
@@ -88,6 +127,9 @@
           class BoundaryConflictView {
           }
           style BoundaryConflictView fill:#99DDFF
+          class BriefView {
+          }
+          style BriefView fill:#99DDFF
           class BrowseExistingTakes {
           }
           style BrowseExistingTakes fill:#99DDFF
@@ -151,6 +193,12 @@
           class DeletionImpactView {
           }
           style DeletionImpactView fill:#99DDFF
+          class Direction {
+          }
+          style Direction fill:#BBCC33
+          class DirectionView {
+          }
+          style DirectionView fill:#99DDFF
           class EvidenceSource {
           }
           style EvidenceSource fill:#BBCC33
@@ -319,6 +367,21 @@
           class Keepers {
           }
           style Keepers fill:#44BB99
+          class LatestArrangement {
+          }
+          style LatestArrangement fill:#99DDFF
+          class LatestArrangementPort {
+          }
+          style LatestArrangementPort fill:#99DDFF
+          class LatestArrangementQuery {
+          }
+          style LatestArrangementQuery fill:#99DDFF
+          class LatestArrangementView {
+          }
+          style LatestArrangementView fill:#99DDFF
+          class Latitude {
+          }
+          style Latitude fill:#BBCC33
           class ListPassages {
           }
           style ListPassages fill:#99DDFF
@@ -373,6 +436,9 @@
           class ObservedWordView {
           }
           style ObservedWordView fill:#99DDFF
+          class OfflineArtist {
+          }
+          style OfflineArtist fill:#BBCC33
           class OpenedReview {
           }
           style OpenedReview fill:#44BB99
@@ -439,9 +505,21 @@
           class PlacementOriginView {
           }
           style PlacementOriginView fill:#99DDFF
+          class PlacementView {
+          }
+          style PlacementView fill:#99DDFF
           class PlannedSongPassage {
           }
           style PlannedSongPassage fill:#BBCC33
+          class PreviewArrangement {
+          }
+          style PreviewArrangement fill:#99DDFF
+          class PreviewArrangementCommand {
+          }
+          style PreviewArrangementCommand fill:#99DDFF
+          class PreviewArrangementPort {
+          }
+          style PreviewArrangementPort fill:#99DDFF
           class PreviewPassage {
           }
           style PreviewPassage fill:#99DDFF
@@ -478,6 +556,9 @@
           class PreviewTakeDeletionQuery {
           }
           style PreviewTakeDeletionQuery fill:#99DDFF
+          class ProducerBrief {
+          }
+          style ProducerBrief fill:#BBCC33
           class ProducerRubric {
           }
           style ProducerRubric fill:#BBCC33
@@ -511,6 +592,9 @@
           class RecordingStorageView {
           }
           style RecordingStorageView fill:#99DDFF
+          class RefrainPlacement {
+          }
+          style RefrainPlacement fill:#BBCC33
           class RegisterRepair {
           }
           style RegisterRepair fill:#99DDFF
@@ -706,12 +790,18 @@
           class SongPassageView {
           }
           style SongPassageView fill:#99DDFF
+          class SongWords {
+          }
+          style SongWords fill:#99DDFF
           class SourceEndpointAdviceView {
           }
           style SourceEndpointAdviceView fill:#99DDFF
           class SourceEndpointView {
           }
           style SourceEndpointView fill:#99DDFF
+          class SqliteArrangementStore {
+          }
+          style SqliteArrangementStore fill:#FFAABB
           class SqliteFinalistStore {
           }
           style SqliteFinalistStore fill:#FFAABB
@@ -733,6 +823,9 @@
           class SqliteTakeStore {
           }
           style SqliteTakeStore fill:#FFAABB
+          class Structure {
+          }
+          style Structure fill:#BBCC33
           class Take {
           }
           style Take fill:#BBCC33
@@ -805,6 +898,9 @@
           class TranscriptionWord {
           }
           style TranscriptionWord fill:#AAAA00
+          class Treatment {
+          }
+          style Treatment fill:#BBCC33
           class UnsupportedSchemaVersion {
           }
           style UnsupportedSchemaVersion fill:#FFAABB
@@ -871,6 +967,11 @@
           class _Step {
           }
           style _Step fill:#BBCC33
+          ArrangementView --|> View
+          BriefView --|> View
+          DirectionView --|> View
+          LatestArrangementView --|> View
+          PlacementView --|> View
           BoundaryConflictView --|> View
           ListPassagesView --|> View
           PassagePlanPreviewView --|> View
@@ -910,6 +1011,13 @@
           ArrangementRevisionView --|> View
           DeletionImpactView --|> View
           TakeAudioReferenceView --|> View
+          ArrangementActions --> ApproveArrangementPort : approve
+          ArrangementActions --> LatestArrangementPort : latest
+          ArrangementActions --> PreviewArrangementPort : preview
+          ArrangementView --> BriefView : brief
+          BriefView --> DirectionView : structure
+          BriefView --> DirectionView : genre
+          BriefView --> DirectionView : prompt
           PassagePlanDeletionActions --> DeletePassagePlanPort : delete
           PassagePlanDeletionActions --> PreviewPassagePlanDeletionPort : preview
           BoundaryConflictView --> BoundaryConflictKindView : kind
@@ -949,6 +1057,15 @@
           RubricReview --> ArrangementRevision : arrangement_revision
           Take --> ArrangementRevision : arrangement_revision
           TakeReview --> ArrangementRevision : arrangement_revision
+          Direction --> Authority : authority
+          ProducerBrief --> Direction : structure
+          ProducerBrief --> Direction : genre
+          ProducerBrief --> Direction : prompt
+          ProducerBrief --> Latitude : latitude
+          PreviewArrangementCommand --> ProducerBrief : brief
+          Treatment --> ProducerBrief : brief
+          ArtistProposal --> Structure : structure
+          Treatment --> Structure : structure
           KeeperSelection --> FinalistEntry : keeper
           KeeperSelection --> FinalistList : shortlist
           SongPassageCleanupImpact --> KeeperSelection : saved_selection
@@ -974,6 +1091,9 @@
           SongPassage --> ScriptureRange : scripture
           PassagePlanApproval --> ScriptureText : scripture
           SongBoundary --> ScriptureWord : before
+          ApproveArrangementCommand --> SongPassage : song
+          PreviewArrangementCommand --> SongPassage : song
+          LatestArrangementQuery --> SongPassage : song
           ChooseKeeperCommand --> SongPassage : song_passage
           CleanUpSongPassageCommand --> SongPassage : song_passage
           ExportKeeperCommand --> SongPassage : song_passage

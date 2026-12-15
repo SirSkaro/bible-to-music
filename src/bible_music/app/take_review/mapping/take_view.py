@@ -1,4 +1,9 @@
-from bible_music.domain.arrangement import Arrangement, LyricPlacement, ScriptureEcho
+from bible_music.domain.arrangement import (
+    Arrangement,
+    Placement,
+    RefrainPlacement,
+    ScriptureEcho,
+)
 from bible_music.domain.take import AudioRevision, Take
 
 from ..views import (
@@ -15,16 +20,9 @@ def to_take_view(
     take: Take, arrangement: Arrangement, selected: AudioRevision
 ) -> TakeView:
     passage = arrangement.song_passage
-    scripture = passage.scripture
-    start = scripture.start
     placements = tuple(
-        _placement_view(
-            placement,
-            arrangement.scripture_words[
-                placement.source.start - start : placement.source.stop - start
-            ],
-        )
-        for placement in arrangement.placements
+        _placement_view(placement, arrangement.placement_words(index))
+        for index, placement in enumerate(arrangement.placements)
     )
     return TakeView(
         selected.ref.take_id,
@@ -38,8 +36,12 @@ def to_take_view(
 
 
 def _placement_view(
-    placement: LyricPlacement, words: tuple[str, ...]
+    placement: Placement, words: tuple[str, ...]
 ) -> ArrangementPlacementView:
+    if isinstance(placement, RefrainPlacement):
+        return ArrangementPlacementView(
+            placement.section, placement.voice, words, PlacementOriginView.REFRAIN
+        )
     origin = placement.origin
     if isinstance(origin, ScriptureEcho):
         kind, echo_of = PlacementOriginView.ECHO, origin.earlier_placement

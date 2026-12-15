@@ -341,3 +341,80 @@ class QtPassagesDriver:
             for index in range(group.childCount())
         ]
         assert sorted(shown) == sorted(take_names)
+
+    def arrange_song_passage(self, number: int) -> None:
+        self._list("songPassages").setCurrentRow(number - 1)
+        self._click("arrangeSongPassage")
+
+    def _choose(self, name: str, choice: str) -> None:
+        assert self._window is not None
+        field = self._window.findChild(QComboBox, name)
+        assert field is not None and field.isVisible() and field.isEnabled()
+        field.setCurrentText(choice)
+        assert field.currentText() == choice
+
+    def fix_structure(self, structure: str) -> None:
+        self._choose("structureAuthority", "Fixed")
+        self._choose("fixedStructure", structure)
+
+    def fix_genre(self, genre: str) -> None:
+        self._choose("genreAuthority", "Fixed")
+        assert self._window is not None
+        field = self._window.findChild(QLineEdit, "genreDirection")
+        assert field is not None and field.isVisible() and field.isEnabled()
+        field.setText(genre)
+
+    def delegate_prompt(self) -> None:
+        self._choose("promptAuthority", "Delegated")
+
+    def preview_arrangement(self) -> None:
+        self._click("previewArrangement")
+        assert self._button("approveArrangement").isEnabled()
+
+    def expect_terminal_chorus(self, genre: str, verse: str, chorus: str) -> None:
+        assert self._window is not None
+        preview = self._window.findChild(QPlainTextEdit, "arrangementPreview")
+        assert preview is not None and preview.isVisible() and preview.isReadOnly()
+        description = preview.toPlainText()
+        assert f"Genre · {genre}" in description
+        assert "Structure · Single terminal chorus" in description
+        assert "Prompt · " in description
+        assert description.count("Chorus · ") == 1
+        assert "Verse · Lead · Scripture · words 17–18" in description
+        assert f"\n{verse}\n" in description
+        assert "Chorus · Lead · Scripture · word 19" in description
+        assert description.endswith(f"\n{chorus}")
+
+    def approve_arrangement(self) -> None:
+        self._click("approveArrangement")
+        assert not self._button("approveArrangement").isEnabled()
+        assert self._window is not None
+        preview = self._window.findChild(QPlainTextEdit, "arrangementPreview")
+        assert "Approved" in preview.toPlainText()
+
+    def authorize_refrain(self, refrain: str) -> None:
+        assert self._window is not None
+        field = self._window.findChild(QLineEdit, "authorizedRefrain")
+        assert field is not None and field.isVisible() and field.isEnabled()
+        assert field.text() == ""
+        field.setText(refrain)
+
+    def fix_prompt(self, prompt: str) -> None:
+        self._choose("promptAuthority", "Fixed")
+        assert self._window is not None
+        field = self._window.findChild(QPlainTextEdit, "promptDirection")
+        assert field is not None and field.isVisible() and field.isEnabled()
+        field.setPlainText(prompt)
+
+    def expect_shared_refrain(self, scripture: str, refrain: str, prompt: str) -> None:
+        assert self._window is not None
+        preview = self._window.findChild(QPlainTextEdit, "arrangementPreview")
+        assert preview is not None and preview.isVisible() and preview.isReadOnly()
+        description = preview.toPlainText()
+        assert f"Prompt · {prompt}\n" in description
+        assert f"\n{scripture}\n" in description
+        assert description.count(refrain) == 1
+        assert description.endswith(f"Custom refrain\n{refrain}")
+
+    def back_to_song_passages(self) -> None:
+        self._click("backToSongPassages")

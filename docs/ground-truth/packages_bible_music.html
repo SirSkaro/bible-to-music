@@ -10,6 +10,39 @@
           class app {
           }
           style app fill:#99DDFF
+          class arranging {
+          }
+          style arranging fill:#99DDFF
+          class arranging {
+          }
+          style arranging fill:#99DDFF
+          class commands {
+          }
+          style commands fill:#99DDFF
+          class errors {
+          }
+          style errors fill:#99DDFF
+          class mapping {
+          }
+          style mapping fill:#99DDFF
+          class arrangement {
+          }
+          style arrangement fill:#99DDFF
+          class ports {
+          }
+          style ports fill:#99DDFF
+          class inbound {
+          }
+          style inbound fill:#99DDFF
+          class outbound {
+          }
+          style outbound fill:#99DDFF
+          class queries {
+          }
+          style queries fill:#99DDFF
+          class views {
+          }
+          style views fill:#99DDFF
           class deletion_impact {
           }
           style deletion_impact fill:#99DDFF
@@ -166,6 +199,9 @@
           class desktop_adapter {
           }
           style desktop_adapter fill:#44BB99
+          class arranging {
+          }
+          style arranging fill:#44BB99
           class keeper_controls {
           }
           style keeper_controls fill:#44BB99
@@ -202,9 +238,18 @@
           class arrangement {
           }
           style arrangement fill:#BBCC33
+          class artist_proposal {
+          }
+          style artist_proposal fill:#BBCC33
+          class creative_direction {
+          }
+          style creative_direction fill:#BBCC33
           class finalist_list {
           }
           style finalist_list fill:#BBCC33
+          class offline_artist {
+          }
+          style offline_artist fill:#BBCC33
           class overlapping_lyrics {
           }
           style overlapping_lyrics fill:#BBCC33
@@ -259,6 +304,9 @@
           class _song_passage {
           }
           style _song_passage fill:#FFAABB
+          class arrangements {
+          }
+          style arrangements fill:#FFAABB
           class audio_codec {
           }
           style audio_codec fill:#FFAABB
@@ -295,6 +343,23 @@
           class wavpack {
           }
           style wavpack fill:#FFAABB
+          arranging --> commands
+          arranging --> arrangement
+          arranging --> outbound
+          arranging --> queries
+          arranging --> views
+          arranging --> arrangement
+          arranging --> creative_direction
+          commands --> creative_direction
+          commands --> scripture
+          arrangement --> arrangement
+          arrangement --> creative_direction
+          outbound --> arrangement
+          outbound --> artist_proposal
+          outbound --> creative_direction
+          outbound --> scripture
+          queries --> scripture
+          views --> view_validation
           deletion_impact --> views
           deletion_impact --> production_deletion
           _scripture --> errors
@@ -453,6 +518,13 @@
           views --> view_validation
           views --> views
           views --> view_validation
+          arranging --> commands
+          arranging --> errors
+          arranging --> inbound
+          arranging --> queries
+          arranging --> views
+          arranging --> creative_direction
+          arranging --> scripture
           keeper_controls --> keeper_presenter
           keeper_controls --> take_review_gateway_contract
           keeper_presenter --> take_review_gateway_contract
@@ -472,6 +544,7 @@
           passages --> inbound
           passages --> queries
           passages --> views
+          passages --> arranging
           passages --> passage_planner
           passages --> production_deletion
           passages --> take_review
@@ -496,10 +569,17 @@
           take_review_gateway --> take
           take_review_presenter --> keeper_presenter
           take_review_presenter --> take_review_gateway_contract
+          arrangement --> creative_direction
           arrangement --> scripture
+          artist_proposal --> arrangement
+          artist_proposal --> creative_direction
           finalist_list --> rubric_review
           finalist_list --> scripture
           finalist_list --> take
+          offline_artist --> arrangement
+          offline_artist --> artist_proposal
+          offline_artist --> creative_direction
+          offline_artist --> scripture
           overlapping_lyrics --> arrangement
           passage_plan --> scripture
           production_deletion --> arrangement
@@ -517,6 +597,7 @@
           take_review --> take
           runtime --> whisper
           whisper --> take_review
+          desktop --> arranging
           desktop --> delete_passage_plan
           desktop --> list_passages
           desktop --> preview_passage
@@ -538,17 +619,20 @@
           desktop --> recording_storage
           desktop --> register_repair
           desktop --> views
+          desktop --> arranging
           desktop --> passage_planner
           desktop --> passages
           desktop --> playback
           desktop --> take_review
           desktop --> take_review_gateway
           desktop --> take_review_presenter
+          desktop --> offline_artist
           desktop --> scripture
           desktop --> scripture_parsing
           desktop --> runtime
           desktop --> whisper
           desktop --> catalog
+          desktop --> arrangements
           desktop --> finalists
           desktop --> passages
           desktop --> production_deletion
@@ -562,6 +646,12 @@
           desktop --> wavpack
           catalog --> scripture
           _song_passage --> scripture
+          arrangements --> errors
+          arrangements --> arrangement
+          arrangements --> creative_direction
+          arrangements --> scripture
+          arrangements --> _song_passage
+          arrangements --> sqlite
           finalists --> errors
           finalists --> finalist_list
           finalists --> scripture
@@ -604,6 +694,7 @@
           takes --> scripture
           takes --> take
           takes --> _song_passage
+          takes --> arrangements
           takes --> audio_codec
           takes --> sqlite
           wavpack --> audio_codec

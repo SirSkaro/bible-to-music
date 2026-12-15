@@ -13,14 +13,12 @@ from bible_music.app.take_review.errors import (
 from bible_music.domain.arrangement import (
     Arrangement,
     ArrangementRevision,
-    LyricPlacement,
-    ScriptureEcho,
-    ScriptureUse,
 )
-from bible_music.domain.scripture import ScriptureRange, SongPassage
+from bible_music.domain.scripture import SongPassage
 from bible_music.domain.take import AudioRevision, AudioRevisionRef, Take
 
 from ._song_passage import SONG_PASSAGE_FILTER, song_passage_from_row, song_passage_key
+from .arrangements import load_arrangement
 from .audio_codec import AudioCodec, AudioCodecError
 from .sqlite import write_transaction
 
@@ -135,7 +133,7 @@ class SqliteTakeStore:
                 if row is None:
                     raise KeyError(take_id)
                 take = _take(row, _read_repairs(connection, take_id))
-                return take, _load_arrangement(connection, take.arrangement_revision)
+                return take, load_arrangement(connection, take.arrangement_revision)
         except Error as error:
             raise TakeReviewStorageError(f"Could not read take {take_id!r}.") from error
 
@@ -176,7 +174,7 @@ class SqliteTakeStore:
                     raise KeyError(audio_revision)
                 take = _take(row, _read_repairs(connection, take_id))
                 take.audio_revision(audio_revision)
-                return take, _load_arrangement(connection, take.arrangement_revision)
+                return take, load_arrangement(connection, take.arrangement_revision)
         except Error as error:
             raise TakeReviewStorageError(f"Could not load take {take_id!r}.") from error
 
@@ -282,43 +280,4 @@ def _insert_recording(
         VALUES (?, ?, ?, ?)
         """,
         (revision.ref.take_id, revision.ref.revision, revision.sha256, payload),
-    )
-
-
-def _load_arrangement(
-    connection: Connection, revision: ArrangementRevision
-) -> Arrangement:
-    parameters = (revision.arrangement_id, revision.revision)
-    row = connection.execute(
-        "SELECT * FROM arrangement_revisions WHERE arrangement_id = ? AND revision = ?",
-        parameters,
-    ).fetchone()
-    if row is None:
-        raise KeyError(revision)
-
-    edition = row["edition"]
-    placements = connection.execute(
-        """
-        SELECT * FROM arrangement_placements
-        WHERE arrangement_id = ? AND arrangement_revision = ? ORDER BY position
-        """,
-        parameters,
-    )
-    return Arrangement.reconstitute(
-        revision.arrangement_id,
-        revision.revision,
-        song_passage_from_row(row),
-        tuple(json.loads(row["scripture_words"])),
-        tuple(_placement(placement, edition) for placement in placements),
-    )
-
-
-def _placement(row: Row, edition: str) -> LyricPlacement:
-    origin = row["origin"]
-    return LyricPlacement(
-        row["section"],
-        row["voice"],
-        ScriptureRange(edition, row["source_start"], row["source_stop"]),
-        ScriptureEcho(row["echo_of"]) if origin == "echo" else ScriptureUse(origin),
-        overlaps_with=row["overlaps_with"],
     )

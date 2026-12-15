@@ -1,6 +1,6 @@
 # Bible Music feature roadmap
 
-**Next up — [Creative direction and arrangement](#1-creative-direction-and-arrangement).** Start with one approved song passage. The producer specifies what must stay fixed, delegates the remaining choices and inspects the expected performance before spending anything on generation.
+**Next up — [Artist-proposed song boundaries](#2-artist-proposed-song-boundaries).** Let the artist propose the cuts the producer leaves open. The producer can already [direct an arrangement](workflows/production.md#direct-the-artist) for each saved song passage.
 
 ## At a glance
 
@@ -19,8 +19,8 @@
 | Choose a keeper and export its exact WAV | [Available](#offline-take-review) |
 | Delete a take or a passage plan revision | [Available](#delete-production-data) |
 | Clean up a song passage while retaining the keeper or saved finalists | [Available](#passage-cleanup) |
-| Direct the artist and approve an arrangement offline | [Next · 1](#1-creative-direction-and-arrangement) |
-| Delegate some or all song boundaries | [Planned · 2](#2-artist-proposed-song-boundaries) |
+| Direct the artist and approve an arrangement offline | [Available · 1](#1-creative-direction-and-arrangement) |
+| Delegate some or all song boundaries | [Next · 2](#2-artist-proposed-song-boundaries) |
 | Enforce production budgets, attempts and recording limits | [Planned · 3](#3-production-runs-and-limits) |
 | Generate and register new takes | [Planned · 4](#4-generate-and-register-takes) |
 | Coordinate generation, review, repair and ranking across restarts | [Planned · 5](#5-automated-production-and-review) |
@@ -71,7 +71,7 @@ The six cycles below describe a suggested build order. At runtime, plan the song
 
 ### 1. Creative direction and arrangement
 
-**First offline example.** A producer opens one song passage from a saved plan, requests a single chorus at the end, fixes the genre to acoustic folk and delegates the prompt. The artist returns a proposed prompt and arrangement. The producer can inspect the sections, voices and source words, see the chorus exactly once at the end and approve the arrangement revision. No live provider, paid request or workflow engine is needed.
+**Available offline.** [Try it in the desktop workbench](workflows/production.md#direct-the-artist). A producer opens one song passage from a saved plan, requests a single chorus at the end, fixes the genre to acoustic folk and delegates the prompt. The artist returns a proposed prompt and arrangement. The producer can inspect the sections, voices and source words, see the chorus exactly once at the end and approve the arrangement revision. No live provider, paid request or workflow engine is needed.
 
 For each song passage, the producer assigns authority independently for three decisions. Treat a finished producer-supplied value as fixed by default.
 
@@ -98,7 +98,7 @@ Grow the first example one decision at a time.
 | The artist adds unauthorized lyrics. | Reject the extra words even when the artist has broad latitude. |
 | The producer authorizes a shared custom refrain. | Permit the approved words only in authorized placements across songs. Preserve their origin separately from Scripture. |
 
-Write the [executable acceptance example](decisions/0014-acceptance-test-driven-development.md) first. Use a recorded artist proposal and drive each missing behavior through focused tests. Once the examples pass, run a futures review against adding a live generator. Trace how it would receive the approved arrangement revision and verbatim prompt.
+The [desktop examples](../tests/acceptance/main/test_passages_home.py) cover approval, restart and sharing a custom refrain across songs. [Application examples](../tests/unit/app/arranging/test_arranging.py) use a recorded artist proposal. Generation will need the exact approved revision and verbatim prompt.
 
 ### 2. Artist-proposed song boundaries
 

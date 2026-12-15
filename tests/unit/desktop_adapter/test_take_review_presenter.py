@@ -548,6 +548,9 @@ def test_the_opened_take_shows_the_arranged_echo_and_overlap() -> None:
         ArrangementPlacement(
             "Chorus", "backing", ("sing",), PlacementOrigin.ECHO, echo_of=0
         ),
+        ArrangementPlacement(
+            "Refrain", "choir", ("Oh", "joy!"), PlacementOrigin.REFRAIN
+        ),
     )
     gateway.open_take.call_args.args[2](
         OpenedTake(
@@ -565,6 +568,7 @@ def test_the_opened_take_shows_the_arranged_echo_and_overlap() -> None:
         "Verse · backing (echo of placement 2) (overlaps lead): hold",
         "Chorus · lead (repeat): hold fast",
         "Chorus · backing (echo of placement 1): sing",
+        "Refrain · choir (custom refrain): Oh joy!",
     ]
 
 

@@ -425,3 +425,51 @@ def test_producer_selects_the_last_word_of_a_requested_partial_verse(
     producer.expect_song_passage(
         1, "Titus 1:1–3 word 2", "We sing. We listen. Everyone will"
     )
+
+
+def test_producer_approves_a_single_terminal_chorus_for_one_song_passage(
+    producer_browsing_passages: PassagesScenario, saved_passage_with_keeper: None
+) -> None:
+    producer = producer_browsing_passages
+    producer.open_workspace()
+    producer.open_source_passage("Example 1:1–2")
+    producer.arrange_song_passage(2)
+    producer.fix_structure("Single terminal chorus")
+    producer.fix_genre("Acoustic folk")
+    producer.delegate_prompt()
+    producer.preview_arrangement()
+    producer.expect_terminal_chorus("Acoustic folk", "Begin again", "today.")
+    producer.approve_arrangement()
+    producer.restart()
+    producer.open_source_passage("Example 1:1–2")
+    producer.arrange_song_passage(2)
+    producer.expect_terminal_chorus("Acoustic folk", "Begin again", "today.")
+
+
+def test_producer_shares_a_refrain_but_fixes_different_prompts_for_two_songs(
+    producer_browsing_passages: PassagesScenario, saved_passage_with_keeper: None
+) -> None:
+    producer = producer_browsing_passages
+    producer.open_workspace()
+    producer.open_source_passage("Example 1:1–2")
+    refrain = "Remember the song!"
+    songs = (
+        (1, "We sing with joy give thanks.", "  Piano alone.\nBuild gently.  "),
+        (2, "Begin again today.", "  Close harmony.\nFinish quietly.  "),
+    )
+    for number, scripture, prompt in songs:
+        producer.arrange_song_passage(number)
+        producer.fix_structure("Shared custom refrain")
+        producer.authorize_refrain(refrain)
+        producer.fix_prompt(prompt)
+        producer.preview_arrangement()
+        producer.expect_shared_refrain(scripture, refrain, prompt)
+        producer.approve_arrangement()
+        producer.back_to_song_passages()
+
+    producer.restart()
+    producer.open_source_passage("Example 1:1–2")
+    for number, scripture, prompt in songs:
+        producer.arrange_song_passage(number)
+        producer.expect_shared_refrain(scripture, refrain, prompt)
+        producer.back_to_song_passages()

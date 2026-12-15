@@ -22,6 +22,7 @@ from bible_music.domain.scripture import (
     SongPassage,
 )
 from bible_music.domain.take import AudioRevisionRef
+from bible_music.storage_adapter.arrangements import SqliteArrangementStore
 from bible_music.storage_adapter.finalists import SqliteFinalistStore
 from bible_music.storage_adapter.passages import SqlitePassageStore
 from bible_music.storage_adapter.production_deletion import SqliteProductionDeletion
@@ -387,3 +388,36 @@ def test_deletion_preview_reports_a_storage_read_failure(
         TakeReviewStorageError, match="Could not preview song passage cleanup"
     ):
         deletion.preview_song_passage_cleanup(SONG, SongPassageRetention.KEEPER_TAKE)
+
+
+def test_cleanup_keeps_approved_arrangements_until_the_passage_is_deleted(
+    connection: Connection, deletion: SqliteProductionDeletion
+) -> None:
+    with write_transaction(connection):
+        connection.executescript("""
+            INSERT INTO arrangement_revisions VALUES
+                ('approved', '1', 'plan', 'current', 'edition', 0, 1, '["Sing."]');
+            INSERT INTO arrangement_placements VALUES
+                ('approved', '1', 0, 'Verse', 'Lead', 0, 1, 'first_use', NULL, NULL);
+            INSERT INTO approved_arrangements VALUES
+                (1, 'approved', '1', 'DELEGATED', '', 'FIXED', 'Folk',
+                'DELEGATED', '', 'BALANCED', '', 'VERSE', 'Folk', 'Bright and clear');
+            INSERT INTO registered_takes VALUES ('another-take', 'original', 'approved', '1');
+            INSERT INTO take_audio_revisions
+            SELECT 'another-take', revision, sha256, payload
+            FROM take_audio_revisions WHERE take_id = 'older-take';
+            """)
+    approval = ArrangementRevision("approved", "1")
+    arrangements = SqliteArrangementStore(lambda: nullcontext(connection))
+    expected = arrangements.latest_arrangement(SONG)
+    assert expected is not None and expected.revision == approval
+    assert deletion.preview_take_deletion("another-take").retained_arrangements == (
+        approval,
+    )
+    impact = deletion.clean_up_song_passage(
+        SONG, SongPassageRetention.SAVED_FINALIST_TAKES, "current-list"
+    )
+    assert impact.retained_arrangements == (approval,)
+    assert arrangements.latest_arrangement(SONG) == expected
+    assert approval in deletion.delete_passage_plan(PLAN).removed_arrangements
+    assert arrangements.latest_arrangement(SONG) is None

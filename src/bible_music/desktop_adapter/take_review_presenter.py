@@ -686,6 +686,8 @@ def _arrangement_text(take: RegisteredTake) -> str:
         match placement.origin:
             case PlacementOrigin.ECHO:
                 origin = f" (echo of placement {cast(int, placement.echo_of) + 1})"
+            case PlacementOrigin.REFRAIN:
+                origin = " (custom refrain)"
             case PlacementOrigin.REPEAT:
                 origin = " (repeat)"
             case PlacementOrigin.FIRST_USE:

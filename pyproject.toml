@@ -96,6 +96,10 @@ max-complexity = 10
 
 [tool.ruff.lint.per-file-ignores]
 # Cosmic Ray 8.9.0 mutates type unions as binary operations.
+"src/bible_music/domain/arrangement.py" = ["UP007", "UP045"]
+"src/bible_music/domain/creative_direction.py" = ["UP045"]
+"src/bible_music/app/arranging/ports/outbound.py" = ["UP045"]
+"src/bible_music/storage_adapter/arrangements.py" = ["UP045"]
 "src/bible_music/domain/take_review.py" = ["UP045"]
 "src/bible_music/app/take_review/ports/outbound.py" = ["UP045"]
 "src/bible_music/desktop_adapter/keeper_controls.py" = ["UP045"]
@@ -145,6 +149,7 @@ name = "The desktop driver calls application use cases through inbound contracts
 type = "forbidden"
 source_modules = ["bible_music.desktop_adapter"]
 forbidden_modules = [
+    "bible_music.app.arranging.arranging",
     "bible_music.app.passage_planning.delete_passage_plan",
     "bible_music.app.passage_planning.list_passages",
     "bible_music.app.passage_planning.preview_passage",

@@ -50,6 +50,7 @@ from bible_music.domain.scripture import (
     SongPassage,
 )
 
+from .arranging import ArrangementActions, ArrangementEditor
 from .passage_planner import PassagePlanner
 from .production_deletion import confirm_deletion, deletion_description
 from .take_review import TakeReviewWindow
@@ -76,6 +77,7 @@ class PassagesWindow(QWidget):
         recording_storage: GetRecordingStoragePort,
         set_recording_limit: SetRecordingLimitPort,
         deletion: PassagePlanDeletionActions,
+        arranging: ArrangementActions,
     ) -> None:
         super().__init__()
         self._list_passages = list_passages
@@ -102,7 +104,11 @@ class PassagesWindow(QWidget):
         layout.addWidget(self._status)
         self._home = self._make_home(new_passage)
         self._detail = self._make_detail()
-        for page in (self._home, self._detail, new_passage):
+        self._arrangement = ArrangementEditor(arranging)
+        self._arrangement.back.connect(
+            lambda: self._pages.setCurrentWidget(self._detail)
+        )
+        for page in (self._home, self._detail, new_passage, self._arrangement):
             self._pages.addWidget(page)
         new_passage.cancelled.connect(self.show_home)
         new_passage.saved.connect(self._show_source)
@@ -164,9 +170,18 @@ class PassagesWindow(QWidget):
         self._song_text.setAccessibleName("Song passage text")
         self._song_text.setReadOnly(True)
         layout.addWidget(self._song_text)
+        song_actions = QHBoxLayout()
+        layout.addLayout(song_actions)
+        song_actions.addStretch()
+        arrange = _button("Arrange song passage", "arrangeSongPassage")
+        arrange.clicked.connect(self._arrange_song)
+        song_actions.addWidget(arrange)
+        self._songs.currentItemChanged.connect(
+            lambda item: arrange.setEnabled(bool(item))
+        )
         read = _button("Open song passage", "openSongPassage")
         read.clicked.connect(self._open_song)
-        layout.addWidget(read, alignment=Qt.AlignmentFlag.AlignRight)
+        song_actions.addWidget(read)
         self._songs.currentItemChanged.connect(lambda item: read.setEnabled(bool(item)))
         self._songs.currentItemChanged.connect(self._show_song_text)
         return page
@@ -337,6 +352,12 @@ class PassagesWindow(QWidget):
         if item:
             song: _SongPassageItem = item.data(Qt.ItemDataRole.UserRole)
             self._show_review(self._song_passage_review(song.song_passage), item.text())
+
+    def _arrange_song(self) -> None:
+        item = self._songs.currentItem()
+        song: _SongPassageItem = item.data(Qt.ItemDataRole.UserRole)
+        self._arrangement.open_song(song.song_passage, item.text(), song.text)
+        self._pages.setCurrentWidget(self._arrangement)
 
     def _open_existing_takes(self) -> None:
         planned = frozenset(

@@ -12,7 +12,23 @@ The workbench validates the reference offline using one shared index of book, ch
 
 To end inside a verse, enter a reference such as `Titus 1:1–3a` and choose the last word in **Source endpoint** after previewing. If the endpoint conflicts with the permitted endings, select an available alternative from the paste or revise the range, ending policy, or pinned cuts. [Partial verses](../scripture-editions.md#end-inside-a-verse) · [Endpoint advice](../decisions/0019-actionable-source-endpoints.md)
 
-The workspace saves the translation label, original paste and mapped words of the selected source with the approved passage plan revision. Reopening a saved plan shows the words of each approved song passage. The arrangement workflow will use those words and spans to identify the origin of each lyric placement. [Passage planning decision](../decisions/0004-song-passages-and-creative-authority.md) · [Desktop acceptance example](../../tests/acceptance/main/test_passages_home.py)
+The workspace saves the translation label, original paste and mapped words of the selected source with the approved passage plan revision. Reopening a saved plan shows the words of each approved song passage. The arrangement workflow uses those words and spans to identify the origin of each lyric placement. [Passage planning decision](../decisions/0004-song-passages-and-creative-authority.md) · [Desktop acceptance example](../../tests/acceptance/main/test_passages_home.py)
+
+## Direct the artist
+
+Select a song passage in a saved plan and choose **Arrange song passage**. Each song has its own brief. A new brief delegates the three decisions. Choose **Fixed** to supply a finished value or **Guided** to give the artist room to interpret a suggestion.
+
+For example, fix **Structure** to **Single terminal chorus**, fix **Genre** to **Acoustic folk** and leave **Prompt** delegated. Choose **Preview arrangement**. Read the prompt and follow each section and voice back to the numbered words of the saved source passage. **Approve arrangement** saves exactly this proposal. Editing a direction requires a fresh preview. On reopening, the editor restores the latest approval for this song, including the original brief.
+
+The offline artist uses repeatable rules. With all choices delegated, **Narrow** gives a verse-only acoustic folk treatment, **Balanced** gives chamber folk with a terminal chorus and **Wide** gives gospel soul with a repeated chorus. Latitude can also change phrasing suggestions in an open prompt. Guidance such as “repeat the chorus” or “let EDM lead and experiment with brass” steers the form or style. The artist carries the guidance into the proposed prompt. Inspect the result because the local rules recognize a limited vocabulary.
+
+- **Verse only** places the complete song passage in a verse.
+- **Single terminal chorus** uses the final third of the words, rounded up, as the chorus. **Repeated Scripture chorus** opens with the first third rounded up and repeats that span after the remaining words. A one-word song has no empty verse.
+- **Shared custom refrain** needs the exact additional words in **Shared refrain**. This authorizes them once at the end of that song. To share the refrain, authorize the same words on each participating song. The preview labels the refrain separately from Scripture.
+
+A fixed prompt stays verbatim. A separate line such as `Genre: Jazz` or `Structure: Verse only` in a fixed prompt also fixes that decision. If the genre field fixes acoustic folk, the former line raises a conflict before preview. Resolve it by correcting the field or the prompt. Only explicitly labeled lines participate in these checks. The producer judges compatibility with other prose.
+
+Approval records an expected performance. Generation remains a [later milestone](../roadmap.md#4-generate-and-register-takes). [Desktop examples](../../tests/acceptance/main/test_passages_home.py)
 
 ## Produce, review, and choose
 

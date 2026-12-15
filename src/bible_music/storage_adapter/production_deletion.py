@@ -277,7 +277,11 @@ def _classify_affected_arrangements(
             WHERE survivor.arrangement_id = affected.arrangement_id
               AND survivor.arrangement_revision = affected.arrangement_revision
               AND survivor.take_id NOT IN (SELECT take_id FROM removed_takes)
-        ) AS shared
+        ) OR EXISTS (
+            SELECT 1 FROM approved_arrangements AS approved
+            WHERE approved.arrangement_id = affected.arrangement_id
+              AND approved.revision = affected.arrangement_revision
+        ) AS keep_arrangement
         FROM affected_arrangements AS affected
         ORDER BY arrangement_id, arrangement_revision
         """,
@@ -285,8 +289,8 @@ def _classify_affected_arrangements(
     )
     removed: list[ArrangementRevision] = []
     retained: list[ArrangementRevision] = []
-    for arrangement_id, revision, shared in rows:
-        (retained if shared else removed).append(
+    for arrangement_id, revision, keep_arrangement in rows:
+        (retained if keep_arrangement else removed).append(
             ArrangementRevision(arrangement_id, revision)
         )
     return tuple(removed), tuple(retained)

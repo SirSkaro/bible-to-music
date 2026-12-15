@@ -26,6 +26,8 @@ The producer pastes the numbered text through the end of the final verse. The wo
 | Term | Meaning in this project |
 | --- | --- |
 | **Producer brief** | The fixed choices, guidance, delegated decisions and permissions for the artist. **Creative authority** identifies who decides structure, genre and prompt independently. **Creative latitude** is the breadth of acceptable exploration on an open choice. |
+| **Artist proposal** | The suggested structure, genre, prompt and placements. The producer’s saved words and permissions determine whether the proposal is valid. |
+| **Treatment** | The chosen structure, genre and prompt together with the brief that authorized them. Approval preserves this treatment on the exact arrangement revision. |
 | **Arrangement** · aggregate root | A versioned specification of the expected performance for one song passage. It owns the section and voice placements and checks the origin of every intended sung word. |
 | **Lyric placement** | Words assigned to a musical section and voice, with their source span or authorized additional text. A **musical verse** is a section of the arrangement. A **Scripture verse** is an edition’s reference unit. |
 | **Scripture origin** | A Scripture placement declares a first use, a repeat of an exact previously placed span, or an echo of a named earlier placement. A first use counts toward source coverage. |
@@ -44,7 +46,7 @@ The producer pastes the numbered text through the end of the final verse. The wo
 | Term | Meaning in this project |
 | --- | --- |
 | **Listener observation** | What a listener reports hearing in the specified audio. A blind observation uses audio and a neutral identifier. Record the model or human source, audio revision and timing precision. |
-| **Finding** | A reviewable concern, its evidence and uncertainty. A lyric finding accounts for a located difference between the arrangement and the listener observation. It records each expected word's source position and lyric placement, identifies the heard words in the observation, and names the intended vocal part or possible parts where supported. Say whether the evidence came from the full mix or an isolated vocal. |
+| **Finding** | A reviewable concern, its evidence and uncertainty. A lyric finding accounts for a located difference between the arrangement and the listener observation. It records each expected word's lyric placement and, for Scripture, its source position, identifies the heard words in the observation, and names the intended vocal part or possible parts where supported. Say whether the evidence came from the full mix or an isolated vocal. |
 | **Omission** | An arranged word or phrase that the listener observation leaves out. |
 | **Substitution** | Heard words in place of a different arranged word or phrase. |
 | **Extra lyrics** | Words the listener heard at a point where the arrangement had no words. |

@@ -57,6 +57,7 @@ class PlacementOriginView(StrEnum):
     FIRST_USE = "first_use"
     REPEAT = "repeat"
     ECHO = "echo"
+    REFRAIN = "refrain"
 
 
 @dataclass(frozen=True)
@@ -149,7 +150,7 @@ class AuditionWindowView(View):
 @dataclass(frozen=True)
 class ExpectedWordView(View):
     text: str
-    source_word_index: int
+    source_word_index: int | None
     placement_index: int
 
 

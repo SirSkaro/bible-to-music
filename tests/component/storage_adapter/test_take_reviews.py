@@ -347,3 +347,13 @@ def test_a_partial_write_can_be_retried_with_its_original_id(
     connection.execute("DROP TRIGGER refuse_finding")
     assert store.save_if_absent(review) == review
     assert store.find(review.review_id) == review
+
+
+def test_custom_refrain_finding_preserves_its_placement_without_a_scripture_position(
+    store: SqliteTakeReviewStore, review: TakeReview
+) -> None:
+    refrain = replace(
+        review, findings=(Finding((ExpectedWord("hallelujah", None, 2),), None),)
+    )
+    store.save_if_absent(refrain)
+    assert store.find(refrain.review_id) == refrain

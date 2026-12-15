@@ -10,6 +10,12 @@ from typing import Optional
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
 from PySide6.QtWidgets import QApplication
 
+from bible_music.app.arranging.arranging import (
+    ApproveArrangement,
+    ArrangementPreview,
+    LatestArrangement,
+    PreviewArrangement,
+)
 from bible_music.app.passage_planning.delete_passage_plan import (
     DeletePassagePlan,
     PreviewPassagePlanDeletion,
@@ -51,6 +57,7 @@ from bible_music.app.take_review.recording_storage import (
 )
 from bible_music.app.take_review.register_repair import RegisterRepair
 from bible_music.app.take_review.views import BrowseTakesView
+from bible_music.desktop_adapter.arranging import ArrangementActions
 from bible_music.desktop_adapter.passage_planner import PassagePlanner
 from bible_music.desktop_adapter.passages import (
     PassagePlanDeletionActions,
@@ -64,11 +71,13 @@ from bible_music.desktop_adapter.take_review_gateway import (
     TakeDeletionActions,
 )
 from bible_music.desktop_adapter.take_review_presenter import TakeReviewPresenter
+from bible_music.domain.offline_artist import OfflineArtist
 from bible_music.domain.scripture import SongPassage
 from bible_music.domain.scripture_parsing import GreedyScriptureParser
 from bible_music.listener_adapter.runtime import MODEL_DIRECTORY, load_whisper
 from bible_music.listener_adapter.whisper import WhisperListener
 from bible_music.scripture_adapter.catalog import ScriptureReferenceIndex
+from bible_music.storage_adapter.arrangements import SqliteArrangementStore
 from bible_music.storage_adapter.finalists import SqliteFinalistStore
 from bible_music.storage_adapter.passages import SqlitePassageStore
 from bible_music.storage_adapter.production_deletion import SqliteProductionDeletion
@@ -187,9 +196,16 @@ def create_workspace_window(
     planner = PassagePlanner(
         PreviewPassage(scripture, parser), SavePassage(scripture, parser, store)
     )
+    arrangements = SqliteArrangementStore(connection)
+    preview = ArrangementPreview()
     return PassagesWindow(
         ListPassages(store),
         planner,
+        arranging=ArrangementActions(
+            PreviewArrangement(arrangements, OfflineArtist(), preview),
+            ApproveArrangement(arrangements, preview),
+            LatestArrangement(arrangements),
+        ),
         open_existing_takes=partial(_wire_existing_takes, database, listener),
         open_song_passage=partial(_wire_song_passage, database, listener),
         recording_storage=GetRecordingStorage(storage, disk),

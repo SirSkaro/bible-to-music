@@ -1,0 +1,174 @@
+from dataclasses import replace
+
+import pytest
+
+from bible_music.domain.arrangement import (
+    LyricPlacement,
+    RefrainPlacement,
+    ScriptureUse,
+)
+from bible_music.domain.creative_direction import (
+    Authority,
+    Direction,
+    Latitude,
+    ProducerBrief,
+    Structure,
+)
+from bible_music.domain.offline_artist import OfflineArtist
+from bible_music.domain.scripture import (
+    PassagePlanRevision,
+    ScriptureRange,
+    SongPassage,
+)
+
+pytestmark = [pytest.mark.unit, pytest.mark.q2]
+
+SONG = SongPassage(PassagePlanRevision("plan", "2"), ScriptureRange("studio", 16, 19))
+WORDS = ("Begin", "again", "today.")
+DELEGATE = Direction(Authority.DELEGATED)
+BRIEF = ProducerBrief(
+    Direction(Authority.FIXED, Structure.TERMINAL),
+    Direction(Authority.FIXED, "Acoustic folk"),
+    DELEGATE,
+)
+
+
+def test_offline_artist_proposes_a_terminal_chorus_and_writes_the_prompt() -> None:
+    proposal = OfflineArtist().propose(SONG, WORDS, BRIEF)
+    assert proposal.structure == Structure.TERMINAL
+    assert proposal.genre == "Acoustic folk"
+    assert proposal.placements == (
+        LyricPlacement("Verse", "Lead", ScriptureRange("studio", 16, 18)),
+        LyricPlacement("Chorus", "Lead", ScriptureRange("studio", 18, 19)),
+    )
+    assert "Acoustic folk" in proposal.prompt
+    assert "Single terminal chorus" in proposal.prompt
+
+
+def test_fixed_prompt_and_shared_refrain_are_used_verbatim() -> None:
+    brief = replace(
+        BRIEF,
+        structure=Direction(Authority.FIXED, Structure.REFRAIN),
+        prompt=Direction(Authority.FIXED, "  Play it\nsoftly.  "),
+        refrain="Peace, peace!",
+    )
+    proposal = OfflineArtist().propose(SONG, WORDS, brief)
+    assert proposal.prompt == "  Play it\nsoftly.  "
+    assert proposal.placements == (
+        LyricPlacement("Verse", "Lead", SONG.scripture),
+        RefrainPlacement("Refrain", "Lead", "Peace, peace!"),
+    )
+
+
+def test_repeated_chorus_uses_the_opening_span_and_marks_the_return() -> None:
+    song = replace(SONG, scripture=ScriptureRange("studio", 16, 21))
+    brief = replace(BRIEF, structure=Direction(Authority.FIXED, Structure.REPEATED))
+    proposal = OfflineArtist().propose(
+        song, ("Sing", "again!", "Begin", "again", "today."), brief
+    )
+    opening = LyricPlacement("Chorus", "Lead", ScriptureRange("studio", 16, 18))
+    assert proposal.placements == (
+        opening,
+        LyricPlacement("Verse", "Lead", ScriptureRange("studio", 18, 21)),
+        replace(opening, origin=ScriptureUse.REPEAT),
+    )
+
+
+@pytest.mark.parametrize(
+    "structure,sections",
+    [
+        (Structure.VERSE, ["Verse"]),
+        (Structure.TERMINAL, ["Chorus"]),
+        (Structure.REPEATED, ["Chorus", "Chorus"]),
+    ],
+)
+def test_one_word_passage_never_creates_an_empty_section(
+    structure: Structure, sections: list[str]
+) -> None:
+    song = replace(SONG, scripture=ScriptureRange("studio", 1, 2))
+    brief = replace(BRIEF, structure=Direction(Authority.FIXED, structure))
+    proposal = OfflineArtist().propose(song, ("Sing!",), brief)
+    assert [p.section for p in proposal.placements] == sections
+    assert all(p.source == song.scripture for p in proposal.placements)
+
+
+@pytest.mark.parametrize(
+    ("latitude", "genre", "structure"),
+    [
+        (Latitude.NARROW, "Acoustic folk", Structure.VERSE),
+        (Latitude.BALANCED, "Chamber folk", Structure.TERMINAL),
+        (Latitude.WIDE, "Gospel soul", Structure.REPEATED),
+    ],
+)
+def test_latitude_varies_the_delegated_treatment_only(
+    latitude: Latitude, genre: str, structure: Structure
+) -> None:
+    artist = OfflineArtist()
+    proposal = artist.propose(
+        SONG, WORDS, ProducerBrief(DELEGATE, DELEGATE, DELEGATE, latitude)
+    )
+    assert (proposal.genre, proposal.structure) == (genre, structure)
+    fixed = artist.propose(SONG, WORDS, replace(BRIEF, latitude=latitude))
+    assert fixed.structure == Structure.TERMINAL
+    assert fixed.genre == "Acoustic folk"
+
+
+def test_artist_honors_explicit_choices_inside_the_fixed_prompt() -> None:
+    prompt = "  Genre: Jazz\nStructure: Verse only\n Just a piano. "
+    proposal = OfflineArtist().propose(
+        SONG,
+        WORDS,
+        ProducerBrief(DELEGATE, DELEGATE, Direction(Authority.FIXED, prompt)),
+    )
+    assert (proposal.genre, proposal.structure, proposal.prompt) == (
+        "Jazz",
+        Structure.VERSE,
+        prompt,
+    )
+
+
+@pytest.mark.parametrize(
+    ("direction", "structure"),
+    [
+        ("repeat the chorus", Structure.REPEATED),
+        ("No chorus", Structure.VERSE),
+        ("End with one chorus", Structure.TERMINAL),
+        ("Use the shared refrain", Structure.REFRAIN),
+    ],
+)
+def test_artist_applies_guidance_and_carries_it_into_the_proposed_prompt(
+    direction: str, structure: Structure
+) -> None:
+    brief = ProducerBrief(
+        Direction(Authority.GUIDED, direction),
+        Direction(Authority.GUIDED, "Let EDM lead and experiment with brass"),
+        Direction(Authority.GUIDED, "Build slowly."),
+        Latitude.NARROW,
+        "Amen!",
+    )
+    proposal = OfflineArtist().propose(SONG, WORDS, brief)
+    assert proposal.structure == structure
+    assert proposal.genre == "EDM"
+    assert "Let EDM lead and experiment with brass" in proposal.prompt
+    assert "Build slowly." in proposal.prompt
+    assert direction in proposal.prompt
+
+
+@pytest.mark.parametrize(
+    "structure, chorus_start, chorus_stop",
+    [
+        (Structure.REPEATED, 6, 8),
+        (Structure.TERMINAL, 8, 10),
+    ],
+)
+def test_chorus_uses_a_third_rounded_up_inside_the_selected_song(
+    structure: Structure, chorus_start: int, chorus_stop: int
+) -> None:
+    song = replace(SONG, scripture=ScriptureRange("studio", 6, 10))
+    brief = replace(BRIEF, structure=Direction(Authority.FIXED, structure))
+    proposal = OfflineArtist().propose(
+        song, ("Come", "home", "today", "please."), brief
+    )
+    assert proposal.placements[-1].source == ScriptureRange(
+        "studio", chorus_start, chorus_stop
+    )

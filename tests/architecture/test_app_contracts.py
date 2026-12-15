@@ -16,6 +16,7 @@ from typing import (
 
 import pytest
 
+from bible_music.app import arranging as arranging_app
 from bible_music.app import passage_planning as passage_planning_app
 from bible_music.app import take_review as take_review_app
 from bible_music.app import views as shared_views
@@ -23,6 +24,12 @@ from bible_music.app.take_review.get_take import GetTake
 from bible_music.app.take_review.queries import GetTakeQuery
 from bible_music.app.take_review.views import TakeReviewView
 from bible_music.domain.arrangement import Arrangement
+from bible_music.domain.creative_direction import (
+    Authority,
+    Direction,
+    Latitude,
+    ProducerBrief,
+)
 from bible_music.domain.passage_plan import PermittedEnding, SongBoundaryPolicy
 from bible_music.domain.production_deletion import SongPassageRetention
 from bible_music.domain.scripture import (
@@ -32,7 +39,7 @@ from bible_music.domain.scripture import (
 )
 from bible_music.domain.take import AudioRevisionRef, Take
 
-APPLICATIONS = (passage_planning_app, take_review_app)
+APPLICATIONS = (arranging_app, passage_planning_app, take_review_app)
 REQUEST_SCALARS = (bool, int, str, NoneType, Ellipsis)
 VIEW_SCALARS = (*REQUEST_SCALARS, bytes)
 UNION_TYPES = (Union, UnionType)
@@ -41,8 +48,12 @@ OUTBOUND_SCALARS = (*VIEW_SCALARS, float, complex)
 REQUEST_DOMAIN_VALUES = frozenset(
     {
         AudioRevisionRef,
+        Authority,
+        Direction,
+        Latitude,
         PassagePlanRevision,
         PermittedEnding,
+        ProducerBrief,
         ScriptureRange,
         SongBoundaryPolicy,
         SongPassage,

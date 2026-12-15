@@ -34,6 +34,7 @@ class PlacementOrigin(StrEnum):
     FIRST_USE = "first_use"
     REPEAT = "repeat"
     ECHO = "echo"
+    REFRAIN = "refrain"
 
 
 class ArrangementPlacement(NamedTuple):

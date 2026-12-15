@@ -64,3 +64,36 @@ def test_arrangement_lyrics_resolve_word_offsets_relative_to_the_song_passage() 
             ),
         )
     )
+
+
+def test_a_custom_refrain_keeps_its_origin_when_opening_a_take() -> None:
+    from bible_music.domain.arrangement import RefrainPlacement
+    from bible_music.domain.creative_direction import (
+        Authority,
+        Direction,
+        ProducerBrief,
+        Structure,
+        Treatment,
+    )
+
+    source = ScriptureRange("edition", 4, 5)
+    delegated = Direction(Authority.DELEGATED)
+    brief = ProducerBrief(delegated, delegated, delegated, refrain="Oh joy!")
+    arrangement = Arrangement.create(
+        "1",
+        SongPassage(PassagePlanRevision("plan", "3"), source),
+        ("Sing.",),
+        (
+            LyricPlacement("Verse", "Lead", source),
+            RefrainPlacement("Refrain", "Choir", "Oh joy!"),
+        ),
+        Treatment(brief, Structure.REFRAIN, "Folk", "Sing slowly."),
+    )
+    take = Take(
+        arrangement.revision,
+        AudioRevision(AudioRevisionRef("take", "original"), sha256(b"WAV").hexdigest()),
+    )
+    view = to_take_view(take, arrangement, take.original_audio)
+    assert view.arrangement.placements[-1] == ArrangementPlacementView(
+        "Refrain", "Choir", ("Oh", "joy!"), PlacementOriginView.REFRAIN
+    )

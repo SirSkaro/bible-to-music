@@ -1,0 +1,221 @@
+from contextlib import nullcontext
+from dataclasses import replace
+from sqlite3 import Connection
+
+import pytest
+
+from bible_music.app.arranging.errors import ArrangementStorageError
+from bible_music.domain.arrangement import (
+    Arrangement,
+    LyricPlacement,
+    RefrainPlacement,
+    ScriptureEcho,
+)
+from bible_music.domain.creative_direction import (
+    Authority,
+    Direction,
+    Latitude,
+    ProducerBrief,
+    Structure,
+    Treatment,
+)
+from bible_music.domain.scripture import (
+    PassagePlanRevision,
+    ScriptureRange,
+    SongPassage,
+)
+from bible_music.storage_adapter.arrangements import SqliteArrangementStore
+from bible_music.storage_adapter.passages import SqlitePassageStore
+from bible_music.storage_adapter.sqlite import initialize_schema
+
+pytestmark = [pytest.mark.component, pytest.mark.q1]
+
+SONG = SongPassage(PassagePlanRevision("plan", "2"), ScriptureRange("edition", 7, 10))
+WORDS = ("Remember", "these", "words.")
+
+
+@pytest.fixture
+def store(connection: Connection) -> SqliteArrangementStore:
+    initialize_schema(connection)
+    connection.executescript("""
+        INSERT INTO passage_plans VALUES (
+            'plan', '2', 'edition', 'Song 1:1–2', 5, 10, 'SENTENCE', 1,
+            'Synthetic', '1 Sing now. 2 Remember these words.',
+            '[["Sing", "Song 1:1", "OTHER", false],
+              ["now.", "Song 1:1", "SENTENCE", true],
+              ["Remember", "Song 1:2", "OTHER", false],
+              ["these", "Song 1:2", "OTHER", false],
+              ["words.", "Song 1:2", "SENTENCE", true]]'
+        );
+        INSERT INTO planned_song_passages VALUES
+            ('plan', '2', 5, 7, 'SENTENCE', 1, 1),
+            ('plan', '2', 7, 10, 'SENTENCE', 1, 0);
+        """)
+    return SqliteArrangementStore(lambda: nullcontext(connection))
+
+
+def test_artist_receives_the_saved_wording_of_only_the_selected_song(
+    store: SqliteArrangementStore,
+) -> None:
+    assert store.song_words(SONG) == WORDS
+
+
+def test_cannot_arrange_a_subrange_that_was_never_approved(
+    store: SqliteArrangementStore,
+) -> None:
+    unknown = SongPassage(SONG.plan_revision, ScriptureRange("edition", 7, 9))
+    with pytest.raises(KeyError):
+        store.song_words(unknown)
+
+
+@pytest.fixture
+def terminal() -> Arrangement:
+    brief = ProducerBrief(
+        structure=Direction(Authority.FIXED, Structure.TERMINAL.value),
+        genre=Direction(Authority.GUIDED, "Acoustic instruments"),
+        prompt=Direction(Authority.FIXED, "  Gently,\nthen quietly.  "),
+        latitude=Latitude.NARROW,
+    )
+    return Arrangement.create(
+        "first",
+        SONG,
+        WORDS,
+        (
+            LyricPlacement("Verse", "Lead", ScriptureRange("edition", 7, 9)),
+            LyricPlacement("Chorus", "Everyone", ScriptureRange("edition", 9, 10)),
+        ),
+        Treatment(brief, Structure.TERMINAL, "Folk", "  Gently,\nthen quietly.  "),
+    )
+
+
+def test_workspace_reopens_the_exact_approved_brief_and_performance(
+    store: SqliteArrangementStore, terminal: Arrangement, connection: Connection
+) -> None:
+    store.save_arrangement(terminal)
+    reopened = SqliteArrangementStore(lambda: nullcontext(connection))
+    assert reopened.latest_arrangement(SONG) == terminal
+
+
+def test_later_approval_restores_the_custom_refrain_on_its_exact_song(
+    store: SqliteArrangementStore,
+    terminal: Arrangement,
+) -> None:
+    store.save_arrangement(terminal)
+    brief = ProducerBrief(
+        Direction(Authority.FIXED, Structure.REFRAIN.value),
+        Direction(Authority.DELEGATED),
+        Direction(Authority.GUIDED, "Use a gentle tempo"),
+        Latitude.WIDE,
+        "We sing together!",
+    )
+    next_arrangement = Arrangement.create(
+        "second",
+        SONG,
+        WORDS,
+        (
+            LyricPlacement("Verse", "Lead", SONG.scripture),
+            RefrainPlacement("Refrain", "Choir", "We sing together!"),
+        ),
+        Treatment(brief, Structure.REFRAIN, "Gospel", "A gentle tempo"),
+    )
+    store.save_arrangement(next_arrangement)
+    assert store.latest_arrangement(SONG) == next_arrangement
+    assert (
+        store.latest_arrangement(
+            SongPassage(SONG.plan_revision, ScriptureRange("edition", 5, 7))
+        )
+        is None
+    )
+
+
+def test_approval_preserves_echo_and_overlap_references(
+    store: SqliteArrangementStore, terminal: Arrangement
+) -> None:
+    verse, chorus = terminal.placements
+    echo = LyricPlacement(
+        "Verse", "Harmony", ScriptureRange("edition", 8, 9), ScriptureEcho(0), 0
+    )
+    arrangement = Arrangement.create(
+        "first", SONG, WORDS, (verse, echo, chorus), terminal.treatment
+    )
+    store.save_arrangement(arrangement)
+    assert store.latest_arrangement(SONG) == arrangement
+
+
+@pytest.mark.parametrize("first_word", ["Forget", "Sing"])
+def test_cannot_approve_different_words_on_the_same_song(
+    store: SqliteArrangementStore, terminal: Arrangement, first_word: str
+) -> None:
+    stale = replace(terminal, scripture_words=(first_word, "these", "words."))
+    with pytest.raises(ArrangementStorageError, match="words"):
+        store.save_arrangement(stale)
+    assert store.latest_arrangement(SONG) is None
+
+
+def test_only_arrangements_with_a_producer_brief_can_be_approved(
+    store: SqliteArrangementStore, terminal: Arrangement
+) -> None:
+    with pytest.raises(ArrangementStorageError, match="producer brief"):
+        store.save_arrangement(replace(terminal, treatment=None))
+
+
+def test_a_failed_approval_rolls_back_the_entire_arrangement_for_retry(
+    store: SqliteArrangementStore, terminal: Arrangement, connection: Connection
+) -> None:
+    connection.execute("""
+        CREATE TRIGGER reject_approval BEFORE INSERT ON approved_arrangements
+        BEGIN SELECT RAISE(ABORT, 'Cannot record approval'); END
+        """)
+    with pytest.raises(ArrangementStorageError, match="save"):
+        store.save_arrangement(terminal)
+    connection.execute("DROP TRIGGER reject_approval")
+    store.save_arrangement(terminal)
+    with pytest.raises(ArrangementStorageError, match="save"):
+        store.save_arrangement(terminal)
+    assert store.latest_arrangement(SONG) == terminal
+
+
+def test_read_failures_report_an_unavailable_workspace(connection: Connection) -> None:
+    unavailable = SqliteArrangementStore(lambda: nullcontext(connection))
+    with pytest.raises(ArrangementStorageError, match="read"):
+        unavailable.song_words(SONG)
+    with pytest.raises(ArrangementStorageError, match="read"):
+        unavailable.latest_arrangement(SONG)
+
+
+def test_an_approval_brings_the_source_passage_to_the_top(
+    store: SqliteArrangementStore, terminal: Arrangement, connection: Connection
+) -> None:
+    connection.executescript("""
+        INSERT INTO passage_plans VALUES (
+            'new-plan', '1', 'edition', 'Song 2:1', 0, 1, 'SENTENCE', 1,
+            'Synthetic', '1 Rejoice.', '[["Rejoice.", "Song 2:1", "SENTENCE", true]]'
+        );
+        INSERT INTO planned_song_passages VALUES
+            ('new-plan', '1', 0, 1, 'SENTENCE', 1, 0);
+        """)
+    plans = SqlitePassageStore(lambda: nullcontext(connection))
+    assert plans.list_passages()[0][0].plan_id == "new-plan"
+    store.save_arrangement(terminal)
+    assert plans.list_passages()[0][0].plan_id == "plan"
+
+
+@pytest.mark.parametrize(
+    "damage",
+    (
+        "UPDATE approved_arrangements SET structure_authority = 'UNKNOWN'",
+        "UPDATE arrangement_revisions SET scripture_words = 'null'",
+        "DELETE FROM arrangement_placements WHERE position = 0",
+    ),
+    ids=("unknown-authority", "missing-words", "incomplete-coverage"),
+)
+def test_invalid_saved_approval_reports_an_unreadable_arrangement(
+    store: SqliteArrangementStore,
+    terminal: Arrangement,
+    connection: Connection,
+    damage: str,
+) -> None:
+    store.save_arrangement(terminal)
+    connection.execute(damage)
+    with pytest.raises(ArrangementStorageError, match="read"):
+        store.latest_arrangement(SONG)

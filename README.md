@@ -56,6 +56,8 @@ The workspace opens to **Passages**. Choose **New passage**, type the translatio
 
 Open a take from the list to see its arrangement and review history for the selected audio revision. Each review shows when it was created in UTC, with the newest reviews first. Open a review from that history to read its findings in performance order. Under **Existing takes**, you can also open a take or saved review directly by ID. The workbench loads the exact recording and enables playback when it is ready. [Desktop review](docs/decisions/0013-offline-desktop-take-review.md)
 
+Select a saved song passage and choose **Arrange song passage**. Fix, guide or delegate structure, genre and prompt independently. Choose **Preview arrangement** to inspect the artist’s proposal, then **Approve arrangement** to save the exact performance instructions in the workspace. Reopen the same song passage to see the latest approval. This step runs offline and creates no recording. [Direct the artist](docs/workflows/production.md#direct-the-artist)
+
 Use **Recording limit…** in Passages to set the workspace limit in bytes. Passages shows the stored recording usage, available space on disk, and any overage. Open a saved source passage to see the recording usage for its plan revision. [Storage-aware production](docs/workflows/production.md#storage-aware-production)
 
 Choose **Delete take…** from an open take or **Delete passage plan…** from a saved source passage. Review the affected data and estimated reusable recording space before confirming. [Production deletion](docs/workflows/production.md#deletion-and-passage-cleanup)
