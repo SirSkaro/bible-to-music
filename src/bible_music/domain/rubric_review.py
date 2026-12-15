@@ -72,7 +72,8 @@ class RubricReview:
         require_review_revisions(take, arrangement, audio_revision)
         if not full_mix_heard:
             raise ValueError("Audition the complete mix before saving a rubric review.")
-        if take.audio_revision(audio_revision).join_cues_ms and not joins_heard:
+        repair = take.audio_revision(audio_revision).repair
+        if repair is not None and repair.join_cues_ms and not joins_heard:
             raise ValueError("Audition the repair joins before saving a rubric review.")
         if blind_review is not None and (
             blind_review.audio_revision != audio_revision

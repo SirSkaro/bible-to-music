@@ -20,6 +20,7 @@ from bible_music.domain.take_review import (
     TakeReview,
     TimeSpan,
     TimingPrecision,
+    WordTiming,
 )
 
 from .sqlite import write_transaction
@@ -113,7 +114,12 @@ def _find_review(connection: Connection, review_id: str) -> TakeReview | None:
 
 
 def _observed_word(row: Row) -> ObservedWord:
-    return ObservedWord(row["text"], _timing(row), TimingPrecision[row["precision"]])
+    if row["start_ms"] is None:
+        return ObservedWord(row["text"])
+    timing = WordTiming(
+        row["start_ms"], row["end_ms"], TimingPrecision[row["precision"]]
+    )
+    return ObservedWord(row["text"], timing)
 
 
 def _read_findings(connection: Connection, review_id: str) -> tuple[Finding, ...]:
@@ -208,8 +214,7 @@ def _insert_review(connection: Connection, review: TakeReview) -> None:
                 review.review_id,
                 position,
                 word.text,
-                *_bounds(word.timing),
-                word.precision.name,
+                *_word_timing_values(word.timing),
             )
             for position, word in enumerate(review.observation.words)
         ),
@@ -270,8 +275,12 @@ def _insert_findings(
     )
 
 
-def _bounds(timing: TimeSpan | None) -> tuple[int | None, int | None]:
-    return (None, None) if timing is None else (timing.start_ms, timing.end_ms)
+def _word_timing_values(
+    timing: WordTiming | None,
+) -> tuple[int | None, int | None, str | None]:
+    if timing is None:
+        return None, None, None
+    return timing.start_ms, timing.end_ms, timing.precision.name
 
 
 def _window_values(

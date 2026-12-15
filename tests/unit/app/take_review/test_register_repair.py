@@ -11,7 +11,7 @@ from bible_music.app.take_review.ports.outbound import (
     TakeReviewLookup,
 )
 from bible_music.app.take_review.register_repair import RegisterRepair
-from bible_music.domain.take import AudioRevisionRef
+from bible_music.domain.take import AudioRevisionRef, Repair
 from bible_music.domain.take_review import ListenerObservation
 
 pytestmark = [pytest.mark.unit, pytest.mark.q2]
@@ -34,7 +34,7 @@ def test_registering_a_repair_opens_the_new_revision_of_the_same_performance(
     wavs.read.assert_called_once_with("rendered.wav")
     revision = writer.record_repair.call_args.args[0]
     writer.record_repair.assert_called_once_with(revision, wav)
-    assert revision.parent == parent
+    assert revision.repair == Repair(parent, 3000, (800, 2200))
     assert revision.sha256 == sha256(wav).hexdigest()
     assert opened.take_id == "registered-take"
     assert opened.arrangement_revision == "1"

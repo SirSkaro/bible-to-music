@@ -23,7 +23,12 @@ from bible_music.domain.scripture import (
     SongPassage,
 )
 from bible_music.domain.take import Take
-from bible_music.domain.take_review import ObservedWord, TakeReview, TimeSpan
+from bible_music.domain.take_review import (
+    ObservedWord,
+    TakeReview,
+    WordTiming,
+)
+from tests.fixtures.treatments import VERSE_ONLY
 
 pytestmark = [pytest.mark.acceptance, pytest.mark.unit, pytest.mark.q2]
 
@@ -66,7 +71,11 @@ def _registered_performance(
         "verse", "backing", OPENING, origin=ScriptureEcho(0), overlaps_with=overlap
     )
     arrangement = Arrangement.create(
-        "1", song, ("hold", "fast", "to", "hope"), (*lead, echo)
+        "1",
+        song,
+        ("hold", "fast", "to", "hope"),
+        (*lead, echo),
+        VERSE_ONLY,
     )
     return RegisteredPerformance(arrangement)
 
@@ -101,7 +110,7 @@ def producer_reviewing_an_echo_over_the_last_word() -> VocalReviewScenario:
 
 
 def _heard(text: str, start: int, stop: int) -> ObservedWord:
-    return ObservedWord(text, TimeSpan(start, stop))
+    return ObservedWord(text, WordTiming(start, stop))
 
 
 def test_producer_accepts_an_arranged_echo_in_either_transcript_order(

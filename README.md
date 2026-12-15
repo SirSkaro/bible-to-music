@@ -46,7 +46,7 @@ The storage adapter reconstitutes aggregates from SQLite by identity or exact re
 
 ### Development workspaces
 
-There is currently no production data requiring backward compatibility. A schema change may require a fresh SQLite workspace. Choose a new database path if your development workspace is incompatible. A workspace includes its recordings, so keep the old file if you want to retain them.
+There is currently no production data requiring backward compatibility. A schema change may require a fresh SQLite workspace. Choose a new database path for workspaces created before [the F1 model changes](docs/futures.md#f1-audit-domain-invariants). Their arrangements stored treatments only on approvals. A workspace includes its recordings, so keep the old file if you want to retain them.
 
 The storage adapter owns the current schema. Use `storage_adapter.sqlite.initialize_schema(connection)` to initialize a workspace. The existing numbered SQL scripts still run until [F9](docs/futures.md#f9-simplify-workspace-initialization) consolidates them. New changes need no incremental upgrade path. [SQLite policy](docs/decisions/0010-local-sqlite-persistence.md#development-schema-policy)
 

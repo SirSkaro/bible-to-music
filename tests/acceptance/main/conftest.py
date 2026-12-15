@@ -3,7 +3,11 @@ from pathlib import Path
 
 import pytest
 
-from bible_music.domain.take_review import ObservedWord, TimeSpan, TimingPrecision
+from bible_music.domain.take_review import (
+    ObservedWord,
+    TimingPrecision,
+    WordTiming,
+)
 from bible_music.storage_adapter.sqlite import (
     connect,
     initialize_schema,
@@ -19,9 +23,9 @@ REPEATED_WAV = FIXTURES / "replays" / "repeated-chorus" / "take.wav"
 TERMINAL_WAV = FIXTURES / "replays" / "terminal-chorus" / "take.wav"
 
 REPEATED_CHORUS_WITH_OMISSION = (
-    ObservedWord("we", TimeSpan(20, 180), TimingPrecision.APPROXIMATE),
-    ObservedWord("sing", TimeSpan(220, 560), TimingPrecision.APPROXIMATE),
-    ObservedWord("joy", TimeSpan(790, 1100), TimingPrecision.APPROXIMATE),
+    ObservedWord("we", WordTiming(20, 180, TimingPrecision.APPROXIMATE)),
+    ObservedWord("sing", WordTiming(220, 560, TimingPrecision.APPROXIMATE)),
+    ObservedWord("joy", WordTiming(790, 1100, TimingPrecision.APPROXIMATE)),
     ObservedWord("give"),
     ObservedWord("thanks"),
     ObservedWord("give"),
@@ -101,11 +105,15 @@ def registered_take_with_multiple_omissions(
         connection.execute("""
             INSERT INTO arrangement_revisions (
                 arrangement_id, revision, plan_id, plan_revision, edition,
-                source_start, source_stop, scripture_words
+                source_start, source_stop, scripture_words,
+                structure_authority, structure_direction, genre_authority, genre_direction,
+                prompt_authority, prompt_direction, latitude, refrain, structure, genre, prompt
             ) VALUES (
                 'multiple-omissions', '1', 'omissions-plan', '1',
                 'synthetic-edition-1', 10, 18,
-                '["we", "will", "sing", "with", "great", "joy", "give", "thanks"]'
+                '["we", "will", "sing", "with", "great", "joy", "give", "thanks"]',
+                'DELEGATED', '', 'FIXED', 'Folk', 'DELEGATED', '', 'BALANCED', '',
+                'REPEATED', 'Folk', 'Repeat the chorus in harmony.'
             )
             """)
         connection.execute("""
@@ -186,13 +194,13 @@ def producer_reviewing_wrong_and_extra_lyrics(
     observation = (
         ObservedWord("we"),
         ObservedWord("sing"),
-        ObservedWord("in", TimeSpan(570, 760), TimingPrecision.APPROXIMATE),
+        ObservedWord("in", WordTiming(570, 760, TimingPrecision.APPROXIMATE)),
         ObservedWord("joy"),
         ObservedWord("give"),
         ObservedWord("thanks"),
-        ObservedWord("lift", TimeSpan(1500, 1620), TimingPrecision.APPROXIMATE),
-        ObservedWord("your", TimeSpan(1630, 1700), TimingPrecision.APPROXIMATE),
-        ObservedWord("voice", TimeSpan(1710, 1910), TimingPrecision.APPROXIMATE),
+        ObservedWord("lift", WordTiming(1500, 1620, TimingPrecision.APPROXIMATE)),
+        ObservedWord("your", WordTiming(1630, 1700, TimingPrecision.APPROXIMATE)),
+        ObservedWord("voice", WordTiming(1710, 1910, TimingPrecision.APPROXIMATE)),
         ObservedWord("give"),
         ObservedWord("thanks"),
     )
@@ -228,11 +236,11 @@ def producer_reviewing_ambiguous_lyrics(
 
     observation = (
         ObservedWord("we"),
-        ObservedWord("sing", TimeSpan(220, 560), TimingPrecision.APPROXIMATE),
-        ObservedWord("in", TimeSpan(570, 760), TimingPrecision.APPROXIMATE),
-        ObservedWord("hope", TimeSpan(790, 900), TimingPrecision.APPROXIMATE),
-        ObservedWord("joy", TimeSpan(940, 1100), TimingPrecision.APPROXIMATE),
-        ObservedWord("give", TimeSpan(1140, 1440), TimingPrecision.APPROXIMATE),
+        ObservedWord("sing", WordTiming(220, 560, TimingPrecision.APPROXIMATE)),
+        ObservedWord("in", WordTiming(570, 760, TimingPrecision.APPROXIMATE)),
+        ObservedWord("hope", WordTiming(790, 900, TimingPrecision.APPROXIMATE)),
+        ObservedWord("joy", WordTiming(940, 1100, TimingPrecision.APPROXIMATE)),
+        ObservedWord("give", WordTiming(1140, 1440, TimingPrecision.APPROXIMATE)),
         ObservedWord("thanks"),
         ObservedWord("give"),
         ObservedWord("thanks"),

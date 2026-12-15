@@ -4,7 +4,11 @@ from typing import BinaryIO
 
 import pytest
 
-from bible_music.domain.take_review import ObservedWord, TimeSpan, TimingPrecision
+from bible_music.domain.take_review import (
+    ObservedWord,
+    TimingPrecision,
+    WordTiming,
+)
 from bible_music.listener_adapter.whisper import ListenerUnavailable, WhisperListener
 
 pytestmark = [pytest.mark.unit, pytest.mark.q1]
@@ -49,8 +53,8 @@ def test_listener_reports_ordered_words_with_approximate_or_unavailable_timing()
 
     assert provenance == "canned model"
     assert words == (
-        ObservedWord("we", TimeSpan(1230, 2411), TimingPrecision.APPROXIMATE),
-        ObservedWord("sing", None, TimingPrecision.APPROXIMATE),
+        ObservedWord("we", WordTiming(1230, 2411, TimingPrecision.APPROXIMATE)),
+        ObservedWord("sing"),
     )
 
 
@@ -72,10 +76,10 @@ def test_listener_extracts_words_from_the_model_tokens() -> None:
     )
 
     assert words == (
-        ObservedWord("don't", TimeSpan(0, 200), TimingPrecision.APPROXIMATE),
-        ObservedWord("jesus", None, TimingPrecision.APPROXIMATE),
-        ObservedWord("give", None, TimingPrecision.APPROXIMATE),
-        ObservedWord("thanks", None, TimingPrecision.APPROXIMATE),
+        ObservedWord("don't", WordTiming(0, 200, TimingPrecision.APPROXIMATE)),
+        ObservedWord("jesus"),
+        ObservedWord("give"),
+        ObservedWord("thanks"),
     )
 
 
@@ -100,7 +104,7 @@ def test_listener_preserves_a_word_when_its_timing_is_unusable(
         b"wav bytes", "clip-002"
     )
 
-    assert words == (ObservedWord("joy", None, TimingPrecision.APPROXIMATE),)
+    assert words == (ObservedWord("joy"),)
 
 
 def test_listener_reports_missing_word_evidence() -> None:

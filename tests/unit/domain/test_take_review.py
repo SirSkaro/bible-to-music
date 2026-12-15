@@ -30,8 +30,10 @@ from bible_music.domain.take_review import (
     TakeReview,
     TimeSpan,
     TimingPrecision,
+    WordTiming,
     assess_lyrics,
 )
+from tests.fixtures.treatments import REPEATED_CHORUS, VERSE_ONLY
 
 pytestmark = [pytest.mark.unit, pytest.mark.q2]
 
@@ -49,6 +51,7 @@ def repeated_chorus_arrangement() -> Arrangement:
             LyricPlacement("chorus", "lead", chorus),
             LyricPlacement("chorus", "lead", chorus, origin=ScriptureUse.REPEAT),
         ),
+        REPEATED_CHORUS,
     )
 
 
@@ -76,9 +79,9 @@ def test_take_review_locates_a_missing_lead_word_and_accepts_the_repeated_chorus
         "synthetic listener",
         EvidenceSource.FULL_MIX,
         (
-            ObservedWord("we", TimeSpan(0, 200)),
-            ObservedWord("sing", TimeSpan(220, 560)),
-            ObservedWord("joy", TimeSpan(790, 1100)),
+            ObservedWord("we", WordTiming(0, 200)),
+            ObservedWord("sing", WordTiming(220, 560)),
+            ObservedWord("joy", WordTiming(790, 1100)),
             ObservedWord("give"),
             ObservedWord("thanks"),
             ObservedWord("give"),
@@ -140,11 +143,12 @@ def test_review_compares_lyric_spelling_and_preserves_the_omission_evidence() ->
         SongPassage(PassagePlanRevision("plan", "1"), verse),
         ("the", "Lord’s", "Great", "glory"),
         (LyricPlacement("Verse", "lead", verse),),
+        VERSE_ONLY,
     )
     words = (
-        ObservedWord("ＴＨＥ", TimeSpan(0, 200)),
-        ObservedWord("lord's", TimeSpan(220, 560)),
-        ObservedWord("GLORY", TimeSpan(790, 1100)),
+        ObservedWord("ＴＨＥ", WordTiming(0, 200)),
+        ObservedWord("lord's", WordTiming(220, 560)),
+        ObservedWord("GLORY", WordTiming(790, 1100)),
     )
 
     review = assess_words(arrangement, words)
@@ -165,13 +169,13 @@ def test_review_locates_a_substitution_and_extra_lyrics_between_choruses(
     heard = (
         ObservedWord("we"),
         ObservedWord("sing"),
-        ObservedWord("in", TimeSpan(570, 760), TimingPrecision.APPROXIMATE),
+        ObservedWord("in", WordTiming(570, 760, TimingPrecision.APPROXIMATE)),
         ObservedWord("joy"),
         ObservedWord("give"),
         ObservedWord("thanks"),
-        ObservedWord("lift", TimeSpan(1500, 1620)),
-        ObservedWord("your", TimeSpan(1620, 1750), TimingPrecision.APPROXIMATE),
-        ObservedWord("voice", TimeSpan(1750, 1910)),
+        ObservedWord("lift", WordTiming(1500, 1620)),
+        ObservedWord("your", WordTiming(1620, 1750, TimingPrecision.APPROXIMATE)),
+        ObservedWord("voice", WordTiming(1750, 1910)),
         ObservedWord("give"),
         ObservedWord("thanks"),
     )
@@ -200,6 +204,7 @@ def arrangement_with(words: tuple[str, ...]) -> Arrangement:
         SongPassage(PassagePlanRevision("plan", "1"), source),
         words,
         (LyricPlacement("verse", "lead", source),),
+        VERSE_ONLY,
     )
 
 
@@ -333,7 +338,7 @@ def test_review_retains_a_certain_substitution_beside_an_unresolved_region() -> 
     arrangement = arrangement_with(("we", "sing", "with", "joy", "joy", "today"))
     heard = (
         ObservedWord("we"),
-        ObservedWord("speak", TimeSpan(20, 35)),
+        ObservedWord("speak", WordTiming(20, 35)),
         ObservedWord("with"),
         ObservedWord("joy"),
         ObservedWord("today"),
@@ -385,6 +390,7 @@ def test_review_cannot_locate_an_omission_between_identical_words_late_in_a_take
         SongPassage(PassagePlanRevision("plan", "1"), source),
         ("we", "sing", "with", "joy", "joy", "today"),
         (LyricPlacement("verse", "lead", source),),
+        VERSE_ONLY,
     )
     heard = tuple(ObservedWord(word) for word in ("we", "sing", "with", "joy", "today"))
 
@@ -418,7 +424,7 @@ def test_review_preserves_an_omission_without_usable_neighbor_timing(
     omission: str,
 ) -> None:
     heard = tuple(
-        ObservedWord(word, TimeSpan(*timing) if timing else None)
+        ObservedWord(word, WordTiming(*timing) if timing else None)
         for word, timing in observed
     )
     review = assess_words(arrangement, heard)
@@ -432,7 +438,10 @@ def test_review_can_infer_a_phrase_window_when_the_observed_intervals_touch(
 ) -> None:
     review = assess_words(
         arrangement,
-        (ObservedWord("we", TimeSpan(0, 10)), ObservedWord("softly", TimeSpan(10, 20))),
+        (
+            ObservedWord("we", WordTiming(0, 10)),
+            ObservedWord("softly", WordTiming(10, 20)),
+        ),
     )
     assert review.findings[0].audition_window == AuditionWindow(
         TimeSpan(0, 20), TimingPrecision.INFERRED
@@ -442,8 +451,8 @@ def test_review_can_infer_a_phrase_window_when_the_observed_intervals_touch(
 def test_review_groups_an_omitted_phrase_and_keeps_an_untimed_omission() -> None:
     arrangement = arrangement_with(("we", "will", "sing", "with", "great", "joy"))
     heard = (
-        ObservedWord("we", TimeSpan(20, 180)),
-        ObservedWord("sing", TimeSpan(220, 560)),
+        ObservedWord("we", WordTiming(20, 180)),
+        ObservedWord("sing", WordTiming(220, 560)),
         ObservedWord("joy"),
     )
 
@@ -468,8 +477,8 @@ def test_an_omission_can_span_two_lyric_placements(
     heard = (
         ObservedWord("we"),
         ObservedWord("sing"),
-        ObservedWord("with", TimeSpan(500, 750)),
-        ObservedWord("thanks", TimeSpan(790, 1100)),
+        ObservedWord("with", WordTiming(500, 750)),
+        ObservedWord("thanks", WordTiming(790, 1100)),
         ObservedWord("give"),
         ObservedWord("thanks"),
     )
@@ -547,9 +556,9 @@ def test_review_cannot_locate_an_extra_copy_of_an_identical_chorus(
     )
 
 
-@pytest.mark.parametrize("second_timing", [None, TimeSpan(9, 20)])
+@pytest.mark.parametrize("second_timing", [None, WordTiming(9, 20)])
 def test_extra_lyrics_stay_visible_without_a_usable_heard_window(
-    arrangement: Arrangement, second_timing: TimeSpan | None
+    arrangement: Arrangement, second_timing: WordTiming | None
 ) -> None:
     review = assess_words(
         arrangement,
@@ -557,7 +566,7 @@ def test_extra_lyrics_stay_visible_without_a_usable_heard_window(
             ObservedWord("we"),
             ObservedWord("sing"),
             ObservedWord("softly"),
-            ObservedWord("oh", TimeSpan(5, 10)),
+            ObservedWord("oh", WordTiming(5, 10)),
             ObservedWord("yeah", second_timing),
         ),
     )
@@ -572,8 +581,8 @@ def test_review_can_audition_extra_lyrics_before_an_omission(
     review = assess_words(
         arrangement,
         (
-            ObservedWord("oh", TimeSpan(0, 5)),
-            ObservedWord("hey", TimeSpan(10, 15)),
+            ObservedWord("oh", WordTiming(0, 5)),
+            ObservedWord("hey", WordTiming(10, 15)),
             ObservedWord("we"),
             ObservedWord("sing"),
         ),
@@ -650,7 +659,17 @@ def test_word_timing_requires_a_positive_interval_from_a_nonnegative_start(
     bounds: tuple[int, int],
 ) -> None:
     with pytest.raises(ValueError, match="ordered nonnegative bounds"):
-        TimeSpan(*bounds)
+        WordTiming(*bounds)
+
+
+def test_listener_timing_requires_a_precision() -> None:
+    with pytest.raises(ValueError, match="timing precision"):
+        WordTiming(0, 100, None)
+
+
+def test_a_bare_interval_cannot_stand_in_for_listener_evidence() -> None:
+    with pytest.raises(ValueError, match="bounds and precision"):
+        ObservedWord("joy", TimeSpan(0, 100))
 
 
 def test_review_rejects_an_observation_for_a_different_audio_revision(
@@ -691,8 +710,8 @@ def test_review_uses_value_equality_for_evidence_and_revision_references(
         "listener",
         EvidenceSource.ISOLATED_VOCAL,
         (
-            ObservedWord(b"we".decode(), TimeSpan(0, 20)),
-            ObservedWord("softly", TimeSpan(35, 41)),
+            ObservedWord(b"we".decode(), WordTiming(0, 20)),
+            ObservedWord("softly", WordTiming(35, 41)),
         ),
     )
     review = TakeReview.create(take, arrangement, observation)
@@ -705,8 +724,8 @@ def test_review_finds_the_neighbors_of_a_word_late_in_a_long_take() -> None:
     arrangement = arrangement_with((*prelude, "with", "great", "joy"))
     heard = (
         *(ObservedWord(word) for word in prelude),
-        ObservedWord("with", TimeSpan(500, 520)),
-        ObservedWord("joy", TimeSpan(630, 680)),
+        ObservedWord("with", WordTiming(500, 520)),
+        ObservedWord("joy", WordTiming(630, 680)),
     )
     review = assess_words(arrangement, heard)
     assert review.findings == (
@@ -734,8 +753,8 @@ def test_the_review_keeps_immutable_evidence(
 ) -> None:
     take = Take.create(arrangement.revision, "f" * 64)
     words = (
-        ObservedWord("we", TimeSpan(0, 10)),
-        ObservedWord("softly", TimeSpan(20, 30)),
+        ObservedWord("we", WordTiming(0, 10)),
+        ObservedWord("softly", WordTiming(20, 30)),
     )
     observation = ListenerObservation(
         take.original_audio.ref, "listener", EvidenceSource.FULL_MIX, words
@@ -771,6 +790,7 @@ def overlapping_echo_arrangement() -> Arrangement:
                 "verse", "backing", opening, origin=ScriptureEcho(0), overlaps_with=1
             ),
         ),
+        VERSE_ONLY,
     )
 
 
@@ -798,11 +818,11 @@ def test_review_brackets_a_lead_omission_when_the_echo_sings_the_word_later(
     overlapping_echo_arrangement: Arrangement,
 ) -> None:
     words = (
-        ObservedWord("hold", TimeSpan(300, 550)),
-        ObservedWord("to", TimeSpan(980, 1150)),
-        ObservedWord("hold", TimeSpan(1050, 1350)),
-        ObservedWord("hope", TimeSpan(1180, 1550)),
-        ObservedWord("fast", TimeSpan(1400, 1750)),
+        ObservedWord("hold", WordTiming(300, 550)),
+        ObservedWord("to", WordTiming(980, 1150)),
+        ObservedWord("hold", WordTiming(1050, 1350)),
+        ObservedWord("hope", WordTiming(1180, 1550)),
+        ObservedWord("fast", WordTiming(1400, 1750)),
     )
     review = assess_words(overlapping_echo_arrangement, words)
     assert review.outcome is ReviewOutcome.OMISSION
@@ -838,10 +858,10 @@ def test_one_heard_word_cannot_confirm_both_overlapping_voices(
         ),
     )
     words = (
-        ObservedWord("hold", TimeSpan(300, 550)),
-        ObservedWord("fast", TimeSpan(580, 900)),
-        ObservedWord("to", TimeSpan(980, 1150)),
-        ObservedWord("hope", TimeSpan(1180, 1550)),
+        ObservedWord("hold", WordTiming(300, 550)),
+        ObservedWord("fast", WordTiming(580, 900)),
+        ObservedWord("to", WordTiming(980, 1150)),
+        ObservedWord("hope", WordTiming(1180, 1550)),
     )
     review = assess_words(arrangement, words)
     assert review.outcome is ReviewOutcome.INCONCLUSIVE
@@ -870,13 +890,13 @@ def test_unplanned_lyrics_name_the_backing_context_when_timing_distinguishes_it(
     voices: tuple[str, ...],
 ) -> None:
     words = (
-        ObservedWord("hold", TimeSpan(300, 550)),
-        ObservedWord("fast", TimeSpan(580, 900)),
-        ObservedWord("to", TimeSpan(980, 1150)),
-        ObservedWord("hope", TimeSpan(1180, lead_end)),
-        ObservedWord("hold", TimeSpan(1200, 1350)),
-        ObservedWord("now", TimeSpan(int("1350"), 1450)),
-        ObservedWord("fast", TimeSpan(1460, 1750)),
+        ObservedWord("hold", WordTiming(300, 550)),
+        ObservedWord("fast", WordTiming(580, 900)),
+        ObservedWord("to", WordTiming(980, 1150)),
+        ObservedWord("hope", WordTiming(1180, lead_end)),
+        ObservedWord("hold", WordTiming(1200, 1350)),
+        ObservedWord("now", WordTiming(int("1350"), 1450)),
+        ObservedWord("fast", WordTiming(1460, 1750)),
     )
     review = assess_words(overlapping_echo_arrangement, words)
     assert review.outcome is ReviewOutcome.LYRIC_DIFFERENCES
@@ -919,7 +939,7 @@ def test_reviewer_names_extra_lyrics_only_with_supporting_vocal_context(
     voice: tuple[str, ...],
 ) -> None:
     words = tuple(
-        ObservedWord(word, TimeSpan(index * 100, (index + 1) * 100))
+        ObservedWord(word, WordTiming(index * 100, (index + 1) * 100))
         for index, word in enumerate(heard.split())
     )
     review = assess_words(overlapping_echo_arrangement, words)
@@ -941,8 +961,8 @@ def test_an_out_of_order_word_timing_still_covers_both_omission_anchors(
     overlapping_echo_arrangement: Arrangement,
 ) -> None:
     words = (
-        ObservedWord("hold", TimeSpan(950, 1150)),
-        ObservedWord("to", TimeSpan(700, 900)),
+        ObservedWord("hold", WordTiming(950, 1150)),
+        ObservedWord("to", WordTiming(700, 900)),
         ObservedWord("hold"),
         ObservedWord("hope"),
         ObservedWord("fast"),
@@ -1007,6 +1027,7 @@ def test_review_keeps_order_inside_two_separate_overlap_pairs() -> None:
             ),
             LyricPlacement("verse", "lead", ScriptureRange("edition", 10, 11)),
         ),
+        VERSE_ONLY,
     )
 
     words = tuple(
@@ -1048,6 +1069,7 @@ def test_review_accepts_every_interleaving_for_a_declared_overlap(
                 "verse", "lead", ScriptureRange("edition", song.stop - 1, song.stop)
             ),
         ),
+        VERSE_ONLY,
     )
     simultaneous = range(lead_count + backing_count)
     for lead_positions in combinations(simultaneous, lead_count):
@@ -1069,8 +1091,8 @@ def test_ambiguity_window_falls_back_to_heard_word_when_context_is_untimed(
         ObservedWord("to"),
         ObservedWord("hope"),
         ObservedWord("hold"),
-        ObservedWord("fast", TimeSpan(1400, 1500)),
-        ObservedWord("fast", TimeSpan(1500, 1650)),
+        ObservedWord("fast", WordTiming(1400, 1500)),
+        ObservedWord("fast", WordTiming(1500, 1650)),
         ObservedWord("amen"),
     )
     review = assess_words(overlapping_echo_arrangement, words)
@@ -1099,10 +1121,10 @@ def test_complete_lead_does_not_cover_a_separate_unheard_backing_placement(
         ),
     )
     words = (
-        ObservedWord("hold", TimeSpan(300, 550)),
-        ObservedWord("fast", TimeSpan(580, 900)),
-        ObservedWord("to", TimeSpan(980, 1150)),
-        ObservedWord("hope", TimeSpan(1180, 1550)),
+        ObservedWord("hold", WordTiming(300, 550)),
+        ObservedWord("fast", WordTiming(580, 900)),
+        ObservedWord("to", WordTiming(980, 1150)),
+        ObservedWord("hope", WordTiming(1180, 1550)),
     )
     review = assess_words(arrangement, words)
     assert review.outcome is ReviewOutcome.OMISSION
@@ -1126,7 +1148,7 @@ def test_one_timed_word_can_have_two_possible_sources_even_with_an_unheard_tail(
             replace(backing, overlaps_with=0),
         ),
     )
-    review = assess_words(arrangement, (ObservedWord("hold", TimeSpan(100, 500)),))
+    review = assess_words(arrangement, (ObservedWord("hold", WordTiming(100, 500)),))
     assert review.outcome is ReviewOutcome.INCONCLUSIVE
     lead, echo, ambiguity = review.findings
     assert ambiguity == Finding(
@@ -1149,19 +1171,19 @@ def test_one_timed_word_can_have_two_possible_sources_even_with_an_unheard_tail(
 
 
 @pytest.mark.parametrize(
-    ("hold", "to"), [(TimeSpan(300, 550), None), (None, TimeSpan(980, 1150))]
+    ("hold", "to"), [(WordTiming(300, 550), None), (None, WordTiming(980, 1150))]
 )
 def test_one_timing_anchor_does_not_locate_a_lead_omission(
     overlapping_echo_arrangement: Arrangement,
-    hold: TimeSpan | None,
-    to: TimeSpan | None,
+    hold: WordTiming | None,
+    to: WordTiming | None,
 ) -> None:
     words = (
         ObservedWord("hold", hold),
         ObservedWord("to", to),
-        ObservedWord("hold", TimeSpan(1050, 1350)),
-        ObservedWord("hope", TimeSpan(1180, 1550)),
-        ObservedWord("fast", TimeSpan(1400, 1750)),
+        ObservedWord("hold", WordTiming(1050, 1350)),
+        ObservedWord("hope", WordTiming(1180, 1550)),
+        ObservedWord("fast", WordTiming(1400, 1750)),
     )
     review = assess_words(overlapping_echo_arrangement, words)
     assert review.findings == (
@@ -1193,6 +1215,7 @@ def test_review_can_locate_an_overlap_after_many_sequential_placements() -> None
                 overlaps_with=int("257"),
             ),
         ),
+        VERSE_ONLY,
     )
     heard = tuple(
         ObservedWord(word) for word in (*words[:prefix], "hold", "hope", "to")
@@ -1201,7 +1224,7 @@ def test_review_can_locate_an_overlap_after_many_sequential_placements() -> None
 
 
 @pytest.fixture
-def verses_around_an_overlapping_chorus() -> Arrangement:
+def verses_around_an_echo() -> Arrangement:
     edition = "synthetic"
     song = SongPassage(PassagePlanRevision("plan", "1"), ScriptureRange(edition, 0, 12))
     return Arrangement.create(
@@ -1210,10 +1233,10 @@ def verses_around_an_overlapping_chorus() -> Arrangement:
         tuple("we sing for joy hold fast to hope the light will shine".split()),
         (
             LyricPlacement("verse", "lead", ScriptureRange(edition, 0, 4)),
-            LyricPlacement("chorus", "lead", ScriptureRange(edition, 4, 6)),
-            LyricPlacement("chorus", "lead", ScriptureRange(edition, 6, 8)),
+            LyricPlacement("verse", "lead", ScriptureRange(edition, 4, 6)),
+            LyricPlacement("verse", "lead", ScriptureRange(edition, 6, 8)),
             LyricPlacement(
-                "chorus",
+                "verse",
                 "backing",
                 ScriptureRange(edition, 4, 6),
                 origin=ScriptureEcho(1),
@@ -1221,23 +1244,24 @@ def verses_around_an_overlapping_chorus() -> Arrangement:
             ),
             LyricPlacement("verse", "lead", ScriptureRange(edition, 8, 12)),
         ),
+        VERSE_ONLY,
     )
 
 
 def _timed_lyrics(transcript: str) -> tuple[ObservedWord, ...]:
     return tuple(
-        ObservedWord(word, TimeSpan(index * 100, (index + 1) * 100))
+        ObservedWord(word, WordTiming(index * 100, (index + 1) * 100))
         for index, word in enumerate(transcript.split())
     )
 
 
-def test_producer_hears_one_located_substitution_before_an_overlapping_chorus(
-    verses_around_an_overlapping_chorus: Arrangement,
+def test_producer_hears_one_located_substitution_before_an_overlapping_echo(
+    verses_around_an_echo: Arrangement,
 ) -> None:
     heard = _timed_lyrics(
         "we sang for joy hold fast to hope hold fast the light will shine"
     )
-    review = assess_words(verses_around_an_overlapping_chorus, heard)
+    review = assess_words(verses_around_an_echo, heard)
     assert review.outcome is ReviewOutcome.LYRIC_DIFFERENCES
     assert review.findings == (
         Finding(
@@ -1299,24 +1323,24 @@ def test_producer_hears_one_located_substitution_before_an_overlapping_chorus(
     ],
 )
 @pytest.mark.parametrize(
-    "chorus",
+    "overlap",
     [
         pytest.param("hold fast hold to fast hope", id="backing-first"),
         pytest.param("hold fast to hold hope fast", id="lead-first"),
     ],
 )
-def test_producer_auditions_the_same_verse_difference_after_either_chorus_order(
-    verses_around_an_overlapping_chorus: Arrangement,
+def test_producer_auditions_the_same_verse_difference_after_either_vocal_order(
+    verses_around_an_echo: Arrangement,
     last_verse: str,
     expected_words: tuple[ExpectedWord, ...],
     heard_positions: tuple[int, ...],
     window: AuditionWindow | None,
     outcome: ReviewOutcome,
-    chorus: str,
+    overlap: str,
 ) -> None:
     review = assess_words(
-        verses_around_an_overlapping_chorus,
-        _timed_lyrics(f"we sing for joy {chorus} {last_verse}"),
+        verses_around_an_echo,
+        _timed_lyrics(f"we sing for joy {overlap} {last_verse}"),
     )
     assert review.outcome is outcome
     assert review.findings == (
@@ -1325,7 +1349,7 @@ def test_producer_auditions_the_same_verse_difference_after_either_chorus_order(
 
 
 @pytest.fixture
-def verse_joining_an_overlapping_chorus() -> Arrangement:
+def solo_then_overlapping_voices() -> Arrangement:
     edition = "synthetic"
     song = SongPassage(PassagePlanRevision("plan", "1"), ScriptureRange(edition, 0, 6))
     return Arrangement.create(
@@ -1334,19 +1358,20 @@ def verse_joining_an_overlapping_chorus() -> Arrangement:
         ("we", "sing", "to", "hope", "give", "thanks"),
         (
             LyricPlacement("verse", "solo", ScriptureRange(edition, 0, 2)),
-            LyricPlacement("chorus", "lead", ScriptureRange(edition, 2, 4)),
+            LyricPlacement("verse", "lead", ScriptureRange(edition, 2, 4)),
             LyricPlacement(
-                "chorus", "backing", ScriptureRange(edition, 4, 6), overlaps_with=1
+                "verse", "backing", ScriptureRange(edition, 4, 6), overlaps_with=1
             ),
         ),
+        VERSE_ONLY,
     )
 
 
 def test_producer_sees_a_solo_substitution_right_before_an_intact_overlap(
-    verse_joining_an_overlapping_chorus: Arrangement,
+    solo_then_overlapping_voices: Arrangement,
 ) -> None:
     heard = _timed_lyrics("we sang give to hope thanks")
-    review = assess_words(verse_joining_an_overlapping_chorus, heard)
+    review = assess_words(solo_then_overlapping_voices, heard)
     assert review.outcome is ReviewOutcome.LYRIC_DIFFERENCES
     assert review.findings == (
         Finding(
@@ -1359,10 +1384,10 @@ def test_producer_sees_a_solo_substitution_right_before_an_intact_overlap(
 
 
 def test_producer_sees_separate_findings_when_a_word_could_replace_either_part_at_the_join(
-    verse_joining_an_overlapping_chorus: Arrangement,
+    solo_then_overlapping_voices: Arrangement,
 ) -> None:
     heard = _timed_lyrics("we sang hope give thanks")
-    review = assess_words(verse_joining_an_overlapping_chorus, heard)
+    review = assess_words(solo_then_overlapping_voices, heard)
     assert review.outcome is ReviewOutcome.LYRIC_DIFFERENCES
     assert review.findings == (
         Finding(
@@ -1384,13 +1409,13 @@ def test_producer_sees_separate_findings_when_a_word_could_replace_either_part_a
 
 
 def test_producer_sees_a_located_substitution_even_without_usable_timing(
-    verses_around_an_overlapping_chorus: Arrangement,
+    verses_around_an_echo: Arrangement,
 ) -> None:
     heard = _timed_lyrics(
         "we shout aloud joy hold fast to hope hold fast the light will shine"
     )
     heard = (*heard[:2], replace(heard[2], timing=None), *heard[3:])
-    review = assess_words(verses_around_an_overlapping_chorus, heard)
+    review = assess_words(verses_around_an_echo, heard)
     assert review.outcome is ReviewOutcome.LYRIC_DIFFERENCES
     assert review.findings == (
         Finding(
@@ -1440,7 +1465,7 @@ def test_producer_sees_a_located_substitution_even_without_usable_timing(
     ],
 )
 def test_overlap_preserves_a_located_difference_in_the_first_verse(
-    verses_around_an_overlapping_chorus: Arrangement,
+    verses_around_an_echo: Arrangement,
     first_verse: str,
     finding: Finding,
     outcome: ReviewOutcome,
@@ -1448,13 +1473,11 @@ def test_overlap_preserves_a_located_difference_in_the_first_verse(
     heard = _timed_lyrics(
         f"{first_verse} hold fast to hope hold fast the light will shine"
     )
-    with_overlap = assess_words(verses_around_an_overlapping_chorus, heard)
+    with_overlap = assess_words(verses_around_an_echo, heard)
 
-    placements = list(verses_around_an_overlapping_chorus.placements)
+    placements = list(verses_around_an_echo.placements)
     placements[3] = replace(placements[3], overlaps_with=None)
-    sequential = replace(
-        verses_around_an_overlapping_chorus, placements=tuple(placements)
-    )
+    sequential = replace(verses_around_an_echo, placements=tuple(placements))
     without_overlap = assess_words(sequential, heard)
 
     assert (with_overlap.outcome, with_overlap.findings) == (outcome, (finding,))
@@ -1465,12 +1488,12 @@ def test_overlap_preserves_a_located_difference_in_the_first_verse(
 
 
 def test_producer_sees_each_extra_phrase_in_its_own_verse(
-    verses_around_an_overlapping_chorus: Arrangement,
+    verses_around_an_echo: Arrangement,
 ) -> None:
     heard = _timed_lyrics(
         "we now all sing for joy hold fast to hope hold fast the light still will shine"
     )
-    review = assess_words(verses_around_an_overlapping_chorus, heard)
+    review = assess_words(verses_around_an_echo, heard)
     assert review.outcome is ReviewOutcome.LYRIC_DIFFERENCES
     assert review.findings == (
         Finding(

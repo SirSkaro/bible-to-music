@@ -248,7 +248,7 @@ def test_refrain_permission_applies_only_to_the_terminal_refrain(
         "different structure": (verse, refrain),
     }[case]
     if case == "no permission":
-        treatment = None
+        treatment = terminal
     elif case == "different structure":
         treatment = replace(treatment, structure=Structure.VERSE)
     with pytest.raises(ValueError, match="refrain"):

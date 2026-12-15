@@ -26,6 +26,7 @@ from bible_music.domain.take_review import (
     ListenerObservation,
     TakeReview,
 )
+from tests.fixtures.treatments import TERMINAL_CHORUS
 
 pytestmark = [pytest.mark.unit, pytest.mark.q2]
 
@@ -38,7 +39,11 @@ DATE = datetime(2026, 12, 11, tzinfo=UTC)
 
 def arrangement_for(passage: SongPassage = PASSAGE) -> Arrangement:
     return Arrangement.create(
-        "1", passage, ("sing",), (LyricPlacement("chorus", "lead", passage.scripture),)
+        "1",
+        passage,
+        ("sing",),
+        (LyricPlacement("chorus", "lead", passage.scripture),),
+        TERMINAL_CHORUS,
     )
 
 

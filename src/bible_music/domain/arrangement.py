@@ -68,7 +68,7 @@ class Arrangement:
     song_passage: SongPassage
     scripture_words: tuple[str, ...]
     placements: tuple[Placement, ...]
-    treatment: Optional[Treatment] = None
+    treatment: Treatment
 
     @classmethod
     def create(
@@ -77,7 +77,7 @@ class Arrangement:
         song_passage: SongPassage,
         scripture_words: tuple[str, ...],
         placements: tuple[Placement, ...],
-        treatment: Optional[Treatment] = None,
+        treatment: Treatment,
     ) -> "Arrangement":
         return cls(
             ArrangementRevision(uuid4().hex, revision),
@@ -95,7 +95,7 @@ class Arrangement:
         song_passage: SongPassage,
         scripture_words: tuple[str, ...],
         placements: tuple[Placement, ...],
-        treatment: Optional[Treatment] = None,
+        treatment: Treatment,
     ) -> "Arrangement":
         return cls(
             ArrangementRevision(arrangement_id, revision),
@@ -112,9 +112,10 @@ class Arrangement:
                 "Supply one normalized word for each position in the song passage."
             )
 
+        if not isinstance(self.treatment, Treatment):
+            raise ValueError("An arrangement requires a treatment.")
         self._validate_coverage()
-        if self.treatment is not None:
-            self._validate_structure(self.treatment.structure)
+        self._validate_structure(self.treatment.structure)
 
     def _validate_coverage(self) -> None:
         scripture = self.song_passage.scripture

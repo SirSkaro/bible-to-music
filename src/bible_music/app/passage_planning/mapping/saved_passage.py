@@ -17,8 +17,6 @@ def to_saved_passage_view(
     plan: PassagePlan, keepers: frozenset[ScriptureRange]
 ) -> SavedPassageView:
     approval = plan.approval
-    if approval is None:
-        raise ValueError("A saved passage plan needs approval.")
     return SavedPassageView(
         plan.plan_id,
         approval.revision,

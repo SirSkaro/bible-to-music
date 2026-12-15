@@ -6,8 +6,14 @@ from sqlite3 import Connection
 import pytest
 
 from bible_music.app.take_review.errors import TakeReviewStorageError
+from bible_music.domain.arrangement import ArrangementRevision
 from bible_music.domain.finalist_list import FinalistList
 from bible_music.domain.rubric_review import ProducerRubric, RubricReview
+from bible_music.domain.scripture import (
+    PassagePlanRevision,
+    ScriptureRange,
+    SongPassage,
+)
 from bible_music.domain.take import AudioRevisionRef
 from bible_music.storage_adapter.finalists import SqliteFinalistStore
 from bible_music.storage_adapter.rubric_reviews import SqliteRubricReviewStore
@@ -18,6 +24,7 @@ from bible_music.storage_adapter.sqlite import (
 )
 from bible_music.storage_adapter.takes import SqliteTakeStore
 from bible_music.storage_adapter.wavpack import WavPackCodec
+from tests.fixtures.verse import seed_verse_arrangement, seed_verse_revision
 
 pytestmark = [pytest.mark.component, pytest.mark.q1]
 
@@ -47,9 +54,13 @@ def reviews(seeded_workspace: Connection) -> SqliteRubricReviewStore:
 
 def seed_registered_recordings(connection: Connection) -> None:
     with write_transaction(connection):
+        song = SongPassage(
+            PassagePlanRevision("plan", "1"), ScriptureRange("edition", 0, 1)
+        )
+        seed_verse_revision(
+            connection, ArrangementRevision("arrangement", "1"), song, ("sing",)
+        )
         connection.executescript("""
-            INSERT INTO arrangement_revisions VALUES
-                ('arrangement', '1', 'plan', '1', 'edition', 0, 1, '["sing"]');
             INSERT INTO registered_takes VALUES
                 ('z-first', 'original', 'arrangement', '1'),
                 ('a-second', 'original', 'arrangement', '1');
@@ -165,13 +176,13 @@ def test_a_rubric_revision_keeps_the_same_criteria_across_song_passages(
     first = make_review(connection, "z-first", rubric)
     reviews.save_review(first)
     with write_transaction(connection):
+        song = SongPassage(
+            PassagePlanRevision("plan", "2"), ScriptureRange("edition", 0, 1)
+        )
+        seed_verse_arrangement(
+            connection, ArrangementRevision("arrangement", "2"), song, ("sing",)
+        )
         connection.executescript("""
-            INSERT INTO arrangement_revisions VALUES
-                ('arrangement', '2', 'plan', '2', 'edition', 0, 1, '["sing"]');
-            INSERT INTO arrangement_placements (
-                arrangement_id, arrangement_revision, position, section, voice,
-                source_start, source_stop, origin
-            ) VALUES ('arrangement', '2', 0, 'verse', 'lead', 0, 1, 'first_use');
             INSERT INTO registered_takes VALUES ('other', 'original', 'arrangement', '2');
             INSERT INTO take_audio_revisions VALUES
                 ('other', 'original',

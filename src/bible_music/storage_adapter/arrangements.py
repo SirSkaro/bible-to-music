@@ -44,8 +44,6 @@ class SqliteArrangementStore:
             raise ArrangementStorageError("Could not read the song passage.") from error
 
     def save_arrangement(self, arrangement: Arrangement) -> None:
-        if arrangement.treatment is None:
-            raise ArrangementStorageError("An approval needs a producer brief.")
         try:
             with self._connect() as connection, write_transaction(connection):
                 words = _song_words(connection, arrangement.song_passage)
@@ -54,7 +52,7 @@ class SqliteArrangementStore:
                         "The approved words differ from this song passage."
                     )
                 _save_performance(connection, arrangement)
-                _save_approval(connection, arrangement.revision, arrangement.treatment)
+                _save_approval(connection, arrangement.revision)
         except Error as error:
             raise ArrangementStorageError("Could not save the arrangement.") from error
 
@@ -82,17 +80,32 @@ class SqliteArrangementStore:
 def _save_performance(connection: Connection, arrangement: Arrangement) -> None:
     revision = arrangement.revision
     key = (revision.arrangement_id, revision.revision)
+    treatment = arrangement.treatment
+    brief = treatment.brief
     connection.execute(
         """
         INSERT INTO arrangement_revisions (
             arrangement_id, revision, plan_id, plan_revision, edition,
-            source_start, source_stop, scripture_words
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            source_start, source_stop, scripture_words,
+            structure_authority, structure_direction, genre_authority, genre_direction,
+            prompt_authority, prompt_direction, latitude, refrain, structure, genre, prompt
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             *key,
             *song_passage_key(arrangement.song_passage),
             dumps(arrangement.scripture_words),
+            brief.structure.authority.name,
+            brief.structure.text,
+            brief.genre.authority.name,
+            brief.genre.text,
+            brief.prompt.authority.name,
+            brief.prompt.text,
+            brief.latitude.name,
+            brief.refrain,
+            treatment.structure.name,
+            treatment.genre,
+            treatment.prompt,
         ),
     )
     for position, placement in enumerate(arrangement.placements):
@@ -126,33 +139,10 @@ def _origin(
     return source.start, source.stop, origin.value, None
 
 
-def _save_approval(
-    connection: Connection, revision: ArrangementRevision, treatment: Treatment
-) -> None:
-    brief = treatment.brief
+def _save_approval(connection: Connection, revision: ArrangementRevision) -> None:
     connection.execute(
-        """
-        INSERT INTO approved_arrangements (
-            arrangement_id, revision, structure_authority, structure_direction,
-            genre_authority, genre_direction, prompt_authority, prompt_direction,
-            latitude, refrain, structure, genre, prompt
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """,
-        (
-            revision.arrangement_id,
-            revision.revision,
-            brief.structure.authority.name,
-            brief.structure.text,
-            brief.genre.authority.name,
-            brief.genre.text,
-            brief.prompt.authority.name,
-            brief.prompt.text,
-            brief.latitude.name,
-            brief.refrain,
-            treatment.structure.name,
-            treatment.genre,
-            treatment.prompt,
-        ),
+        "INSERT INTO approved_arrangements (arrangement_id, revision) VALUES (?, ?)",
+        (revision.arrangement_id, revision.revision),
     )
 
 
@@ -184,7 +174,6 @@ def load_arrangement(
     row = connection.execute(
         """
         SELECT * FROM arrangement_revisions
-        LEFT JOIN approved_arrangements USING (arrangement_id, revision)
         WHERE arrangement_id = ? AND revision = ?
         """,
         parameters,
@@ -222,9 +211,7 @@ def _placement(row: Row, arrangement: Row) -> Placement:
     )
 
 
-def _treatment(row: Row) -> Optional[Treatment]:
-    if row["position"] is None:
-        return None
+def _treatment(row: Row) -> Treatment:
     brief = ProducerBrief(
         Direction(Authority[row["structure_authority"]], row["structure_direction"]),
         Direction(Authority[row["genre_authority"]], row["genre_direction"]),

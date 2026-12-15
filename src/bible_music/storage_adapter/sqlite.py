@@ -54,6 +54,17 @@ def write_transaction(connection: sqlite3.Connection) -> Iterator[None]:
 
 def initialize_schema(connection: sqlite3.Connection) -> None:
     """Apply the packaged production schema on an open connection."""
+    # Earlier workspaces also reported version 18 but kept treatments on approvals.
+    columns = {
+        name
+        for (name,) in connection.execute(
+            "SELECT name FROM pragma_table_info('arrangement_revisions')"
+        )
+    }
+    if columns and "structure" not in columns:
+        raise UnsupportedSchemaVersion(
+            "This database lacks arrangement treatments. Open a new workspace database."
+        )
     directory = files("bible_music.storage_adapter").joinpath("migrations")
     migrate(
         connection,

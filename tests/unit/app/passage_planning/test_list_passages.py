@@ -46,7 +46,6 @@ def test_producer_browses_saved_passages_with_their_song_passage_progress() -> N
         ) -> tuple[tuple[PassagePlan, frozenset[ScriptureRange]], ...]:
             return ((plan, frozenset({ScriptureRange("synthetic", 4, 5)})),)
 
-    assert plan.approval is not None
     assert ListPassages(SavedPlans())(ListPassagesQuery()) == ListPassagesView(
         (
             SavedPassageView(

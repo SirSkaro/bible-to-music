@@ -4,6 +4,7 @@ from sqlite3 import Connection
 import pytest
 
 from bible_music.app.passage_planning.errors import PassageStorageError
+from bible_music.domain.arrangement import ArrangementRevision
 from bible_music.domain.passage_plan import (
     BibleEdition,
     PassagePlan,
@@ -12,9 +13,14 @@ from bible_music.domain.passage_plan import (
     SongBoundaryPolicy,
     WordEnding,
 )
-from bible_music.domain.scripture import ScriptureRange
+from bible_music.domain.scripture import (
+    PassagePlanRevision,
+    ScriptureRange,
+    SongPassage,
+)
 from bible_music.storage_adapter.passages import SqlitePassageStore
 from bible_music.storage_adapter.sqlite import initialize_schema, write_transaction
+from tests.fixtures.verse import seed_verse_arrangement
 
 pytestmark = [pytest.mark.component, pytest.mark.q1]
 
@@ -59,17 +65,16 @@ def test_a_keeper_marks_its_exact_song_passage_and_brings_the_source_to_the_top(
     plans = SqlitePassageStore(lambda: nullcontext(connection))
     original = _plan("First selection")
     later = _plan("Later work")
-    assert original.approval is not None
     revision = original.approval.revision
     plans.save(original)
 
     with write_transaction(connection):
-        connection.execute(
-            """
-            INSERT INTO arrangement_revisions VALUES
-                ('arrangement', '1', ?, ?, 'synthetic', 1, 2, '["remember."]')
-            """,
-            (original.plan_id, revision),
+        song = SongPassage(
+            PassagePlanRevision(original.plan_id, revision),
+            original.approval.song_passages[1].scripture,
+        )
+        seed_verse_arrangement(
+            connection, ArrangementRevision("arrangement", "1"), song, ("remember.",)
         )
         connection.executescript("""
             INSERT INTO registered_takes VALUES ('take', 'original', 'arrangement', '1');
@@ -154,15 +159,14 @@ def test_saved_production_work_updates_the_source_passage_order(
     plans = SqlitePassageStore(lambda: nullcontext(connection))
     original = _plan("First selection")
     later = _plan("Later work")
-    assert original.approval is not None
     plans.save(original)
     with write_transaction(connection):
-        connection.execute(
-            """
-            INSERT INTO arrangement_revisions VALUES
-                ('song', '1', ?, ?, 'synthetic', 0, 1, '["Sing;"]')
-            """,
-            (original.plan_id, original.approval.revision),
+        song = SongPassage(
+            PassagePlanRevision(original.plan_id, original.approval.revision),
+            original.approval.song_passages[0].scripture,
+        )
+        seed_verse_arrangement(
+            connection, ArrangementRevision("song", "1"), song, ("Sing;",)
         )
         connection.executescript("""
             INSERT INTO registered_takes VALUES ('first', 'original', 'song', '1');

@@ -44,8 +44,6 @@ class SqlitePassageStore:
 
     def save(self, plan: PassagePlan) -> None:
         approval = plan.approval
-        if approval is None:
-            raise PassageStorageError("Only an approved passage plan can be saved.")
         try:
             with self._connect() as connection, write_transaction(connection):
                 connection.execute(

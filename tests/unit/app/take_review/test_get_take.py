@@ -95,7 +95,7 @@ def test_open_displays_the_arranged_echo_and_overlap(
     lookup = create_autospec(TakeLookup, instance=True)
     lookup.find_take_with_arrangement.return_value = (
         take,
-        replace(arrangement, placements=(lead, chorus, echo)),
+        replace(arrangement, placements=(lead, chorus, echo, final)),
     )
 
     opened = GetTake(lookup)(GetTakeQuery("registered-take"))

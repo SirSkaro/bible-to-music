@@ -52,7 +52,6 @@ def test_producer_saves_a_valid_passage_plan_with_a_pin() -> None:
     )
 
     (plan,) = plans.saved
-    assert plan.approval is not None
     assert plan.approval.scripture == ScriptureText(
         "Studio translation",
         "1 Sing;\nremember. ",
@@ -121,7 +120,6 @@ def test_saving_a_partial_verse_keeps_the_chosen_words_and_the_original_paste(
     )
 
     (plan,) = plans.saved
-    assert plan.approval is not None
     assert plan.approval.scripture == ScriptureText(
         "Studio translation",
         "1 We sing. Then listen.",

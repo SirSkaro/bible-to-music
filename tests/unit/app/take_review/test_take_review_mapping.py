@@ -25,6 +25,7 @@ from bible_music.domain.take_review import (
     TakeReview,
     TimeSpan,
     TimingPrecision,
+    WordTiming,
 )
 
 pytestmark = [pytest.mark.unit, pytest.mark.q1]
@@ -52,7 +53,7 @@ def test_review_projection_preserves_revision_and_observation_evidence(
             "replayed listener",
             EvidenceSource.ISOLATED_VOCAL,
             (
-                ObservedWord("we", TimeSpan(0, 110), TimingPrecision.APPROXIMATE),
+                ObservedWord("we", WordTiming(0, 110, TimingPrecision.APPROXIMATE)),
                 ObservedWord("today"),
             ),
         ),
@@ -75,7 +76,7 @@ def test_review_projection_preserves_revision_and_observation_evidence(
         evidence_source=EvidenceSourceView.ISOLATED_VOCAL,
         observed_words=(
             ObservedWordView("we", 0, 110, TimingPrecisionView.APPROXIMATE),
-            ObservedWordView("today", None, None, TimingPrecisionView.PRECISE),
+            ObservedWordView("today", None, None, None),
         ),
         outcome=ReviewOutcomeView.OMISSION,
         findings=(
@@ -98,7 +99,7 @@ def test_review_projection_keeps_only_the_heard_words_for_each_finding() -> None
             EvidenceSource.FULL_MIX,
             (
                 ObservedWord("we"),
-                ObservedWord("speak", TimeSpan(20, 35), TimingPrecision.APPROXIMATE),
+                ObservedWord("speak", WordTiming(20, 35, TimingPrecision.APPROXIMATE)),
                 ObservedWord("today"),
                 ObservedWord("amen"),
             ),
@@ -127,7 +128,7 @@ def test_review_projection_keeps_only_the_heard_words_for_each_finding() -> None
         FindingView(
             (),
             None,
-            (ObservedWordView("amen", None, None, TimingPrecisionView.PRECISE),),
+            (ObservedWordView("amen", None, None, None),),
         ),
     )
 
@@ -159,7 +160,7 @@ def test_review_projection_preserves_an_unresolved_region() -> None:
         FindingView(
             (ExpectedWordView("joy", 15, 2), ExpectedWordView("joy", 16, 2)),
             None,
-            (ObservedWordView("joy", None, None, TimingPrecisionView.PRECISE),),
+            (ObservedWordView("joy", None, None, None),),
             unresolved=True,
             voices=("lead", "backing"),
         ),

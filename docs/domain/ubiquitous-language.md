@@ -15,7 +15,8 @@ These are the words the producer and the software use in the **Scripture music p
 | **Song passage** | The contiguous part assigned to one song. It may equal the entire source passage. An arrangement identifies it by passage-plan identity, immutable plan revision and Scripture range. |
 | **Song boundary** | The position immediately after a whole word at which a song ends. The next word starts the next song passage at an internal cut. A **pinned boundary** is a cut the producer has fixed. |
 | **Song boundary policy** | One choice of permitted endings, optionally intersected with a verse-end requirement. A verse end can fall in the middle of a sentence. |
-| **Passage plan** · aggregate root | Owns a source passage, its boundary policy, pins and ordered song passages. An approved revision records the reference, translation label, supplied text, mapped words and each song passage’s ending facts. Approval requires exact coverage in source order and legal endings, including the fixed end of the source. Older approved revisions remain addressable. |
+| **Passage plan preview** | A proposed partition or the conflicts that prevent one. A preview can show alternatives before the producer approves a plan. It has no plan identity. |
+| **Passage plan** · aggregate root | Owns a source passage, its boundary policy, pins and ordered song passages. Every revision has an approval that records the reference, translation label, supplied text, mapped words and each song passage’s ending facts. Approval requires exact coverage in source order and legal endings, including the fixed end of the source. Older approved revisions remain addressable. |
 
 **In conversation.** “Let the artist divide Titus into song passages. Keep this cut fixed. Permit a semicolon only if it also ends the verse.” Both conditions apply at that cut. The same test applies when a producer draws every boundary by hand.
 
@@ -27,7 +28,8 @@ The producer pastes the numbered text through the end of the final verse. The wo
 | --- | --- |
 | **Producer brief** | The fixed choices, guidance, delegated decisions and permissions for the artist. **Creative authority** identifies who decides structure, genre and prompt independently. **Creative latitude** is the breadth of acceptable exploration on an open choice. |
 | **Artist proposal** | The suggested structure, genre, prompt and placements. The producer’s saved words and permissions determine whether the proposal is valid. |
-| **Treatment** | The chosen structure, genre and prompt together with the brief that authorized them. Approval preserves this treatment on the exact arrangement revision. |
+| **Treatment** | The chosen structure, genre and prompt together with the brief that authorized them. Every arrangement has a treatment, including a preview and the revision performed by a registered take. |
+| **Arrangement approval** | The producer accepts an exact arrangement revision for one song passage. A later approval changes what the editor reopens. Each take keeps the revision it performed. |
 | **Arrangement** · aggregate root | A versioned specification of the expected performance for one song passage. It owns the section and voice placements and checks the origin of every intended sung word. |
 | **Lyric placement** | Words assigned to a musical section and voice, with their source span or authorized additional text. A **musical verse** is a section of the arrangement. A **Scripture verse** is an edition’s reference unit. |
 | **Scripture origin** | A Scripture placement declares a first use, a repeat of an exact previously placed span, or an echo of a named earlier placement. A first use counts toward source coverage. |
@@ -35,7 +37,8 @@ The producer pastes the numbered text through the end of the final verse. The wo
 | **Overlapping vocal parts** | Two lyric placements in different voices arranged to sing in the same part of the performance. Their words stay in order within each voice. The arrangement declares the overlap independently of the echo. |
 | **Chorus / refrain** | A musical role and its placement. A **repeated Scripture chorus** reuses a declared span. A **single terminal chorus** occurs once at the end. A **shared custom refrain** adds explicitly approved words that can recur across songs. Origin, permission and placement are separate facts. |
 | **Take** · aggregate root | One distinct full performance, linked to the arrangement revision it performed. A repair preserves the take, its arrangement revision and its earlier recordings. The producer can repair any existing audio revision of the take. |
-| **Audio revision** · entity within a take | One immutable recording of that performance, with a revision identity and a checksum that verifies its bytes. The original has no parent. Each repair records a full performance WAV with a parent audio revision from the same take, the resulting duration and any supplied repair joins. |
+| **Audio revision** · entity within a take | One immutable recording of that performance, with a revision identity and a checksum that verifies its bytes. An original recording has no repair history of its own. A repaired revision contains the complete edited performance. |
+| **Repair** · value object | Identifies the parent audio revision of the same take, the positive duration measured on the resulting WAV and any join cues on that timeline. A repair can have no marked joins. |
 | **Audio revision reference** · value object | The take identity and revision key together identify one exact audio revision. Listening, audition, and export select by this reference. A review keeps the reference to bind its evidence to that recording. |
 | **Repair join** | An optional producer-supplied time on the repaired audio revision's timeline where edited audio meets the surrounding performance. The producer can audition the audio around the join. A listener finding comes from a separate review of the full mix. |
 
@@ -45,7 +48,8 @@ The producer pastes the numbered text through the end of the final verse. The wo
 
 | Term | Meaning in this project |
 | --- | --- |
-| **Listener observation** | What a listener reports hearing in the specified audio. A blind observation uses audio and a neutral identifier. Record the model or human source, audio revision and timing precision. |
+| **Listener observation** | What a listener reports hearing in the specified audio. A blind observation uses audio and a neutral identifier. Record the model or human source, audio revision, heard words and any word timings. |
+| **Word timing** · value object | A reported start and end in milliseconds together with the precision of those bounds. A listener can report a word without a timing. In that case its precision is also unknown. |
 | **Finding** | A reviewable concern, its evidence and uncertainty. A lyric finding accounts for a located difference between the arrangement and the listener observation. It records each expected word's lyric placement and, for Scripture, its source position, identifies the heard words in the observation, and names the intended vocal part or possible parts where supported. Say whether the evidence came from the full mix or an isolated vocal. |
 | **Omission** | An arranged word or phrase that the listener observation leaves out. |
 | **Substitution** | Heard words in place of a different arranged word or phrase. |

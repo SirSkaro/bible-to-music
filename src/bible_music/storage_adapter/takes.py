@@ -15,7 +15,7 @@ from bible_music.domain.arrangement import (
     ArrangementRevision,
 )
 from bible_music.domain.scripture import SongPassage
-from bible_music.domain.take import AudioRevision, AudioRevisionRef, Take
+from bible_music.domain.take import AudioRevision, AudioRevisionRef, Repair, Take
 
 from ._song_passage import SONG_PASSAGE_FILTER, song_passage_from_row, song_passage_key
 from .arrangements import load_arrangement
@@ -79,14 +79,14 @@ class SqliteTakeStore:
 
     def record_repair(self, revision: AudioRevision, wav: bytes) -> None:
         """Atomically append one verified repaired recording and its lineage."""
-        parent = revision.parent
+        repair = revision.repair
         reference = revision.ref
-        if parent is None or parent.take_id != reference.take_id:
+        if repair is None or repair.parent.take_id != reference.take_id:
             raise TakeReviewStorageError("A repair needs a parent from the same take.")
         payload = self._verified_payload(revision, wav)
         try:
             with self._connect() as connection, write_transaction(connection):
-                if not _registered_parent(connection, parent):
+                if not _registered_parent(connection, repair.parent):
                     raise TakeReviewStorageError("The repair parent is unavailable.")
                 _insert_recording(connection, revision, payload)
                 connection.execute(
@@ -98,9 +98,9 @@ class SqliteTakeStore:
                     (
                         reference.take_id,
                         reference.revision,
-                        parent.revision,
-                        revision.duration_ms,
-                        json.dumps(revision.join_cues_ms),
+                        repair.parent.revision,
+                        repair.duration_ms,
+                        json.dumps(repair.join_cues_ms),
                     ),
                 )
         except Error as error:
@@ -248,9 +248,11 @@ def _read_repairs(connection: Connection, take_id: str) -> tuple[AudioRevision, 
         AudioRevision(
             AudioRevisionRef(take_id, row["revision"]),
             row["sha256"],
-            parent=AudioRevisionRef(take_id, row["parent_revision"]),
-            duration_ms=row["duration_ms"],
-            join_cues_ms=tuple(json.loads(row["join_cues_ms"])),
+            Repair(
+                AudioRevisionRef(take_id, row["parent_revision"]),
+                row["duration_ms"],
+                tuple(json.loads(row["join_cues_ms"])),
+            ),
         )
         for row in rows
     )

@@ -6,7 +6,9 @@
 
 **Persistence boundary.** Production callers use named factories to construct roots. Only `storage_adapter` calls `reconstitute` in production. The application supplies an identity or an exact revision reference through its lookup port. The SQLite adapter maps rows to domain values and supplies the complete stored state. Recorded observations can drive offline examples through the listener port, and acceptance fixtures can provision their known SQLite starting state. [ADR 0010](0010-local-sqlite-persistence.md) · [ADR 0011](0011-port-contracts.md) · [ADR 0014](0014-acceptance-test-driven-development.md)
 
-**Scope.** Apply the persisted lifecycle to `PassagePlan`, `Take`, `Arrangement`, the blind `TakeReview`, the producer’s `RubricReview`, and `FinalistList`. Passage planning can preview boundaries before approval. Saving an approved plan assigns its identity and revision and preserves its exact partition. Keep value object constructors available for callers assembling immutable references and values.
+**Scope.** Apply the persisted lifecycle to `PassagePlan`, `Take`, `Arrangement`, the blind `TakeReview`, the producer’s `RubricReview`, and `FinalistList`. Boundary exploration returns a `PassagePlanPreview`. Creating a `PassagePlan` assigns its identity and revision and requires an approved partition. Reconstitution requires the same approval facts.
+
+A previewed or recorded `Arrangement` always includes its `Treatment`. The root validates the proposed performance against that treatment at creation and reconstitution. Approval is the producer’s decision to save the previewed revision for a song passage. The existence of a treatment alone conveys no approval. Keep value object constructors available for callers assembling immutable references and values.
 
 Keeper-only cleanup creates a new `FinalistList` identity through a factory that requires the existing keeper selection. The new shortlist preserves the exact chosen finalist entry. [Passage cleanup](../workflows/production.md#deletion-and-passage-cleanup)
 

@@ -7,6 +7,17 @@ CREATE TABLE arrangement_revisions (
     source_start INTEGER NOT NULL CHECK (source_start >= 0),
     source_stop INTEGER NOT NULL CHECK (source_stop > source_start),
     scripture_words TEXT NOT NULL,
+    structure_authority TEXT NOT NULL,
+    structure_direction TEXT NOT NULL,
+    genre_authority TEXT NOT NULL,
+    genre_direction TEXT NOT NULL,
+    prompt_authority TEXT NOT NULL,
+    prompt_direction TEXT NOT NULL,
+    latitude TEXT NOT NULL,
+    refrain TEXT NOT NULL,
+    structure TEXT NOT NULL,
+    genre TEXT NOT NULL,
+    prompt TEXT NOT NULL,
     PRIMARY KEY (arrangement_id, revision)
 );
 

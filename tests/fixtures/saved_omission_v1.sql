@@ -2,10 +2,14 @@ BEGIN;
 
 INSERT INTO arrangement_revisions (
     arrangement_id, revision, plan_id, plan_revision, edition, source_start,
-    source_stop, scripture_words
+    source_stop, scripture_words,
+    structure_authority, structure_direction, genre_authority, genre_direction,
+    prompt_authority, prompt_direction, latitude, refrain, structure, genre, prompt
 ) VALUES
     ('repeated-chorus', '1', 'repeated-chorus-plan', '1', 'synthetic-1',
-     10, 16, '["we", "sing", "with", "joy", "give", "thanks"]');
+     10, 16, '["we", "sing", "with", "joy", "give", "thanks"]',
+     'DELEGATED', '', 'FIXED', 'Folk', 'DELEGATED', '', 'BALANCED', '',
+     'REPEATED', 'Folk', 'Repeat the chorus in harmony.');
 
 INSERT INTO arrangement_placements (
     arrangement_id, arrangement_revision, position, section, voice,

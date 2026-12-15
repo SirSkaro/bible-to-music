@@ -20,6 +20,7 @@ from bible_music.domain.scripture import (
     SongPassage,
 )
 from bible_music.domain.take import AudioRevision, AudioRevisionRef, Take
+from tests.fixtures.treatments import REPEATED_CHORUS
 
 pytestmark = [pytest.mark.unit, pytest.mark.q1]
 
@@ -37,6 +38,7 @@ def test_arrangement_lyrics_resolve_word_offsets_relative_to_the_song_passage() 
             LyricPlacement("chorus", "lead", chorus),
             LyricPlacement("chorus", "choir", chorus, origin=ScriptureUse.REPEAT),
         ),
+        REPEATED_CHORUS,
     )
     take = Take(
         revision,

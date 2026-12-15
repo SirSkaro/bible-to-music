@@ -86,7 +86,9 @@ def saved_passage_with_keeper(review_database: Path, registered_choruses: None) 
                      ('synthetic-plan', '1', 16, 19, 'SENTENCE', 1, 0);
             INSERT INTO arrangement_revisions
             SELECT 'older-plan-arrangement', revision, plan_id, 'prior', edition,
-                   source_start, source_stop, scripture_words
+                   source_start, source_stop, scripture_words,
+                   structure_authority, structure_direction, genre_authority, genre_direction,
+                   prompt_authority, prompt_direction, latitude, refrain, structure, genre, prompt
             FROM arrangement_revisions WHERE arrangement_id = 'terminal-chorus';
             INSERT INTO arrangement_placements
             SELECT 'older-plan-arrangement', arrangement_revision, position, section,

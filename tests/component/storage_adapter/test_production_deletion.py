@@ -32,6 +32,7 @@ from bible_music.storage_adapter.sqlite import initialize_schema, write_transact
 from bible_music.storage_adapter.take_reviews import SqliteTakeReviewStore
 from bible_music.storage_adapter.takes import SqliteTakeStore
 from bible_music.storage_adapter.wavpack import WavPackCodec
+from tests.fixtures.verse import seed_verse_arrangement
 
 pytestmark = [pytest.mark.component, pytest.mark.q1]
 
@@ -73,14 +74,11 @@ def deletion(
             INSERT INTO planned_song_passages VALUES
                 ('plan', 'current', 0, 1, 'SENTENCE', 1, 0),
                 ('plan', 'prior', 0, 1, 'SENTENCE', 1, 0);
-            INSERT INTO arrangement_revisions VALUES
-                ('chorus', '2', 'plan', 'current', 'edition', 0, 1, '["sing"]'),
-                ('unsung', '1', 'plan', 'current', 'edition', 0, 1, '["sing"]'),
-                ('chorus', '1', 'plan', 'prior', 'edition', 0, 1, '["sing"]');
-            INSERT INTO arrangement_placements (
-                arrangement_id, arrangement_revision, position, section, voice,
-                source_start, source_stop, origin
-            ) SELECT arrangement_id, revision, 0, 'verse', 'lead', 0, 1, 'first_use' FROM arrangement_revisions;
+            """)
+        seed_verse_arrangement(connection, CHORUS, SONG, ("Sing.",))
+        seed_verse_arrangement(connection, UNUSED, SONG, ("Sing.",))
+        seed_verse_arrangement(connection, PRIOR_CHORUS, PRIOR_SONG, ("Sing.",))
+        connection.executescript("""
             INSERT INTO registered_takes VALUES
                 ('repaired-take', 'original', 'chorus', '2'),
                 ('shared-take', 'original', 'chorus', '2'),
@@ -183,7 +181,7 @@ def test_deleting_one_plan_revision_preserves_the_older_keepers_exact_recording(
     assert deletion.delete_passage_plan(PLAN) == preview
 
     ((survivor, keepers),) = plans.list_passages()
-    assert survivor.approval is not None and survivor.approval.revision == "prior"
+    assert survivor.approval.revision == "prior"
     assert keepers == frozenset((SONG.scripture,))
     assert legacy.find("legacy") is None
     assert storage.read_recording_storage().used_bytes == len(packed)
@@ -212,13 +210,11 @@ def test_keeper_only_cleanup_preserves_the_exact_selection_and_other_passages(
     recording: tuple[bytes, bytes],
 ) -> None:
     with write_transaction(connection):
+        other_song = SongPassage(PLAN, ScriptureRange("edition", 1, 2))
+        seed_verse_arrangement(
+            connection, ArrangementRevision("amen", "1"), other_song, ("amen",)
+        )
         connection.executescript("""
-            INSERT INTO arrangement_revisions VALUES
-                ('amen', '1', 'plan', 'current', 'edition', 1, 2, '["amen"]');
-            INSERT INTO arrangement_placements (
-                arrangement_id, arrangement_revision, position, section, voice,
-                source_start, source_stop, origin
-            ) VALUES ('amen', '1', 0, 'verse', 'lead', 1, 2, 'first_use');
             INSERT INTO registered_takes VALUES ('other-song', 'original', 'amen', '1');
             INSERT INTO take_audio_revisions
             SELECT 'other-song', revision, sha256, payload
@@ -393,21 +389,16 @@ def test_deletion_preview_reports_a_storage_read_failure(
 def test_cleanup_keeps_approved_arrangements_until_the_passage_is_deleted(
     connection: Connection, deletion: SqliteProductionDeletion
 ) -> None:
+    approval = ArrangementRevision("approved", "1")
     with write_transaction(connection):
+        seed_verse_arrangement(connection, approval, SONG, ("Sing.",))
         connection.executescript("""
-            INSERT INTO arrangement_revisions VALUES
-                ('approved', '1', 'plan', 'current', 'edition', 0, 1, '["Sing."]');
-            INSERT INTO arrangement_placements VALUES
-                ('approved', '1', 0, 'Verse', 'Lead', 0, 1, 'first_use', NULL, NULL);
-            INSERT INTO approved_arrangements VALUES
-                (1, 'approved', '1', 'DELEGATED', '', 'FIXED', 'Folk',
-                'DELEGATED', '', 'BALANCED', '', 'VERSE', 'Folk', 'Bright and clear');
+            INSERT INTO approved_arrangements VALUES (1, 'approved', '1');
             INSERT INTO registered_takes VALUES ('another-take', 'original', 'approved', '1');
             INSERT INTO take_audio_revisions
             SELECT 'another-take', revision, sha256, payload
             FROM take_audio_revisions WHERE take_id = 'older-take';
             """)
-    approval = ArrangementRevision("approved", "1")
     arrangements = SqliteArrangementStore(lambda: nullcontext(connection))
     expected = arrangements.latest_arrangement(SONG)
     assert expected is not None and expected.revision == approval

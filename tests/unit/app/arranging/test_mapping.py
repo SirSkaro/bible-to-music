@@ -92,12 +92,6 @@ def test_preview_distinguishes_repeat_echo_and_overlap() -> None:
     )
 
 
-def test_previews_require_an_arrangement_directed_by_the_producer() -> None:
-    legacy = Arrangement.create("3", SONG, WORDS, (VERSE,))
-    with pytest.raises(ValueError, match="brief"):
-        to_arrangement_view(legacy)
-
-
 VIEW = to_arrangement_view(
     Arrangement.create("6", SONG, WORDS, (VERSE, REFRAIN), TREATMENT)
 )

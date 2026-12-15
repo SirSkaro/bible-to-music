@@ -16,6 +16,7 @@ from bible_music.domain.scripture import (
     ScriptureRange,
     SongPassage,
 )
+from tests.fixtures.treatments import REPEATED_CHORUS, TERMINAL_CHORUS, VERSE_ONLY
 
 pytestmark = [pytest.mark.unit, pytest.mark.q2]
 
@@ -31,7 +32,13 @@ def test_arrangement_requires_the_words_of_the_complete_song_passage(
     placements = (LyricPlacement("verse", "lead", source),)
 
     with pytest.raises(ValueError, match="one normalized word for each position"):
-        Arrangement.create("1", passage, words, placements)
+        Arrangement.create(
+            "1",
+            passage,
+            words,
+            placements,
+            VERSE_ONLY,
+        )
 
 
 @pytest.fixture
@@ -40,7 +47,7 @@ def arrangement() -> Arrangement:
         PassagePlanRevision("plan", "1"), ScriptureRange("edition", 5, 9)
     )
     placements = (
-        LyricPlacement("musical verse", "lead", ScriptureRange("edition", 5, 7)),
+        LyricPlacement("verse", "lead", ScriptureRange("edition", 5, 7)),
         LyricPlacement("chorus", "lead", ScriptureRange("edition", 7, 9)),
     )
     return Arrangement(
@@ -48,7 +55,33 @@ def arrangement() -> Arrangement:
         song,
         ("we", "sing", "for", "joy"),
         placements,
+        TERMINAL_CHORUS,
     )
+
+
+def test_new_arrangements_require_a_treatment(arrangement: Arrangement) -> None:
+    with pytest.raises(ValueError, match="treatment"):
+        Arrangement.create(
+            "2",
+            arrangement.song_passage,
+            arrangement.scripture_words,
+            arrangement.placements,
+            None,
+        )
+
+
+def test_a_recorded_arrangement_cannot_reopen_without_a_treatment(
+    arrangement: Arrangement,
+) -> None:
+    with pytest.raises(ValueError, match="treatment"):
+        Arrangement.reconstitute(
+            "recorded",
+            "1",
+            arrangement.song_passage,
+            arrangement.scripture_words,
+            arrangement.placements,
+            None,
+        )
 
 
 def test_new_arrangements_get_distinct_identities(arrangement: Arrangement) -> None:
@@ -57,12 +90,14 @@ def test_new_arrangements_get_distinct_identities(arrangement: Arrangement) -> N
         arrangement.song_passage,
         arrangement.scripture_words,
         arrangement.placements,
+        arrangement.treatment,
     )
     second = Arrangement.create(
         "2",
         arrangement.song_passage,
         arrangement.scripture_words,
         arrangement.placements,
+        arrangement.treatment,
     )
 
     assert first.revision.revision == "2"
@@ -79,6 +114,7 @@ def test_reconstituting_an_arrangement_preserves_its_identity_and_revision(
         arrangement.song_passage,
         arrangement.scripture_words,
         arrangement.placements,
+        arrangement.treatment,
     )
 
     assert restored.revision == ArrangementRevision("stored-arrangement", "2")
@@ -91,6 +127,7 @@ def test_arrangement_preserves_source_word_positions_and_performance_order(
     arrangement = replace(
         arrangement,
         placements=(chorus, replace(chorus, origin=ScriptureUse.REPEAT), verse),
+        treatment=REPEATED_CHORUS,
     )
 
     assert arrangement.expected_words() == (
@@ -129,7 +166,13 @@ def test_first_song_reports_the_missing_word_and_its_position() -> None:
     verse = LyricPlacement("Verse", "Lead", ScriptureRange("edition", 0, 3))
 
     with pytest.raises(ValueError, match="missing “joy” at word 4"):
-        Arrangement.create("1", song, ("we", "sing", "for", "joy"), (verse,))
+        Arrangement.create(
+            "1",
+            song,
+            ("we", "sing", "for", "joy"),
+            (verse,),
+            VERSE_ONLY,
+        )
 
 
 def test_arrangement_requires_authorization_before_reusing_scripture(
@@ -156,7 +199,7 @@ def test_a_subspan_can_echo_an_earlier_placement_but_requires_an_exact_span_to_r
 ) -> None:
     verse, chorus = arrangement.placements
     subspan = ScriptureRange("edition", 6, 7)
-    repeat = LyricPlacement("musical verse", "backing", subspan, ScriptureUse.REPEAT)
+    repeat = LyricPlacement("verse", "backing", subspan, ScriptureUse.REPEAT)
 
     with pytest.raises(ValueError, match="earlier placement of that span"):
         replace(arrangement, placements=(verse, repeat, chorus))
@@ -174,7 +217,7 @@ def test_arrangement_preserves_two_overlapping_echoes_and_their_source_words(
 ) -> None:
     verse, chorus = arrangement.placements
     verse_echo = LyricPlacement(
-        "musical verse",
+        "verse",
         "backing",
         ScriptureRange("edition", 6, 7),
         origin=ScriptureEcho(0),
@@ -208,7 +251,7 @@ def test_arrangement_requires_an_echo_to_cite_its_words_in_an_earlier_placement(
 ) -> None:
     verse, chorus = arrangement.placements
     echo = LyricPlacement(
-        "musical verse",
+        "verse",
         "backing",
         ScriptureRange("edition", start, stop),
         origin=ScriptureEcho(target),
@@ -260,7 +303,7 @@ def test_arrangement_rejects_a_third_placement_in_an_overlap_pair(
 ) -> None:
     verse, chorus = arrangement.placements
     backing = LyricPlacement(
-        "musical verse",
+        "verse",
         "backing",
         verse.source,
         origin=ScriptureEcho(0),
@@ -278,8 +321,9 @@ def test_arrangement_accepts_a_long_song_passage(arrangement: Arrangement) -> No
     arranged = replace(
         arrangement,
         song_passage=replace(arrangement.song_passage, scripture=scripture),
+        treatment=VERSE_ONLY,
         scripture_words=words,
-        placements=(LyricPlacement("musical verse", "lead", scripture),),
+        placements=(LyricPlacement("verse", "lead", scripture),),
     )
     assert arranged.expected_words()[-1] == ExpectedWord("well", 264, 0)
 
@@ -303,6 +347,7 @@ def test_arrangement_accepts_an_overlap_late_in_a_long_song_passage(
     arranged = replace(
         arrangement,
         song_passage=replace(arrangement.song_passage, scripture=scripture),
+        treatment=VERSE_ONLY,
         scripture_words=("sing",) * 259 + ("well",),
         placements=(*placements, echo),
     )

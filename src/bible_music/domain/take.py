@@ -13,24 +13,29 @@ class AudioRevisionRef:
 
 
 @dataclass(frozen=True)
+class Repair:
+    """The edited mix's parent and the timeline on which to audition its joins."""
+
+    parent: AudioRevisionRef
+    duration_ms: int
+    join_cues_ms: tuple[int, ...] = ()
+
+    def __post_init__(self) -> None:
+        if self.parent is None:
+            raise ValueError("A repair needs a parent audio revision.")
+        if self.duration_ms is None or self.duration_ms <= 0:
+            raise ValueError("A repair needs a positive recording duration.")
+        if any(not 0 <= cue < self.duration_ms for cue in self.join_cues_ms):
+            raise ValueError("Join cues must be inside the repaired recording.")
+
+
+@dataclass(frozen=True)
 class AudioRevision:
     """One immutable recording in a take's lineage."""
 
     ref: AudioRevisionRef
     sha256: str
-    parent: AudioRevisionRef | None = None
-    join_cues_ms: tuple[int, ...] = ()
-    duration_ms: int | None = None
-
-    def __post_init__(self) -> None:
-        duration = self.duration_ms
-        if self.parent is None:
-            if self.join_cues_ms:
-                raise ValueError("Only a repair can have join cues.")
-        elif duration is None or duration <= 0:
-            raise ValueError("A repair needs a positive recording duration.")
-        elif any(not 0 <= cue < duration for cue in self.join_cues_ms):
-            raise ValueError("Join cues must be inside the repaired recording.")
+    repair: Repair | None = None
 
 
 @dataclass(frozen=True)
@@ -40,20 +45,20 @@ class Take:
     repairs: tuple[AudioRevision, ...] = ()
 
     def __post_init__(self) -> None:
-        if self.original_audio.parent is not None:
+        if self.original_audio.repair is not None:
             raise ValueError("The original audio revision cannot have a parent.")
         original = self.original_audio.ref
         registered = {original}
-        for repair in self.repairs:
-            if repair.ref.take_id != original.take_id:
+        for revision in self.repairs:
+            if revision.ref.take_id != original.take_id:
                 raise ValueError("A repair must belong to the same take.")
-            if repair.ref in registered:
+            if revision.ref in registered:
                 raise ValueError("An audio revision must have a distinct identity.")
-            if repair.parent not in registered:
+            if revision.repair is None or revision.repair.parent not in registered:
                 raise ValueError(
                     "A repair needs a registered parent revision of the same take."
                 )
-            registered.add(repair.ref)
+            registered.add(revision.ref)
 
     @property
     def revisions(self) -> tuple[AudioRevision, ...]:
@@ -73,7 +78,9 @@ class Take:
         join_cues_ms: tuple[int, ...],
     ) -> "Take":
         reference = AudioRevisionRef(self.original_audio.ref.take_id, uuid4().hex)
-        repair = AudioRevision(reference, sha256, parent, join_cues_ms, duration_ms)
+        repair = AudioRevision(
+            reference, sha256, Repair(parent, duration_ms, join_cues_ms)
+        )
         return replace(self, repairs=(*self.repairs, repair))
 
     @classmethod

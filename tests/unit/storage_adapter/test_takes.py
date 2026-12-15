@@ -11,7 +11,7 @@ from bible_music.domain.scripture import (
     ScriptureRange,
     SongPassage,
 )
-from bible_music.domain.take import AudioRevision, AudioRevisionRef, Take
+from bible_music.domain.take import AudioRevision, AudioRevisionRef, Repair, Take
 from bible_music.storage_adapter.audio_codec import AudioCodec, AudioCodecError
 from bible_music.storage_adapter.takes import SqliteTakeStore
 
@@ -95,8 +95,7 @@ def test_repair_cannot_inherit_from_another_take(parent_take: str) -> None:
     repair = AudioRevision(
         AudioRevisionRef("this-take", "repair"),
         sha256(wav).hexdigest(),
-        parent=AudioRevisionRef(parent_take, "original"),
-        duration_ms=1_000,
+        Repair(AudioRevisionRef(parent_take, "original"), 1_000),
     )
     store = SqliteTakeStore(
         Mock(side_effect=AssertionError("Unexpected database access")),

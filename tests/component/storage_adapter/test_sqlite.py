@@ -6,6 +6,12 @@ from pathlib import Path
 
 import pytest
 
+from bible_music.domain.arrangement import ArrangementRevision
+from bible_music.domain.scripture import (
+    PassagePlanRevision,
+    ScriptureRange,
+    SongPassage,
+)
 from bible_music.domain.take import AudioRevisionRef
 from bible_music.storage_adapter.sqlite import (
     UnsupportedSchemaVersion,
@@ -15,6 +21,7 @@ from bible_music.storage_adapter.sqlite import (
 )
 from bible_music.storage_adapter.takes import SqliteTakeStore
 from bible_music.storage_adapter.wavpack import WavPackCodec
+from tests.fixtures.verse import seed_verse_arrangement, seed_verse_revision
 
 pytestmark = [pytest.mark.component, pytest.mark.q1]
 
@@ -86,6 +93,23 @@ def test_an_incompatible_version_is_rejected_before_startup_writes(
     assert connection.execute("SELECT name FROM sqlite_master").fetchall() == []
 
 
+def test_workspace_without_treatments_requires_a_fresh_database(
+    connection: sqlite3.Connection,
+) -> None:
+    connection.executescript("""
+        CREATE TABLE arrangement_revisions (arrangement_id TEXT, revision TEXT);
+        INSERT INTO arrangement_revisions VALUES ('chorus', '1');
+        PRAGMA user_version = 18;
+        """)
+
+    with pytest.raises(UnsupportedSchemaVersion, match="new workspace"):
+        initialize_schema(connection)
+
+    assert tuple(
+        connection.execute("SELECT * FROM arrangement_revisions").fetchone()
+    ) == ("chorus", "1")
+
+
 def test_a_workspace_with_plans_without_supplied_text_requires_a_fresh_database(
     connection: sqlite3.Connection,
 ) -> None:
@@ -116,6 +140,12 @@ def test_a_workspace_with_plans_without_supplied_text_requires_a_fresh_database(
     )
 
 
+EXAMPLE_SONG = SongPassage(
+    PassagePlanRevision("plan", "1"), ScriptureRange("edition", 0, 1)
+)
+VERSE = ArrangementRevision("arrangement", "1")
+
+
 def test_upgrade_preserves_an_external_wav_database_when_it_cannot_migrate(
     connection: sqlite3.Connection,
 ) -> None:
@@ -127,9 +157,8 @@ def test_upgrade_preserves_an_external_wav_database_when_it_cannot_migrate(
             for name in ("0001_create_take_reviews.sql", "0002_register_takes.sql")
         ),
     )
+    seed_verse_revision(connection, VERSE, EXAMPLE_SONG, ("sing",))
     connection.executescript("""
-        INSERT INTO arrangement_revisions VALUES
-            ('arrangement', '1', 'plan', '1', 'edition', 0, 1, '["sing"]');
         INSERT INTO registered_takes VALUES
             ('take', 'revision', 'arrangement', '1', '/recordings/old.wav');
         """)
@@ -160,10 +189,7 @@ def test_opening_a_workspace_with_legacy_recordings_requires_a_fresh_database(
             )
         ),
     )
-    connection.execute("""
-        INSERT INTO arrangement_revisions VALUES
-            ('arrangement', '1', 'plan', '1', 'edition', 0, 1, '["sing"]')
-        """)
+    seed_verse_revision(connection, VERSE, EXAMPLE_SONG, ("sing",))
     wav = (
         Path(__file__).parents[2] / "fixtures/replays/repeated-chorus/take.wav"
     ).read_bytes()
@@ -191,10 +217,7 @@ def test_take_without_original_wav_rolls_back_and_can_be_registered_again(
     connection: sqlite3.Connection,
 ) -> None:
     initialize_schema(connection)
-    connection.execute("""
-        INSERT INTO arrangement_revisions VALUES
-            ('arrangement', '1', 'plan', '1', 'edition', 0, 1, '["sing"]')
-        """)
+    seed_verse_arrangement(connection, VERSE, EXAMPLE_SONG, ("sing",))
     insert_take = (
         "INSERT INTO registered_takes VALUES ('take', 'original', 'arrangement', '1')"
     )

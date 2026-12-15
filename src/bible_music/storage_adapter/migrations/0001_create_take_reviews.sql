@@ -15,11 +15,14 @@ CREATE TABLE take_review_words (
     text TEXT NOT NULL,
     start_ms INTEGER,
     end_ms INTEGER,
-    precision TEXT NOT NULL CHECK (precision IN ('PRECISE', 'APPROXIMATE', 'INFERRED')),
+    precision TEXT,
     PRIMARY KEY (review_id, position),
     CHECK (
-        (start_ms IS NULL AND end_ms IS NULL)
-        OR (start_ms IS NOT NULL AND end_ms IS NOT NULL AND 0 <= start_ms AND start_ms < end_ms)
+        (start_ms IS NULL AND end_ms IS NULL AND precision IS NULL)
+        OR (
+            start_ms IS NOT NULL AND end_ms IS NOT NULL AND 0 <= start_ms AND start_ms < end_ms
+            AND precision IS NOT NULL AND precision IN ('PRECISE', 'APPROXIMATE', 'INFERRED')
+        )
     )
 );
 

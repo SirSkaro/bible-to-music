@@ -6,7 +6,7 @@ from wave import open as open_wav
 
 import pytest
 
-from bible_music.domain.take_review import ObservedWord, TimeSpan
+from bible_music.domain.take_review import ObservedWord, WordTiming
 from bible_music.storage_adapter.sqlite import (
     connect,
     initialize_schema,
@@ -55,16 +55,16 @@ class RecordedRepairListener:
     ) -> tuple[str, tuple[ObservedWord, ...]]:
         assert neutral_id.startswith("clip-")
         start = (
-            ObservedWord("we", TimeSpan(100, 250)),
-            ObservedWord("sing", TimeSpan(420, 650)),
+            ObservedWord("we", WordTiming(100, 250)),
+            ObservedWord("sing", WordTiming(420, 650)),
         )
-        end = (ObservedWord("joy", TimeSpan(900, 1150)),)
+        end = (ObservedWord("joy", WordTiming(900, 1150)),)
         if audio == self._original:
             return "Recorded repair listener", (*start, *end)
         assert audio == self._repair
         return "Recorded repair listener", (
             *start,
-            ObservedWord("with", TimeSpan(820, 890)),
+            ObservedWord("with", WordTiming(820, 890)),
             *end,
         )
 
@@ -77,10 +77,14 @@ def registered_original(review_database: Path, original_wav: bytes) -> None:
             connection.execute("""
                 INSERT INTO arrangement_revisions (
                     arrangement_id, revision, plan_id, plan_revision, edition,
-                    source_start, source_stop, scripture_words
+                    source_start, source_stop, scripture_words,
+                    structure_authority, structure_direction, genre_authority, genre_direction,
+                    prompt_authority, prompt_direction, latitude, refrain, structure, genre, prompt
                 ) VALUES (
                     'hold-on', '1', 'joy-plan', '1', 'synthetic-edition-1',
-                    0, 4, '["we", "sing", "with", "joy"]'
+                    0, 4, '["we", "sing", "with", "joy"]',
+                    'DELEGATED', '', 'FIXED', 'Folk', 'DELEGATED', '', 'BALANCED', '',
+                    'VERSE', 'Folk', 'Sing the verse softly.'
                 )
                 """)
             connection.execute("""

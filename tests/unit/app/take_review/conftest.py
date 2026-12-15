@@ -20,8 +20,9 @@ from bible_music.domain.take_review import (
     EvidenceSource,
     ListenerObservation,
     ObservedWord,
-    TimeSpan,
+    WordTiming,
 )
+from tests.fixtures.treatments import REPEATED_CHORUS
 
 
 class InMemoryTakeReview:
@@ -54,10 +55,9 @@ def registered_take() -> tuple[TakeReviewLookup, ListenerObservation]:
         (
             lead,
             chorus,
-            LyricPlacement(
-                "final chorus", "lead", chorus.source, origin=ScriptureUse.REPEAT
-            ),
+            LyricPlacement("chorus", "lead", chorus.source, origin=ScriptureUse.REPEAT),
         ),
+        REPEATED_CHORUS,
     )
     revision = AudioRevisionRef("registered-take", "original")
     take = Take(
@@ -69,8 +69,8 @@ def registered_take() -> tuple[TakeReviewLookup, ListenerObservation]:
         EvidenceSource.FULL_MIX,
         (
             ObservedWord("we"),
-            ObservedWord("sing", TimeSpan(220, 560)),
-            ObservedWord("joy", TimeSpan(790, 1100)),
+            ObservedWord("sing", WordTiming(220, 560)),
+            ObservedWord("joy", WordTiming(790, 1100)),
             ObservedWord("give"),
             ObservedWord("thanks"),
             ObservedWord("give"),

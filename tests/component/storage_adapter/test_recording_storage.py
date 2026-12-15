@@ -4,17 +4,23 @@ from sqlite3 import Connection
 
 import pytest
 
+from bible_music.domain.arrangement import ArrangementRevision
 from bible_music.domain.recording_storage import (
     RecordingLimit,
     WorkspaceRecordingStorage,
 )
-from bible_music.domain.scripture import PassagePlanRevision
+from bible_music.domain.scripture import (
+    PassagePlanRevision,
+    ScriptureRange,
+    SongPassage,
+)
 from bible_music.storage_adapter.recording_storage import SqliteRecordingStorage
 from bible_music.storage_adapter.sqlite import (
     initialize_schema,
     migrate,
     write_transaction,
 )
+from tests.fixtures.verse import seed_verse_revision
 
 pytestmark = [pytest.mark.component, pytest.mark.q1]
 
@@ -32,10 +38,21 @@ def test_upgraded_workspace_counts_all_stored_revisions_and_saves_its_limit(
         tuple(entry.read_text(encoding="utf-8") for entry in previous_migrations),
     )
     with write_transaction(connection):
+        for revision, plan in (("1", "approved"), ("2", "earlier")):
+            song = SongPassage(
+                PassagePlanRevision("plan", plan), ScriptureRange("edition", 0, 1)
+            )
+            seed_verse_revision(
+                connection,
+                ArrangementRevision("arrangement", revision),
+                song,
+                ("sing.",),
+            )
         connection.executescript("""
-            INSERT INTO arrangement_revisions VALUES
-                ('arrangement', '1', 'plan', 'approved', 'edition', 0, 1, '["sing"]'),
-                ('arrangement', '2', 'plan', 'earlier', 'edition', 0, 1, '["sing"]');
+            INSERT INTO arrangement_placements (
+                arrangement_id, arrangement_revision, position, section, voice,
+                source_start, source_stop, repeat
+            ) SELECT arrangement_id, revision, 0, 'verse', 'lead', 0, 1, 0 FROM arrangement_revisions;
             INSERT INTO registered_takes VALUES
                 ('current', 'original', 'arrangement', '1'),
                 ('earlier', 'original', 'arrangement', '2');

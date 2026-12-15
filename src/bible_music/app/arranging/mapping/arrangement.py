@@ -15,8 +15,6 @@ def _direction(choice: Direction) -> DirectionView:
 
 def to_arrangement_view(arrangement: Arrangement) -> ArrangementView:
     treatment = arrangement.treatment
-    if treatment is None:
-        raise ValueError("An arrangement preview needs the producer’s brief.")
     brief = treatment.brief
     return ArrangementView(
         arrangement.revision.arrangement_id,

@@ -159,7 +159,7 @@ class ObservedWordView(View):
     text: str
     start_ms: int | None
     end_ms: int | None
-    precision: TimingPrecisionView
+    precision: TimingPrecisionView | None
 
 
 @dataclass(frozen=True)

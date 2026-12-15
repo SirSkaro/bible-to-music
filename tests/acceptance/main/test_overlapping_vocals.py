@@ -7,7 +7,11 @@ from wave import open as open_wav
 
 import pytest
 
-from bible_music.domain.take_review import ObservedWord, TimeSpan, TimingPrecision
+from bible_music.domain.take_review import (
+    ObservedWord,
+    TimingPrecision,
+    WordTiming,
+)
 from bible_music.storage_adapter.sqlite import (
     connect,
     initialize_schema,
@@ -39,10 +43,10 @@ class RecordedOverlapListener:
         assert audio == self._wav
         assert neutral_id.startswith("clip-")
         return "Recorded overlap listener", (
-            ObservedWord("hold", TimeSpan(300, 550)),
-            ObservedWord("fast", TimeSpan(580, 900), TimingPrecision.APPROXIMATE),
-            ObservedWord("to", TimeSpan(980, 1150)),
-            ObservedWord("hope", TimeSpan(1180, 1550)),
+            ObservedWord("hold", WordTiming(300, 550)),
+            ObservedWord("fast", WordTiming(580, 900, TimingPrecision.APPROXIMATE)),
+            ObservedWord("to", WordTiming(980, 1150)),
+            ObservedWord("hope", WordTiming(1180, 1550)),
         )
 
 
@@ -85,13 +89,17 @@ def registered_echo(
                 """
                 INSERT INTO arrangement_revisions (
                     arrangement_id, revision, plan_id, plan_revision, edition,
-                    source_start, source_stop, scripture_words
+                    source_start, source_stop, scripture_words,
+                    structure_authority, structure_direction, genre_authority, genre_direction,
+                    prompt_authority, prompt_direction, latitude, refrain, structure, genre, prompt
                 ) VALUES (
                     'overlapping-vocals', '1', 'hope-plan', '1', 'synthetic-edition-1',
-                    0, 4, ?
+                    0, 4, ?,
+                    'DELEGATED', '', 'FIXED', 'Folk', 'DELEGATED', '', 'BALANCED', '',
+                    ?, 'Folk', 'Overlap the lead and backing voices.'
                 )
                 """,
-                (json.dumps(words),),
+                (json.dumps(words), "TERMINAL" if solo_before_overlap else "VERSE"),
             )
             connection.executemany(
                 """

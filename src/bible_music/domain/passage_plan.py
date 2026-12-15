@@ -107,14 +107,13 @@ class PassagePlan:
     plan_id: str
     source: ScriptureRange
     policy: SongBoundaryPolicy
-    pins: frozenset[int] = frozenset()
-    approval: PassagePlanApproval | None = None
+    pins: frozenset[int]
+    approval: PassagePlanApproval
 
     def __post_init__(self) -> None:
-        if self.approval is not None:
-            self._validate_approval(self.approval)
-
-    def _validate_approval(self, approval: PassagePlanApproval) -> None:
+        approval = self.approval
+        if approval is None:
+            raise ValueError("A passage plan requires approval.")
         if not approval.revision or not approval.reference.strip():
             raise ValueError(
                 "A saved passage plan needs a revision and source reference."
@@ -176,20 +175,13 @@ class PassagePlan:
     ) -> "PassagePlan":
         return cls(plan_id, source, policy, pins, approval)
 
-    def preview(
-        self, edition: BibleEdition, cuts: frozenset[int] = frozenset()
-    ) -> PassagePlanPreview:
-        return preview_source_passage(
-            edition, self.source, self.policy, self.pins, cuts
-        )
-
 
 def preview_source_passage(
     edition: BibleEdition,
     source: ScriptureRange,
     policy: SongBoundaryPolicy,
-    pins: frozenset[int],
-    cuts: frozenset[int],
+    pins: frozenset[int] = frozenset(),
+    cuts: frozenset[int] = frozenset(),
 ) -> PassagePlanPreview:
     if source.edition != edition.id or source.stop > len(edition.words):
         raise ValueError("The source passage must exist in the selected Bible edition.")

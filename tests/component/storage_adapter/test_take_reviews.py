@@ -21,6 +21,7 @@ from bible_music.domain.take_review import (
     TakeReview,
     TimeSpan,
     TimingPrecision,
+    WordTiming,
 )
 from bible_music.storage_adapter.sqlite import (
     initialize_schema,
@@ -60,9 +61,9 @@ def review() -> TakeReview:
             "replay listener",
             EvidenceSource.FULL_MIX,
             (
-                ObservedWord("sing", TimeSpan(0, 100)),
-                ObservedWord("joy", TimeSpan(200, 300)),
-                ObservedWord("again", precision=TimingPrecision.APPROXIMATE),
+                ObservedWord("sing", WordTiming(0, 100)),
+                ObservedWord("joy", WordTiming(200, 300)),
+                ObservedWord("again"),
             ),
         ),
         ReviewOutcome.OMISSION,
@@ -110,6 +111,28 @@ def test_storage_round_trips_ordered_omissions_with_and_without_an_audition_wind
     )
 
 
+@pytest.mark.parametrize(
+    ("position", "precision"),
+    [
+        pytest.param(0, None, id="bounds-without-precision"),
+        pytest.param(2, "PRECISE", id="precision-without-bounds"),
+    ],
+)
+def test_workspace_keeps_word_bounds_and_precision_together(
+    connection: Connection,
+    store: SqliteTakeReviewStore,
+    review: TakeReview,
+    position: int,
+    precision: str | None,
+) -> None:
+    store.save_if_absent(review)
+    with pytest.raises(IntegrityError):
+        connection.execute(
+            "UPDATE take_review_words SET precision = ? WHERE review_id = ? AND position = ?",
+            (precision, review.review_id, position),
+        )
+
+
 def test_saved_exact_and_unresolved_lyric_findings_reopen_after_a_schema_upgrade(
     connection: Connection, migrations_through_review_dates: tuple[str, ...]
 ) -> None:
@@ -127,8 +150,8 @@ def test_saved_exact_and_unresolved_lyric_findings_reopen_after_a_schema_upgrade
             ('differences', 1, 'loudly', 110, 230, 'APPROXIMATE'),
             ('differences', 2, 'now', 250, 330, 'APPROXIMATE'),
             ('differences', 3, 'sing', 400, 500, 'PRECISE'),
-            ('differences', 4, 'once', NULL, NULL, 'APPROXIMATE'),
-            ('differences', 5, 'more', NULL, NULL, 'APPROXIMATE');
+            ('differences', 4, 'once', NULL, NULL, NULL),
+            ('differences', 5, 'more', NULL, NULL, NULL);
         INSERT INTO take_review_findings (
             review_id, position, start_ms, end_ms, precision, unresolved
         ) VALUES
@@ -156,6 +179,10 @@ def test_saved_exact_and_unresolved_lyric_findings_reopen_after_a_schema_upgrade
     assert restored is not None
     assert restored.audio_revision == AudioRevisionRef("take", "original")
     assert restored.arrangement_revision == ArrangementRevision("arrangement", "1")
+    assert restored.observation.words[-2:] == (
+        ObservedWord("once"),
+        ObservedWord("more"),
+    )
     assert restored.outcome is ReviewOutcome.INCONCLUSIVE
     assert restored.created_at == datetime(2026, 12, 9, 15, 30, 0, 222333, tzinfo=UTC)
     assert restored.findings == (

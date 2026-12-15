@@ -24,9 +24,11 @@ from bible_music.domain.scripture import (
     SongPassage,
 )
 from bible_music.domain.take import AudioRevision, AudioRevisionRef, Take
+from bible_music.storage_adapter.arrangements import SqliteArrangementStore
 from bible_music.storage_adapter.sqlite import initialize_schema, write_transaction
 from bible_music.storage_adapter.takes import SqliteTakeStore
 from bible_music.storage_adapter.wavpack import WavPackCodec
+from tests.fixtures.treatments import REPEATED_CHORUS
 
 pytestmark = [pytest.mark.component, pytest.mark.q1]
 
@@ -67,12 +69,17 @@ def arranged_connection(connection: Connection) -> Connection:
     connection.executescript(
         """
         INSERT INTO arrangement_revisions VALUES
-            ('joy', '1', 'source', '2', 'synthetic-1', 5, 8, '["sing", "for", "joy"]'),
-            ('joy', '2', 'source', '3', 'synthetic-1', 5, 8, '["sing", "with", "joy"]');
+            ('joy', '1', 'source', '2', 'synthetic-1', 5, 8, '["sing", "for", "joy"]',
+             'DELEGATED', '', 'FIXED', 'Folk', 'DELEGATED', '', 'BALANCED', '',
+             'VERSE', 'Folk', 'Sing gently.'),
+            ('joy', '2', 'source', '3', 'synthetic-1', 5, 8, '["sing", "with", "joy"]',
+             'DELEGATED', '', 'FIXED', 'Acoustic folk', 'GUIDED', 'Keep the words clear.',
+             'BALANCED', '', 'REPEATED', 'Acoustic folk', 'Repeat the chorus in harmony.');
         INSERT INTO arrangement_placements (
             arrangement_id, arrangement_revision, position, section, voice,
             source_start, source_stop, origin
         ) VALUES
+            ('joy', '1', 0, 'verse', 'lead', 5, 8, 'first_use'),
             ('joy', '2', 2, 'chorus', 'harmony', 7, 8, 'repeat'),
             ('joy', '2', 0, 'verse', 'lead', 5, 7, 'first_use'),
             ('joy', '2', 1, 'chorus', 'lead', 7, 8, 'first_use');
@@ -111,10 +118,22 @@ def test_registered_take_reopens_with_its_exact_arrangement_and_wav(
     assert store.read_audio(audio) == recorded_wav
 
 
+def test_a_take_has_a_treatment_even_without_a_saved_approval(
+    arranged_connection: Connection, store: SqliteTakeStore
+) -> None:
+    approvals = SqliteArrangementStore(lambda: nullcontext(arranged_connection))
+    _, arrangement = store.load(AudioRevisionRef("first", "audio-one"))
+
+    assert arrangement.treatment == REPEATED_CHORUS
+    assert approvals.latest_arrangement(arrangement.song_passage) is None
+
+
 def test_registered_arrangement_restores_its_echo_and_overlap(
     arranged_connection: Connection, store: SqliteTakeStore
 ) -> None:
-    arranged_connection.execute("""
+    arranged_connection.executescript("""
+        UPDATE arrangement_revisions SET structure = 'TERMINAL', prompt = 'Echo the final word.'
+        WHERE arrangement_id = 'joy' AND revision = '2';
         UPDATE arrangement_placements SET origin = 'echo', echo_of = 1, overlaps_with = 1
         WHERE arrangement_id = 'joy' AND arrangement_revision = '2' AND position = 2
         """)
@@ -327,11 +346,12 @@ def test_independent_repairs_append_to_the_same_take_and_preserve_each_parent(
     assert reopened.revisions == (take.original_audio, first, sibling, second)
 
 
+@pytest.mark.parametrize("performance", ["terminal-chorus", "overlapping-vocals"])
 def test_audio_read_rejects_wav_bytes_that_no_longer_match_the_digest(
-    connection: Connection, store: SqliteTakeStore
+    connection: Connection, store: SqliteTakeStore, performance: str
 ) -> None:
     different_wav = (
-        Path(__file__).parents[2] / "fixtures/replays/terminal-chorus/take.wav"
+        Path(__file__).parents[2] / "fixtures/replays" / performance / "take.wav"
     ).read_bytes()
     connection.execute(
         "UPDATE take_audio_revisions SET payload = ?",

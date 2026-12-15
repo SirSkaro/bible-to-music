@@ -12,6 +12,7 @@ from bible_music.domain.passage_plan import (
     ScriptureWord,
     SongBoundaryPolicy,
     WordEnding,
+    preview_source_passage,
 )
 from bible_music.domain.scripture import ScriptureRange
 
@@ -49,16 +50,14 @@ def edition() -> BibleEdition:
 
 
 def test_producer_pins_a_semicolon_at_a_verse_end(edition: BibleEdition) -> None:
-    plan = PassagePlan(
-        "plan",
+    preview = preview_source_passage(
+        edition,
         ScriptureRange(edition.id, 0, 21),
         SongBoundaryPolicy(
             PermittedEnding.SENTENCE_OR_SEMICOLON, require_verse_end=True
         ),
         pins=frozenset({8}),
     )
-
-    preview = plan.preview(edition)
 
     assert preview.conflicts == ()
     assert preview.pins == frozenset({8})
@@ -73,16 +72,15 @@ def test_switching_to_sentence_endings_reports_the_pin_and_leaves_it_in_place(
     edition: BibleEdition,
 ) -> None:
     source = ScriptureRange(edition.id, 0, 21)
-    plan = PassagePlan(
-        "plan",
+    preview = preview_source_passage(
+        edition,
         source,
         SongBoundaryPolicy(PermittedEnding.SENTENCE, require_verse_end=True),
         pins=frozenset({8}),
     )
-    preview = plan.preview(edition)
 
     assert preview.source == source
-    assert plan.pins == preview.pins == frozenset({8})
+    assert preview.pins == frozenset({8})
     assert preview.song_passages == ()
     (conflict,) = preview.conflicts
     assert (conflict.kind, conflict.position) == (BoundaryConflictKind.PIN, 8)
@@ -101,21 +99,21 @@ def test_a_sentence_can_end_inside_a_verse_unless_a_verse_end_is_required(
     source = ScriptureRange(edition.id, 0, 21)
     pinned = frozenset({12}) if pin else frozenset()
     proposed = frozenset() if pin else frozenset({12})
-    sentence_only = PassagePlan(
-        "plan", source, SongBoundaryPolicy(PermittedEnding.SENTENCE), pinned
+    sentence_only = preview_source_passage(
+        edition, source, SongBoundaryPolicy(PermittedEnding.SENTENCE), pinned, proposed
     )
-    verse_required = PassagePlan(
-        "plan",
+    preview = preview_source_passage(
+        edition,
         source,
         SongBoundaryPolicy(PermittedEnding.SENTENCE, require_verse_end=True),
         pinned,
+        proposed,
     )
 
-    assert sentence_only.preview(edition, proposed).song_passages == (
+    assert sentence_only.song_passages == (
         ScriptureRange(edition.id, 0, 12),
         ScriptureRange(edition.id, 12, 21),
     )
-    preview = verse_required.preview(edition, proposed)
     assert preview.song_passages == ()
     (conflict,) = preview.conflicts
     assert conflict.kind == (
@@ -136,12 +134,11 @@ def test_a_sentence_can_end_inside_a_verse_unless_a_verse_end_is_required(
 def test_source_ending_mid_sentence_is_invalid_with_no_internal_cuts(
     edition: BibleEdition,
 ) -> None:
-    plan = PassagePlan(
-        "plan",
+    preview = preview_source_passage(
+        edition,
         ScriptureRange(edition.id, 0, 5),
         SongBoundaryPolicy(PermittedEnding.SENTENCE),
     )
-    preview = plan.preview(edition)
 
     assert preview.song_passages == ()
     assert preview.legal_cuts == ()
@@ -158,15 +155,13 @@ def test_a_valid_source_fits_in_one_song_even_when_earlier_endings_are_legal(
     edition: BibleEdition,
 ) -> None:
     source = ScriptureRange(edition.id, 0, 17)
-    plan = PassagePlan(
-        "plan",
+    preview = preview_source_passage(
+        edition,
         source,
         SongBoundaryPolicy(
             PermittedEnding.SENTENCE_OR_SEMICOLON, require_verse_end=True
         ),
     )
-
-    preview = plan.preview(edition)
 
     assert preview.conflicts == ()
     assert preview.song_passages == (source,)
@@ -190,12 +185,11 @@ def test_preview_uses_edition_endings_including_abbreviations_and_quoted_questio
     verse_required: bool,
     positions: list[int],
 ) -> None:
-    plan = PassagePlan(
-        "plan",
+    preview = preview_source_passage(
+        edition,
         ScriptureRange(edition.id, 0, 21),
         SongBoundaryPolicy(ending, verse_required),
     )
-    preview = plan.preview(edition)
     assert [cut.position for cut in preview.legal_cuts] == positions
     assert preview.conflicts == ()
     assert edition.boundary_at(21).before.text == "“Ready?”"
@@ -206,13 +200,13 @@ def test_preview_partitions_a_source_that_starts_mid_verse(
     edition: BibleEdition,
 ) -> None:
     source = ScriptureRange(edition.id, 6, 17)
-    plan = PassagePlan(
-        "plan",
+    preview = preview_source_passage(
+        edition,
         source,
         SongBoundaryPolicy(PermittedEnding.ANY_WORD),
         pins=frozenset({12}),
+        cuts=frozenset({12, 16, 7}),
     )
-    preview = plan.preview(edition, frozenset({12, 16, 7}))
     assert preview.conflicts == ()
     assert preview.song_passages == (
         ScriptureRange(edition.id, 6, 7),
@@ -226,12 +220,12 @@ def test_preview_partitions_a_source_that_starts_mid_verse(
 def test_preview_reports_all_out_of_range_cuts_and_the_invalid_terminal_endpoint(
     edition: BibleEdition,
 ) -> None:
-    plan = PassagePlan(
-        "plan",
+    preview = preview_source_passage(
+        edition,
         ScriptureRange(edition.id, 2, 14),
         SongBoundaryPolicy(PermittedEnding.SENTENCE),
+        cuts=frozenset({-1, 0, 2, 14, 22}),
     )
-    preview = plan.preview(edition, frozenset({-1, 0, 2, 14, 22}))
 
     assert preview.song_passages == ()
     assert [(conflict.kind, conflict.position) for conflict in preview.conflicts] == [
@@ -261,12 +255,12 @@ def test_invalid_end_at_the_end_of_the_loaded_edition_has_only_earlier_alternati
     edition: BibleEdition,
 ) -> None:
     edition = BibleEdition(edition.id, edition.words[:14])
-    plan = PassagePlan(
-        "plan",
+    preview = preview_source_passage(
+        edition,
         ScriptureRange(edition.id, 6, 14),
         SongBoundaryPolicy(PermittedEnding.SENTENCE),
     )
-    (conflict,) = plan.preview(edition).conflicts
+    (conflict,) = preview.conflicts
     assert [cut.position for cut in conflict.legal_alternatives] == [12]
 
 
@@ -274,32 +268,33 @@ def test_invalid_end_at_the_end_of_the_loaded_edition_has_only_earlier_alternati
 def test_preview_requires_a_source_range_in_the_selected_edition(
     edition: BibleEdition, source: tuple[str, int, int]
 ) -> None:
-    plan = PassagePlan(
-        "plan", ScriptureRange(*source), SongBoundaryPolicy(PermittedEnding.ANY_WORD)
-    )
     with pytest.raises(ValueError, match="must exist in the selected Bible edition"):
-        plan.preview(edition)
+        preview_source_passage(
+            edition,
+            ScriptureRange(*source),
+            SongBoundaryPolicy(PermittedEnding.ANY_WORD),
+        )
 
 
 def test_only_the_edition_value_needs_to_match_the_source(
     edition: BibleEdition,
 ) -> None:
     source = ScriptureRange(b"synthetic".decode(), 0, 21)
-    plan = PassagePlan("plan", source, SongBoundaryPolicy(PermittedEnding.SENTENCE))
-    assert plan.preview(edition).song_passages == (source,)
+    policy = SongBoundaryPolicy(PermittedEnding.SENTENCE)
+    assert preview_source_passage(edition, source, policy).song_passages == (source,)
     with pytest.raises(ValueError, match="must exist in the selected Bible edition"):
-        plan.preview(BibleEdition("earlier", edition.words))
+        preview_source_passage(BibleEdition("earlier", edition.words), source, policy)
 
 
 def test_preview_can_suggest_the_final_word_of_an_edition_for_an_earlier_invalid_end(
     edition: BibleEdition,
 ) -> None:
-    plan = PassagePlan(
-        "plan",
+    preview = preview_source_passage(
+        edition,
         ScriptureRange(edition.id, 17, 20),
         SongBoundaryPolicy(PermittedEnding.SENTENCE),
     )
-    (conflict,) = plan.preview(edition).conflicts
+    (conflict,) = preview.conflicts
     (alternative,) = conflict.legal_alternatives
     assert (alternative.position, alternative.before.text, alternative.after) == (
         21,
@@ -326,20 +321,45 @@ def test_the_final_boundary_of_a_long_edition_has_no_following_word() -> None:
     assert edition.boundary_at(position).after is None
 
 
-def test_the_plan_and_preview_keep_immutable_positions_and_conflict_evidence(
+def test_producer_can_approve_three_hundred_words_as_one_song() -> None:
+    lines = ("We sing for joy.",) * 75
+    words = tuple(
+        ScriptureWord(text, f"1:{verse}", WordEnding.SENTENCE, verse_end=True)
+        if text.endswith(".")
+        else ScriptureWord(text, f"1:{verse}")
+        for verse, line in enumerate(lines, 1)
+        for text in line.split()
+    )
+    source = ScriptureRange("synthetic", 0, 300)
+    plan = PassagePlan.create(
+        BibleEdition(source.edition, words),
+        source,
+        "1:1–75",
+        SongBoundaryPolicy(PermittedEnding.SENTENCE, require_verse_end=True),
+        translation="Synthetic",
+        pasted_text=" ".join(f"{verse} {line}" for verse, line in enumerate(lines, 1)),
+    )
+
+    assert plan.approval.song_passages == (
+        PlannedSongPassage(source, WordEnding.SENTENCE, verse_end=True),
+    )
+    assert plan.approval.scripture.words == words
+
+
+def test_the_policy_and_preview_keep_immutable_positions_and_conflict_evidence(
     edition: BibleEdition,
 ) -> None:
-    plan = PassagePlan(
-        "plan",
+    policy = SongBoundaryPolicy(PermittedEnding.SENTENCE)
+    preview = preview_source_passage(
+        edition,
         ScriptureRange(edition.id, 0, 21),
-        SongBoundaryPolicy(PermittedEnding.SENTENCE),
-        frozenset({8}),
+        policy,
+        pins=frozenset({8}),
     )
-    preview = plan.preview(edition)
     (conflict,) = preview.conflicts
     values = (
-        (plan, "pins", frozenset()),
-        (plan.policy, "require_verse_end", True),
+        (preview, "pins", frozenset()),
+        (policy, "require_verse_end", True),
         (preview, "conflicts", ()),
         (conflict, "position", 9),
         (conflict.boundary, "position", 9),
@@ -369,7 +389,7 @@ def test_approving_a_passage_plan_binds_its_pins_and_song_passages_to_a_revision
     )
 
     assert plan.plan_id
-    assert plan.approval is not None and plan.approval.revision
+    assert plan.approval.revision
     assert plan.approval.reference == "1:1–1:4"
     assert plan.pins == frozenset({8})
     assert tuple(song.scripture for song in plan.approval.song_passages) == (
@@ -401,11 +421,23 @@ def approved_plan(edition: BibleEdition) -> PassagePlan:
     )
 
 
+def test_a_passage_plan_cannot_be_restored_without_approval(
+    approved_plan: PassagePlan,
+) -> None:
+    with pytest.raises(ValueError, match="approval"):
+        PassagePlan.reconstitute(
+            approved_plan.plan_id,
+            approved_plan.source,
+            approved_plan.policy,
+            approved_plan.pins,
+            None,
+        )
+
+
 def test_a_reopened_passage_plan_preserves_its_identity_and_approved_songs(
     approved_plan: PassagePlan,
 ) -> None:
     approval = approved_plan.approval
-    assert approval is not None
     reopened = PassagePlan.reconstitute(
         approved_plan.plan_id,
         approved_plan.source,
@@ -416,6 +448,7 @@ def test_a_reopened_passage_plan_preserves_its_identity_and_approved_songs(
 
     assert reopened == approved_plan
     for value, field, alternative in (
+        (reopened, "pins", frozenset()),
         (approval, "revision", "other"),
         (approval.song_passages[0], "verse_end", False),
     ):
@@ -431,7 +464,6 @@ def test_a_reopened_passage_plan_requires_its_source_label_and_revision(
     approved_plan: PassagePlan, reference: str, revision: str
 ) -> None:
     approval = approved_plan.approval
-    assert approval is not None
     with pytest.raises(ValueError, match="revision and source reference"):
         PassagePlan.reconstitute(
             approved_plan.plan_id,
@@ -448,7 +480,6 @@ def test_a_reopened_passage_plan_rejects_a_gap_in_the_recorded_partition(
     approved_plan: PassagePlan,
 ) -> None:
     approval = approved_plan.approval
-    assert approval is not None
     first, last = approval.song_passages
     damaged_last = PlannedSongPassage(
         ScriptureRange("synthetic", 9, 21), last.ending, last.verse_end
@@ -467,7 +498,6 @@ def test_a_reopened_passage_plan_rejects_a_pin_outside_its_internal_cuts(
     approved_plan: PassagePlan,
 ) -> None:
     approval = approved_plan.approval
-    assert approval is not None
     with pytest.raises(ValueError, match="Pinned boundaries"):
         PassagePlan.reconstitute(
             approved_plan.plan_id,
@@ -482,7 +512,6 @@ def test_a_reopened_passage_plan_checks_the_ending_facts_against_its_policy(
     approved_plan: PassagePlan,
 ) -> None:
     approval = approved_plan.approval
-    assert approval is not None
     with pytest.raises(ValueError, match="permitted ending"):
         PassagePlan.reconstitute(
             approved_plan.plan_id,
@@ -498,7 +527,6 @@ def test_a_reopened_plan_requires_mapped_words_for_its_exact_source_extent(
     approved_plan: PassagePlan, change: int
 ) -> None:
     approval = approved_plan.approval
-    assert approval is not None
     words = approval.scripture.words
     changed_words = words[:-1] if change < 0 else (*words, words[-1])
     changed = replace(
@@ -522,7 +550,6 @@ def test_a_reopened_plan_rejects_ending_facts_that_disagree_with_its_words(
     approved_plan: PassagePlan, ending: WordEnding, verse_end: bool
 ) -> None:
     approval = approved_plan.approval
-    assert approval is not None
     first, last = approval.song_passages
     changed = replace(
         approval,
@@ -551,7 +578,6 @@ def test_a_reopened_plan_rejects_a_false_verse_end_inside_a_verse(
         pasted_text="3 then the bells rang. The choir waited; everyone listened. 4 Dr. Vale called, “Ready?”",
     )
     approval = plan.approval
-    assert approval is not None
     first, last = approval.song_passages
     changed = replace(approval, song_passages=(replace(first, verse_end=True), last))
     with pytest.raises(ValueError, match="ending must match the mapped Scripture"):
@@ -572,7 +598,6 @@ def test_an_approved_plan_keeps_ending_facts_for_a_source_starting_at_a_later_ve
         translation="Synthetic translation",
         pasted_text="2 beside the river; 3 then the bells rang. The choir waited; everyone listened.",
     )
-    assert plan.approval is not None
     assert plan.approval.scripture.words[0].text == "beside"
     assert [song.ending for song in plan.approval.song_passages] == [
         WordEnding.SEMICOLON,

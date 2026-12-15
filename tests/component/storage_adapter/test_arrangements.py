@@ -1,6 +1,8 @@
 from contextlib import nullcontext
 from dataclasses import replace
-from sqlite3 import Connection
+from hashlib import sha256
+from pathlib import Path
+from sqlite3 import Connection, IntegrityError
 
 import pytest
 
@@ -24,9 +26,12 @@ from bible_music.domain.scripture import (
     ScriptureRange,
     SongPassage,
 )
+from bible_music.domain.take import Take
 from bible_music.storage_adapter.arrangements import SqliteArrangementStore
 from bible_music.storage_adapter.passages import SqlitePassageStore
 from bible_music.storage_adapter.sqlite import initialize_schema
+from bible_music.storage_adapter.takes import SqliteTakeStore
+from bible_music.storage_adapter.wavpack import WavPackCodec
 
 pytestmark = [pytest.mark.component, pytest.mark.q1]
 
@@ -96,6 +101,36 @@ def test_workspace_reopens_the_exact_approved_brief_and_performance(
     assert reopened.latest_arrangement(SONG) == terminal
 
 
+def test_a_take_keeps_the_performed_revision_after_a_later_approval(
+    store: SqliteArrangementStore, terminal: Arrangement, connection: Connection
+) -> None:
+    store.save_arrangement(terminal)
+    wav = (
+        Path(__file__).parents[2] / "fixtures/replays/terminal-chorus/take.wav"
+    ).read_bytes()
+    take = Take.create(terminal.revision, sha256(wav).hexdigest())
+    takes = SqliteTakeStore(lambda: nullcontext(connection), WavPackCodec())
+    takes.register_take(take, wav)
+
+    later = replace(
+        terminal,
+        revision=replace(terminal.revision, revision="second"),
+        treatment=replace(terminal.treatment, genre="Acoustic gospel"),
+    )
+    store.save_arrangement(later)
+
+    assert store.latest_arrangement(SONG) == later
+    assert takes.load(take.original_audio.ref) == (take, terminal)
+
+
+def test_workspace_rejects_a_revision_without_a_treatment(
+    store: SqliteArrangementStore, terminal: Arrangement, connection: Connection
+) -> None:
+    store.save_arrangement(terminal)
+    with pytest.raises(IntegrityError):
+        connection.execute("UPDATE arrangement_revisions SET structure = NULL")
+
+
 def test_later_approval_restores_the_custom_refrain_on_its_exact_song(
     store: SqliteArrangementStore,
     terminal: Arrangement,
@@ -152,13 +187,6 @@ def test_cannot_approve_different_words_on_the_same_song(
     assert store.latest_arrangement(SONG) is None
 
 
-def test_only_arrangements_with_a_producer_brief_can_be_approved(
-    store: SqliteArrangementStore, terminal: Arrangement
-) -> None:
-    with pytest.raises(ArrangementStorageError, match="producer brief"):
-        store.save_arrangement(replace(terminal, treatment=None))
-
-
 def test_a_failed_approval_rolls_back_the_entire_arrangement_for_retry(
     store: SqliteArrangementStore, terminal: Arrangement, connection: Connection
 ) -> None:
@@ -203,7 +231,7 @@ def test_an_approval_brings_the_source_passage_to_the_top(
 @pytest.mark.parametrize(
     "damage",
     (
-        "UPDATE approved_arrangements SET structure_authority = 'UNKNOWN'",
+        "UPDATE arrangement_revisions SET structure_authority = 'UNKNOWN'",
         "UPDATE arrangement_revisions SET scripture_words = 'null'",
         "DELETE FROM arrangement_placements WHERE position = 0",
     ),

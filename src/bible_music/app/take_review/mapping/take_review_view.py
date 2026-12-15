@@ -75,8 +75,11 @@ def to_take_review_view(review: TakeReview) -> TakeReviewView:
 
 def _observed_word_view(word: ObservedWord) -> ObservedWordView:
     timing = word.timing
-    start_ms, end_ms = (timing.start_ms, timing.end_ms) if timing else (None, None)
-    return ObservedWordView(word.text, start_ms, end_ms, _PRECISIONS[word.precision])
+    if timing is None:
+        return ObservedWordView(word.text, None, None, None)
+    return ObservedWordView(
+        word.text, timing.start_ms, timing.end_ms, _PRECISIONS[timing.precision]
+    )
 
 
 def _finding_view(

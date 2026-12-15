@@ -58,9 +58,12 @@ def _placement_view(
 
 
 def _audio_revision_view(revision: AudioRevision) -> AudioRevisionView:
+    repair = revision.repair
+    if repair is None:
+        return AudioRevisionView(revision.ref.revision, None, (), None)
     return AudioRevisionView(
         revision.ref.revision,
-        revision.parent.revision if revision.parent is not None else None,
-        revision.join_cues_ms,
-        revision.duration_ms,
+        repair.parent.revision,
+        repair.join_cues_ms,
+        repair.duration_ms,
     )

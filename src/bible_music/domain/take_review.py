@@ -40,12 +40,23 @@ class TimeSpan:
 
 
 @dataclass(frozen=True)
-class ObservedWord:
-    """A reported word. Precision describes its timing when present."""
-
-    text: str
-    timing: TimeSpan | None = None
+class WordTiming(TimeSpan):
     precision: TimingPrecision = TimingPrecision.PRECISE
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        if not isinstance(self.precision, TimingPrecision):
+            raise ValueError("A timed word needs a timing precision.")
+
+
+@dataclass(frozen=True)
+class ObservedWord:
+    text: str
+    timing: WordTiming | None = None
+
+    def __post_init__(self) -> None:
+        if self.timing is not None and not isinstance(self.timing, WordTiming):
+            raise ValueError("Supply both bounds and precision for a timed word.")
 
 
 @dataclass(frozen=True)
@@ -551,14 +562,16 @@ def _heard_difference(
 
 
 def _heard_window(words: tuple[ObservedWord, ...]) -> AuditionWindow | None:
-    timings: list[TimeSpan] = []
+    timings: list[WordTiming] = []
     for word in words:
         if word.timing is None:
             return None
         timings.append(word.timing)
     if any(before.end_ms > after.start_ms for before, after in pairwise(timings)):
         return None
-    precision = max((word.precision for word in words), key=lambda value: value.value)
+    precision = max(
+        (timing.precision for timing in timings), key=lambda value: value.value
+    )
     return AuditionWindow(TimeSpan(timings[0].start_ms, timings[-1].end_ms), precision)
 
 

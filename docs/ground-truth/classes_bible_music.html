@@ -610,6 +610,9 @@
           class RegisteredTakeCatalog {
           }
           style RegisteredTakeCatalog fill:#99DDFF
+          class Repair {
+          }
+          style Repair fill:#BBCC33
           class RepairWavReader {
           }
           style RepairWavReader fill:#99DDFF
@@ -937,6 +940,9 @@
           class WordEndingView {
           }
           style WordEndingView fill:#99DDFF
+          class WordTiming {
+          }
+          style WordTiming fill:#BBCC33
           class WorkspaceDiskSpace {
           }
           style WorkspaceDiskSpace fill:#99DDFF
@@ -1011,6 +1017,7 @@
           ArrangementRevisionView --|> View
           DeletionImpactView --|> View
           TakeAudioReferenceView --|> View
+          WordTiming --|> TimeSpan
           ArrangementActions --> ApproveArrangementPort : approve
           ArrangementActions --> LatestArrangementPort : latest
           ArrangementActions --> PreviewArrangementPort : preview
@@ -1047,7 +1054,6 @@
           SongPassageTakesView --> SongPassageView : song_passage
           TakeView --> SongPassageView : song_passage
           AuditionWindowView --> TimingPrecisionView : precision
-          ObservedWordView --> TimingPrecisionView : precision
           SongPassageCleanupView --> DeletionImpactView : deletion
           SongPassageCleanupView --> TakeAudioReferenceView : keeper
           TakeReviewVm --> KeeperPaneVm : keepers
@@ -1066,10 +1072,12 @@
           Treatment --> ProducerBrief : brief
           ArtistProposal --> Structure : structure
           Treatment --> Structure : structure
+          Arrangement --> Treatment : treatment
           KeeperSelection --> FinalistEntry : keeper
           KeeperSelection --> FinalistList : shortlist
           SongPassageCleanupImpact --> KeeperSelection : saved_selection
           BoundaryConflict --> BoundaryConflictKind : kind
+          PassagePlan --> PassagePlanApproval : approval
           SongBoundaryPolicy --> PermittedEnding : ending
           SavePassageCommand --> SongBoundaryPolicy : policy
           PreviewPassageQuery --> SongBoundaryPolicy : policy
@@ -1121,13 +1129,14 @@
           FinalistEntry --> AudioRevisionRef : audio_revision
           RubricReview --> AudioRevisionRef : audio_revision
           AudioRevision --> AudioRevisionRef : ref
+          Repair --> AudioRevisionRef : parent
           ListenerObservation --> AudioRevisionRef : audio_revision
           ListenerObservation --> EvidenceSource : source
           TakeReview --> ListenerObservation : observation
           TakeReview --> ReviewOutcome : outcome
           AuditionWindow --> TimeSpan : timing
           AuditionWindow --> TimingPrecision : precision
-          ObservedWord --> TimingPrecision : precision
+          WordTiming --> TimingPrecision : precision
           PassagePlanPreview --o InvalidPassagePlan : preview
   
        </div>

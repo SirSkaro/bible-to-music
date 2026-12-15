@@ -8,8 +8,8 @@ from typing import BinaryIO, Protocol
 
 from bible_music.domain.take_review import (
     ObservedWord,
-    TimeSpan,
     TimingPrecision,
+    WordTiming,
     normalize_lyric_spelling,
 )
 
@@ -86,10 +86,10 @@ def _observed_words(segments: Iterable[TranscriptionSegment]) -> Iterator[Observ
             tokens = _WORD.findall(text)
             timing = _timing(word.start, word.end) if len(tokens) == 1 else None
             for token in tokens:
-                yield ObservedWord(token, timing, TimingPrecision.APPROXIMATE)
+                yield ObservedWord(token, timing)
 
 
-def _timing(start: float | None, end: float | None) -> TimeSpan | None:
+def _timing(start: float | None, end: float | None) -> WordTiming | None:
     if (
         start is None
         or end is None
@@ -98,4 +98,8 @@ def _timing(start: float | None, end: float | None) -> TimeSpan | None:
     ):
         return None
     start_ms, end_ms = round(start * 1000), round(end * 1000)
-    return TimeSpan(start_ms, end_ms) if start_ms < end_ms else None
+    return (
+        WordTiming(start_ms, end_ms, TimingPrecision.APPROXIMATE)
+        if start_ms < end_ms
+        else None
+    )

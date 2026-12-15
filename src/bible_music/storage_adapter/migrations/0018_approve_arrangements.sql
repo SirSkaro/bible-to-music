@@ -16,22 +16,11 @@ FROM take_review_finding_words;
 DROP TABLE take_review_finding_words;
 ALTER TABLE finding_words_with_optional_source RENAME TO take_review_finding_words;
 
--- Legacy registrations have no producer brief or approval order.
+-- Approval orders revisions independently of the treatment each one specifies.
 CREATE TABLE approved_arrangements (
     position INTEGER PRIMARY KEY AUTOINCREMENT,
     arrangement_id TEXT NOT NULL,
     revision TEXT NOT NULL,
-    structure_authority TEXT NOT NULL,
-    structure_direction TEXT NOT NULL,
-    genre_authority TEXT NOT NULL,
-    genre_direction TEXT NOT NULL,
-    prompt_authority TEXT NOT NULL,
-    prompt_direction TEXT NOT NULL,
-    latitude TEXT NOT NULL,
-    refrain TEXT NOT NULL,
-    structure TEXT NOT NULL,
-    genre TEXT NOT NULL,
-    prompt TEXT NOT NULL,
     UNIQUE (arrangement_id, revision),
     FOREIGN KEY (arrangement_id, revision)
         REFERENCES arrangement_revisions (arrangement_id, revision) ON DELETE CASCADE

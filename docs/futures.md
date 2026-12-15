@@ -1,15 +1,15 @@
 # Bible Music futures roadmap
 
-**Start with [F1](#f1-audit-domain-invariants).** The [offline arrangement feature](roadmap.md#1-creative-direction-and-arrangement) is working. This round improves the design of the workbench people can use today. Resume [artist-proposed song boundaries](roadmap.md#2-artist-proposed-song-boundaries) after this round. No new producer actions, provider integrations or paid calls are needed.
+**Next up is [F2](#f2-unify-lyric-tokenization).** The [offline arrangement feature](roadmap.md#1-creative-direction-and-arrangement) is working. This round improves the design of the workbench people can use today. Resume [artist-proposed song boundaries](roadmap.md#2-artist-proposed-song-boundaries) after this round. No new producer actions, provider integrations or paid calls are needed.
 
 | Cycle | Design question | Priority | Status |
 | --- | --- | --- | --- |
-| [F1](#f1-audit-domain-invariants) | Which states exist only to accommodate SQLite or test fixtures? | High | Next |
-| [F2](#f2-unify-lyric-tokenization) | What counts as one word on both sides of a review? | High | Defect reproduced |
+| [F1](#f1-audit-domain-invariants) | Which states exist only to accommodate SQLite or test fixtures? | High | Complete |
+| [F2](#f2-unify-lyric-tokenization) | What counts as one word on both sides of a review? | High | Next · defect reproduced |
 | [F3](#f3-clarify-arrangement-responsibilities) | Who validates the lyric sequence and the musical form? | High | Planned |
 | [F4](#f4-own-the-preview-lifecycle) | When can the producer still approve a preview? | High | Inconsistency reproduced |
 | [F5](#f5-resolve-fixed-choices-once) | Which decisions has the producer already made? | Medium | Planned |
-| [F6](#f6-strengthen-approval-contracts) | What does every arrangement at the approval boundary guarantee? | Medium | Depends on F1 |
+| [F6](#f6-strengthen-approval-contracts) | What does every arrangement at the approval boundary guarantee? | Medium | Covered by F1 |
 | [F7](#f7-extract-arrangement-presentation) | Which display decisions need Qt? | Medium | Follows F4 |
 | [F8](#f8-improve-test-vocabulary-and-cost) | Where is the cheapest convincing evidence for each rule? | Medium | Throughout |
 | [F9](#f9-simplify-workspace-initialization) | How do we create and reopen the current workspace safely? | Medium | After model decisions |
@@ -20,7 +20,7 @@
 
 The [SQLite policy](decisions/0010-local-sqlite-persistence.md#development-schema-policy) replaces the requirement for progressive migrations. A fresh development database is acceptable. Keep the ability to save, close and reopen a compatible workspace with its recordings intact. Use temporary databases for verification. No automatic deletion or conversion of existing files is needed.
 
-Work in table order. When a domain change affects storage, update the mapping, constraints and fixtures in the same change. F9 covers the remaining initialization and packaging work. If F1 already settles F6, record the evidence and close it. Treat proposed types below as design options. A simpler model that enforces the rule is a good outcome.
+Work in table order. When a domain change affects storage, update the mapping, constraints and fixtures in the same change. F9 covers the remaining initialization and packaging work. Treat proposed types below as design options. A simpler model that enforces the rule is a good outcome.
 
 Preserve the boundaries that held up in review. The application owns the [artist port](../src/bible_music/app/arranging/ports/outbound.py). The composition root selects the offline artist. Preview, approval and retrieval have distinct contracts. Take lookup and approval retrieval share the same SQLite arrangement loader. Keep Scripture origin, permission for extra lyrics and musical placement separate.
 
@@ -28,16 +28,41 @@ Use the [futures skill](../.agents/skills/futures/SKILL.md) and [observed module
 
 ## F1. Audit domain invariants
 
-Start with a blank database and ask of each optional field, **what real producer action or observation can leave this value absent?** Trace creation, reconstitution, callers, views, SQL and fixtures. Also look for sentinel values, permissive defaults, conditional validation, historical joins and fallback branches. Record a concrete example for each absence retained.
+The audit followed each optional field from a producer action or observation through creation, reconstitution, views and a fresh SQLite workspace. It found two incomplete aggregate states and two groups of related facts that belong together. See the [glossary](domain/ubiquitous-language.md), [aggregate lifecycle](decisions/0016-explicit-aggregate-lifecycle.md) and [SQLite decision](decisions/0010-local-sqlite-persistence.md).
 
-| Starting point | Evidence and decision to make |
+| Decision | Evidence |
 | --- | --- |
-| [Arrangement.treatment](../src/bible_music/domain/arrangement.py) | Earlier registrations had no producer brief. The [store](../src/bible_music/storage_adapter/arrangements.py) left joins approvals and can restore a treatmentless arrangement. Both the writer and preview mapper reject it. Try requiring a treatment for every arrangement, including seeded takes. A treatment describes the proposed performance. Approval is a separate decision. |
-| [PassagePlan.approval](../src/bible_music/domain/passage_plan.py) | Both factories supply approval. The [preview use case](../src/bible_music/app/passage_planning/preview_passage.py) already calls `preview_source_passage`. [Domain tests](../tests/unit/domain/test_passage_plan.py) build incomplete plans to preview cuts. Check whether a preview value and a complete plan cover all real uses. |
-| [AudioRevision.duration_ms](../src/bible_music/domain/take.py) | A repair requires positive duration. The [take store](../src/bible_music/storage_adapter/takes.py) reads duration from repair metadata. Trace original recording registration, playback and join validation. Decide whether duration is genuinely unknown for an original. Never fabricate a duration to satisfy a constructor. |
-| Genuine absence | An original recording has no parent. A custom lyric has no Scripture position. A listener can lack timing. A finding can lack an audition window. A workspace can have no recording limit. An ineligible rubric judgment has no ranking score. Preserve these distinctions and check the other optional fields on their own merits. |
+| Every [arrangement](../src/bible_music/domain/arrangement.py) has a treatment. | Creation and reconstitution always validate musical form. The [store](../src/bible_music/storage_adapter/arrangements.py) reads the brief and choices from the exact revision. The mapper and writer can rely on that guarantee. [F6](#f6-strengthen-approval-contracts) records how approval works. |
+| Every [passage plan](../src/bible_music/domain/passage_plan.py) has an approval. | [Preview examples](../tests/unit/domain/test_passage_plan.py) call `preview_source_passage` directly, like the application. A conflicting pin can appear in a preview. A restored plan must have a valid, approved partition. [Round trip](../tests/component/storage_adapter/test_passages.py) |
+| A [repair](../src/bible_music/domain/take.py) binds the parent, measured duration and joins. | Original registration supplies a recording reference and checksum. Playback reads the verified WAV. The [repair reader](../src/bible_music/storage_adapter/wav_import.py) measures the edited mix. A positive duration is required even with no joins. A cue at zero is valid and a cue at the duration is outside the mix. [Lineage examples](../tests/unit/domain/test_take.py) |
+| [Word timing](../src/bible_music/domain/take_review.py) binds bounds and precision. | Untimed words used to carry a value such as `PRECISE`. Now both the [application view](../tests/unit/app/take_review/test_take_review_mapping.py) and [saved observation](../tests/component/storage_adapter/test_take_reviews.py) leave start, end and precision absent together. Whisper reports approximate timing only when it has usable bounds for a single word. |
 
-**Completion evidence.** [Creation and reconstitution](decisions/0016-explicit-aggregate-lifecycle.md) enforce the same invariants. Fixtures supply valid examples without special constructors, dummy business values or weakened validation. Demonstrate rejection of invalid states, round trips for valid ones and unchanged offline behavior from passage planning through review. Keep original takes seeded through fixtures and repairs attached to their existing take.
+### Absences that carry meaning
+
+| Field or choice | Example |
+| --- | --- |
+| `SongBoundary.after`, `BoundaryConflict.boundary` | The final word in the edition has no following word. A proposed cut beyond the edition has a position but no matching boundary. A producer may leave pins and cuts empty for a single song. |
+| `LyricPlacement.overlaps_with`, `ExpectedWord.source_word_index` | A lead verse sung alone has no overlap. Words of an authorized custom refrain retain their placement without a Scripture offset. |
+| Fixed choices, direction text and refrain permission | A delegated genre has no direction text. Guidance leaves the choice open unless the fixed prompt settles it. An empty refrain authorizes no extra words. |
+| `AudioRevision.repair` | The original has no parent or repair timeline. A producer can repair that recording without marking any joins. [Recording round trip](../tests/component/storage_adapter/test_takes.py) |
+| `ObservedWord.timing`, `Finding.audition_window` | A model may return one interval covering several words. An omission at the very end has no later word to bound it. Both remain reviewable. A missing word has no observed index, an extra word has no expected word and a single-voice difference may need no voice labels. |
+| `RubricReview.blind_review_id`, `RubricReview.score` | The producer can judge the complete mix without citing blind evidence. An ineligible revision has no score. An eligible revision can score zero. [Judgments](../tests/unit/domain/test_keeper_selection.py) |
+| `RecordingLimit.bytes` | A producer can leave storage unlimited. A zero-byte limit blocks new takes. [Limits](../tests/unit/domain/test_recording_storage.py) |
+
+**Development workspaces.** Use a fresh database path. Earlier workspaces can report the same schema version while lacking treatment columns. The initializer rejects that layout before writes. Compatible workspaces reopen with their recordings. [F9](#f9-simplify-workspace-initialization) still owns the general initialization and packaging work.
+
+### Verification
+
+All 936 tests passed, along with lint, the portfolio check and all nine architecture contracts. The 825 behavioral examples comprise 621 unit, 178 component and 26 functional tests. The [desktop scenarios](../tests/acceptance/main/test_passages_home.py) still cover planning, approval, restart and review.
+
+All four affected packages met their per-file mutation floors. History was enabled. Changed SQL and shared fixtures invalidated earlier kills. The timings below include overlapping runs and are useful for estimating cost only.
+
+| Package | Mutation evidence |
+| --- | --- |
+| Domain | 2,245 fresh verdicts in 444 seconds on the passing run. The first run caught missing checks for immutable plan pins and long passages. The added examples took `passage_plan.py` from 241/246 to 243/246. `arrangement.py` passed at 213/217, `take.py` at 65/65 and `take_review.py` at 799/858. |
+| Application | 744 fresh verdicts in 133 seconds. All four changed mappers reached 100%. |
+| Storage | 832 fresh verdicts in 245 seconds. A second swapped recording exercised the opposite checksum ordering. The 69-second rerun reused 514 kills, ran 318 fresh verdicts and confirmed 62/62 in `takes.py` and 140/140 in `take_reviews.py`. |
+| Listener | 165 fresh verdicts in 33 seconds. `whisper.py` passed at 142/148. |
 
 ## F2. Unify lyric tokenization
 
@@ -80,9 +105,9 @@ Encapsulate the session transitions. Preserve the desktop's fresh-preview rule o
 
 ## F6. Strengthen approval contracts
 
-Follow the [artist proposal](../src/bible_music/domain/artist_proposal.py) through the [use cases](../src/bible_music/app/arranging/arranging.py), [ports](../src/bible_music/app/arranging/ports/outbound.py), [view mapper](../src/bible_music/app/arranging/mapping/arrangement.py) and [store](../src/bible_music/storage_adapter/arrangements.py). Today the mapper and writer both guard against missing treatment. Apply [dedicated business contracts](decisions/0020-dedicated-business-contracts.md) after F1. Introduce a separate approval value only if it expresses a guarantee the complete arrangement cannot supply.
+**Covered by F1.** The [artist proposal](../src/bible_music/domain/artist_proposal.py) supplies choices and placements. The [preview use case](../src/bible_music/app/arranging/arranging.py) combines them with the producer’s saved words and brief. The complete arrangement satisfies the [writer contract](../src/bible_music/app/arranging/ports/outbound.py) and [preview mapping](../src/bible_music/app/arranging/mapping/arrangement.py). A separate domain wrapper would add no guarantee. Approval is a separate action with its own transaction and order. [Dedicated business contracts](decisions/0020-dedicated-business-contracts.md)
 
-**Completion evidence.** The artist supplies choices and placements. The producer's saved words and permissions remain authoritative. Preview writes nothing. Approval checks the saved passage and words atomically. Reopening an editor shows the latest approval for that exact song. A registered take still refers to the precise revision it performed after a later approval. Deleting takes preserves approvals and deleting the plan removes them.
+[Use-case examples](../tests/unit/app/arranging/test_arranging.py) establish that preview writes nothing and approval saves the displayed revision. [Storage examples](../tests/component/storage_adapter/test_arrangements.py) check the exact saved song and words, rollback on failure and the latest approval for that song. Approving a second revision under the same arrangement ID leaves the take bound to the first. [Cleanup](../tests/component/storage_adapter/test_production_deletion.py) preserves approvals when deleting takes and removes them with the plan. [Desktop examples](../tests/acceptance/main/test_passages_home.py) reopen approvals after restart. [F4](#f4-own-the-preview-lifecycle) still owns retry after a failed save.
 
 ## F7. Extract arrangement presentation
 
@@ -116,6 +141,6 @@ bash scripts/verify.sh --scope unit,component,functional,nfr --nfr portfolio,lin
 
 Keep mutation history enabled. A changed input can invalidate earlier kills. Read the log for per-file scores, incomplete results and fresh versus cached verdicts. Follow [AGENTS.md](../AGENTS.md#modules-and-verification) for the verification workflow. Refresh the [module map](decisions/0015-observed-module-dependencies-for-futures-reviews.md) after source changes.
 
-**Starting evidence.** At the end of feature cycle 1 (`d38e1c5`), 923 tests passed and all nine architecture contracts held. The preceding full mutation run had one file below threshold. A focused domain rerun after the fix passed with 213 of 217 confirmed kills for `arrangement.py` against a 98% floor.
+**Baseline before F1.** At the end of feature cycle 1 (`d38e1c5`), 923 tests passed and all nine architecture contracts held. The preceding full mutation run had one file below threshold. A focused domain rerun after the fix passed with 213 of 217 confirmed kills for `arrangement.py` against a 98% floor.
 
 As each cycle closes, update its status and record the decision, supporting examples, verification result and any remaining work here. Keep durable domain decisions in the glossary and relevant ADRs. Leave the next open item easy to find after a context reset.
