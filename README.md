@@ -6,7 +6,7 @@ A listener might transcribe *fulfillment* correctly while the singer audibly dro
 
 ## From passage to a keeper
 
-See the [feature roadmap](docs/roadmap.md) for what works today and the milestones toward producing songs from a brief.
+See the [feature roadmap](docs/roadmap.md) for what works today and the milestones toward producing songs from a brief. The [futures roadmap](docs/futures.md) tracks design improvements to the existing workbench.
 
 | Producer decision | How the workbench should respond |
 | --- | --- |
@@ -33,16 +33,22 @@ Open the [architecture diagram](docs/architecture.drawio) in diagrams.net or PyC
 
 Open the [generated module dependency matrix](docs/ground-truth/module-map.html) in a browser to inspect the current Python imports during a futures round. The [Pyreverse package diagram](docs/ground-truth/packages_bible_music.html) and [class diagram](docs/ground-truth/classes_bible_music.html) provide UML views. See [ADR 0015](docs/decisions/0015-observed-module-dependencies-for-futures-reviews.md) for the Codex hook and manual refresh command.
 
-The workbench is a Python modular monolith using Clean Architecture and ports and adapters. The `app.take_review` and `app.passage_planning` packages own their use cases and application contracts. They share the domain model. A driving adapter calls an inbound protocol with a command or query and receives an application view. Use cases call injected outbound protocols that speak the domain language. The separate `storage_adapter` package owns SQLite. Source dependencies point inward. [Architecture decision](docs/decisions/0001-python-modular-monolith.md) · [Port contracts](docs/decisions/0011-port-contracts.md)
+The workbench is a Python modular monolith using Clean Architecture and ports and adapters. The `app.take_review`, `app.passage_planning` and `app.arranging` packages own their use cases and application contracts. They share the domain model. A driving adapter calls an inbound protocol with a command or query and receives an application view. Use cases call injected outbound protocols that speak the domain language. The separate `storage_adapter` package owns SQLite. Source dependencies point inward. [Architecture decision](docs/decisions/0001-python-modular-monolith.md) · [Port contracts](docs/decisions/0011-port-contracts.md)
 
 | Component | Responsibility |
 | --- | --- |
 | Domain | Validates a passage plan, preserves an arrangement’s permitted lyrics, accounts for reservations and selects eligible finalists. Plain Python expresses these rules. |
 | Application | Coordinates review, repair, generation and audition. Defines narrow ports for reading Scripture, generating audio, listening, rendering and persistence. Chooses when to use each one. |
 | Adapters | `desktop_adapter` provides the PySide6 workbench, `scripture_adapter` resolves references in the offline Bible edition, `listener_adapter` translates local Whisper results, and `storage_adapter` owns SQLite persistence and verified audio. |
-| Composition root | `bible_music.main.desktop` wires the desktop, passage planning and review use cases, local Scripture lookup and listener, and workspace storage. Durable execution can use LangGraph when paid-job recovery or a paused audition gives it a concrete job. |
+| Composition root | `bible_music.main.desktop` wires the desktop, passage planning, arrangement and review use cases, local Scripture lookup and listener, and workspace storage. Durable execution can use LangGraph when paid-job recovery or a paused audition gives it a concrete job. |
 
 The storage adapter reconstitutes aggregates from SQLite by identity or exact revision reference. It restores compressed recordings and verifies the original WAV bytes against the recording's checksum. The desktop reads audition audio through an application query and plays it from memory. [Review inputs and playback](docs/decisions/0013-offline-desktop-take-review.md) · [Aggregate lifecycle](docs/decisions/0016-explicit-aggregate-lifecycle.md) · [Audio compression](docs/decisions/0017-lossless-wavpack-storage.md)
+
+### Development workspaces
+
+There is currently no production data requiring backward compatibility. A schema change may require a fresh SQLite workspace. Choose a new database path if your development workspace is incompatible. A workspace includes its recordings, so keep the old file if you want to retain them.
+
+The storage adapter owns the current schema. Use `storage_adapter.sqlite.initialize_schema(connection)` to initialize a workspace. The existing numbered SQL scripts still run until [F9](docs/futures.md#f9-simplify-workspace-initialization) consolidates them. New changes need no incremental upgrade path. [SQLite policy](docs/decisions/0010-local-sqlite-persistence.md#development-schema-policy)
 
 ## Try the offline take-review screen
 
@@ -95,7 +101,7 @@ Faster-whisper 1.2.1 uses an audio decoding argument that PyAV 19 removed. The p
 
 `PreviewPassage(scripture, parser)` implements `PreviewPassagePort`. Its query carries the translation label, source reference, pasted text, song boundary policy, pins, proposed cuts, and an optional source endpoint as a word position. The preview includes song passages or conflicts, and any supported endpoint edits. Preview and save use the same source resolution and ending policy. [Command and query conventions](docs/decisions/0007-command-query-separation.md) · [Endpoint advice](docs/decisions/0019-actionable-source-endpoints.md)
 
-`ListSavedTakeReviews` reads the summaries for an exact audio revision, newest first. `GetSavedTakeReview` retrieves the stored evidence by ID. The SQLite review store preserves creation times, exact revisions, findings, and audition windows. Use `storage_adapter.sqlite.initialize_schema(connection)` to apply the packaged migrations. [Persistence decision](docs/decisions/0010-local-sqlite-persistence.md)
+`ListSavedTakeReviews` reads the summaries for an exact audio revision, newest first. `GetSavedTakeReview` retrieves the stored evidence by ID. The SQLite review store preserves creation times, exact revisions, findings, and audition windows. [Persistence decision](docs/decisions/0010-local-sqlite-persistence.md)
 
 ## Offline verification
 

@@ -1,6 +1,8 @@
 # Bible Music feature roadmap
 
-**Next up — [Artist-proposed song boundaries](#2-artist-proposed-song-boundaries).** Let the artist propose the cuts the producer leaves open. The producer can already [direct an arrangement](workflows/production.md#direct-the-artist) for each saved song passage.
+Before the next feature, work through the [futures roadmap](futures.md) for the offline workbench.
+
+**Next feature — [Artist-proposed song boundaries](#2-artist-proposed-song-boundaries).** Let the artist propose the cuts the producer leaves open. The producer can already [direct an arrangement](workflows/production.md#direct-the-artist) for each saved song passage.
 
 ## At a glance
 

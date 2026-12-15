@@ -14,7 +14,7 @@ Use a fake for stateful behavior such as remembering a review by ID. Use the sta
 
 | Purpose | Marick quadrant |
 | --- | --- |
-| Technology-facing support for development | `q1`, such as testing migration order |
+| Technology-facing support for development | `q1`, such as testing schema initialization on an empty database |
 | Business-facing support for development | `q2`, such as checking what the producer sees when evidence conflicts |
 | Business-facing product critique | `q3`, such as exploratory producer audition |
 | Technology-facing product critique | `q4`, including the project's test portfolio, mutation, architecture, and lint checks |

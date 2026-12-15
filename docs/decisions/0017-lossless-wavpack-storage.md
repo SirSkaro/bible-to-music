@@ -1,6 +1,6 @@
 # ADR 0017 · Use one lossless codec for workspace recordings
 
-**Decision.** The storage adapter owns a byte-to-byte `AudioCodec` contract. The composition root supplies one implementation to `SqliteTakeStore` for all reads and writes. Once workspaces are in use, assume one codec format for their lifetime. SQLite stores an opaque payload and the original WAV checksum. An incompatible format change can migrate existing payloads in a future release.
+**Decision.** The storage adapter owns a byte-to-byte `AudioCodec` contract. The composition root supplies one implementation to `SqliteTakeStore` for all reads and writes. Use one codec format for the lifetime of a workspace. SQLite stores an opaque payload and the original WAV checksum.
 
 **Implementation.** The app currently uses `WavPackCodec`, which pipes bytes through `wavpack -hhx` and `wvunpack`. Lossless mode retains the original WAV wrapper, including headers and trailing chunks. Very high compression and extra encoder processing trade CPU time for a smaller workspace. Development setup pins WavPack 5.9.0. [Toolchain setup](../../README.md#wavpack-setup) · [WavPack command-line documentation](https://www.wavpack.com/wavpack_doc.html) · [WavPack 5.9.0 release](https://github.com/dbry/WavPack/releases/tag/5.9.0)
 
@@ -12,6 +12,6 @@
 
 **Read.** Look up the recording by take ID and revision key. Restore it through the configured codec and verify the complete WAV's SHA-256 before returning bytes. Missing audio, codec failures, and checksum mismatches are reported through `TakeAudioUnavailable`, so the workbench can still show saved review evidence when the recording cannot be played. [ADR 0013](0013-offline-desktop-take-review.md)
 
-**Schema.** Schema 5 replaces the prototype's WAV and encoding fields with a single payload field. It applies to databases with no recordings. A populated prototype database is left intact and requires a fresh workspace for this release. Schema 12 adds repair lineage alongside the existing audio payloads.
+**Schema.** Store one encoded payload per audio revision and preserve repair lineage separately. An incompatible codec change can require a fresh development workspace under the [SQLite policy](0010-local-sqlite-persistence.md#development-schema-policy).
 
 **Verification.** Exercise lossless restoration with original WAV bytes that include extra chunks. Storage tests cover registration, exact-revision reads with another codec, and rollback or rejection when a write fails. The desktop acceptance scenarios exercise audition and exact WAV export through the same application ports. [ADR 0012](0012-test-scope-and-quadrants.md) · [Acceptance scenarios](../../tests/acceptance/main/test_take_review.py)
