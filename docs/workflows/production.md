@@ -18,7 +18,9 @@ The workspace saves the translation label, original paste and mapped words of th
 
 Select a song passage in a saved plan and choose **Arrange song passage**. Each song has its own brief. A new brief delegates the three decisions. Choose **Fixed** to supply a finished value or **Guided** to give the artist room to interpret a suggestion.
 
-For example, fix **Structure** to **Single terminal chorus**, fix **Genre** to **Acoustic folk** and leave **Prompt** delegated. Choose **Preview arrangement**. Read the prompt and follow each section and voice back to the numbered words of the saved source passage. **Approve arrangement** saves exactly this proposal. Editing a direction requires a fresh preview. On reopening, the editor restores the latest approval for this song, including the original brief.
+For example, fix **Structure** to **Single terminal chorus**, fix **Genre** to **Acoustic folk** and leave **Prompt** delegated. Choose **Preview arrangement**. Read the prompt and follow each section and voice back to the numbered words of the saved source passage. **Approve arrangement** saves exactly this proposal.
+
+Editing a direction or switching songs clears the preview. If previewing or saving fails, choose **Preview arrangement** again and check the new proposal before approving it. Reopening the song restores the last successful approval, including the original brief.
 
 The offline artist uses repeatable rules. With all choices delegated, **Narrow** gives a verse-only acoustic folk treatment, **Balanced** gives chamber folk with a terminal chorus and **Wide** gives gospel soul with a repeated chorus. Latitude can also change phrasing suggestions in an open prompt. Guidance such as “repeat the chorus” or “let EDM lead and experiment with brass” steers the form or style. The artist carries the guidance into the proposed prompt. Inspect the result because the local rules recognize a limited vocabulary.
 

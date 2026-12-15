@@ -198,7 +198,7 @@ def test_conflicting_fixed_directions_are_explained_before_preview(
     )
 
 
-@pytest.mark.parametrize("step", ["latest", "preview", "approve"])
+@pytest.mark.parametrize("step", ["latest", "preview"])
 def test_unavailable_song_cannot_leave_a_stale_arrangement_to_approve(
     arrangement_editor: tuple[ArrangementEditor, Mock],
     step: str,
@@ -211,15 +211,37 @@ def test_unavailable_song_cannot_leave_a_stale_arrangement_to_approve(
     getattr(actions, step).side_effect = ArrangementStorageError("Unavailable.")
     if step == "latest":
         editor.open_song(SONG, "Song passage 2", "We sing with joy.")
-    elif step == "preview":
-        preview.click()
     else:
-        approve.click()
+        preview.click()
     assert (
         editor.findChild(QPlainTextEdit, "arrangementPreview").toPlainText()
         == "Unavailable."
     )
     assert not approve.isEnabled()
+
+
+def test_after_a_failed_save_the_producer_can_approve_only_a_fresh_preview(
+    arrangement_editor: tuple[ArrangementEditor, Mock],
+) -> None:
+    editor, actions = arrangement_editor
+    preview = editor.findChild(QPushButton, "previewArrangement")
+    approve = editor.findChild(QPushButton, "approveArrangement")
+    status = editor.findChild(QPlainTextEdit, "arrangementPreview")
+    fresh = replace(PROPOSAL, arrangement_id="sixth")
+    actions.preview.side_effect = [PROPOSAL, fresh]
+    actions.approve.side_effect = [ArrangementStorageError("Could not save."), fresh]
+
+    preview.click()
+    approve.click()
+    assert status.toPlainText() == "Could not save."
+    assert not approve.isEnabled()
+    actions.approve.assert_called_once_with(ApproveArrangementCommand(SONG, "fifth"))
+
+    preview.click()
+    assert approve.isEnabled()
+    approve.click()
+    actions.approve.assert_called_with(ApproveArrangementCommand(SONG, "sixth"))
+    assert status.toPlainText().startswith("Approved arrangement · sixth")
 
 
 def test_producer_guides_the_artist_and_authorizes_the_exact_shared_refrain(

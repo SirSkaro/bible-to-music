@@ -1,4 +1,4 @@
-"""Keep the exact artist proposal visible until the producer approves it."""
+"""Preview, approve and reopen arrangements for a saved song passage."""
 
 from bible_music.domain.arrangement import Arrangement
 from bible_music.domain.creative_direction import Treatment
@@ -16,8 +16,27 @@ from .views import ArrangementView, LatestArrangementView
 
 
 class ArrangementPreview:
+    """The latest successful preview authorizes one attempt to save it."""
+
     def __init__(self) -> None:
-        self.pending: Arrangement | None = None
+        self._pending: Arrangement | None = None
+
+    def discard(self) -> None:
+        self._pending = None
+
+    def offer(self, arrangement: Arrangement) -> ArrangementView:
+        view = to_arrangement_view(arrangement)
+        self._pending = arrangement
+        return view
+
+    def take_for_approval(self, command: ApproveArrangementCommand) -> Arrangement:
+        arrangement = self._pending
+        if arrangement is None or command != ApproveArrangementCommand(
+            arrangement.song_passage, arrangement.revision.arrangement_id
+        ):
+            raise ValueError("Preview this song passage before approval.")
+        self.discard()
+        return arrangement
 
 
 class PreviewArrangement:
@@ -30,7 +49,7 @@ class PreviewArrangement:
 
     def __call__(self, command: PreviewArrangementCommand) -> ArrangementView:
         song, brief = command.song, command.brief
-        self._preview.pending = None
+        self._preview.discard()
         try:
             words = self._source.song_words(song)
         except KeyError as error:
@@ -43,8 +62,7 @@ class PreviewArrangement:
             proposal.placements,
             Treatment(brief, proposal.structure, proposal.genre, proposal.prompt),
         )
-        self._preview.pending = arrangement
-        return to_arrangement_view(arrangement)
+        return self._preview.offer(arrangement)
 
 
 class ApproveArrangement:
@@ -53,18 +71,11 @@ class ApproveArrangement:
         self._preview = preview
 
     def __call__(self, command: ApproveArrangementCommand) -> ArrangementView:
-        arrangement = self._preview.pending
-        if (
-            arrangement is None
-            or arrangement.song_passage != command.song
-            or arrangement.revision.arrangement_id != command.arrangement_id
-        ):
-            raise ValueError("Preview this song passage before approval.")
+        arrangement = self._preview.take_for_approval(command)
         try:
             self._writer.save_arrangement(arrangement)
         except KeyError as error:
             raise ValueError("This saved song passage is unavailable.") from error
-        self._preview.pending = None
         return to_arrangement_view(arrangement)
 
 

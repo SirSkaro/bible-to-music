@@ -1,16 +1,16 @@
 # Bible Music futures roadmap
 
-**Next up is [F4](#f4-own-the-preview-lifecycle).** The [offline arrangement feature](roadmap.md#1-creative-direction-and-arrangement) is working. This round improves the design of the workbench people can use today. Resume [artist-proposed song boundaries](roadmap.md#2-artist-proposed-song-boundaries) after this round. No new producer actions, provider integrations or paid calls are needed.
+**Next up is [F5](#f5-resolve-fixed-choices-once).** The [offline arrangement feature](roadmap.md#1-creative-direction-and-arrangement) is working. This round improves the design of the workbench people can use today. Resume [artist-proposed song boundaries](roadmap.md#2-artist-proposed-song-boundaries) after this round. No new producer actions, provider integrations or paid calls are needed.
 
 | Cycle | Design question | Priority | Status |
 | --- | --- | --- | --- |
 | [F1](#f1-audit-domain-invariants) | Which states exist only to accommodate SQLite or test fixtures? | High | Complete |
 | [F2](#f2-unify-lyric-tokenization) | What counts as one word on both sides of a review? | High | Complete |
 | [F3](#f3-clarify-arrangement-responsibilities) | Who validates the lyric sequence and the musical form? | High | Complete |
-| [F4](#f4-own-the-preview-lifecycle) | When can the producer still approve a preview? | High | Next · Inconsistency reproduced |
-| [F5](#f5-resolve-fixed-choices-once) | Which decisions has the producer already made? | Medium | Planned |
+| [F4](#f4-own-the-preview-lifecycle) | When can the producer still approve a preview? | High | Complete |
+| [F5](#f5-resolve-fixed-choices-once) | Which decisions has the producer already made? | Medium | Next |
 | [F6](#f6-strengthen-approval-contracts) | What does every arrangement at the approval boundary guarantee? | Medium | Covered by F1 |
-| [F7](#f7-extract-arrangement-presentation) | Which display decisions need Qt? | Medium | Follows F4 |
+| [F7](#f7-extract-arrangement-presentation) | Which display decisions need Qt? | Medium | Planned |
 | [F8](#f8-improve-test-vocabulary-and-cost) | Where is the cheapest convincing evidence for each rule? | Medium | Throughout |
 | [F9](#f9-simplify-workspace-initialization) | How do we create and reopen the current workspace safely? | Medium | After model decisions |
 
@@ -100,20 +100,24 @@ The domain met every per-file mutation floor. A shared fixture change invalidate
 
 ## F4. Own the preview lifecycle
 
-[ArrangementPreview](../src/bible_music/app/arranging/arranging.py) exposes a mutable pending arrangement. The [editor](../src/bible_music/desktop_adapter/arranging.py) clears its selection before saving. When a writer failed once, the application accepted the identical approval command a second time without another preview. The desktop had disabled approval.
+The [application session](../src/bible_music/app/arranging/arranging.py) owns which proposal can be saved. The [editor](../src/bible_music/desktop_adapter/arranging.py) owns what the producer sees and can select. The [fail-once writer example](../tests/unit/app/arranging/test_arranging.py) reproduced the original mismatch. After a save failed, the desktop disabled approval but the application accepted the same command again.
 
-Encapsulate the session transitions. Preserve the desktop's fresh-preview rule on save failure. Keep application authority over which exact proposal may be saved and presentation authority over what the producer can see and select.
+Each preview now authorizes **one matching save attempt**. The session holds the arrangement privately once its application view is ready. It checks the producer’s selection and consumes the matching preview before calling the writer. The [command and query decision](decisions/0007-command-query-separation.md) explains why a preview changes the session even though it writes nothing to the workspace.
 
 | Event | Observable result |
 | --- | --- |
-| Successful preview | Only this proposal for this song passage and plan revision can be approved. |
+| Successful preview | Approval must match the proposal ID, plan ID and revision, edition and word range. |
 | A replacement preview fails | The previous proposal cannot be approved. |
 | Producer edits directions or switches songs | The editor discards the displayed proposal and disables approval. |
-| Missing preview, stale ID or mismatched song | Reject the request before writing. |
+| Missing preview, stale ID or mismatched song | Reject the request before writing. A stale request leaves a newer preview available. |
 | Save succeeds | Store exactly what was previewed once. A second approval fails. |
 | Save fails or the plan disappears | Leave no partial approval. A fresh preview is required before trying again. |
 
-**Completion evidence.** Add the fail-once writer example to the [use-case tests](../tests/unit/app/arranging/test_arranging.py). Verify the [desktop failure state](../tests/component/desktop_adapter/test_arranging.py) and [SQLite rollback](../tests/component/storage_adapter/test_arrangements.py) independently. A store can retry a rolled-back transaction without granting permission to reuse a stale producer command.
+The [desktop example](../tests/component/desktop_adapter/test_arranging.py) checks the error, disabled approval and the new proposal ID sent after recovery. The [SQLite example](../tests/component/storage_adapter/test_arrangements.py) rejects an approval after the performance has been written, preserves the previous approval and successfully retries the rolled-back revision. That retry proves rollback at the store boundary. The producer still needs a [fresh preview](workflows/production.md#direct-the-artist).
+
+**Verification.** All 971 tests passed, including 655 unit, 179 component and 26 functional examples. The portfolio, lint and all nine architecture contracts passed. The application met every file’s mutation floor with 728/736 confirmed kills, including 14/14 in `arranging.py` against a 97% floor. History was enabled. The shared fixture change in F3 left no reusable application kills. The 736 fresh verdicts took 116 seconds.
+
+In a separate offscreen desktop check, a temporary SQLite trigger rejected a Bluegrass approval. The editor disabled approval and a restart restored the earlier Acoustic folk arrangement. Previewing Bluegrass again produced a new ID. After approval, the next restart restored that exact proposal.
 
 ## F5. Resolve fixed choices once
 
@@ -125,7 +129,7 @@ Encapsulate the session transitions. Preserve the desktop's fresh-preview rule o
 
 **Covered by F1.** The [artist proposal](../src/bible_music/domain/artist_proposal.py) supplies choices and placements. The [preview use case](../src/bible_music/app/arranging/arranging.py) combines them with the producer’s saved words and brief. The complete arrangement satisfies the [writer contract](../src/bible_music/app/arranging/ports/outbound.py) and [preview mapping](../src/bible_music/app/arranging/mapping/arrangement.py). A separate domain wrapper would add no guarantee. Approval is a separate action with its own transaction and order. [Dedicated business contracts](decisions/0020-dedicated-business-contracts.md)
 
-[Use-case examples](../tests/unit/app/arranging/test_arranging.py) establish that preview writes nothing and approval saves the displayed revision. [Storage examples](../tests/component/storage_adapter/test_arrangements.py) check the exact saved song and words, rollback on failure and the latest approval for that song. Approving a second revision under the same arrangement ID leaves the take bound to the first. [Cleanup](../tests/component/storage_adapter/test_production_deletion.py) preserves approvals when deleting takes and removes them with the plan. [Desktop examples](../tests/acceptance/main/test_passages_home.py) reopen approvals after restart. [F4](#f4-own-the-preview-lifecycle) still owns retry after a failed save.
+[Use-case examples](../tests/unit/app/arranging/test_arranging.py) establish that preview writes nothing and approval saves the displayed revision. [Storage examples](../tests/component/storage_adapter/test_arrangements.py) check the exact saved song and words, rollback on failure and the latest approval for that song. Approving a second revision under the same arrangement ID leaves the take bound to the first. [Cleanup](../tests/component/storage_adapter/test_production_deletion.py) preserves approvals when deleting takes and removes them with the plan. [Desktop examples](../tests/acceptance/main/test_passages_home.py) reopen approvals after restart. [F4](#f4-own-the-preview-lifecycle) covers retry after a failed save.
 
 ## F7. Extract arrangement presentation
 
@@ -135,7 +139,7 @@ The [Qt editor](../src/bible_music/desktop_adapter/arranging.py) formats source 
 
 ## F8. Improve test vocabulary and cost
 
-Review tests alongside each change. Start with the [approval examples](../tests/unit/app/arranging/test_arranging.py) that copy IDs through encoding and decoding and the [Qt examples](../tests/component/desktop_adapter/test_arranging.py) that assert formatted text. Make equality across independently loaded values obvious. Name representative fixtures in producer language. Parameterize variations of one rule and separate unrelated reasons for failure.
+Review tests alongside each change. The [approval examples](../tests/unit/app/arranging/test_arranging.py) now use an independently constructed song passage and two real preview IDs in place of encoding tricks and artificial IDs. The [Qt examples](../tests/component/desktop_adapter/test_arranging.py) that assert formatted text remain for F7. Name representative fixtures in producer language. Parameterize variations of one rule and separate unrelated reasons for failure.
 
 **Completion evidence.** Exercise rules at the [lowest useful scope](decisions/0012-test-scope-and-quadrants.md). Keep saving and reopening together when the sequence proves durability. Review meaningful survivors against real regressions. Avoid assertions aimed solely at equivalent mutations. Compare test distribution and focused mutation timings with comparable cache conditions. For reference, the original editor run took about 52 seconds for 55 fresh mutants.
 

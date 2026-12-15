@@ -193,16 +193,27 @@ def test_cannot_approve_different_words_on_the_same_song(
     assert store.latest_arrangement(SONG) is None
 
 
-def test_a_failed_approval_rolls_back_the_entire_arrangement_for_retry(
+def test_a_failed_approval_preserves_the_previous_approval_and_allows_store_retry(
     store: SqliteArrangementStore, terminal: Arrangement, connection: Connection
 ) -> None:
+    store.save_arrangement(terminal)
+    later = replace(terminal, revision=replace(terminal.revision, revision="second"))
     connection.execute("""
         CREATE TRIGGER reject_approval BEFORE INSERT ON approved_arrangements
         BEGIN SELECT RAISE(ABORT, 'Cannot record approval'); END
         """)
     with pytest.raises(ArrangementStorageError, match="save"):
-        store.save_arrangement(terminal)
+        store.save_arrangement(later)
+    assert store.latest_arrangement(SONG) == terminal
+
     connection.execute("DROP TRIGGER reject_approval")
+    store.save_arrangement(later)
+    assert store.latest_arrangement(SONG) == later
+
+
+def test_the_store_rejects_duplicate_approval_of_a_saved_revision(
+    store: SqliteArrangementStore, terminal: Arrangement
+) -> None:
     store.save_arrangement(terminal)
     with pytest.raises(ArrangementStorageError, match="save"):
         store.save_arrangement(terminal)

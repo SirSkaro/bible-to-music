@@ -8,4 +8,6 @@ Each `app` capability defines immutable request dataclasses in its `queries` and
 
 **Examples.** `PreviewPassageQuery` computes song boundaries and conflicts. `GetTakeQuery` opens a registered take by ID. `ListenToTakeCommand` invokes the listener for an exact audio revision, records the review, and returns its view. `GetSavedTakeReviewQuery` returns the stored assessment by review ID. Choosing a keeper and submitting generation are also commands. [ADR 0010](0010-local-sqlite-persistence.md)
 
+**Arrangement preview.** `PreviewArrangementCommand` changes which proposal the producer can approve, even though it writes nothing to the workspace. The [application session](../../src/bible_music/app/arranging/arranging.py) discards the previous proposal before starting a replacement. A matching `ApproveArrangementCommand` consumes the preview before the save attempt. A failed write requires a fresh preview. `LatestArrangementQuery` reads the last saved approval without granting another attempt. [Approval examples](../../tests/unit/app/arranging/test_arranging.py)
+
 **Verification.** Architecture tests check the request name, fields, and inbound signature for both kinds. Use-case tests exercise the observable behavior. Keep query dependencies read-only and verify writes or external work through the relevant command contract.
