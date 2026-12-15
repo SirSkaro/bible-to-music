@@ -1,7 +1,7 @@
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from enum import Enum
-from typing import Optional, Union
+from typing import ClassVar, Optional, Union
 from unicodedata import normalize
 from uuid import uuid4
 
@@ -47,7 +47,7 @@ class RefrainPlacement:
     voice: str
     text: str
 
-    overlaps_with: None = field(default=None, init=False)
+    overlaps_with: ClassVar[None] = None
 
 
 Placement = Union[LyricPlacement, RefrainPlacement]

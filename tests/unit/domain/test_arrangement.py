@@ -122,6 +122,16 @@ def test_arrangement_accounts_for_every_source_word(arrangement: Arrangement) ->
         replace(arrangement, placements=arrangement.placements[:1])
 
 
+def test_first_song_reports_the_missing_word_and_its_position() -> None:
+    song = SongPassage(
+        PassagePlanRevision("plan", "1"), ScriptureRange("edition", 0, 4)
+    )
+    verse = LyricPlacement("Verse", "Lead", ScriptureRange("edition", 0, 3))
+
+    with pytest.raises(ValueError, match="missing “joy” at word 4"):
+        Arrangement.create("1", song, ("we", "sing", "for", "joy"), (verse,))
+
+
 def test_arrangement_requires_authorization_before_reusing_scripture(
     arrangement: Arrangement,
 ) -> None:
