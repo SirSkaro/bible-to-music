@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from enum import StrEnum
+from functools import cached_property
 from typing import Optional
 
 
@@ -50,6 +51,15 @@ class Direction:
 
 
 @dataclass(frozen=True)
+class FixedChoices:
+    """A missing value leaves that decision to the artist."""
+
+    structure: Optional[Structure]
+    genre: Optional[str]
+    prompt: Optional[str]
+
+
+@dataclass(frozen=True)
 class ProducerBrief:
     structure: Direction
     genre: Direction
@@ -58,9 +68,23 @@ class ProducerBrief:
     refrain: str = ""
 
     def __post_init__(self) -> None:
-        # Check both decisions before asking the artist for any proposals.
-        self._fixed("Genre", self.genre)
-        self.require_permission(self.fixed_structure)
+        self.require_permission(self.fixed_choices.structure)
+
+    @cached_property
+    def fixed_choices(self) -> FixedChoices:
+        """Resolve once at construction, reporting genre conflicts before structure."""
+        prompt = self.prompt.fixed_text
+        directives: dict[str, list[tuple[str, str]]] = {"genre": [], "structure": []}
+        if prompt is not None:
+            for line in prompt.splitlines():
+                key, separator, value = line.partition(":")
+                label = key.strip().casefold()
+                if separator and label in directives:
+                    directives[label].append((line.strip(), value.strip()))
+
+        genre = _resolve_choice("genre", self.genre, directives["genre"])
+        form = _resolve_choice("structure", self.structure, directives["structure"])
+        return FixedChoices(_fixed_structure(form), genre, prompt)
 
     def require_permission(self, structure: Optional[Structure]) -> None:
         match structure:
@@ -70,38 +94,31 @@ class ProducerBrief:
                         "Please authorize the words of the shared custom refrain."
                     )
 
-    @property
-    def fixed_genre(self) -> Optional[str]:
-        return self._fixed("Genre", self.genre)
 
-    @property
-    def fixed_structure(self) -> Optional[Structure]:
-        value = self._fixed("Structure", self.structure)
-        if value is None:
-            return None
-        for option in Structure:
-            if option.casefold() == value.strip().casefold():
-                return option
-        raise ValueError(f"Unknown fixed structure “{value}”.")
+def _resolve_choice(
+    label: str, direction: Direction, directives: list[tuple[str, str]]
+) -> Optional[str]:
+    choice = direction.fixed_text
+    for line, value in directives:
+        if not value:
+            raise ValueError(f"Supply a {label} in the fixed prompt.")
+        if choice is None:
+            choice = value
+        elif choice.strip().casefold() != value.casefold():
+            raise ValueError(
+                f"The fixed {label} “{choice}” conflicts with the fixed prompt “{line}”."
+            )
+    return choice
 
-    def _fixed(self, label: str, direction: Direction) -> Optional[str]:
-        choice = direction.fixed_text
-        prompt = self.prompt.fixed_text
-        if prompt is None:
-            return choice
-        for line in prompt.splitlines():
-            key, separator, value = line.partition(":")
-            if not separator or key.strip().casefold() != label.casefold():
-                continue
-            value = value.strip()
-            if not value:
-                raise ValueError(f"Supply a {label.lower()} in the fixed prompt.")
-            if choice is not None and choice.strip().casefold() != value.casefold():
-                raise ValueError(
-                    f"The fixed {label.lower()} “{choice}” conflicts with the fixed prompt “{line.strip()}”."
-                )
-            choice = choice or value
-        return choice
+
+def _fixed_structure(value: Optional[str]) -> Optional[Structure]:
+    if value is None:
+        return None
+    name = value.strip().casefold()
+    for option in Structure:
+        if option.casefold() == name:
+            return option
+    raise ValueError(f"Unknown fixed structure “{value}”.")
 
 
 @dataclass(frozen=True)
@@ -117,13 +134,11 @@ class Treatment:
         self.brief.require_permission(self.structure)
         if not self.genre.strip() or not self.prompt.strip():
             raise ValueError("The artist must supply both a genre and a prompt.")
-        structure = self.brief.fixed_structure
-        genre = self.brief.fixed_genre
-        prompt = self.brief.prompt.fixed_text
+        choices = self.brief.fixed_choices
         for label, fixed, proposed in (
-            ("structure", structure, self.structure),
-            ("genre", genre, self.genre),
-            ("prompt", prompt, self.prompt),
+            ("structure", choices.structure, self.structure),
+            ("genre", choices.genre, self.genre),
+            ("prompt", choices.prompt, self.prompt),
         ):
             if fixed is not None and fixed != proposed:
                 raise ValueError(

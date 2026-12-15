@@ -14,6 +14,7 @@ from bible_music.domain.artist_proposal import ArtistProposal
 from bible_music.domain.creative_direction import (
     Authority,
     Direction,
+    FixedChoices,
     Latitude,
     ProducerBrief,
     Structure,
@@ -126,21 +127,18 @@ def test_reopening_requires_the_exact_authorized_words(
         with_placements(shared_refrain, verse, replace(refrain, text=unauthorized))
 
 
-def test_producer_can_fix_explicit_choices_inside_a_verbatim_prompt(
-    terminal: Treatment,
-) -> None:
-    prompt = "  Genre: Neo soul \nstructure: Verse only \n  Give it room.  "
+def test_fixed_prompt_settles_open_choices_without_rewriting_the_directions() -> None:
+    prompt = "  Genre: Neo soul \nstructure: Verse only \n\u00a0 Give it room.  "
     brief = ProducerBrief(
         Direction(Authority.DELEGATED),
         Direction(Authority.GUIDED, "warm"),
         Direction(Authority.FIXED, prompt),
     )
 
-    assert brief.fixed_structure == Structure.VERSE
-    assert brief.fixed_genre == "Neo soul"
-    assert brief.prompt.text == prompt
-    assert terminal.brief.fixed_structure == Structure.TERMINAL
-    assert terminal.brief.fixed_genre == "Acoustic folk"
+    assert brief.fixed_choices == FixedChoices(Structure.VERSE, "Neo soul", prompt)
+    assert brief.structure == Direction(Authority.DELEGATED)
+    assert brief.genre == Direction(Authority.GUIDED, "warm")
+    assert brief.prompt == Direction(Authority.FIXED, prompt)
 
 
 @pytest.mark.parametrize(
@@ -170,25 +168,60 @@ def test_an_incomplete_or_ambiguous_direction_needs_correction(
         Direction(authority, text)
 
 
-def test_fixed_prompt_directives_only_apply_on_explicit_labeled_lines(
-    terminal: Treatment,
+@pytest.mark.parametrize(
+    "prompt",
+    [
+        pytest.param(
+            Direction(Authority.GUIDED, "Structure: Verse only\nGenre: Neo soul"),
+            id="guidance",
+        ),
+        pytest.param(
+            Direction(Authority.FIXED, "Genre\nThink genre: folk.\nStructure"),
+            id="unlabeled-prose",
+        ),
+        pytest.param(Direction(Authority.DELEGATED), id="delegated"),
+    ],
+)
+def test_only_explicit_lines_in_a_fixed_prompt_constrain_genre_and_structure(
+    prompt: Direction,
 ) -> None:
     choice = Direction(Authority.DELEGATED)
-    for prompt in (
-        Direction(Authority.GUIDED, "Structure: Verse only\nGenre: Neo soul"),
-        Direction(Authority.FIXED, "Genre\nThink genre: folk.\nStructure"),
-        choice,
-    ):
-        brief = ProducerBrief(choice, choice, prompt)
-        assert brief.fixed_structure is None
-        assert brief.fixed_genre is None
+    brief = ProducerBrief(choice, choice, prompt)
+    assert brief.fixed_choices.structure is None
+    assert brief.fixed_choices.genre is None
 
+
+def test_matching_prompt_preserves_the_fixed_genre_as_entered(
+    terminal: Treatment,
+) -> None:
     prompt = Direction(
         Authority.FIXED, "  Genre : acoustic FOLK\nStructure: single terminal chorus"
     )
     brief = replace(terminal.brief, prompt=prompt)
-    assert brief.fixed_genre == "Acoustic folk"
-    assert replace(brief, structure=choice).fixed_structure == Structure.TERMINAL
+    assert brief.fixed_choices == FixedChoices(
+        Structure.TERMINAL, "Acoustic folk", prompt.text
+    )
+
+
+@pytest.mark.parametrize(
+    ("structure", "genre", "changed"),
+    [
+        pytest.param(Structure.REPEATED, "Jazz", "structure", id="followed-guidance"),
+        pytest.param(Structure.VERSE, "Gospel soul", "genre", id="used-latitude"),
+    ],
+)
+def test_treatment_must_honor_choices_set_by_the_prompt_alone(
+    structure: Structure, genre: str, changed: str
+) -> None:
+    prompt = "Genre: Jazz\nStructure: Verse only"
+    brief = ProducerBrief(
+        Direction(Authority.GUIDED, "Repeat the chorus"),
+        Direction(Authority.DELEGATED),
+        Direction(Authority.FIXED, prompt),
+        Latitude.WIDE,
+    )
+    with pytest.raises(ValueError, match=f"fixed {changed}"):
+        Treatment(brief, structure, genre, prompt)
 
 
 @pytest.mark.parametrize(
@@ -196,10 +229,11 @@ def test_fixed_prompt_directives_only_apply_on_explicit_labeled_lines(
     [
         ("Structure: Ballad", "Unknown fixed structure"),
         ("Genre:", "fixed prompt"),
+        ("Genre: Jazz\nGenre: Folk", "Jazz.*Genre: Folk"),
         ("Structure: Shared custom refrain", "authorize"),
     ],
 )
-def test_producer_resolves_incomplete_fixed_prompt_before_proposal(
+def test_producer_resolves_invalid_fixed_prompt_before_proposal(
     directive: str, error: str
 ) -> None:
     open_choice = Direction(Authority.DELEGATED)
@@ -243,6 +277,17 @@ def test_delegation_still_requires_a_complete_authorized_treatment(
     treatment = Treatment(brief, Structure.VERSE, "Acoustic folk", "Use a guitar.")
     with pytest.raises(ValueError, match=r"genre|prompt|refrain"):
         replace(treatment, **{choice: invalid})
+
+
+def test_guidance_and_wide_latitude_cannot_authorize_extra_words() -> None:
+    brief = ProducerBrief(
+        Direction(Authority.GUIDED, "Try a shared refrain"),
+        Direction(Authority.DELEGATED),
+        Direction(Authority.GUIDED, "End with Amen!"),
+        Latitude.WIDE,
+    )
+    with pytest.raises(ValueError, match="authorize"):
+        Treatment(brief, Structure.REFRAIN, "Gospel soul", "End with Amen!")
 
 
 def test_an_authorized_refrain_must_close_the_song(shared_refrain: Arrangement) -> None:
@@ -431,6 +476,7 @@ def test_proposal_and_recorded_directions_are_immutable(terminal: Treatment) -> 
     for value, attribute in (
         (terminal, "genre"),
         (terminal.brief, "refrain"),
+        (terminal.brief.fixed_choices, "genre"),
         (terminal.brief.prompt, "text"),
         (proposal, "prompt"),
         (refrain, "text"),
@@ -542,15 +588,12 @@ def test_three_placements_of_the_same_repeated_chorus_are_authorized(
     assert len(arrangement.expected_words()) == 12
 
 
-def test_fixed_inputs_compare_by_value_across_the_artist_boundary(
-    terminal: Treatment,
-) -> None:
-    prompt = Direction(Authority.FIXED, "  Keep my tempo. ")
-    brief = replace(terminal.brief, prompt=prompt)
-    treatment = Treatment(
-        brief,
-        Structure.TERMINAL,
-        " ".join(("Acoustic", "folk")),
-        prompt.text.encode().decode(),
+def test_artist_can_return_the_same_fixed_choices_in_a_new_proposal() -> None:
+    brief = ProducerBrief(
+        Direction(Authority.DELEGATED),
+        Direction(Authority.DELEGATED),
+        Direction(Authority.FIXED, "  Genre: Acoustic folk\nKeep my tempo. "),
     )
-    assert treatment.prompt == "  Keep my tempo. "
+    prompt = "\n".join(("  Genre: Acoustic folk", "Keep my tempo. "))
+    treatment = Treatment(brief, Structure.TERMINAL, "Acoustic folk", prompt)
+    assert treatment.prompt == "  Genre: Acoustic folk\nKeep my tempo. "

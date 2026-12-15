@@ -1,6 +1,6 @@
 # Bible Music futures roadmap
 
-**Next up is [F5](#f5-resolve-fixed-choices-once).** The [offline arrangement feature](roadmap.md#1-creative-direction-and-arrangement) is working. This round improves the design of the workbench people can use today. Resume [artist-proposed song boundaries](roadmap.md#2-artist-proposed-song-boundaries) after this round. No new producer actions, provider integrations or paid calls are needed.
+**Next up is [F7](#f7-extract-arrangement-presentation).** The [offline arrangement feature](roadmap.md#1-creative-direction-and-arrangement) is working. This round improves the design of the workbench people can use today. Resume [artist-proposed song boundaries](roadmap.md#2-artist-proposed-song-boundaries) after this round. No new producer actions, provider integrations or paid calls are needed.
 
 | Cycle | Design question | Priority | Status |
 | --- | --- | --- | --- |
@@ -8,9 +8,9 @@
 | [F2](#f2-unify-lyric-tokenization) | What counts as one word on both sides of a review? | High | Complete |
 | [F3](#f3-clarify-arrangement-responsibilities) | Who validates the lyric sequence and the musical form? | High | Complete |
 | [F4](#f4-own-the-preview-lifecycle) | When can the producer still approve a preview? | High | Complete |
-| [F5](#f5-resolve-fixed-choices-once) | Which decisions has the producer already made? | Medium | Next |
+| [F5](#f5-resolve-fixed-choices-once) | Which decisions has the producer already made? | Medium | Complete |
 | [F6](#f6-strengthen-approval-contracts) | What does every arrangement at the approval boundary guarantee? | Medium | Covered by F1 |
-| [F7](#f7-extract-arrangement-presentation) | Which display decisions need Qt? | Medium | Planned |
+| [F7](#f7-extract-arrangement-presentation) | Which display decisions need Qt? | Medium | Next |
 | [F8](#f8-improve-test-vocabulary-and-cost) | Where is the cheapest convincing evidence for each rule? | Medium | Throughout |
 | [F9](#f9-simplify-workspace-initialization) | How do we create and reopen the current workspace safely? | Medium | After model decisions |
 
@@ -121,9 +121,17 @@ In a separate offscreen desktop check, a temporary SQLite trigger rejected a Blu
 
 ## F5. Resolve fixed choices once
 
-[ProducerBrief](../src/bible_music/domain/creative_direction.py) parses fixed prompt directives during construction and again through the properties used by the [offline artist](../src/bible_music/domain/offline_artist.py) and treatment validation. Retain the original directions and derive the effective fixed choices once. Both consumers should use the same result. Consider an immutable value if it makes the distinction clearer.
+The [producer brief](../src/bible_music/domain/creative_direction.py) retains the original directions and resolves one immutable `FixedChoices` value at construction. The [offline artist](../src/bible_music/domain/offline_artist.py) and treatment validator use that same value. A missing choice leaves that decision open. Reopening a saved brief derives its choices again from the original directions. The schema and artist port stay unchanged. [Creative authority](decisions/0004-song-passages-and-creative-authority.md)
 
-**Completion evidence.** Test independent authority for structure, genre and prompt. Preserve every character of a fixed prompt. Only explicit `Genre:` and `Structure:` lines in a fixed prompt constrain those choices. Report conflicting fixed values before calling the artist. Check that guidance and latitude affect open choices and never grant permission for extra lyrics. Reopening an approval restores the original brief and chosen treatment.
+| Producer decision | Evidence |
+| --- | --- |
+| Fix a prompt that names a genre or structure. | Only explicit `Genre:` and `Structure:` lines in a fixed prompt settle those choices. The [brief examples](../tests/unit/domain/test_creative_direction.py) cover conflicting fields, contradictory lines, verbatim text and an artist who changes a choice fixed only by the prompt. The [desktop](../tests/component/desktop_adapter/test_arranging.py) reports conflicts before requesting a proposal. |
+| Guide one choice and leave another open. | The [artist examples](../tests/unit/domain/test_offline_artist.py) vary guidance and latitude independently of the fixed choices. Neither grants permission for extra lyrics. |
+| Reopen the approval and edit the brief. | The [SQLite example](../tests/component/storage_adapter/test_arrangements.py) restores guided EDM, delegated structure and the exact prompt alongside the approved Jazz treatment with a single terminal chorus. In a separate desktop restart check, removing the two prompt directives brought back EDM and the repeated chorus suggested by wide latitude. |
+
+A one-off comparison with F4 exercised 5,130 briefs. The two implementations produced identical treatments, placements and expected words for 1,938 arrangements and identical errors for the remaining 3,192. A fixed prompt went from six scans to one across construction, proposal and treatment validation.
+
+**Verification.** All 980 tests passed, including 664 unit, 179 component and 26 functional examples. The portfolio, lint and all nine architecture contracts passed. The first mutation run exposed gaps around immutable choices and duplicated directions in a generated prompt. After strengthening those examples, every domain file met its floor. The final run confirmed 2,161/2,252 kills, including 62/62 in `creative_direction.py` and 46/46 in `offline_artist.py`. It reused 1,769 kills and ran 483 fresh verdicts in 50 seconds.
 
 ## F6. Strengthen approval contracts
 

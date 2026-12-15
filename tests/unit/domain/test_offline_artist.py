@@ -41,8 +41,11 @@ def test_offline_artist_proposes_a_terminal_chorus_and_writes_the_prompt() -> No
         LyricPlacement("Verse", "Lead", ScriptureRange("studio", 16, 18)),
         LyricPlacement("Chorus", "Lead", ScriptureRange("studio", 18, 19)),
     )
-    assert "Acoustic folk" in proposal.prompt
-    assert "Single terminal chorus" in proposal.prompt
+    assert proposal.prompt == (
+        "Genre: Acoustic folk\nStructure: Single terminal chorus\n"
+        "Sing the arranged words exactly as written with clear diction. "
+        "Build gently toward the final phrase."
+    )
 
 
 def test_fixed_prompt_and_shared_refrain_are_used_verbatim() -> None:
@@ -113,16 +116,34 @@ def test_latitude_varies_the_delegated_treatment_only(
     assert fixed.genre == "Acoustic folk"
 
 
-def test_artist_honors_explicit_choices_inside_the_fixed_prompt() -> None:
-    prompt = "  Genre: Jazz\nStructure: Verse only\n Just a piano. "
-    proposal = OfflineArtist().propose(
-        SONG,
-        WORDS,
-        ProducerBrief(DELEGATE, DELEGATE, Direction(Authority.FIXED, prompt)),
+@pytest.mark.parametrize(
+    ("prompt", "genre", "structure"),
+    [
+        pytest.param(
+            "  Genre: Jazz\nStructure: Verse only\n\u00a0Just a piano. ",
+            "Jazz",
+            Structure.VERSE,
+            id="both-fixed",
+        ),
+        pytest.param("Genre: Jazz", "Jazz", Structure.TERMINAL, id="guided-structure"),
+        pytest.param(
+            "Structure: Verse only", "EDM", Structure.VERSE, id="guided-genre"
+        ),
+    ],
+)
+def test_artist_uses_guidance_only_for_choices_left_open_by_the_fixed_prompt(
+    prompt: str, genre: str, structure: Structure
+) -> None:
+    brief = ProducerBrief(
+        Direction(Authority.GUIDED, "End with one chorus"),
+        Direction(Authority.GUIDED, "Let EDM lead"),
+        Direction(Authority.FIXED, prompt),
+        Latitude.WIDE,
     )
+    proposal = OfflineArtist().propose(SONG, WORDS, brief)
     assert (proposal.genre, proposal.structure, proposal.prompt) == (
-        "Jazz",
-        Structure.VERSE,
+        genre,
+        structure,
         prompt,
     )
 

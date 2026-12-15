@@ -26,7 +26,8 @@ The producer pastes the numbered text through the end of the final verse. The wo
 
 | Term | Meaning in this project |
 | --- | --- |
-| **Producer brief** | The fixed choices, guidance, delegated decisions and permissions for the artist. **Creative authority** identifies who decides structure, genre and prompt independently. **Creative latitude** is the breadth of acceptable exploration on an open choice. |
+| **Producer brief** | The producer’s original directions and permissions for the artist. **Creative authority** identifies who decides structure, genre and prompt independently. **Creative latitude** is the breadth of acceptable exploration on an open choice. |
+| **Fixed choices** · value object | The decisions every proposal must honor. The brief combines fixed directions with explicit `Genre:` and `Structure:` lines in a fixed prompt. For example, a producer can guide the genre toward folk and then fix Jazz in the prompt. The brief retains the guidance, and the treatment must use Jazz. |
 | **Artist proposal** | The suggested structure, genre, prompt and placements. The producer’s saved words and permissions determine whether the proposal is valid. |
 | **Treatment** | The chosen structure, genre and prompt together with the brief that authorized them. Every arrangement has a treatment, including a preview and the revision performed by a registered take. |
 | **Arrangement approval** | The producer accepts an exact arrangement revision for one song passage. A later approval changes what the editor reopens. Each take keeps the revision it performed. |

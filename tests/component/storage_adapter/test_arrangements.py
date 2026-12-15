@@ -93,12 +93,22 @@ def terminal() -> Arrangement:
     )
 
 
-def test_workspace_reopens_the_exact_approved_brief_and_performance(
+def test_workspace_reopens_the_original_directions_and_the_treatment_fixed_by_prompt(
     store: SqliteArrangementStore, terminal: Arrangement, connection: Connection
 ) -> None:
-    store.save_arrangement(terminal)
+    prompt = "  Genre: Jazz\nStructure: Single terminal chorus\n\u00a0Keep the tempo.  "
+    brief = ProducerBrief(
+        structure=Direction(Authority.DELEGATED),
+        genre=Direction(Authority.GUIDED, "Let EDM lead"),
+        prompt=Direction(Authority.FIXED, prompt),
+        latitude=Latitude.WIDE,
+    )
+    approved = replace(
+        terminal, treatment=Treatment(brief, Structure.TERMINAL, "Jazz", prompt)
+    )
+    store.save_arrangement(approved)
     reopened = SqliteArrangementStore(lambda: nullcontext(connection))
-    assert reopened.latest_arrangement(SONG) == terminal
+    assert reopened.latest_arrangement(SONG) == approved
 
 
 def test_a_take_keeps_the_performed_revision_after_a_later_approval(

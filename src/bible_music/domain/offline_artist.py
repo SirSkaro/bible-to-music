@@ -29,20 +29,19 @@ class OfflineArtist:
         self, song: SongPassage, words: tuple[str, ...], brief: ProducerBrief
     ) -> ArtistProposal:
         style, form, expression = _TREATMENTS[brief.latitude]
-        structure = brief.fixed_structure or _guided_form(brief.structure.text, form)
-        genre = brief.fixed_genre or _guided_genre(brief.genre.text, style)
-        match brief.prompt.authority:
-            case Authority.FIXED:
-                prompt = brief.prompt.text
-            case _:
-                prompt = (
-                    f"Genre: {genre}\nStructure: {structure.value}\n"
-                    f"Sing the arranged words exactly as written with clear diction. {expression}"
-                )
-                for direction in (brief.structure, brief.genre, brief.prompt):
-                    match direction.authority:
-                        case Authority.GUIDED:
-                            prompt = f"{prompt}\n{direction.text}"
+        fixed = brief.fixed_choices
+        structure = fixed.structure or _guided_form(brief.structure.text, form)
+        genre = fixed.genre or _guided_genre(brief.genre.text, style)
+        prompt = fixed.prompt
+        if prompt is None:
+            prompt = (
+                f"Genre: {genre}\nStructure: {structure.value}\n"
+                f"Sing the arranged words exactly as written with clear diction. {expression}"
+            )
+            for direction in (brief.structure, brief.genre, brief.prompt):
+                match direction.authority:
+                    case Authority.GUIDED:
+                        prompt = f"{prompt}\n{direction.text}"
         return ArtistProposal(
             structure,
             genre,

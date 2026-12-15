@@ -68,7 +68,7 @@
         <mxCell id="arrangement-name" value="Arrangement" parent="arrangement" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#192E39;fontSize=26;fontStyle=1;connectable=0;">
           <mxGeometry as="geometry" x="16" y="24" width="388" height="34" />
         </mxCell>
-        <mxCell id="arrangement-m0" value="«value objects»   Producer brief and treatment" parent="arrangement" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#192E39;fontSize=15;fontStyle=1;connectable=0;">
+        <mxCell id="arrangement-m0" value="«value objects»   Brief, fixed choices and treatment" parent="arrangement" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#192E39;fontSize=15;fontStyle=1;connectable=0;">
           <mxGeometry as="geometry" x="16" y="72" width="386" height="18" />
         </mxCell>
         <mxCell id="arrangement-d0" value="1 treatment per revision, including previews" parent="arrangement" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#405563;fontSize=14;fontStyle=0;connectable=0;">
