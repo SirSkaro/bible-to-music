@@ -46,7 +46,7 @@ Open a take and expand **Keeper selection**. Enter a rubric name, revision, and 
 
 ## Workspace audio
 
-The producer chooses the workspace database location. The storage adapter keeps recordings in SQLite as opaque payloads encoded with its lossless codec. Close the workbench before moving or copying the database. Test workspaces and evaluation sets can be seeded with takes, recordings, arrangements, and optional saved reviews. A populated workspace in the prototype storage format requires a fresh database. [ADR 0010](0010-local-sqlite-persistence.md) · [ADR 0017](0017-lossless-wavpack-storage.md)
+The producer chooses the workspace database location. The storage adapter keeps recordings in SQLite as opaque payloads encoded with its lossless codec. Close the workbench before moving or copying the database. Test workspaces and evaluation sets can be seeded with takes, recordings, arrangements, and optional saved reviews. If a development workspace is incompatible, keep the file and choose a new path. [Workspace compatibility](0010-local-sqlite-persistence.md#development-schema-policy) · [ADR 0017](0017-lossless-wavpack-storage.md)
 
 The take ID and revision key identify the recording. The checksum verifies the complete original WAV. Distinct revisions each store their own bytes, including when the recordings are identical.
 

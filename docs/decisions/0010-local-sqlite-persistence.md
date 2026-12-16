@@ -12,7 +12,11 @@ Maintain one current schema with the storage adapter and ship it with the packag
 
 **Workspace initialization.** Initialize an empty workspace atomically. Reopening a compatible workspace must preserve its contents. Report an incompatible workspace and direct the producer to a fresh database path. Never silently erase or replace a database. Enable [foreign keys](https://www.sqlite.org/foreignkeys.html#fk_enable) on each connection before starting a transaction. Roll back failed writes. These guarantees also apply to development workspaces.
 
-**Transition.** The [current initializer](../../src/bible_music/storage_adapter/sqlite.py) still applies eighteen packaged scripts in sequence using `PRAGMA user_version`. [F9](../futures.md#f9-simplify-workspace-initialization) tracks replacing that implementation with a current schema. Revisit compatibility before a release whose users need to carry data across upgrades.
+**Creation.** Call [`initialize_schema(connection)`](../../src/bible_music/storage_adapter/sqlite.py) on an idle connection from `connect`. Take the write lock before inspecting the database. Only an empty catalog with zero application ID and user version receives the [packaged schema](../../src/bible_music/storage_adapter/schema.sql) and its initial unrestricted recording limit. Commit them together. Refuse to take over a caller’s open transaction.
+
+**Compatibility.** Two development layouts once shared a version number even though only one stored treatments on arrangement revisions. Compare the actual table, index, view and trigger definitions with those SQLite produces from the packaged schema in memory. Ignore SQLite’s internal objects, creation order and differences in whitespace. Require the workspace recording-limit row and reject a file marked for another application. A matching workspace can retain an earlier version stamp. Never advance it or rewrite the file on reopen.
+
+This check deliberately rejects extra objects and changed definitions, including changes that might be equivalent SQL. It covers the workspace structure. The stores still validate individual records and verify each WAV when read. Revisit compatibility before a release whose users need to carry data across upgrades.
 
 ## Persisted state
 

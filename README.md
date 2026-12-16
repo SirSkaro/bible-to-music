@@ -46,9 +46,9 @@ The storage adapter reconstitutes aggregates from SQLite by identity or exact re
 
 ### Development workspaces
 
-There is currently no production data requiring backward compatibility. A schema change may require a fresh SQLite workspace. Choose a new database path for workspaces created before [the F1 model changes](docs/futures.md#f1-audit-domain-invariants). Their arrangements stored treatments only on approvals. A workspace includes its recordings, so keep the old file if you want to retain them.
+There is currently no production data requiring backward compatibility. A schema change may require a fresh SQLite workspace. If the workbench reports an incompatible database, choose a new path with `--database`. The old file stays intact and contains its recordings.
 
-The storage adapter owns the current schema. Use `storage_adapter.sqlite.initialize_schema(connection)` to initialize a workspace. The existing numbered SQL scripts still run until [F9](docs/futures.md#f9-simplify-workspace-initialization) consolidates them. New changes need no incremental upgrade path. [SQLite policy](docs/decisions/0010-local-sqlite-persistence.md#development-schema-policy)
+The storage adapter ships one [current schema](src/bible_music/storage_adapter/schema.sql). Its [initializer](src/bible_music/storage_adapter/sqlite.py) creates an empty workspace in one transaction and checks existing workspaces before opening them. When changing storage, edit the schema and affected fixtures together. Git keeps the history. [SQLite policy](docs/decisions/0010-local-sqlite-persistence.md#development-schema-policy)
 
 ## Try the offline take-review screen
 
@@ -74,7 +74,7 @@ To choose a keeper, open **Keeper selection** from a registered take. Save a rub
 
 With a saved keeper, choose **Clean up song passage…** in **Keeper selection**. Choose which takes to retain and review the affected recordings, reviews, and saved finalist lists before confirming. [Passage cleanup](docs/workflows/production.md#deletion-and-passage-cleanup)
 
-To move or back up a workspace, close the workbench and move or copy its SQLite file. Open the copied or moved database with `--database` as usual. Use **Export WAV…** from an open review to save a copy of its exact audio revision to a location you choose. Set up [WavPack](#wavpack-setup) to open recordings. If your test workspace contains recordings in the prototype storage format, start with a fresh database. [Workspace audio](docs/decisions/0013-offline-desktop-take-review.md#workspace-audio)
+To move or back up a workspace, close the workbench and move or copy its SQLite file. Open the copied or moved database with `--database` as usual. Use **Export WAV…** from an open review to save a copy of its exact audio revision to a location you choose. Set up [WavPack](#wavpack-setup) to open recordings. [Workspace audio](docs/decisions/0013-offline-desktop-take-review.md#workspace-audio)
 
 ## Listen to one original WAV
 

@@ -1,6 +1,5 @@
 from contextlib import nullcontext
 from dataclasses import replace
-from importlib.resources import files
 from sqlite3 import Connection
 
 import pytest
@@ -19,12 +18,11 @@ from bible_music.storage_adapter.finalists import SqliteFinalistStore
 from bible_music.storage_adapter.rubric_reviews import SqliteRubricReviewStore
 from bible_music.storage_adapter.sqlite import (
     initialize_schema,
-    migrate,
     write_transaction,
 )
 from bible_music.storage_adapter.takes import SqliteTakeStore
 from bible_music.storage_adapter.wavpack import WavPackCodec
-from tests.fixtures.verse import seed_verse_arrangement, seed_verse_revision
+from tests.fixtures.verse import seed_verse_arrangement
 
 pytestmark = [pytest.mark.component, pytest.mark.q1]
 
@@ -32,32 +30,11 @@ pytestmark = [pytest.mark.component, pytest.mark.q1]
 @pytest.fixture
 def seeded_workspace(connection: Connection) -> Connection:
     initialize_schema(connection)
-    seed_registered_recordings(connection)
-    connection.execute("""
-        INSERT INTO arrangement_placements (
-            arrangement_id, arrangement_revision, position, section, voice,
-            source_start, source_stop, origin
-        ) VALUES ('arrangement', '1', 0, 'verse', 'lead', 0, 1, 'first_use')
-        """)
-    return connection
-
-
-@pytest.fixture
-def finalists(seeded_workspace: Connection) -> SqliteFinalistStore:
-    return SqliteFinalistStore(lambda: nullcontext(seeded_workspace))
-
-
-@pytest.fixture
-def reviews(seeded_workspace: Connection) -> SqliteRubricReviewStore:
-    return SqliteRubricReviewStore(lambda: nullcontext(seeded_workspace))
-
-
-def seed_registered_recordings(connection: Connection) -> None:
     with write_transaction(connection):
         song = SongPassage(
             PassagePlanRevision("plan", "1"), ScriptureRange("edition", 0, 1)
         )
-        seed_verse_revision(
+        seed_verse_arrangement(
             connection, ArrangementRevision("arrangement", "1"), song, ("sing",)
         )
         connection.executescript("""
@@ -70,6 +47,17 @@ def seed_registered_recordings(connection: Connection) -> None:
                 ('a-second', 'original',
                  '0000000000000000000000000000000000000000000000000000000000000000', X'02');
             """)
+    return connection
+
+
+@pytest.fixture
+def finalists(seeded_workspace: Connection) -> SqliteFinalistStore:
+    return SqliteFinalistStore(lambda: nullcontext(seeded_workspace))
+
+
+@pytest.fixture
+def reviews(seeded_workspace: Connection) -> SqliteRubricReviewStore:
+    return SqliteRubricReviewStore(lambda: nullcontext(seeded_workspace))
 
 
 @pytest.fixture
@@ -313,25 +301,9 @@ def test_optional_blind_evidence_must_be_for_the_same_audio_and_arrangement(
     assert reviews.find_review(another_take.review_id) is None
 
 
-def test_upgrade_keeps_the_registration_order_of_existing_takes(
-    connection: Connection, rubric: ProducerRubric
+def test_tied_reviews_follow_take_registration_order_even_when_judged_in_reverse(
+    connection: Connection, reviews: SqliteRubricReviewStore, rubric: ProducerRubric
 ) -> None:
-    directory = files("bible_music.storage_adapter").joinpath("migrations")
-    migrations = sorted(
-        (file for file in directory.iterdir() if file.name < "0013_"),
-        key=lambda file: file.name,
-    )
-    migrate(connection, tuple(file.read_text(encoding="utf-8") for file in migrations))
-    seed_registered_recordings(connection)
-    connection.execute("""
-        INSERT INTO arrangement_placements (
-            arrangement_id, arrangement_revision, position, section, voice,
-            source_start, source_stop, repeat
-        ) VALUES ('arrangement', '1', 0, 'verse', 'lead', 0, 1, 0)
-        """)
-
-    initialize_schema(connection)
-    reviews = SqliteRubricReviewStore(lambda: nullcontext(connection))
     first = make_review(connection, "z-first", rubric)
     second = make_review(connection, "a-second", rubric)
     reviews.save_review(second)

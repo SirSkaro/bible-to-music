@@ -1,7 +1,6 @@
 import sqlite3
 from contextlib import nullcontext
 from hashlib import sha256
-from importlib.resources import files
 from pathlib import Path
 
 import pytest
@@ -16,51 +15,52 @@ from bible_music.domain.take import AudioRevisionRef
 from bible_music.storage_adapter.sqlite import (
     UnsupportedSchemaVersion,
     initialize_schema,
-    migrate,
     write_transaction,
 )
 from bible_music.storage_adapter.takes import SqliteTakeStore
 from bible_music.storage_adapter.wavpack import WavPackCodec
-from tests.fixtures.verse import seed_verse_arrangement, seed_verse_revision
+from tests.fixtures.verse import seed_verse_arrangement
 
 pytestmark = [pytest.mark.component, pytest.mark.q1]
 
-CREATE_REVIEWS = """
-CREATE TABLE reviews (id TEXT PRIMARY KEY);
-INSERT INTO reviews VALUES ('first');
-"""
-ADD_REVIEW = "INSERT INTO reviews VALUES ('second');"
+
+@pytest.mark.parametrize(
+    "autocommit",
+    [True, sqlite3.LEGACY_TRANSACTION_CONTROL],
+    ids=["adapter", "sqlite-default"],
+)
+def test_interrupted_initialization_leaves_an_empty_workspace_that_can_be_retried(
+    connection: sqlite3.Connection, autocommit: bool | int
+) -> None:
+    def deny_trigger(action: int, *_: str | None) -> int:
+        if action == sqlite3.SQLITE_CREATE_TRIGGER:
+            return sqlite3.SQLITE_DENY
+        return sqlite3.SQLITE_OK
+
+    connection.autocommit = autocommit
+    connection.set_authorizer(deny_trigger)
+    with pytest.raises(sqlite3.DatabaseError, match="not authorized"):
+        initialize_schema(connection)
+    connection.set_authorizer(None)
+
+    assert connection.autocommit == autocommit
+    assert connection.execute("SELECT name FROM sqlite_schema").fetchall() == []
+    initialize_schema(connection)
+    assert connection.autocommit == autocommit
+    assert connection.execute("SELECT * FROM registered_takes").fetchall() == []
 
 
-def test_pending_migrations_apply_in_order_and_run_once(
+def test_initialization_cannot_commit_the_callers_unfinished_work(
     connection: sqlite3.Connection,
 ) -> None:
-    migrate(connection, (CREATE_REVIEWS, ADD_REVIEW))
-    (version,) = connection.execute("PRAGMA user_version").fetchone()
-    assert version == 2
-    migrate(connection, (CREATE_REVIEWS, ADD_REVIEW))
-    assert [
-        row["id"] for row in connection.execute("SELECT id FROM reviews ORDER BY id")
-    ] == ["first", "second"]
+    connection.execute("BEGIN")
+    connection.execute("CREATE TABLE unfinished (id INTEGER)")
 
+    with pytest.raises(sqlite3.OperationalError, match="before starting a transaction"):
+        initialize_schema(connection)
 
-def test_failed_migration_leaves_the_prior_version_and_data_intact(
-    connection: sqlite3.Connection,
-) -> None:
-    bad_migration = ADD_REVIEW + "INSERT INTO missing_table VALUES ('third');"
-
-    with pytest.raises(sqlite3.OperationalError, match="no such table: missing_table"):
-        migrate(connection, (CREATE_REVIEWS, bad_migration))
-
-    (version,) = connection.execute("PRAGMA user_version").fetchone()
-    assert version == 1
-    assert [row["id"] for row in connection.execute("SELECT id FROM reviews")] == [
-        "first"
-    ]
-
-    migrate(connection, (CREATE_REVIEWS, ADD_REVIEW))
-    (version,) = connection.execute("PRAGMA user_version").fetchone()
-    assert version == 2
+    connection.execute("ROLLBACK")
+    assert connection.execute("SELECT name FROM sqlite_schema").fetchall() == []
 
 
 def test_sqlite_requires_a_review_creation_date(
@@ -78,139 +78,93 @@ def test_sqlite_requires_a_review_creation_date(
             """)
 
 
-@pytest.mark.parametrize("version", [-1, 19])
-def test_an_incompatible_version_is_rejected_before_startup_writes(
-    connection: sqlite3.Connection, version: int
+@pytest.mark.parametrize("marker", ["user_version", "application_id"])
+def test_a_database_marked_by_another_application_is_not_empty(
+    connection: sqlite3.Connection, marker: str
 ) -> None:
-    connection.execute(f"PRAGMA user_version = {version}")
-
-    with pytest.raises(
-        UnsupportedSchemaVersion, match=f"version {version} is incompatible"
-    ):
-        initialize_schema(connection)
-
-    assert tuple(connection.execute("PRAGMA user_version").fetchone()) == (version,)
-    assert connection.execute("SELECT name FROM sqlite_master").fetchall() == []
-
-
-def test_workspace_without_treatments_requires_a_fresh_database(
-    connection: sqlite3.Connection,
-) -> None:
-    connection.executescript("""
-        CREATE TABLE arrangement_revisions (arrangement_id TEXT, revision TEXT);
-        INSERT INTO arrangement_revisions VALUES ('chorus', '1');
-        PRAGMA user_version = 18;
-        """)
+    connection.execute(f"PRAGMA {marker} = 19")
+    before = connection.serialize()
 
     with pytest.raises(UnsupportedSchemaVersion, match="new workspace"):
         initialize_schema(connection)
 
-    assert tuple(
-        connection.execute("SELECT * FROM arrangement_revisions").fetchone()
-    ) == ("chorus", "1")
+    assert connection.serialize() == before
 
 
-def test_a_workspace_with_plans_without_supplied_text_requires_a_fresh_database(
+def test_an_unrelated_database_is_left_untouched(
     connection: sqlite3.Connection,
 ) -> None:
-    directory = files("bible_music.storage_adapter").joinpath("migrations")
-    previous = sorted(
-        entry.name for entry in directory.iterdir() if entry.name.endswith(".sql")
-    )[:15]
-    migrate(
-        connection,
-        tuple(
-            directory.joinpath(name).read_text(encoding="utf-8") for name in previous
-        ),
-    )
-    connection.execute("""
-        INSERT INTO passage_plans VALUES
-            ('plan', '1', 'edition', 'Titus 1:1', 0, 1, 'ANY_WORD', 0)
+    connection.executescript("""
+        CREATE TABLE recordings (wav BLOB NOT NULL);
+        INSERT INTO recordings VALUES (X'52494646');
         """)
+    before = connection.serialize()
 
-    with pytest.raises(
-        sqlite3.IntegrityError, match="passage plans without supplied Scripture"
-    ):
+    with pytest.raises(UnsupportedSchemaVersion, match="new workspace"):
         initialize_schema(connection)
 
-    assert tuple(connection.execute("PRAGMA user_version").fetchone()) == (15,)
-    assert (
-        connection.execute("SELECT source_reference FROM passage_plans").fetchone()[0]
-        == "Titus 1:1"
-    )
+    assert connection.serialize() == before
+
+
+def test_a_current_workspace_with_an_earlier_version_stamp_reopens_unchanged(
+    connection: sqlite3.Connection,
+) -> None:
+    initialize_schema(connection)
+    connection.executescript("""
+        PRAGMA user_version = 18;
+        UPDATE workspace_recording_limit SET limit_bytes = 0;
+        ANALYZE;
+        """)
+    before = connection.serialize()
+
+    initialize_schema(connection)
+
+    assert connection.serialize() == before
+
+
+@pytest.mark.parametrize(
+    "damage",
+    [
+        pytest.param("PRAGMA application_id = 42", id="another-application"),
+        pytest.param(
+            "ALTER TABLE arrangement_revisions DROP COLUMN structure",
+            id="missing-treatment",
+        ),
+        pytest.param(
+            "DROP INDEX take_reviews_exact_evidence", id="missing-evidence-key"
+        ),
+        pytest.param("DROP VIEW rubric_review_details", id="missing-review-view"),
+        pytest.param(
+            "CREATE TRIGGER reset_limit AFTER INSERT ON registered_takes "
+            "BEGIN UPDATE workspace_recording_limit SET limit_bytes = NULL; END;",
+            id="unexpected-trigger",
+        ),
+        pytest.param(
+            "DROP TRIGGER track_passage_repair;"
+            "CREATE TRIGGER track_passage_repair AFTER INSERT ON take_audio_repairs "
+            "BEGIN SELECT 1; END;",
+            id="changed-activity-trigger",
+        ),
+        pytest.param("DELETE FROM workspace_recording_limit", id="missing-limit-row"),
+    ],
+)
+def test_an_incompatible_workspace_is_rejected_without_changing_it(
+    connection: sqlite3.Connection, damage: str
+) -> None:
+    initialize_schema(connection)
+    connection.executescript(damage)
+    before = connection.serialize()
+
+    with pytest.raises(UnsupportedSchemaVersion, match="new workspace"):
+        initialize_schema(connection)
+
+    assert connection.serialize() == before
 
 
 EXAMPLE_SONG = SongPassage(
     PassagePlanRevision("plan", "1"), ScriptureRange("edition", 0, 1)
 )
 VERSE = ArrangementRevision("arrangement", "1")
-
-
-def test_upgrade_preserves_an_external_wav_database_when_it_cannot_migrate(
-    connection: sqlite3.Connection,
-) -> None:
-    directory = files("bible_music.storage_adapter").joinpath("migrations")
-    migrate(
-        connection,
-        tuple(
-            directory.joinpath(name).read_text(encoding="utf-8")
-            for name in ("0001_create_take_reviews.sql", "0002_register_takes.sql")
-        ),
-    )
-    seed_verse_revision(connection, VERSE, EXAMPLE_SONG, ("sing",))
-    connection.executescript("""
-        INSERT INTO registered_takes VALUES
-            ('take', 'revision', 'arrangement', '1', '/recordings/old.wav');
-        """)
-
-    with pytest.raises(sqlite3.IntegrityError, match="external WAV paths"):
-        initialize_schema(connection)
-
-    assert tuple(connection.execute("PRAGMA user_version").fetchone()) == (2,)
-    (location,) = connection.execute(
-        "SELECT wav_location FROM registered_takes"
-    ).fetchone()
-    assert location == "/recordings/old.wav"
-
-
-def test_opening_a_workspace_with_legacy_recordings_requires_a_fresh_database(
-    connection: sqlite3.Connection,
-) -> None:
-    directory = files("bible_music.storage_adapter").joinpath("migrations")
-    migrate(
-        connection,
-        tuple(
-            directory.joinpath(name).read_text(encoding="utf-8")
-            for name in (
-                "0001_create_take_reviews.sql",
-                "0002_register_takes.sql",
-                "0003_store_audio_revisions.sql",
-                "0004_store_wavpack.sql",
-            )
-        ),
-    )
-    seed_verse_revision(connection, VERSE, EXAMPLE_SONG, ("sing",))
-    wav = (
-        Path(__file__).parents[2] / "fixtures/replays/repeated-chorus/take.wav"
-    ).read_bytes()
-    with write_transaction(connection):
-        connection.execute(
-            "INSERT INTO registered_takes VALUES ('take', 'original', 'arrangement', '1')"
-        )
-        connection.execute(
-            "INSERT INTO take_audio_revisions (take_id, revision, sha256, wav) "
-            "VALUES ('take', 'original', ?, ?)",
-            (sha256(wav).hexdigest(), wav),
-        )
-
-    with pytest.raises(sqlite3.IntegrityError, match="Open a new workspace database"):
-        initialize_schema(connection)
-
-    assert tuple(connection.execute("PRAGMA user_version").fetchone()) == (4,)
-    (payload, encoding) = connection.execute(
-        "SELECT wav, encoding FROM take_audio_revisions"
-    ).fetchone()
-    assert (payload, encoding) == (wav, "WAV")
 
 
 def test_take_without_original_wav_rolls_back_and_can_be_registered_again(

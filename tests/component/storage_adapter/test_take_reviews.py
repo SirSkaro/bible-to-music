@@ -2,7 +2,6 @@ from contextlib import nullcontext
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from hashlib import sha256
-from importlib.resources import files
 from pathlib import Path
 from sqlite3 import Connection, IntegrityError
 
@@ -25,7 +24,6 @@ from bible_music.domain.take_review import (
 )
 from bible_music.storage_adapter.sqlite import (
     initialize_schema,
-    migrate,
     write_transaction,
 )
 from bible_music.storage_adapter.take_reviews import SqliteTakeReviewStore
@@ -39,16 +37,6 @@ pytestmark = [pytest.mark.component, pytest.mark.q1]
 def store(connection: Connection) -> SqliteTakeReviewStore:
     initialize_schema(connection)
     return SqliteTakeReviewStore(lambda: nullcontext(connection))
-
-
-@pytest.fixture
-def migrations_through_review_dates() -> tuple[str, ...]:
-    directory = files("bible_music.storage_adapter").joinpath("migrations")
-    return tuple(
-        migration.read_text(encoding="utf-8")
-        for migration in sorted(directory.iterdir(), key=lambda entry: entry.name)
-        if migration.name.endswith(".sql") and migration.name[:4] <= "0009"
-    )
 
 
 @pytest.fixture
@@ -133,10 +121,10 @@ def test_workspace_keeps_word_bounds_and_precision_together(
         )
 
 
-def test_saved_exact_and_unresolved_lyric_findings_reopen_after_a_schema_upgrade(
-    connection: Connection, migrations_through_review_dates: tuple[str, ...]
+def test_saved_exact_and_unresolved_findings_reopen_with_their_evidence_in_order(
+    connection: Connection,
 ) -> None:
-    migrate(connection, migrations_through_review_dates)
+    initialize_schema(connection)
     connection.executescript("""
         INSERT INTO take_reviews (
             review_id, take_id, audio_revision, arrangement_id, arrangement_revision,
@@ -233,13 +221,13 @@ def test_storage_saves_heard_word_references_and_voices_for_each_finding(
     assert store.find(review.review_id) == review
 
 
-def test_a_saved_review_and_its_wav_reopen_after_the_workspace_is_upgraded(
-    connection: Connection, migrations_through_review_dates: tuple[str, ...]
+def test_a_saved_review_reopens_with_its_original_take_and_exact_wav(
+    connection: Connection,
 ) -> None:
-    migrate(connection, migrations_through_review_dates[:5])
+    initialize_schema(connection)
     fixtures = Path(__file__).parents[2] / "fixtures"
-    seed = fixtures / "saved_omission_v1.sql"
-    connection.executescript(seed.read_text(encoding="utf-8"))
+    for seed in ("registered_chorus_arrangements.sql", "saved_omission.sql"):
+        connection.executescript((fixtures / seed).read_text(encoding="utf-8"))
     wav = (fixtures / "replays/repeated-chorus/take.wav").read_bytes()
     codec = WavPackCodec()
     with write_transaction(connection):
@@ -251,18 +239,6 @@ def test_a_saved_review_and_its_wav_reopen_after_the_workspace_is_upgraded(
             "INSERT INTO take_audio_revisions VALUES ('repeated-chorus', 'original', ?, ?)",
             (sha256(wav).hexdigest(), codec.encode(wav)),
         )
-    migrate(connection, migrations_through_review_dates)
-    with pytest.raises(IntegrityError, match="reviews without creation dates"):
-        initialize_schema(connection)
-    assert tuple(connection.execute("PRAGMA user_version").fetchone()) == (9,)
-    assert tuple(
-        connection.execute("SELECT created_at FROM take_reviews").fetchone()
-    ) == (None,)
-
-    connection.execute("""
-        UPDATE take_reviews SET created_at = '2026-12-09T15:30:00.000000+00:00'
-        WHERE review_id = 'review-repeat'
-        """)
     initialize_schema(connection)
     connection.execute("PRAGMA query_only = ON")
     store = SqliteTakeReviewStore(lambda: nullcontext(connection))
@@ -274,7 +250,7 @@ def test_a_saved_review_and_its_wav_reopen_after_the_workspace_is_upgraded(
     assert restored.audio_revision == AudioRevisionRef("repeated-chorus", "original")
     assert restored.arrangement_revision == ArrangementRevision("repeated-chorus", "1")
     assert restored.outcome == ReviewOutcome.OMISSION
-    assert restored.created_at == datetime(2026, 12, 9, 15, 30, tzinfo=UTC)
+    assert restored.created_at == datetime(2026, 1, 1, 12, 30, tzinfo=UTC)
     assert tuple(word.text for word in restored.observation.words) == (
         "we",
         "sing",

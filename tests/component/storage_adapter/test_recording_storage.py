@@ -1,5 +1,4 @@
 from contextlib import nullcontext
-from importlib.resources import files
 from sqlite3 import Connection
 
 import pytest
@@ -17,42 +16,29 @@ from bible_music.domain.scripture import (
 from bible_music.storage_adapter.recording_storage import SqliteRecordingStorage
 from bible_music.storage_adapter.sqlite import (
     initialize_schema,
-    migrate,
     write_transaction,
 )
-from tests.fixtures.verse import seed_verse_revision
+from tests.fixtures.verse import seed_verse_arrangement
 
 pytestmark = [pytest.mark.component, pytest.mark.q1]
 
 
-def test_upgraded_workspace_counts_all_stored_revisions_and_saves_its_limit(
+def test_workspace_counts_all_revisions_and_attributes_only_saved_plans(
     connection: Connection,
 ) -> None:
-    directory = files("bible_music.storage_adapter").joinpath("migrations")
-    previous_migrations = sorted(
-        (entry for entry in directory.iterdir() if entry.name[:4].isdigit()),
-        key=lambda entry: entry.name,
-    )[:14]
-    migrate(
-        connection,
-        tuple(entry.read_text(encoding="utf-8") for entry in previous_migrations),
-    )
+    initialize_schema(connection)
     with write_transaction(connection):
         for revision, plan in (("1", "approved"), ("2", "earlier")):
             song = SongPassage(
                 PassagePlanRevision("plan", plan), ScriptureRange("edition", 0, 1)
             )
-            seed_verse_revision(
+            seed_verse_arrangement(
                 connection,
                 ArrangementRevision("arrangement", revision),
                 song,
                 ("sing.",),
             )
         connection.executescript("""
-            INSERT INTO arrangement_placements (
-                arrangement_id, arrangement_revision, position, section, voice,
-                source_start, source_stop, repeat
-            ) SELECT arrangement_id, revision, 0, 'verse', 'lead', 0, 1, 0 FROM arrangement_revisions;
             INSERT INTO registered_takes VALUES
                 ('current', 'original', 'arrangement', '1'),
                 ('earlier', 'original', 'arrangement', '2');
@@ -62,11 +48,6 @@ def test_upgraded_workspace_counts_all_stored_revisions_and_saves_its_limit(
                 ('earlier', 'original', lower(hex(zeroblob(32))), X'0102');
             INSERT INTO take_audio_repairs (take_id, revision, parent_revision, duration_ms, join_cues_ms)
             VALUES ('current', 'repair', 'original', 5, '[]');
-            """)
-
-    initialize_schema(connection)
-    with write_transaction(connection):
-        connection.executescript("""
             INSERT INTO passage_plans (
                 plan_id, plan_revision, edition, source_reference, source_start,
                 source_stop, permitted_ending, require_verse_end, translation,
@@ -83,6 +64,7 @@ def test_upgraded_workspace_counts_all_stored_revisions_and_saves_its_limit(
     )
     limited = WorkspaceRecordingStorage(RecordingLimit(9), 10, by_passage_plan)
     assert store.set_recording_limit(RecordingLimit(9)) == limited
+    initialize_schema(connection)
     assert store.read_recording_storage() == limited
     assert store.set_recording_limit(RecordingLimit(None)).limit == RecordingLimit(None)
 

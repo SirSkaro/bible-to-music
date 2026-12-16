@@ -1,6 +1,6 @@
 # Bible Music futures roadmap
 
-**Next up is [F9](#f9-simplify-workspace-initialization).** The [offline arrangement feature](roadmap.md#1-creative-direction-and-arrangement) is working. This round improves the design of the workbench people can use today. Resume [artist-proposed song boundaries](roadmap.md#2-artist-proposed-song-boundaries) after this round. No new producer actions, provider integrations or paid calls are needed.
+**The futures round for [offline arrangement](roadmap.md#1-creative-direction-and-arrangement) is complete.** Resume the feature roadmap with [artist-proposed song boundaries](roadmap.md#2-artist-proposed-song-boundaries). The producer’s pins and ending policy still apply to every proposed cut, including the final endpoint.
 
 | Cycle | Design question | Priority | Status |
 | --- | --- | --- | --- |
@@ -12,7 +12,7 @@
 | [F6](#f6-strengthen-approval-contracts) | What does every arrangement at the approval boundary guarantee? | Medium | Covered by F1 |
 | [F7](#f7-extract-arrangement-presentation) | Which display decisions need Qt? | Medium | Complete |
 | [F8](#f8-improve-test-vocabulary-and-cost) | Where is the cheapest convincing evidence for each rule? | Medium | Complete |
-| [F9](#f9-simplify-workspace-initialization) | How do we create and reopen the current workspace safely? | Medium | Next |
+| [F9](#f9-simplify-workspace-initialization) | How do we create and reopen the current workspace safely? | Medium | Complete |
 
 ## Working agreement
 
@@ -20,7 +20,7 @@
 
 The [SQLite policy](decisions/0010-local-sqlite-persistence.md#development-schema-policy) replaces the requirement for progressive migrations. A fresh development database is acceptable. Keep the ability to save, close and reopen a compatible workspace with its recordings intact. Use temporary databases for verification. No automatic deletion or conversion of existing files is needed.
 
-Work in table order. When a domain change affects storage, update the mapping, constraints and fixtures in the same change. F9 covers the remaining initialization and packaging work. Treat proposed types below as design options. A simpler model that enforces the rule is a good outcome.
+When a domain change affects storage, update the mapping, [current schema](../src/bible_music/storage_adapter/schema.sql) and fixtures in the same change. Keep business rules independent of how SQLite represents them.
 
 Preserve the boundaries that held up in review. The application owns the [artist port](../src/bible_music/app/arranging/ports/outbound.py). The composition root selects the offline artist. Preview, approval and retrieval have distinct contracts. Take lookup and approval retrieval share the same SQLite arrangement loader. Keep Scripture origin, permission for extra lyrics and musical placement separate.
 
@@ -49,7 +49,7 @@ The audit followed each optional field from a producer action or observation thr
 | `RubricReview.blind_review_id`, `RubricReview.score` | The producer can judge the complete mix without citing blind evidence. An ineligible revision has no score. An eligible revision can score zero. [Judgments](../tests/unit/domain/test_keeper_selection.py) |
 | `RecordingLimit.bytes` | A producer can leave storage unlimited. A zero-byte limit blocks new takes. [Limits](../tests/unit/domain/test_recording_storage.py) |
 
-**Development workspaces.** Use a fresh database path. Earlier workspaces can report the same schema version while lacking treatment columns. The initializer rejects that layout before writes. Compatible workspaces reopen with their recordings. [F9](#f9-simplify-workspace-initialization) still owns the general initialization and packaging work.
+**Development workspaces.** Before F1, workspaces could report the same schema version while lacking treatment columns. [F9](#f9-simplify-workspace-initialization) generalized that check to the whole schema. Choose a fresh path if the workbench reports an incompatible file.
 
 ### Verification
 
@@ -186,11 +186,23 @@ For a comparison with the same cache conditions, the arrangement presenter ran a
 
 ## F9. Simplify workspace initialization
 
-The [initializer](../src/bible_music/storage_adapter/sqlite.py) reads eighteen numbered scripts, applies each pending script and advances `PRAGMA user_version`. Replace the upgrade sequence with one authoritative current schema packaged by [the storage adapter](../pyproject.toml). Preserve the `initialize_schema(connection)` entry point. Decide how to recognize a compatible workspace without replaying historical upgrades.
+The [storage adapter](../pyproject.toml) ships one [schema](../src/bible_music/storage_adapter/schema.sql). The desktop still calls [`initialize_schema(connection)`](../src/bible_music/storage_adapter/sqlite.py). Git retains the eighteen scripts at `23814fb`. The next storage change can edit the relevant definition directly. No version counter, upgrade path or duplicate catalog needs updating.
 
-Inventory constraints, deferred foreign keys, indexes, triggers and write ordering before consolidation. Check the [initializer tests](../tests/component/storage_adapter/test_sqlite.py) and fixtures that assemble partial schemas in [take reviews](../tests/component/storage_adapter/test_take_reviews.py), [finalists](../tests/component/storage_adapter/test_finalists.py) and [recording storage](../tests/component/storage_adapter/test_recording_storage.py). Preserve the business behavior each historical test protects. Retire upgrade-only examples and stale packaging references.
+**Creation and reopening.** The [initializer examples](../tests/component/storage_adapter/test_sqlite.py) interrupt trigger creation. F8 left 21 catalog entries. F9 leaves zero and the same connection can retry. A write transaction covers inspection, creation and the initial recording-limit row. On reopen, SQLite supplies the expected definitions from an in-memory copy of the packaged schema. The adapter compares the full set and checks the required limit row. Files with missing, changed or additional objects stay untouched. [Compatibility policy](decisions/0010-local-sqlite-persistence.md#development-schema-policy)
 
-**Completion evidence.** Verify fresh initialization, rollback on failure, safe repeated initialization, rejection of incompatible files without destructive writes and reopening through a new desktop composition. Exercise activity ordering, take and repair lineage, saved evidence, keeper selection, recording limits, deletion and exact WAV recovery. Confirm the packaged installation can create a workspace. Remove transition notes in the [README](../README.md#development-workspaces) and [persistence decision](decisions/0010-local-sqlite-persistence.md#development-schema-policy).
+| Guarantee | Evidence |
+| --- | --- |
+| A take and its original WAV must both exist at commit. A keeper must belong to its finalist list. | The consolidated schema preserves all three deferred foreign keys. The [take examples](../tests/component/storage_adapter/test_takes.py) cover repair lineage. [Finalist examples](../tests/component/storage_adapter/test_finalists.py) keep registration order when equally scored takes are judged in reverse. |
+| A restart preserves the producer’s work. | [Passage activity](../tests/component/storage_adapter/test_passages.py), [approvals](../tests/component/storage_adapter/test_arrangements.py), [saved evidence](../tests/component/storage_adapter/test_take_reviews.py), [limits](../tests/component/storage_adapter/test_recording_storage.py) and [deletion](../tests/component/storage_adapter/test_production_deletion.py) use the current schema. A [fresh desktop composition](../tests/acceptance/main/test_passages_home.py) reopens a keeper and exports its exact repaired WAV. |
+| A workspace with additional behavior can be unsafe. | A surviving mutation accepted any superset of the current schema. The new example adds a trigger that would clear the recording limit whenever a take is registered. Opening that file now fails before the trigger can run. |
+
+**Packaging check.** A wheel installed into a clean Python 3.13 environment contained one SQL resource. It created and reopened a workspace with a saved limit. Six simultaneous opens of a new path produced one limit row. A null limit means unrestricted storage. A missing row means the workspace is incomplete.
+
+**Compatibility check.** The 20 tables, four explicit indexes, two views and eight triggers matched the F8 catalog. Running the installed initializer against temporary databases from Git rejected layouts 1 through 17 unchanged. A populated F8 database reopened byte for byte unchanged, including a saved omission, its arrangement and the 91,244-byte WAV. Repeating the check with the extra trigger rejected the file and preserved every byte.
+
+**Verification.** All 1,042 tests passed, including 710 unit, 195 component and 26 functional examples. Lint, the portfolio and all nine architecture contracts passed. The refreshed module map was unchanged. Storage confirmed 803/810 kills in 139 seconds. Every file met its floor. History was enabled, but changing packaged SQL and build metadata invalidated earlier results. All 810 verdicts were fresh.
+
+The initializer went from 23/25 to 24/25 with the extra trigger example. The remaining mutation removes the cache of reference definitions. That makes SQLite rebuild the reference on each reopen and leaves behavior unchanged.
 
 ## Verification and handoff
 
