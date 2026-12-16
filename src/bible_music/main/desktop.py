@@ -57,7 +57,8 @@ from bible_music.app.take_review.recording_storage import (
 )
 from bible_music.app.take_review.register_repair import RegisterRepair
 from bible_music.app.take_review.views import BrowseTakesView
-from bible_music.desktop_adapter.arranging import ArrangementActions
+from bible_music.desktop_adapter.arrangement_gateway import QtArrangementGateway
+from bible_music.desktop_adapter.arrangement_presenter import ArrangementPresenter
 from bible_music.desktop_adapter.passage_planner import PassagePlanner
 from bible_music.desktop_adapter.passages import (
     PassagePlanDeletionActions,
@@ -198,14 +199,15 @@ def create_workspace_window(
     )
     arrangements = SqliteArrangementStore(connection)
     preview = ArrangementPreview()
-    return PassagesWindow(
+    gateway = QtArrangementGateway(
+        PreviewArrangement(arrangements, OfflineArtist(), preview),
+        ApproveArrangement(arrangements, preview),
+        LatestArrangement(arrangements),
+    )
+    window = PassagesWindow(
         ListPassages(store),
         planner,
-        arranging=ArrangementActions(
-            PreviewArrangement(arrangements, OfflineArtist(), preview),
-            ApproveArrangement(arrangements, preview),
-            LatestArrangement(arrangements),
-        ),
+        arranging=ArrangementPresenter(gateway),
         open_existing_takes=partial(_wire_existing_takes, database, listener),
         open_song_passage=partial(_wire_song_passage, database, listener),
         recording_storage=GetRecordingStorage(storage, disk),
@@ -214,6 +216,8 @@ def create_workspace_window(
             PreviewPassagePlanDeletion(deletion), DeletePassagePlan(deletion)
         ),
     )
+    gateway.setParent(window)
+    return window
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:

@@ -13,7 +13,6 @@ from PySide6.QtWidgets import (
     QPushButton,
 )
 
-from bible_music.app.arranging.views import LatestArrangementView
 from bible_music.app.passage_planning.commands import DeletePassagePlanCommand
 from bible_music.app.passage_planning.errors import PassageStorageError
 from bible_music.app.passage_planning.queries import (
@@ -32,6 +31,10 @@ from bible_music.app.take_review.views import (
     RecordingStorageView,
 )
 from bible_music.app.views import DeletionImpactView
+from bible_music.desktop_adapter.arrangement_presenter import (
+    ArrangementGateway,
+    ArrangementPresenter,
+)
 from bible_music.desktop_adapter.passage_planner import PassagePlanner
 from bible_music.desktop_adapter.passages import PassagesWindow
 from bible_music.desktop_adapter.take_review import TakeReviewWindow
@@ -100,8 +103,7 @@ class Workspace:
         )
         self.set_recording_limit = Mock()
         self.deletion = Mock()
-        self.arranging = Mock()
-        self.arranging.latest.return_value = LatestArrangementView(None)
+        self.arranging = Mock(spec_set=ArrangementGateway)
         self.deletion.preview.return_value = DeletionImpactView(
             (), (), (), (), (), (), (), 0
         )
@@ -161,7 +163,7 @@ def workspace_screen(
         recording_storage=workspace.recording_storage,
         set_recording_limit=workspace.set_recording_limit,
         deletion=workspace.deletion,
-        arranging=workspace.arranging,
+        arranging=ArrangementPresenter(workspace.arranging),
     )
     screen.show()
     try:
@@ -460,10 +462,27 @@ def test_arranging_uses_only_the_selected_song_from_the_saved_plan(
     songs.setCurrentRow(1)
     assert arrange.isEnabled()
     arrange.click()
-    (query,) = workspace.arranging.latest.call_args.args
-    assert query.song == SongPassage(
+    song, loaded, _ = workspace.arranging.latest.call_args.args
+    loaded(None)
+    assert song == SongPassage(
         PassagePlanRevision("plan", "1"), ScriptureRange("edition", 16, 30)
     )
     screen.findChild(QPushButton, "backToSongPassages").click()
     assert songs.isVisible()
     assert songs.currentRow() == 1
+
+
+def test_closing_the_workspace_waits_for_the_pending_arrangement_lookup(
+    workspace_screen: tuple[PassagesWindow, Workspace],
+) -> None:
+    screen, workspace = workspace_screen
+    screen.findChild(QPushButton, "openSourcePassage").click()
+    screen.findChild(QListWidget, "songPassages").setCurrentRow(1)
+    screen.findChild(QPushButton, "arrangeSongPassage").click()
+
+    assert not screen.findChild(QPushButton, "backToSongPassages").isEnabled()
+    assert not screen.close()
+    assert screen.isVisible()
+    _, _, failed = workspace.arranging.latest.call_args.args
+    failed("Unavailable.")
+    assert not screen.isVisible()

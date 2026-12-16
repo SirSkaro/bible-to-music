@@ -213,8 +213,51 @@
         <mxCell id="playback-contract-import" style="endArrow=block;endFill=1;strokeWidth=2;strokeColor=#284B70;exitX=1;exitY=0.5;entryX=0;entryY=0.75;" parent="1" source="desktop-playback" target="desktop-contract" edge="1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="desktop-inward" value="The gateway translates application results into presentation records. The window imports KeeperControls. The presenters and KeeperControls use the presentation contracts. Import Linter keeps both presenters isolated from concrete collaborators." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
-          <mxGeometry x="1500" y="790" width="430" height="103" as="geometry" />
+        <mxCell id="arrangement-editor" value="&lt;b&gt;ArrangementEditor&lt;/b&gt;&lt;br&gt;Qt inputs and rendering" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=6;fontSize=15;fontFamily=Helvetica;fontColor=#193746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
+          <mxGeometry x="1500" y="803" width="197" height="72" as="geometry" />
+        </mxCell>
+        <mxCell id="arrangement-presenter" value="&lt;b&gt;ArrangementPresenter&lt;/b&gt;&lt;br&gt;RxPY state and gateway contract" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=6;fontSize=15;fontFamily=Helvetica;fontColor=#193746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
+          <mxGeometry x="1730" y="803" width="211" height="72" as="geometry" />
+        </mxCell>
+        <mxCell id="arrangement-gateway" value="&lt;b&gt;QtArrangementGateway&lt;/b&gt;&lt;br&gt;Application port calls" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=6;fontSize=15;fontFamily=Helvetica;fontColor=#193746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
+          <mxGeometry x="1500" y="918" width="197" height="72" as="geometry" />
+        </mxCell>
+        <mxCell id="background-gateway" value="&lt;b&gt;BackgroundGateway&lt;/b&gt;&lt;br&gt;Qt worker and delivery" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=6;fontSize=15;fontFamily=Helvetica;fontColor=#193746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
+          <mxGeometry x="1730" y="918" width="211" height="72" as="geometry" />
+        </mxCell>
+        <mxCell id="editor-presenter-import" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#284B70;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" source="arrangement-editor" target="arrangement-presenter" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="arrangement-gateway-presenter-import" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#284B70;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" parent="1" source="arrangement-gateway" target="arrangement-presenter" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1598" y="896" />
+              <mxPoint x="1836" y="896" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="arrangement-worker-import" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#284B70;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" source="arrangement-gateway" target="background-gateway" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="review-worker-import" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#284B70;exitX=0;exitY=0.5;entryX=0.5;entryY=1;" parent="1" source="desktop-gateway" target="background-gateway" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1481" y="531" />
+              <mxPoint x="1481" y="1010" />
+              <mxPoint x="1836" y="1010" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="arrangement-presenter-rxpy-import" style="edgeStyle=orthogonalEdgeStyle;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#284B70;exitX=1;exitY=0.5;entryX=1;entryY=0.5;" parent="1" source="arrangement-presenter" target="desktop-rxpy" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1970" y="839" />
+              <mxPoint x="1970" y="326" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="desktop-inward" value="Both gateways translate application results into presentation records. The presenters own their gateway contracts. Import Linter keeps the three presenters independent of Qt, application code and domain types." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
+          <mxGeometry x="1500" y="1025" width="440" height="100" as="geometry" />
         </mxCell>
       </root>
     </mxGraphModel>

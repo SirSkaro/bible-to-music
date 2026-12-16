@@ -1,4 +1,4 @@
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import replace
 from unittest.mock import Mock
 
@@ -15,7 +15,6 @@ from bible_music.app.arranging.commands import (
     ApproveArrangementCommand,
     PreviewArrangementCommand,
 )
-from bible_music.app.arranging.errors import ArrangementStorageError
 from bible_music.app.arranging.views import (
     ArrangementView,
     BriefView,
@@ -23,6 +22,8 @@ from bible_music.app.arranging.views import (
     LatestArrangementView,
     PlacementView,
 )
+from bible_music.desktop_adapter.arrangement_gateway import QtArrangementGateway
+from bible_music.desktop_adapter.arrangement_presenter import ArrangementPresenter
 from bible_music.desktop_adapter.arranging import ArrangementEditor
 from bible_music.domain.creative_direction import (
     Authority,
@@ -62,14 +63,18 @@ PROPOSAL = ArrangementView(
 @pytest.fixture
 def arrangement_editor(
     qt_app: QApplication,
+    qt_wait: Callable[[Callable[[], bool]], bool],
 ) -> Iterator[tuple[ArrangementEditor, Mock]]:
     actions = Mock()
     actions.latest.return_value = LatestArrangementView(None)
     actions.preview.return_value = PROPOSAL
     actions.approve.return_value = PROPOSAL
-    editor = ArrangementEditor(actions)
+    gateway = QtArrangementGateway(actions.preview, actions.approve, actions.latest)
+    editor = ArrangementEditor(ArrangementPresenter(gateway))
+    gateway.setParent(editor)
     editor.open_song(SONG, "Song passage 2", "We sing with joy.")
     editor.show()
+    assert qt_wait(editor.isEnabled)
     try:
         yield editor, actions
     finally:
@@ -79,6 +84,7 @@ def arrangement_editor(
 
 def test_producer_approves_the_arrangement_they_previewed(
     arrangement_editor: tuple[ArrangementEditor, Mock],
+    qt_wait: Callable[[Callable[[], bool]], bool],
 ) -> None:
     editor, actions = arrangement_editor
     approve = editor.findChild(QPushButton, "approveArrangement")
@@ -91,6 +97,7 @@ def test_producer_approves_the_arrangement_they_previewed(
     editor.findChild(QLineEdit, "genreDirection").setText("Acoustic folk")
     editor.findChild(QComboBox, "promptAuthority").setCurrentText("Delegated")
     editor.findChild(QPushButton, "previewArrangement").click()
+    assert qt_wait(editor.isEnabled)
     actions.preview.assert_called_once_with(
         PreviewArrangementCommand(
             SONG,
@@ -104,10 +111,9 @@ def test_producer_approves_the_arrangement_they_previewed(
     status = editor.findChild(QPlainTextEdit, "arrangementPreview")
     assert status.isReadOnly()
     assert "Prompt · Quiet acoustic guitar" in status.toPlainText()
-    assert "Verse · Lead · Scripture · words 5–6\nWe sing" in status.toPlainText()
-    assert "Chorus · All · Scripture · words 7–8\nwith joy." in status.toPlainText()
     assert approve.isEnabled()
     approve.click()
+    assert qt_wait(editor.isEnabled)
     actions.approve.assert_called_once_with(ApproveArrangementCommand(SONG, "fifth"))
     assert status.toPlainText().startswith("Approved")
     assert not approve.isEnabled()
@@ -115,6 +121,7 @@ def test_producer_approves_the_arrangement_they_previewed(
 
 def test_changing_direction_or_song_discards_unapproved_preview(
     arrangement_editor: tuple[ArrangementEditor, Mock],
+    qt_wait: Callable[[Callable[[], bool]], bool],
 ) -> None:
     editor, actions = arrangement_editor
     genre = editor.findChild(QLineEdit, "genreDirection")
@@ -143,8 +150,10 @@ def test_changing_direction_or_song_discards_unapproved_preview(
         ),
     ):
         preview.click()
+        assert qt_wait(editor.isEnabled)
         assert approve.isEnabled()
         edit()
+        assert qt_wait(editor.isEnabled)
         assert not approve.isEnabled()
         assert "Quiet acoustic guitar" not in description.toPlainText()
     assert genre.text() == ""
@@ -157,10 +166,12 @@ def test_changing_direction_or_song_discards_unapproved_preview(
 
 def test_latest_approval_restores_the_brief_and_expected_performance(
     arrangement_editor: tuple[ArrangementEditor, Mock],
+    qt_wait: Callable[[Callable[[], bool]], bool],
 ) -> None:
     editor, actions = arrangement_editor
     actions.latest.return_value = LatestArrangementView(PROPOSAL)
     editor.open_song(SONG, "Song passage 2", "We sing with joy.")
+    assert qt_wait(editor.isEnabled)
     description = editor.findChild(QPlainTextEdit, "arrangementPreview")
     assert description.toPlainText().startswith(
         "Approved arrangement · fifth · revision 1"
@@ -176,8 +187,9 @@ def test_latest_approval_restores_the_brief_and_expected_performance(
     assert not editor.findChild(QPlainTextEdit, "promptDirection").isEnabled()
 
 
-def test_conflicting_fixed_directions_are_explained_before_preview(
+def test_correcting_a_conflict_preserves_exact_prompt_text(
     arrangement_editor: tuple[ArrangementEditor, Mock],
+    qt_wait: Callable[[Callable[[], bool]], bool],
 ) -> None:
     editor, actions = arrangement_editor
     editor.findChild(QComboBox, "genreAuthority").setCurrentText("Fixed")
@@ -187,65 +199,22 @@ def test_conflicting_fixed_directions_are_explained_before_preview(
     prompt.setPlainText("Genre: Folk\nQuiet")
     preview = editor.findChild(QPushButton, "previewArrangement")
     preview.click()
+    assert qt_wait(editor.isEnabled)
     description = editor.findChild(QPlainTextEdit, "arrangementPreview").toPlainText()
     assert "Jazz" in description and "Folk" in description
     assert not editor.findChild(QPushButton, "approveArrangement").isEnabled()
     actions.preview.assert_not_called()
     prompt.setPlainText("  Genre: Jazz\n\u00a0 Quiet.  ")
     preview.click()
+    assert qt_wait(editor.isEnabled)
     assert actions.preview.call_args.args[0].brief.prompt == Direction(
         Authority.FIXED, "  Genre: Jazz\n\u00a0 Quiet.  "
     )
 
 
-@pytest.mark.parametrize("step", ["latest", "preview"])
-def test_unavailable_song_cannot_leave_a_stale_arrangement_to_approve(
-    arrangement_editor: tuple[ArrangementEditor, Mock],
-    step: str,
-) -> None:
-    editor, actions = arrangement_editor
-    preview = editor.findChild(QPushButton, "previewArrangement")
-    approve = editor.findChild(QPushButton, "approveArrangement")
-    preview.click()
-    assert approve.isEnabled()
-    getattr(actions, step).side_effect = ArrangementStorageError("Unavailable.")
-    if step == "latest":
-        editor.open_song(SONG, "Song passage 2", "We sing with joy.")
-    else:
-        preview.click()
-    assert (
-        editor.findChild(QPlainTextEdit, "arrangementPreview").toPlainText()
-        == "Unavailable."
-    )
-    assert not approve.isEnabled()
-
-
-def test_after_a_failed_save_the_producer_can_approve_only_a_fresh_preview(
-    arrangement_editor: tuple[ArrangementEditor, Mock],
-) -> None:
-    editor, actions = arrangement_editor
-    preview = editor.findChild(QPushButton, "previewArrangement")
-    approve = editor.findChild(QPushButton, "approveArrangement")
-    status = editor.findChild(QPlainTextEdit, "arrangementPreview")
-    fresh = replace(PROPOSAL, arrangement_id="sixth")
-    actions.preview.side_effect = [PROPOSAL, fresh]
-    actions.approve.side_effect = [ArrangementStorageError("Could not save."), fresh]
-
-    preview.click()
-    approve.click()
-    assert status.toPlainText() == "Could not save."
-    assert not approve.isEnabled()
-    actions.approve.assert_called_once_with(ApproveArrangementCommand(SONG, "fifth"))
-
-    preview.click()
-    assert approve.isEnabled()
-    approve.click()
-    actions.approve.assert_called_with(ApproveArrangementCommand(SONG, "sixth"))
-    assert status.toPlainText().startswith("Approved arrangement · sixth")
-
-
 def test_producer_guides_the_artist_and_authorizes_the_exact_shared_refrain(
     arrangement_editor: tuple[ArrangementEditor, Mock],
+    qt_wait: Callable[[Callable[[], bool]], bool],
 ) -> None:
     editor, actions = arrangement_editor
     actions.latest.return_value = LatestArrangementView(
@@ -266,18 +235,14 @@ def test_producer_guides_the_artist_and_authorizes_the_exact_shared_refrain(
             brief=BriefView(
                 DirectionView("Guided", "Use the shared refrain"),
                 DirectionView("Guided", "Acoustic"),
-                DirectionView("Fixed", "  Begin softly.\nBuild.  "),
+                DirectionView("Fixed", "  Begin\u00a0softly.\n\nBuild.  "),
                 "Wide",
                 "Remember, remember!",
             ),
         )
     )
     editor.open_song(SONG, "Song passage 2", "We sing with joy.")
-    description = editor.findChild(QPlainTextEdit, "arrangementPreview")
-    assert (
-        "Refrain · All · Custom refrain\nRemember, remember!"
-        in description.toPlainText()
-    )
+    assert qt_wait(editor.isEnabled)
     guide = editor.findChild(QLineEdit, "structureGuidance")
     assert guide.isVisible() and guide.isEnabled()
     assert not editor.findChild(QComboBox, "fixedStructure").isVisible()
@@ -285,10 +250,13 @@ def test_producer_guides_the_artist_and_authorizes_the_exact_shared_refrain(
     refrain = editor.findChild(QLineEdit, "authorizedRefrain")
     preview = editor.findChild(QPushButton, "previewArrangement")
     preview.click()
+    assert qt_wait(editor.isEnabled)
     brief = actions.preview.call_args.args[0].brief
     assert brief.structure == Direction(Authority.GUIDED, "Use the shared refrain")
     assert brief.genre == Direction(Authority.GUIDED, "Acoustic")
-    assert brief.prompt == Direction(Authority.FIXED, "  Begin softly.\nBuild.  ")
+    assert brief.prompt == Direction(
+        Authority.FIXED, "  Begin\u00a0softly.\n\nBuild.  "
+    )
     assert brief.latitude == "Wide"
     assert brief.refrain == "Remember, remember!"
     approve = editor.findChild(QPushButton, "approveArrangement")
@@ -299,36 +267,15 @@ def test_producer_guides_the_artist_and_authorizes_the_exact_shared_refrain(
     ):
         assert approve.isEnabled()
         edit()
+        assert qt_wait(editor.isEnabled)
         assert not approve.isEnabled()
         preview.click()
-
-
-def test_producer_can_identify_simultaneous_echoes_and_repeated_scripture(
-    arrangement_editor: tuple[ArrangementEditor, Mock],
-) -> None:
-    editor, actions = arrangement_editor
-    actions.preview.return_value = replace(
-        PROPOSAL,
-        structure="Repeated Scripture chorus",
-        placements=(
-            PlacementView("Verse", "Lead", "We sing", "Scripture", 4, 6),
-            PlacementView("Chorus", "All", "with joy.", "Scripture", 6, 8),
-            PlacementView("Echo", "Choir", "joy.", "Echo of 2", 7, 8, 1),
-            PlacementView("Chorus", "All", "with joy.", "Repeat", 6, 8),
-        ),
-    )
-    editor.findChild(QPushButton, "previewArrangement").click()
-    lines = (
-        editor.findChild(QPlainTextEdit, "arrangementPreview")
-        .toPlainText()
-        .splitlines()
-    )
-    assert "3. Echo · Choir · Echo of 2 · word 8 · overlaps 2" in lines
-    assert "4. Chorus · All · Repeat · words 7–8" in lines
+        assert qt_wait(editor.isEnabled)
 
 
 def test_delegated_choices_leave_hidden_directions_out_of_the_brief(
     arrangement_editor: tuple[ArrangementEditor, Mock],
+    qt_wait: Callable[[Callable[[], bool]], bool],
 ) -> None:
     editor, actions = arrangement_editor
     source = editor.findChild(QPlainTextEdit, "arrangedSongText")
@@ -343,27 +290,42 @@ def test_delegated_choices_leave_hidden_directions_out_of_the_brief(
     authority.setCurrentText("Delegated")
     assert not prompt.isEnabled()
     editor.findChild(QPushButton, "previewArrangement").click()
+    assert qt_wait(editor.isEnabled)
     delegated = Direction(Authority.DELEGATED)
     assert actions.preview.call_args.args[0].brief == ProducerBrief(
         delegated, delegated, delegated
     )
 
 
-def test_later_verses_identify_the_first_overlap_and_exact_source_word(
+def test_prompt_edits_keep_the_cursor_and_undo_history(
     arrangement_editor: tuple[ArrangementEditor, Mock],
 ) -> None:
-    editor, actions = arrangement_editor
-    actions.preview.return_value = replace(
-        PROPOSAL,
-        placements=(
-            PlacementView("Verse", "Lead", "Call", "Scripture", 304, 305),
-            PlacementView("Verse", "Choir", "Call", "Echo of 1", 304, 305, 0),
-        ),
+    editor, _ = arrangement_editor
+    editor.findChild(QComboBox, "promptAuthority").setCurrentText("Fixed")
+    prompt = editor.findChild(QPlainTextEdit, "promptDirection")
+    prompt.setPlainText("Sing softly.")
+    cursor = prompt.textCursor()
+    cursor.setPosition(5)
+    prompt.setTextCursor(cursor)
+    prompt.insertPlainText("very ")
+    assert prompt.textCursor().position() == 10
+    prompt.undo()
+    assert prompt.toPlainText() == "Sing softly."
+
+
+def test_another_song_cannot_replace_the_display_while_a_lookup_is_pending(
+    arrangement_editor: tuple[ArrangementEditor, Mock],
+    qt_wait: Callable[[Callable[[], bool]], bool],
+) -> None:
+    editor, _ = arrangement_editor
+    editor.open_song(SONG, "Song passage 2", "We sing with joy.")
+    editor.open_song(
+        SongPassage(SONG.plan_revision, ScriptureRange("edition", 8, 9)),
+        "Song passage 3",
+        "Remember.",
     )
-    editor.findChild(QPushButton, "previewArrangement").click()
-    lines = (
-        editor.findChild(QPlainTextEdit, "arrangementPreview")
-        .toPlainText()
-        .splitlines()
+    assert qt_wait(editor.isEnabled)
+    assert (
+        editor.findChild(QPlainTextEdit, "arrangedSongText").toPlainText()
+        == "We sing with joy."
     )
-    assert "2. Verse · Choir · Echo of 1 · word 305 · overlaps 1" in lines

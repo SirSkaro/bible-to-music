@@ -50,7 +50,8 @@ from bible_music.domain.scripture import (
     SongPassage,
 )
 
-from .arranging import ArrangementActions, ArrangementEditor
+from .arrangement_presenter import ArrangementPresenter
+from .arranging import ArrangementEditor
 from .passage_planner import PassagePlanner
 from .production_deletion import confirm_deletion, deletion_description
 from .take_review import TakeReviewWindow
@@ -77,7 +78,7 @@ class PassagesWindow(QWidget):
         recording_storage: GetRecordingStoragePort,
         set_recording_limit: SetRecordingLimitPort,
         deletion: PassagePlanDeletionActions,
-        arranging: ArrangementActions,
+        arranging: ArrangementPresenter[SongPassage],
     ) -> None:
         super().__init__()
         self._list_passages = list_passages
@@ -393,6 +394,8 @@ class PassagesWindow(QWidget):
     def closeEvent(self, event: QCloseEvent) -> None:
         self._closing = True
         if self._review is not None and not self._review.close():
+            event.ignore()
+        elif not self._arrangement.close():
             event.ignore()
         else:
             super().closeEvent(event)

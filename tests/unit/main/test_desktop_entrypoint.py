@@ -53,6 +53,7 @@ def test_workspace_uses_the_selected_database_for_recording_usage_and_limits() -
         patch.object(desktop, "LocalWorkspaceDiskSpace") as disk,
         patch.object(desktop, "GetRecordingStorage") as get_storage,
         patch.object(desktop, "SetRecordingLimit") as set_limit,
+        patch.object(desktop, "QtArrangementGateway"),
         patch.object(desktop, "PassagesWindow") as window,
     ):
         desktop.create_workspace_window(Path("work.sqlite"))

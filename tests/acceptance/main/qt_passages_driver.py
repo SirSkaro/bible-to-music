@@ -345,6 +345,7 @@ class QtPassagesDriver:
     def arrange_song_passage(self, number: int) -> None:
         self._list("songPassages").setCurrentRow(number - 1)
         self._click("arrangeSongPassage")
+        assert self._wait_until(self._button("previewArrangement").isEnabled)
 
     def _choose(self, name: str, choice: str) -> None:
         assert self._window is not None
@@ -369,7 +370,7 @@ class QtPassagesDriver:
 
     def preview_arrangement(self) -> None:
         self._click("previewArrangement")
-        assert self._button("approveArrangement").isEnabled()
+        assert self._wait_until(self._button("approveArrangement").isEnabled)
 
     def expect_terminal_chorus(self, genre: str, verse: str, chorus: str) -> None:
         assert self._window is not None
@@ -387,6 +388,7 @@ class QtPassagesDriver:
 
     def approve_arrangement(self) -> None:
         self._click("approveArrangement")
+        assert self._wait_until(self._button("previewArrangement").isEnabled)
         assert not self._button("approveArrangement").isEnabled()
         assert self._window is not None
         preview = self._window.findChild(QPlainTextEdit, "arrangementPreview")

@@ -199,9 +199,18 @@
           class desktop_adapter {
           }
           style desktop_adapter fill:#44BB99
+          class arrangement_gateway {
+          }
+          style arrangement_gateway fill:#44BB99
+          class arrangement_presenter {
+          }
+          style arrangement_presenter fill:#44BB99
           class arranging {
           }
           style arranging fill:#44BB99
+          class background {
+          }
+          style background fill:#44BB99
           class keeper_controls {
           }
           style keeper_controls fill:#44BB99
@@ -521,11 +530,16 @@
           views --> view_validation
           views --> views
           views --> view_validation
-          arranging --> commands
-          arranging --> errors
-          arranging --> inbound
-          arranging --> queries
-          arranging --> views
+          arrangement_gateway --> commands
+          arrangement_gateway --> errors
+          arrangement_gateway --> inbound
+          arrangement_gateway --> queries
+          arrangement_gateway --> views
+          arrangement_gateway --> arrangement_presenter
+          arrangement_gateway --> background
+          arrangement_gateway --> creative_direction
+          arrangement_gateway --> scripture
+          arranging --> arrangement_presenter
           arranging --> creative_direction
           arranging --> scripture
           keeper_controls --> keeper_presenter
@@ -547,6 +561,7 @@
           passages --> inbound
           passages --> queries
           passages --> views
+          passages --> arrangement_presenter
           passages --> arranging
           passages --> passage_planner
           passages --> production_deletion
@@ -565,6 +580,7 @@
           take_review_gateway --> queries
           take_review_gateway --> views
           take_review_gateway --> views
+          take_review_gateway --> background
           take_review_gateway --> production_deletion
           take_review_gateway --> take_review_gateway_contract
           take_review_gateway --> production_deletion
@@ -625,7 +641,8 @@
           desktop --> recording_storage
           desktop --> register_repair
           desktop --> views
-          desktop --> arranging
+          desktop --> arrangement_gateway
+          desktop --> arrangement_presenter
           desktop --> passage_planner
           desktop --> passages
           desktop --> playback

@@ -8,8 +8,6 @@ from dataclasses import dataclass
 from functools import partial
 from typing import NamedTuple, Optional
 
-from PySide6.QtCore import QObject, Qt, QThread, Slot
-
 from bible_music.app.take_review.commands import (
     ChooseKeeperCommand,
     CleanUpSongPassageCommand,
@@ -77,6 +75,7 @@ from bible_music.domain.scripture import (
 )
 from bible_music.domain.take import AudioRevisionRef
 
+from .background import BackgroundGateway
 from .production_deletion import cleanup_description, deletion_description
 from .take_review_gateway_contract import (
     ArrangementPlacement,
@@ -130,23 +129,7 @@ class Keepers:
     clean_up: CleanUpSongPassagePort
 
 
-class _BackgroundTask(QThread):
-    def __init__(self, work: Callable[[], Callable[[], None]], parent: QObject) -> None:
-        super().__init__(parent)
-        self._work = work
-        self._deliver: Callable[[], None]
-
-    def run(self) -> None:
-        self._deliver = self._work()
-
-    def take_delivery(self) -> Callable[[], None]:
-        deliver = self._deliver
-        del self._deliver
-        del self._work
-        return deliver
-
-
-class QtTakeReviewGateway(QObject):
+class QtTakeReviewGateway(BackgroundGateway):
     def __init__(
         self,
         get_take: GetTakePort,
@@ -162,7 +145,10 @@ class QtTakeReviewGateway(QObject):
         deletion: TakeDeletionActions,
         keepers: Optional[Keepers] = None,
     ) -> None:
-        super().__init__()
+        super().__init__(
+            (LookupError, ValueError, TakeReviewStorageError),
+            "The review operation failed. See the log for details.",
+        )
         self._get_take = get_take
         self._get_audio_revision = get_audio_revision
         self._get_saved = get_saved
@@ -174,7 +160,6 @@ class QtTakeReviewGateway(QObject):
         self._register_repair = register_repair
         self._deletion = deletion
         self._keepers = keepers
-        self._task: Optional[_BackgroundTask] = None
 
     def listener_available(self) -> bool:
         return self._listen_to_take is not None
@@ -492,40 +477,6 @@ class QtTakeReviewGateway(QObject):
     def _load_keeper_selection(self, passage: SongPassage) -> KeeperSelection:
         view = self._keeper_ports.get_keeper_selection(GetKeeperSelectionQuery(passage))
         return _keeper_selection(view)
-
-    def _perform[Result](
-        self,
-        operation: Callable[[], Result],
-        on_success: Callable[[Result], None],
-        on_error: Callable[[str], None],
-    ) -> None:
-        def work() -> Callable[[], None]:
-            try:
-                return partial(on_success, operation())
-            except (LookupError, ValueError, TakeReviewStorageError) as error:
-                return partial(on_error, str(error))
-            except Exception:
-                _LOG.exception("The desktop review operation failed.")
-                return partial(
-                    on_error, "The review operation failed. See the log for details."
-                )
-
-        self._task = _BackgroundTask(work, self)
-        self._task.finished.connect(
-            self._finish_task, Qt.ConnectionType.QueuedConnection
-        )
-        self._task.start()
-
-    @Slot()
-    def _finish_task(self) -> None:
-        task = self._task
-        self._task = None
-        if task is not None:
-            # The queued signal can arrive before Qt has released the native thread.
-            task.wait()
-            deliver = task.take_delivery()
-            task.deleteLater()
-            deliver()
 
     def _load_audio(
         self, revision: AudioRevisionRef, cached: Optional[AuditionAudio]

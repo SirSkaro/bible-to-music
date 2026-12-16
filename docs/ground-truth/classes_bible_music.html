@@ -15,22 +15,28 @@
           style ApproveArrangementPort fill:#99DDFF
           class Arrangement {
           }
-          style Arrangement fill:#BBCC33
-          class ArrangementActions {
+          style Arrangement fill:#44BB99
+          class Arrangement {
           }
-          style ArrangementActions fill:#44BB99
+          style Arrangement fill:#BBCC33
           class ArrangementArtist {
           }
           style ArrangementArtist fill:#99DDFF
           class ArrangementEditor {
           }
           style ArrangementEditor fill:#44BB99
+          class ArrangementGateway {
+          }
+          style ArrangementGateway fill:#44BB99
           class ArrangementPlacement {
           }
           style ArrangementPlacement fill:#44BB99
           class ArrangementPlacementView {
           }
           style ArrangementPlacementView fill:#99DDFF
+          class ArrangementPresenter {
+          }
+          style ArrangementPresenter fill:#44BB99
           class ArrangementPreview {
           }
           style ArrangementPreview fill:#99DDFF
@@ -55,6 +61,9 @@
           class ArrangementView {
           }
           style ArrangementView fill:#99DDFF
+          class ArrangementVm {
+          }
+          style ArrangementVm fill:#44BB99
           class ArrangementWriter {
           }
           style ArrangementWriter fill:#99DDFF
@@ -109,6 +118,9 @@
           class Authority {
           }
           style Authority fill:#BBCC33
+          class BackgroundGateway {
+          }
+          style BackgroundGateway fill:#44BB99
           class BibleEdition {
           }
           style BibleEdition fill:#BBCC33
@@ -127,6 +139,9 @@
           class BoundaryConflictView {
           }
           style BoundaryConflictView fill:#99DDFF
+          class Brief {
+          }
+          style Brief fill:#44BB99
           class BriefView {
           }
           style BriefView fill:#99DDFF
@@ -195,10 +210,16 @@
           style DeletionImpactView fill:#99DDFF
           class Direction {
           }
+          style Direction fill:#44BB99
+          class Direction {
+          }
           style Direction fill:#BBCC33
           class DirectionView {
           }
           style DirectionView fill:#99DDFF
+          class Directions {
+          }
+          style Directions fill:#44BB99
           class EvidenceSource {
           }
           style EvidenceSource fill:#BBCC33
@@ -505,6 +526,9 @@
           class PermittedEnding {
           }
           style PermittedEnding fill:#BBCC33
+          class Placement {
+          }
+          style Placement fill:#44BB99
           class PlacementOrigin {
           }
           style PlacementOrigin fill:#44BB99
@@ -571,6 +595,9 @@
           class ProducerRubricView {
           }
           style ProducerRubricView fill:#99DDFF
+          class QtArrangementGateway {
+          }
+          style QtArrangementGateway fill:#44BB99
           class QtAudioPlayback {
           }
           style QtAudioPlayback fill:#44BB99
@@ -976,6 +1003,9 @@
           class _State {
           }
           style _State fill:#44BB99
+          class _State {
+          }
+          style _State fill:#44BB99
           class _Step {
           }
           style _Step fill:#BBCC33
@@ -1023,10 +1053,9 @@
           ArrangementRevisionView --|> View
           DeletionImpactView --|> View
           TakeAudioReferenceView --|> View
+          QtArrangementGateway --|> BackgroundGateway
+          QtTakeReviewGateway --|> BackgroundGateway
           WordTiming --|> TimeSpan
-          ArrangementActions --> ApproveArrangementPort : approve
-          ArrangementActions --> LatestArrangementPort : latest
-          ArrangementActions --> PreviewArrangementPort : preview
           ArrangementView --> BriefView : brief
           BriefView --> DirectionView : structure
           BriefView --> DirectionView : genre
@@ -1062,6 +1091,8 @@
           AuditionWindowView --> TimingPrecisionView : precision
           SongPassageCleanupView --> DeletionImpactView : deletion
           SongPassageCleanupView --> TakeAudioReferenceView : keeper
+          ArrangementVm --> Directions : directions
+          _State --> Directions : directions
           TakeReviewVm --> KeeperPaneVm : keepers
           ArrangementPlacement --> PlacementOrigin : origin
           _State --> _ScreenPhase : phase
