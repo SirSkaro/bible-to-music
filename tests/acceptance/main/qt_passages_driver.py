@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QListWidget,
+    QListWidgetItem,
     QMessageBox,
     QPlainTextEdit,
     QPushButton,
@@ -274,6 +275,26 @@ class QtPassagesDriver:
 
     def preview_passage(self) -> None:
         self._click("previewPassage")
+        self._wait_for_planner()
+
+    def ask_artist_to_propose_cuts(self) -> None:
+        self._click("proposeSongBoundaries")
+        self._wait_for_planner()
+
+    def _wait_for_planner(self) -> None:
+        assert self._wait_until(self._button("previewPassage").isEnabled)
+
+    def expect_planned_song(
+        self, number: int, reference: str, ending: str, text: str
+    ) -> None:
+        self.expect_passage_preview(f"Song {number} · {reference} · {ending}\n{text}\n")
+
+    def expect_verse_only(self, text: str) -> None:
+        assert self._window is not None
+        preview = self._window.findChild(QPlainTextEdit, "arrangementPreview")
+        assert preview is not None and preview.isVisible()
+        assert "Structure · Verse only" in preview.toPlainText()
+        assert preview.toPlainText().endswith(f"\n{text}")
 
     def expect_passage_error(self, text: str) -> None:
         self.expect_passage_preview(text)
@@ -294,6 +315,7 @@ class QtPassagesDriver:
             if endings.itemText(index).startswith(f"After {word} (")
         ]
         endings.setCurrentIndex(choice)
+        self._wait_for_planner()
 
     def allow_any_word(self) -> None:
         self._permit_endings("Any whole word")
@@ -307,16 +329,26 @@ class QtPassagesDriver:
         endings.setCurrentText(choice)
 
     def pin_cut_after(self, word: str) -> None:
+        self._boundary_after(word).setCheckState(Qt.CheckState.Checked)
+
+    def remove_cut_after(self, word: str) -> None:
+        self._list("songBoundaries").setCurrentItem(self._boundary_after(word))
+        self._click("removeSongBoundary")
+
+    def _boundary_after(self, word: str) -> QListWidgetItem:
         rows = self._list("songBoundaries")
         (boundary,) = [
             rows.item(index)
             for index in range(rows.count())
             if rows.item(index).text().startswith(f"After {word} (")
         ]
-        boundary.setCheckState(Qt.CheckState.Checked)
+        return boundary
 
     def save_passage(self) -> None:
         self._click("savePassage")
+        assert self._window is not None
+        songs = self._window.findChild(QListWidget, "songPassages")
+        assert self._wait_until(songs.isVisible)
 
     def expect_song_passage(self, number: int, reference: str, text: str) -> None:
         rows = self._list("songPassages")

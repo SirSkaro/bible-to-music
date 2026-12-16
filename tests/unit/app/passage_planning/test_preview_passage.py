@@ -20,24 +20,10 @@ from bible_music.app.passage_planning.views import (
     WordEndingView,
 )
 from bible_music.domain.passage_plan import PermittedEnding, SongBoundaryPolicy
-from bible_music.domain.scripture import VerseReference
 from bible_music.domain.scripture_parsing import GreedyScriptureParser
+from tests.unit.app.passage_planning.example import WORKED_EXAMPLE, InMemoryScripture
 
 pytestmark = [pytest.mark.unit, pytest.mark.q2]
-
-
-WORKED_EXAMPLE = (
-    "1 At dawn the singers gathered 2 beside the river; "
-    "3 then the bells rang. The choir waited; everyone listened. 4 Dr. Vale called, “Ready?”"
-)
-
-
-class InMemoryScripture:
-    def resolve(self, reference: str) -> tuple[VerseReference, ...]:
-        last = {"Example 1:1": 1, "Example 1:1–2": 2, "Example 1:1–4": 4}[reference]
-        return tuple(
-            VerseReference("Example", 1, verse) for verse in range(1, last + 1)
-        )
 
 
 @pytest.fixture
@@ -61,7 +47,13 @@ def test_producer_previews_a_source_passage_pinned_at_a_semicolon(
     )
 
     assert preview == PassagePlanPreviewView(
-        source=ScriptureRangeView("preview", 0, 21, "Example 1:1–4"),
+        source=ScriptureRangeView(
+            "preview",
+            0,
+            21,
+            "Example 1:1–4",
+            "At dawn the singers gathered beside the river; then the bells rang. The choir waited; everyone listened. Dr. Vale called, “Ready?”",
+        ),
         pins=frozenset({8}),
         legal_cuts=(
             SongBoundaryView(
@@ -80,8 +72,20 @@ def test_producer_previews_a_source_passage_pinned_at_a_semicolon(
             ),
         ),
         song_passages=(
-            ScriptureRangeView("preview", 0, 8, "Example 1:1–2"),
-            ScriptureRangeView("preview", 8, 21, "Example 1:3–4"),
+            ScriptureRangeView(
+                "preview",
+                0,
+                8,
+                "Example 1:1–2",
+                "At dawn the singers gathered beside the river;",
+            ),
+            ScriptureRangeView(
+                "preview",
+                8,
+                21,
+                "Example 1:3–4",
+                "then the bells rang. The choir waited; everyone listened. Dr. Vale called, “Ready?”",
+            ),
         ),
         conflicts=(),
         verses=(
@@ -310,9 +314,23 @@ def test_producer_previews_an_artists_proposed_cut_alongside_a_pin(
 
     assert preview.conflicts == ()
     assert preview.song_passages == (
-        ScriptureRangeView("preview", 0, 8, "Example 1:1–2"),
-        ScriptureRangeView("preview", 8, 12, "Example 1:3 (words 1–4)"),
-        ScriptureRangeView("preview", 12, 21, "Example 1:3 word 5–4"),
+        ScriptureRangeView(
+            "preview",
+            0,
+            8,
+            "Example 1:1–2",
+            "At dawn the singers gathered beside the river;",
+        ),
+        ScriptureRangeView(
+            "preview", 8, 12, "Example 1:3 (words 1–4)", "then the bells rang."
+        ),
+        ScriptureRangeView(
+            "preview",
+            12,
+            21,
+            "Example 1:3 word 5–4",
+            "The choir waited; everyone listened. Dr. Vale called, “Ready?”",
+        ),
     )
 
 

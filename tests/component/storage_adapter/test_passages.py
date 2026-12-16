@@ -231,3 +231,35 @@ def test_listing_passages_reports_a_damaged_plan(
 
     with pytest.raises(PassageStorageError, match="Could not read saved passage plans"):
         plans.list_passages()
+
+
+def test_reopening_keeps_the_producer_pin_distinct_from_an_approved_artist_cut(
+    connection: Connection,
+) -> None:
+    initialize_schema(connection)
+    edition = BibleEdition(
+        "studio",
+        (
+            ScriptureWord("Sing;", "1:1", WordEnding.SEMICOLON),
+            ScriptureWord("listen.", "1:1", WordEnding.SENTENCE),
+            ScriptureWord("Remember.", "1:1", WordEnding.SENTENCE, True),
+        ),
+    )
+    approved = PassagePlan.create(
+        edition,
+        ScriptureRange("studio", 0, 3),
+        "Example 1:1",
+        SongBoundaryPolicy(PermittedEnding.SENTENCE_OR_SEMICOLON),
+        pins=frozenset({1}),
+        cuts=frozenset({2}),
+        translation="Studio",
+        pasted_text="1 Sing; listen. Remember.",
+    )
+
+    SqlitePassageStore(lambda: nullcontext(connection)).save(approved)
+    reopened = SqlitePassageStore(lambda: nullcontext(connection))
+    ((plan, _),) = reopened.list_passages()
+
+    assert plan.pins == {1}
+    assert [song.scripture.stop for song in plan.approval.song_passages] == [1, 2, 3]
+    assert plan.approval.revision == approved.approval.revision

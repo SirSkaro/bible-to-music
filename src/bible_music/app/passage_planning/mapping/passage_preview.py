@@ -50,6 +50,7 @@ def to_passage_plan_preview_view(
     return PassagePlanPreviewView(
         source=_range_view(preview.source, words, source_reference),
         pins=frozenset(preview.pins),
+        cuts=preview.cuts,
         legal_cuts=tuple(_boundary_view(cut) for cut in preview.legal_cuts),
         song_passages=tuple(_range_view(passage, words) for passage in songs),
         conflicts=tuple(
@@ -95,6 +96,7 @@ def _range_view(
         passage.start,
         passage.stop,
         reference,
+        " ".join(word.text for word in words[passage.start : passage.stop]),
     )
 
 

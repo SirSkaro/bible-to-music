@@ -12,7 +12,13 @@ The workbench validates the reference offline using one shared index of book, ch
 
 To end inside a verse, enter a reference such as `Titus 1:1–3a` and choose the last word in **Source endpoint** after previewing. If the endpoint conflicts with the permitted endings, select an available alternative from the paste or revise the range, ending policy, or pinned cuts. [Partial verses](../scripture-editions.md#end-inside-a-verse) · [Endpoint advice](../decisions/0019-actionable-source-endpoints.md)
 
-The workspace saves the translation label, original paste and mapped words of the selected source with the approved passage plan revision. Reopening a saved plan shows the words of each approved song passage. The arrangement workflow uses those words and spans to identify the origin of each lyric placement. [Passage planning decision](../decisions/0004-song-passages-and-creative-authority.md) · [Desktop acceptance example](../../tests/acceptance/main/test_passages_home.py)
+**Preview plan** checks the cuts you have chosen. With a legal source endpoint and no internal cuts, the plan has one song. Check any available boundary to pin it. Each pin fixes just that cut. The artist can suggest additional cuts on either side.
+
+**Ask artist to propose cuts** delegates the remaining choices to the [offline artist](../roadmap.md#how-the-offline-artist-chooses). You can ask before pinning anything. If the endpoint needs a selection or a pin conflicts with the rules, resolve it and ask again. The artist can leave a passage together. Its punctuation and length preferences are clues to cohesion. Read the songs in context to decide where the thought belongs.
+
+**Inspect and revise.** Each song shows its exact words and why it ends there. Check an artist proposal to pin it, or select a cut and choose **Remove selected cut**. Choose **Preview plan** to check those edits. Asking the artist again replaces all unpinned suggestions. A changed paste or reference clears all positions. A failed request leaves saving disabled until you have a fresh valid preview.
+
+**Save passage** checks the displayed division again without asking the artist. The workspace saves the translation label, original paste and mapped words of the selected source with the approved passage plan revision. Reopening a saved plan shows the words of each approved song passage. The arrangement workflow uses those words and spans to identify the origin of each lyric placement. [Passage planning decision](../decisions/0004-song-passages-and-creative-authority.md) · [Desktop acceptance example](../../tests/acceptance/main/test_passages_home.py)
 
 ## Direct the artist
 

@@ -5,6 +5,7 @@ from bible_music.domain.production_deletion import DeletionImpact
 from bible_music.domain.scripture import (
     PassagePlanRevision,
     ScriptureRange,
+    ScriptureWord,
     VerseReference,
 )
 
@@ -12,6 +13,20 @@ from bible_music.domain.scripture import (
 class ScriptureLookup(Protocol):
     def resolve(self, reference: str) -> tuple[VerseReference, ...]:
         """Return the ordered verse references or raise KeyError for an unknown range."""
+        ...
+
+
+class SongBoundaryArtist(Protocol):
+    def propose(
+        self,
+        words: tuple[ScriptureWord, ...],
+        pins: frozenset[int],
+        choices: frozenset[int],
+    ) -> frozenset[int]:
+        """Choose extra cuts in the selected words. Position n follows words[n - 1].
+
+        Raise BoundaryArtistUnavailable on failure. An empty set keeps the pins alone.
+        """
         ...
 
 

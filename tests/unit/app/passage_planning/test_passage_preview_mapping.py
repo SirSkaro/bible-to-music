@@ -44,6 +44,7 @@ def test_passage_preview_projection_preserves_conflicts_and_word_context() -> No
     preview = PassagePlanPreview(
         source=ScriptureRange("synthetic", 0, 4),
         pins=frozenset({2}),
+        cuts=frozenset({0}),
         legal_cuts=(earlier,),
         song_passages=(),
         conflicts=(
@@ -61,8 +62,11 @@ def test_passage_preview_projection_preserves_conflicts_and_word_context() -> No
     )
     ready_view = ScriptureWordView("“Ready?”", "1:4", WordEndingView.SENTENCE, True)
     assert to_passage_plan_preview_view(preview, words) == PassagePlanPreviewView(
-        source=ScriptureRangeView("synthetic", 0, 4, "1:3–4 word 2"),
+        source=ScriptureRangeView(
+            "synthetic", 0, 4, "1:3–4 word 2", "They rang. Then called,"
+        ),
         pins=frozenset({2}),
+        cuts=frozenset({0}),
         legal_cuts=(earlier_view,),
         song_passages=(),
         conflicts=(
@@ -82,3 +86,25 @@ def test_passage_preview_projection_preserves_conflicts_and_word_context() -> No
         ),
         verses=(VerseView("1:3", "They rang."), VerseView("1:4", "Then called,")),
     )
+
+
+def test_each_previewed_song_shows_only_its_words_even_inside_a_verse() -> None:
+    words = (
+        ScriptureWord("They", "1:3"),
+        ScriptureWord("rang.", "1:3", WordEnding.SENTENCE),
+        ScriptureWord("Listen.", "1:3", WordEnding.SENTENCE),
+        ScriptureWord("Again.", "1:3", WordEnding.SENTENCE, verse_end=True),
+    )
+    preview = PassagePlanPreview(
+        ScriptureRange("studio", 0, 3),
+        frozenset(),
+        frozenset({2}),
+        (SongBoundary(2, words[1], words[2]),),
+        (ScriptureRange("studio", 0, 2), ScriptureRange("studio", 2, 3)),
+        (),
+    )
+
+    view = to_passage_plan_preview_view(preview, words)
+
+    assert view.source.text == "They rang. Listen."
+    assert [song.text for song in view.song_passages] == ["They rang.", "Listen."]

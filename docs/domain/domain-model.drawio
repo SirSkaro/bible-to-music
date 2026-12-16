@@ -38,7 +38,7 @@
         <mxCell id="plan-m1" value="«value object»   Song boundary policy" parent="plan" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#192E39;fontSize=15;fontStyle=1;connectable=0;">
           <mxGeometry as="geometry" x="16" y="126" width="386" height="18" />
         </mxCell>
-        <mxCell id="plan-d1" value="1 policy and 0..* pinned boundaries" parent="plan" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#405563;fontSize=14;fontStyle=0;connectable=0;">
+        <mxCell id="plan-d1" value="1 policy · Each pin fixes one internal cut." parent="plan" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#405563;fontSize=14;fontStyle=0;connectable=0;">
           <mxGeometry as="geometry" x="16" y="144" width="386" height="18" />
         </mxCell>
         <mxCell id="plan-m2" value="«value object»   Song passage" parent="plan" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#192E39;fontSize=15;fontStyle=1;connectable=0;">
@@ -50,7 +50,7 @@
         <mxCell id="plan-line" value="" parent="plan" vertex="1" style="strokeColor=none;fillColor=#CDDBDA;connectable=0;">
           <mxGeometry as="geometry" x="16" y="205" width="386" height="1" />
         </mxCell>
-        <mxCell id="plan-behavior" value="Approve plan revision" parent="plan" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#135B57;fontSize=15;fontStyle=1;connectable=0;">
+        <mxCell id="plan-behavior" value="Preview pins and proposals · Approve revision" parent="plan" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#135B57;fontSize=15;fontStyle=1;connectable=0;">
           <mxGeometry as="geometry" x="16" y="213" width="386" height="19" />
         </mxCell>
         <mxCell id="plan-invariant" value="Cover the complete source exactly once.&#10;Every ending, including the last, satisfies policy." parent="plan" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#192E39;fontSize=15;fontStyle=0;connectable=0;">

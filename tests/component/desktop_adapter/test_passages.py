@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (
     QApplication,
     QInputDialog,
     QLabel,
+    QLineEdit,
     QListWidget,
     QMessageBox,
     QPlainTextEdit,
@@ -36,6 +37,10 @@ from bible_music.desktop_adapter.arrangement_presenter import (
     ArrangementPresenter,
 )
 from bible_music.desktop_adapter.passage_planner import PassagePlanner
+from bible_music.desktop_adapter.passage_presenter import (
+    PassageGateway,
+    PassagePresenter,
+)
 from bible_music.desktop_adapter.passages import PassagesWindow
 from bible_music.desktop_adapter.take_review import TakeReviewWindow
 from bible_music.desktop_adapter.take_review_gateway_contract import (
@@ -103,6 +108,7 @@ class Workspace:
         )
         self.set_recording_limit = Mock()
         self.deletion = Mock()
+        self.planning = Mock(spec_set=PassageGateway)
         self.arranging = Mock(spec_set=ArrangementGateway)
         self.deletion.preview.return_value = DeletionImpactView(
             (), (), (), (), (), (), (), 0
@@ -154,7 +160,7 @@ def workspace_screen(
     qt_app: QApplication,
 ) -> Iterator[tuple[PassagesWindow, Workspace]]:
     workspace = Workspace()
-    planner = PassagePlanner(Mock(), Mock())
+    planner = PassagePlanner(PassagePresenter(workspace.planning))
     screen = PassagesWindow(
         workspace.list_passages,
         planner,
@@ -485,4 +491,19 @@ def test_closing_the_workspace_waits_for_the_pending_arrangement_lookup(
     assert screen.isVisible()
     _, _, failed = workspace.arranging.latest.call_args.args
     failed("Unavailable.")
+    assert not screen.isVisible()
+
+
+def test_workspace_waits_for_a_pending_boundary_proposal_before_closing(
+    workspace_screen: tuple[PassagesWindow, Workspace],
+) -> None:
+    screen, workspace = workspace_screen
+    screen.findChild(QPushButton, "newPassage").click()
+    screen.findChild(QLineEdit, "scriptureReference").setText("Example 1:1")
+    screen.findChild(QPushButton, "proposeSongBoundaries").click()
+
+    assert not screen.close()
+    assert screen.isVisible()
+    _, _, failed = workspace.planning.propose.call_args.args
+    failed("Artist unavailable.")
     assert not screen.isVisible()

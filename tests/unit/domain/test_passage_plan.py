@@ -603,3 +603,21 @@ def test_an_approved_plan_keeps_ending_facts_for_a_source_starting_at_a_later_ve
         WordEnding.SEMICOLON,
         WordEnding.SENTENCE,
     ]
+
+
+@pytest.mark.parametrize(
+    ("proposals", "expected"),
+    [(frozenset({8, 12}), {12}), (frozenset({8, 12, 18}), {12, 18})],
+)
+def test_preview_keeps_all_proposed_cuts_distinct_from_the_pin_even_on_conflict(
+    edition: BibleEdition, proposals: frozenset[int], expected: set[int]
+) -> None:
+    preview = preview_source_passage(
+        edition,
+        ScriptureRange(edition.id, 0, 21),
+        SongBoundaryPolicy(PermittedEnding.SENTENCE_OR_SEMICOLON),
+        pins=frozenset({8}),
+        cuts=proposals,
+    )
+    assert preview.pins == {8}
+    assert preview.cuts == expected

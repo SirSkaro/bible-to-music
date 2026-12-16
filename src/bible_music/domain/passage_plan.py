@@ -74,6 +74,7 @@ class BoundaryConflict:
 class PassagePlanPreview:
     source: ScriptureRange
     pins: frozenset[int]
+    cuts: frozenset[int]
     legal_cuts: tuple[SongBoundary, ...]
     song_passages: tuple[ScriptureRange, ...]
     conflicts: tuple[BoundaryConflict, ...]
@@ -211,10 +212,13 @@ def preview_source_passage(
                 BoundaryConflictKind.SOURCE_END, source.stop, terminal, alternatives
             )
         )
-    if conflicts:
-        return PassagePlanPreview(source, pins, legal_cuts, (), tuple(conflicts))
     return PassagePlanPreview(
-        source, pins, legal_cuts, _partition(source, positions), ()
+        source=source,
+        pins=pins,
+        cuts=cuts.difference(pins),
+        legal_cuts=legal_cuts,
+        song_passages=() if conflicts else _partition(source, positions),
+        conflicts=tuple(conflicts),
     )
 
 

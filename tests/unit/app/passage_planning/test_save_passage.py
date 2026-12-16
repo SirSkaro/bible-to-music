@@ -182,3 +182,22 @@ def test_a_partial_verse_endpoint_conflicts_with_requiring_a_verse_ending() -> N
         False,
     )
     assert plans.saved == []
+
+
+def test_approval_checks_an_artist_cut_again_under_the_submitted_policy() -> None:
+    plans = Plans()
+    command = SavePassageCommand(
+        "Studio",
+        "Example 1:1",
+        "1 Sing. We listen.",
+        SongBoundaryPolicy(PermittedEnding.SENTENCE),
+        pins=frozenset({1}),
+        cuts=frozenset({2}),
+    )
+    with pytest.raises(InvalidPassagePlan) as error:
+        SavePassage(Scripture(), GreedyScriptureParser(), plans)(command)
+
+    (conflict,) = error.value.preview.conflicts
+    assert conflict.kind is BoundaryConflictKind.PROPOSED_CUT
+    assert conflict.position == 2
+    assert not plans.saved

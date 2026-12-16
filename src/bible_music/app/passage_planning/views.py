@@ -33,6 +33,7 @@ class ScriptureRangeView(View):
     start: int
     stop: int
     reference: str
+    text: str
 
 
 @dataclass(frozen=True)
@@ -85,6 +86,7 @@ class PassagePlanPreviewView(View):
     conflicts: tuple[BoundaryConflictView, ...]
     verses: tuple[VerseView, ...]
     source_endpoint: SourceEndpointView = SourceEndpointView()
+    cuts: frozenset[int] = frozenset()
 
 
 @dataclass(frozen=True)

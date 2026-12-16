@@ -13,9 +13,11 @@ These are the words the producer and the software use in the **Scripture music p
 | **Source passage** | The full Scripture range chosen for production. Titus can be the source passage. Titus 4 is an invalid range. |
 | **Source endpoint** | The position after the final whole word of the source passage. It can fall inside a verse and still has to satisfy the song boundary policy. |
 | **Song passage** | The contiguous part assigned to one song. It may equal the entire source passage. An arrangement identifies it by passage-plan identity, immutable plan revision and Scripture range. |
-| **Song boundary** | The position immediately after a whole word at which a song ends. The next word starts the next song passage at an internal cut. A **pinned boundary** is a cut the producer has fixed. |
+| **Song boundary** | The position immediately after a whole word at which a song ends. The next word starts the next song passage at an internal cut. |
+| **Pinned boundary** | A single internal cut the producer has fixed. The artist may still suggest cuts before it, after it or between two pins. |
+| **Proposed cut** | An additional boundary suggested by the artist. It ends a song in the preview. The producer can remove it, pin it or leave it open to replacement in the next proposal. |
 | **Song boundary policy** | One choice of permitted endings, optionally intersected with a verse-end requirement. A verse end can fall in the middle of a sentence. |
-| **Passage plan preview** | A proposed partition or the conflicts that prevent one. A preview can show alternatives before the producer approves a plan. It has no plan identity. |
+| **Passage plan preview** | A proposed partition or the conflicts that prevent one. It distinguishes pins from proposed cuts and shows the words of each song or the available edits. It has no plan identity. |
 | **Passage plan** · aggregate root | Owns a source passage, its boundary policy, pins and ordered song passages. Every revision has an approval that records the reference, translation label, supplied text, mapped words and each song passage’s ending facts. Approval requires exact coverage in source order and legal endings, including the fixed end of the source. Older approved revisions remain addressable. |
 
 **In conversation.** “Let the artist divide Titus into song passages. Keep this cut fixed. Permit a semicolon only if it also ends the verse.” Both conditions apply at that cut. The same test applies when a producer draws every boundary by hand.

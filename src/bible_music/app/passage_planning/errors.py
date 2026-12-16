@@ -18,3 +18,7 @@ class InvalidSourceEndpoint(ValueError):
 
 class PassageStorageError(RuntimeError):
     """The workspace could not read or change saved passage plans."""
+
+
+class BoundaryArtistUnavailable(RuntimeError):
+    """The artist could not provide a song boundary proposal."""

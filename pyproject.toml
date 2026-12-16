@@ -125,12 +125,13 @@ include_external_packages = true
 name = "The composition root wires independent adapters around the application and domain"
 type = "layers"
 containers = ["bible_music"]
-layers = ["main", "desktop_adapter | listener_adapter | scripture_adapter | storage_adapter", "app", "domain"]
+layers = ["main", "artist_adapter | desktop_adapter | listener_adapter | scripture_adapter | storage_adapter", "app", "domain"]
 
 [[tool.importlinter.contracts]]
 name = "Qt stays in the desktop driver and composition root"
 type = "forbidden"
 source_modules = [
+    "bible_music.artist_adapter",
     "bible_music.app", "bible_music.domain",
     "bible_music.storage_adapter", "bible_music.listener_adapter",
     "bible_music.scripture_adapter",
@@ -141,6 +142,7 @@ forbidden_modules = ["PySide6"]
 name = "The Whisper SDK stays behind the listener adapter"
 type = "forbidden"
 source_modules = [
+    "bible_music.artist_adapter",
     "bible_music.app", "bible_music.domain", "bible_music.desktop_adapter",
     "bible_music.storage_adapter", "bible_music.scripture_adapter", "bible_music.main",
 ]
@@ -180,11 +182,13 @@ source_modules = [
     "bible_music.desktop_adapter.arrangement_presenter",
     "bible_music.desktop_adapter.take_review_presenter",
     "bible_music.desktop_adapter.keeper_presenter",
+    "bible_music.desktop_adapter.passage_presenter",
 ]
 forbidden_modules = [
     "bible_music.app", "bible_music.domain",
     "bible_music.desktop_adapter.arranging", "bible_music.desktop_adapter.arrangement_gateway",
     "bible_music.desktop_adapter.take_review", "bible_music.desktop_adapter.take_review_gateway",
+    "bible_music.desktop_adapter.passage_planner", "bible_music.desktop_adapter.passage_gateway",
     "bible_music.desktop_adapter.playback", "PySide6",
 ]
 
@@ -192,6 +196,7 @@ forbidden_modules = [
 name = "RxPY stays in the desktop adapter"
 type = "forbidden"
 source_modules = [
+    "bible_music.artist_adapter",
     "bible_music.app", "bible_music.domain", "bible_music.main",
     "bible_music.listener_adapter", "bible_music.scripture_adapter",
     "bible_music.storage_adapter",

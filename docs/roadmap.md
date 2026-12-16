@@ -2,7 +2,7 @@
 
 The [offline workbench futures round](futures.md) is complete. The [creative principles](creative-principles.md) guide the six cycles below. See [longer-term production opportunities](production-opportunities.md) for ideas still open for exploration.
 
-**Next feature — [Artist-proposed song boundaries](#2-artist-proposed-song-boundaries).** Let the artist propose the cuts the producer leaves open. The producer can already [direct an arrangement](workflows/production.md#direct-the-artist) for each saved song passage.
+**Next feature — [Production runs and limits](#3-production-runs-and-limits).** The producer can [delegate song boundaries](#2-artist-proposed-song-boundaries) and [direct arrangements](workflows/production.md#direct-the-artist) offline. Give paid work a budget and an attempt limit before connecting a live provider.
 
 ## At a glance
 
@@ -22,8 +22,8 @@ The [offline workbench futures round](futures.md) is complete. The [creative pri
 | Delete a take or a passage plan revision | [Available](#delete-production-data) |
 | Clean up a song passage while retaining the keeper or saved finalists | [Available](#passage-cleanup) |
 | Direct the artist and approve an arrangement offline | [Available · 1](#1-creative-direction-and-arrangement) |
-| Delegate some or all song boundaries | [Next · 2](#2-artist-proposed-song-boundaries) |
-| Enforce production budgets, attempts and recording limits | [Planned · 3](#3-production-runs-and-limits) |
+| Delegate some or all song boundaries | [Available · 2](#2-artist-proposed-song-boundaries) |
+| Enforce production budgets, attempts and recording limits | [Next · 3](#3-production-runs-and-limits) |
 | Generate and register new takes | [Planned · 4](#4-generate-and-register-takes) |
 | Coordinate generation, review, repair and ranking across restarts | [Planned · 5](#5-automated-production-and-review) |
 | Monitor a production run in the desktop workspace | [Planned · 6](#6-production-workspace-and-monitoring) |
@@ -69,7 +69,7 @@ After choosing a keeper, the producer can use **Clean up song passage…** to pr
 
 The producer supplies Scripture and a brief. The artist proposes song boundaries and arrangements within the authority the producer grants. Once the producer approves the plan and arrangements, the workbench generates takes, reviews each recording and presents eligible finalists for each song passage. The producer auditions them, chooses a keeper and exports the exact WAV. [Production workflow and decision points](workflows/production.md#produce-review-and-choose)
 
-The six cycles below describe a suggested build order. At runtime, plan the song passages before arranging them. We can build arrangement first because the producer can already save a plan by hand. [Targeted listening](#targeted-listening) can proceed in parallel once the producer has labeled examples.
+The six cycles below describe a suggested build order. At runtime, plan the song passages before arranging them. Manual planning made it possible to build arrangement first. [Targeted listening](#targeted-listening) can proceed in parallel once the producer has labeled examples.
 
 ### 1. Creative direction and arrangement
 
@@ -104,21 +104,19 @@ The [desktop examples](../tests/acceptance/main/test_passages_home.py) cover app
 
 ### 2. Artist-proposed song boundaries
 
-**Next · offline.** Extend **New passage** so the producer can choose every cut, pin some and ask the artist to propose the rest, or delegate the entire division. Inspect the words of each proposed song passage, revise the cuts and save the exact plan. After restart, open one of those song passages and [direct its arrangement](#1-creative-direction-and-arrangement).
+**Available offline.** In [New passage](workflows/production.md#supply-and-plan-the-source-passage), choose every cut, pin some and ask the artist to propose the rest, or delegate the whole division. Inspect the words of each song passage, revise the cuts and save the exact plan. After restart, open one of those song passages and [direct its arrangement](#1-creative-direction-and-arrangement).
 
 The [creative goal](creative-principles.md#let-the-thought-shape-the-song) is to keep a thought together so someone can learn it in context. Let the amount of Scripture inform the arrangement. Two to three minutes is a preference. A cohesive passage can justify a shorter or longer song.
 
-#### Starting point
+#### What works today
 
-| Capability | Status at the start of cycle 2 |
+| Capability | Where to find it |
 | --- | --- |
-| Map the paste, select the last word and offer actionable endpoint edits | Available in [passage preview](../src/bible_music/app/passage_planning/preview_passage.py). |
-| Compute legal cuts and check pins, proposed cuts and the final endpoint | Available in the [passage plan](../src/bible_music/domain/passage_plan.py). One policy covers all three. |
-| Preview and save a specified combination of pins and additional cuts | Both [preview](../src/bible_music/app/passage_planning/queries.py) and [save](../src/bible_music/app/passage_planning/commands.py) already accept separate `pins` and `cuts`. |
-| Reopen approved ranges with their pins | The [SQLite store](../src/bible_music/storage_adapter/passages.py) records each song’s ending and whether it was pinned. Expect to reuse the current schema. |
-| Request additional boundaries from an artist | Build a dedicated use case, application port and offline strategy in `artist_adapter`. [ADR 0021](decisions/0021-replaceable-artist-strategies.md) |
-| Inspect and revise the artist’s choices | Extend the [desktop planner](../src/bible_music/desktop_adapter/passage_planner.py). It currently treats every checked cut as pinned and labels every internal conflict as a pin. |
-| Approve a delegated plan and arrange a song after restart | Prove the complete path in the [desktop examples](../tests/acceptance/main/test_passages_home.py). |
+| Map the paste and resolve a partial verse | [Source resolution](../src/bible_music/app/passage_planning/_scripture.py) maps through the last verse. The artist receives only the selected words, with their original verse endings. |
+| Check pins, proposals and the source endpoint | The [passage plan](../src/bible_music/domain/passage_plan.py) applies one ending policy. Even a failed preview keeps the producer’s pins and the additional cuts distinct. |
+| Ask for additional cuts | [ProposeSongBoundaries](../src/bible_music/app/passage_planning/preview_passage.py) calls the [offline strategy](../src/bible_music/artist_adapter/boundaries.py) through the [artist port](decisions/0021-replaceable-artist-strategies.md). |
+| Inspect and edit the plan | The [presenter](../src/bible_music/desktop_adapter/passage_presenter.py) keeps removable suggestions separate from pins. The [planner](../src/bible_music/desktop_adapter/passage_planner.py) shows the words on both sides of each cut. |
+| Save and reopen the approved division | [SavePassage](../src/bible_music/app/passage_planning/save_passage.py) revalidates the inspected cuts. [SQLite](../tests/component/storage_adapter/test_passages.py) reopens the ranges and pins under the same revision. |
 
 #### Producer control
 
@@ -142,19 +140,15 @@ Use the [four synthetic verses](decisions/0004-song-passages-and-creative-author
 | then the bells rang. | 9–12 | Artist proposal |
 | The choir waited; everyone listened. Dr. Vale called, “Ready?” | 13–21 | Source endpoint |
 
-The [existing application example](../tests/unit/app/passage_planning/test_preview_passage.py) supplies cut 12 directly. Exercise the new artist call with that recorded answer. Use a longer, independently specified passage for the desktop example so the real heuristic has a reason to add a cut. A 21-word passage can reasonably stay together wherever the producer leaves it open.
+The [application example](../tests/unit/app/passage_planning/test_propose_song_boundaries.py) supplies a recorded answer. The [desktop examples](../tests/acceptance/main/test_passages_home.py) use a longer synthetic passage. Two 55-word sentences support a split with the real artist. The producer can inspect both parts of one verse, remove the cut, or pin it before asking again. A second example opens a saved song after restart and approves a verse-only arrangement.
 
-#### Implementation slices
+#### How the offline artist chooses
 
-Start with a [failing desktop acceptance example](decisions/0014-acceptance-test-driven-development.md). Drive each behavior through the smallest public contract that can prove it.
+Treat each span between fixed endings independently. Leave a span of up to 100 words together. For longer spans consider only available positions that leave at least 30 words on each side. Prefer a sentence ending, then a semicolon, then another permitted word. Among equally preferred positions take the one closest to the middle, breaking an exact tie toward the earlier cut. Repeat on each side while possible.
 
-1. **Request an offline proposal.** Give `app.passage_planning` a dedicated use case such as `ProposeSongBoundaries`. Reuse source resolution, preview mapping and endpoint advice. Give the artist the whole selected text, pins and eligible positions. It returns additional word positions. The passage plan constructs the song passages. Wire the heuristic in [main](../src/bible_music/main/desktop.py).
-2. **Preserve producer authority.** Exercise manual, partially pinned and fully delegated plans. Apply the same ending policy and optional verse-end requirement everywhere. Check the terminal word even with zero internal cuts. Each valid preview covers the source exactly once, contiguously and in order.
-3. **Expose conflicts before approval.** Distinguish an invalid pin, a proposed cut and the source endpoint. Show the offending position, verse and neighboring words where available, plus legal alternatives or guidance when none fit. Keep a conflicting pin visible for the producer to revise.
-4. **Revise the preview.** Show the actual words of each song, including cuts within a verse. Remove an artist cut, turn one into a pin, add a pin or request another proposal. Preserve pins across proposals for the same text. Disable saving when inputs change or a replacement fails until the producer sees a valid preview. Never carry offsets into a different paste. Follow the [desktop presenter decision](decisions/0018-reactive-desktop-presenters.md) for presentation state.
-5. **Save and reopen.** Revalidate the inspected choices without asking the artist again. Prove pin preservation in a [storage round trip](../tests/component/storage_adapter/test_passages.py). Reopen the exact song texts in the desktop, then approve an arrangement against the saved plan revision.
+For example, in 120 words an eligible sentence ending at 89 wins over a semicolon at 50. A sentence ending at 91 would leave just 29 words, so the semicolon wins instead. If the only legal cut leaves those 29 words, the artist leaves the full span intact. A producer can still pin that cut. These are [strategy examples](../tests/unit/artist_adapter/test_offline_boundary_artist.py). The numbers guide this heuristic and do not predict duration or constrain approval.
 
-#### Cases that should drive the design
+#### Cases worth preserving
 
 | Producer action or artist response | Expected outcome |
 | --- | --- |
@@ -168,7 +162,7 @@ Start with a [failing desktop acceptance example](decisions/0014-acceptance-test
 | Artist request fails | Show the failure. Never pass it off as a successful empty proposal or allow approval of a stale result. |
 | Producer pins a suggestion and asks again | Keep that boundary. Other suggestions remain open. Identical inputs can yield the same offline proposal. |
 
-**First strategy.** Prefer natural sentence endings, use approximate length to avoid tiny fragments and balance lengths only when other considerations are equal. Document the heuristic with examples. Punctuation is an imperfect clue to meaning. Keep its preferences out of the validator. [Alternative strategies, album direction and runtime artist skills](production-opportunities.md) remain future work. Cycle 2 requires no live calls, paid work, generation or editing of previously approved plans.
+**Before adding another artist.** Keep manual preview and save independent of the artist. Preserve the no-work path when no legal choice remains. A live or billable request needs a command and the [run protections below](#3-production-runs-and-limits). [Alternative strategies, album direction and runtime artist skills](production-opportunities.md) remain open. There is no workflow for revising an approved plan.
 
 ### 3. Production runs and limits
 
@@ -218,7 +212,7 @@ The [current architecture](architecture.drawio) keeps policy in the domain and u
 
 | Boundary | Responsibility and decision point |
 | --- | --- |
-| Artist proposals · 1–2 | [Use replaceable artist strategies](decisions/0021-replaceable-artist-strategies.md). Introduce `artist_adapter` for the first offline boundary artist in cycle 2. Keep the existing arrangement contract separate. |
+| Artist proposals · 1–2 | [Use replaceable artist strategies](decisions/0021-replaceable-artist-strategies.md). `artist_adapter` supplies the offline song boundary artist. Arrangement has its own contract. Keep those roles separate even if a provider can handle both. |
 | Billable work · 3 | The production run owns the ledger, caps and atomic reservations. `storage_adapter` persists them in SQLite. Provider adapters translate price and job evidence. Add a separate billing adapter if an independent pricing or reconciliation service becomes necessary. |
 | Live generation · 4 | Isolate Mureka submission, job lookup, result retrieval and provider errors in a generation adapter. Establish what the provider can prove about acceptance and idempotency before enabling retries. |
 | Credentials · first live integration | Resolve secret references through a credential adapter backed by the OS store or environment. Keep secret values out of saved briefs, run history and checkpoints. |

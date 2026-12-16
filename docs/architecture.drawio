@@ -49,14 +49,28 @@
         <mxCell id="scripture" value="&lt;b&gt;scripture_adapter&lt;/b&gt;&lt;br&gt;Local reference index" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;strokeColor=#6987AA;fillColor=#FFFFFF;" parent="1" vertex="1">
           <mxGeometry x="269" y="326" width="163" height="60" as="geometry" />
         </mxCell>
+        <mxCell id="artist" value="&lt;b&gt;artist_adapter&lt;/b&gt;&lt;br&gt;Offline song cuts" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;strokeColor=#6987AA;fillColor=#FFFFFF;" parent="1" vertex="1">
+          <mxGeometry x="480" y="277" width="180" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="main-artist" style="endArrow=block;endFill=1;strokeColor=#284B70;strokeWidth=1.5;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" parent="1" source="main" target="artist" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="artist-domain" style="endArrow=block;endFill=1;strokeColor=#58727A;strokeWidth=1.5;dashed=1;dashPattern=7 5;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" parent="1" source="artist" target="domain" edge="1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
         <mxCell id="main-scripture" style="endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;exitX=0;exitY=0.19;entryX=0.5;entryY=0;" parent="1" source="main" target="scripture" edge="1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="scripture-domain" style="endArrow=block;endFill=1;strokeColor=#58727A;strokeWidth=1.5;dashed=1;dashPattern=7 5;exitX=0.64;exitY=1;entryX=0.15;entryY=0.15;" parent="1" source="scripture" target="domain" edge="1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="main-domain" style="endArrow=block;endFill=1;strokeColor=#284B70;strokeWidth=1.5;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" parent="1" source="main" target="domain" edge="1">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="main-domain" style="endArrow=block;endFill=1;strokeColor=#284B70;strokeWidth=1.5;exitX=0.5;exitY=1;entryX=0.34;entryY=0.025;" parent="1" source="main" target="domain" edge="1">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="451" y="253" />
+              <mxPoint x="451" y="362" />
+            </Array>
+          </mxGeometry>
         </mxCell>
         <mxCell id="main-listener" value="" style="endArrow=block;endFill=1;strokeColor=#506779;strokeWidth=1.5;fontSize=13;exitX=1;exitY=0.19;entryX=0.5;entryY=0;" parent="1" source="main" target="listener" edge="1">
           <mxGeometry relative="1" as="geometry" />
@@ -133,13 +147,13 @@
         <mxCell id="dip-app" value="app owns the outbound protocols" style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=1;" parent="1" vertex="1">
           <mxGeometry x="1108" y="472" width="352" height="25" as="geometry" />
         </mxCell>
-        <mxCell id="dip-app-detail" value="Arranging owns ArrangementArtist and approval ports. Take review owns cleanup and VerifiedTakeAudio. Planning owns plan deletion." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
+        <mxCell id="dip-app-detail" value="Passage planning owns SongBoundaryArtist and plan deletion. Arranging owns ArrangementArtist and approval. Take review owns cleanup and VerifiedTakeAudio." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
           <mxGeometry x="1108" y="500" width="352" height="86" as="geometry" />
         </mxCell>
         <mxCell id="dip-adapters" value="Adapters conform by method signature" style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=1;" parent="1" vertex="1">
           <mxGeometry x="1108" y="601" width="352" height="26" as="geometry" />
         </mxCell>
-        <mxCell id="dip-audio-detail" value="OfflineArtist supplies proposals. ScriptureReferenceIndex resolves verses. WhisperListener implements BlindListener." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
+        <mxCell id="dip-audio-detail" value="OfflineBoundaryArtist proposes cuts. OfflineArtist arranges songs. ScriptureReferenceIndex resolves verses. WhisperListener implements BlindListener." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
           <mxGeometry x="1108" y="630" width="358" height="77" as="geometry" />
         </mxCell>
         <mxCell id="dip-storage-detail" value="SqliteArrangementStore saves approvals. SqliteRubricReviewStore saves judgments. SqliteFinalistStore saves selections. SqliteProductionDeletion removes data." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
@@ -213,13 +227,13 @@
         <mxCell id="playback-contract-import" style="endArrow=block;endFill=1;strokeWidth=2;strokeColor=#284B70;exitX=1;exitY=0.5;entryX=0;entryY=0.75;" parent="1" source="desktop-playback" target="desktop-contract" edge="1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="arrangement-editor" value="&lt;b&gt;ArrangementEditor&lt;/b&gt;&lt;br&gt;Qt inputs and rendering" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=6;fontSize=15;fontFamily=Helvetica;fontColor=#193746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
+        <mxCell id="arrangement-editor" value="&lt;b&gt;ArrangementEditor&lt;br&gt;PassagePlanner&lt;/b&gt;&lt;br&gt;Qt inputs and rendering" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=6;fontSize=15;fontFamily=Helvetica;fontColor=#193746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
           <mxGeometry x="1500" y="803" width="197" height="72" as="geometry" />
         </mxCell>
-        <mxCell id="arrangement-presenter" value="&lt;b&gt;ArrangementPresenter&lt;/b&gt;&lt;br&gt;RxPY state and gateway contract" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=6;fontSize=15;fontFamily=Helvetica;fontColor=#193746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
+        <mxCell id="arrangement-presenter" value="&lt;b&gt;ArrangementPresenter&lt;br&gt;PassagePresenter&lt;/b&gt;&lt;br&gt;State and contracts" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=6;fontSize=15;fontFamily=Helvetica;fontColor=#193746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
           <mxGeometry x="1730" y="803" width="211" height="72" as="geometry" />
         </mxCell>
-        <mxCell id="arrangement-gateway" value="&lt;b&gt;QtArrangementGateway&lt;/b&gt;&lt;br&gt;Application port calls" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=6;fontSize=15;fontFamily=Helvetica;fontColor=#193746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
+        <mxCell id="arrangement-gateway" value="&lt;b&gt;QtArrangementGateway&lt;br&gt;QtPassageGateway&lt;/b&gt;&lt;br&gt;Application port calls" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=6;fontSize=15;fontFamily=Helvetica;fontColor=#193746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
           <mxGeometry x="1500" y="918" width="197" height="72" as="geometry" />
         </mxCell>
         <mxCell id="background-gateway" value="&lt;b&gt;BackgroundGateway&lt;/b&gt;&lt;br&gt;Qt worker and delivery" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=6;fontSize=15;fontFamily=Helvetica;fontColor=#193746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
@@ -256,7 +270,7 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="desktop-inward" value="Both gateways translate application results into presentation records. The presenters own their gateway contracts. Import Linter keeps the three presenters independent of Qt, application code and domain types." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
+        <mxCell id="desktop-inward" value="Each planner or editor and its gateway import their own presenter. All three gateways share the Qt worker. Import Linter keeps presenters independent of Qt, application code and domain types." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
           <mxGeometry x="1500" y="1025" width="440" height="100" as="geometry" />
         </mxCell>
       </root>

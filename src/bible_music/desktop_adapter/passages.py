@@ -103,6 +103,7 @@ class PassagesWindow(QWidget):
         self._status.setWordWrap(True)
         self._status.hide()
         layout.addWidget(self._status)
+        self._planner = new_passage
         self._home = self._make_home(new_passage)
         self._detail = self._make_detail()
         self._arrangement = ArrangementEditor(arranging)
@@ -395,7 +396,7 @@ class PassagesWindow(QWidget):
         self._closing = True
         if self._review is not None and not self._review.close():
             event.ignore()
-        elif not self._arrangement.close():
+        elif not self._planner.close() or not self._arrangement.close():
             event.ignore()
         else:
             super().closeEvent(event)

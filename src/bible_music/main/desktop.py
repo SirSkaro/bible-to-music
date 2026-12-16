@@ -21,7 +21,10 @@ from bible_music.app.passage_planning.delete_passage_plan import (
     PreviewPassagePlanDeletion,
 )
 from bible_music.app.passage_planning.list_passages import ListPassages
-from bible_music.app.passage_planning.preview_passage import PreviewPassage
+from bible_music.app.passage_planning.preview_passage import (
+    PreviewPassage,
+    ProposeSongBoundaries,
+)
 from bible_music.app.passage_planning.save_passage import SavePassage
 from bible_music.app.take_review.browse_takes import (
     BrowseExistingTakes,
@@ -57,9 +60,12 @@ from bible_music.app.take_review.recording_storage import (
 )
 from bible_music.app.take_review.register_repair import RegisterRepair
 from bible_music.app.take_review.views import BrowseTakesView
+from bible_music.artist_adapter.boundaries import OfflineBoundaryArtist
 from bible_music.desktop_adapter.arrangement_gateway import QtArrangementGateway
 from bible_music.desktop_adapter.arrangement_presenter import ArrangementPresenter
+from bible_music.desktop_adapter.passage_gateway import QtPassageGateway
 from bible_music.desktop_adapter.passage_planner import PassagePlanner
+from bible_music.desktop_adapter.passage_presenter import PassagePresenter
 from bible_music.desktop_adapter.passages import (
     PassagePlanDeletionActions,
     PassagesWindow,
@@ -194,9 +200,13 @@ def create_workspace_window(
     disk = LocalWorkspaceDiskSpace(database)
     scripture = ScriptureReferenceIndex()
     parser = GreedyScriptureParser()
-    planner = PassagePlanner(
-        PreviewPassage(scripture, parser), SavePassage(scripture, parser, store)
+    planning = QtPassageGateway(
+        PreviewPassage(scripture, parser),
+        ProposeSongBoundaries(scripture, parser, OfflineBoundaryArtist()),
+        SavePassage(scripture, parser, store),
     )
+    planner = PassagePlanner(PassagePresenter(planning))
+    planning.setParent(planner)
     arrangements = SqliteArrangementStore(connection)
     preview = ArrangementPreview()
     gateway = QtArrangementGateway(

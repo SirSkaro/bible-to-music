@@ -6,6 +6,7 @@ from bible_music.app.passage_planning.commands import SavePassageCommand
 from bible_music.app.passage_planning.queries import (
     ListPassagesQuery,
     PreviewPassageQuery,
+    ProposeSongBoundariesQuery,
 )
 from bible_music.app.passage_planning.views import (
     BoundaryConflictKindView,
@@ -80,7 +81,7 @@ from bible_music.domain.take import AudioRevisionRef
 
 pytestmark = [pytest.mark.unit, pytest.mark.q1]
 
-SOURCE = ScriptureRangeView("synthetic", 0, 1, "1:1")
+SOURCE = ScriptureRangeView("synthetic", 0, 1, "1:1", "Sing.")
 WORD = ScriptureWordView("sing", "1:1", WordEndingView.SENTENCE, True)
 VERSE = VerseView("1:1", "Sing.")
 BOUNDARY = SongBoundaryView(1, WORD, None)
@@ -126,6 +127,15 @@ FINALIST = FinalistView("rubric-review", "take", "audio", 80, "Clear chorus.")
                 SongBoundaryPolicy(PermittedEnding.SENTENCE),
             ),
             "text",
+        ),
+        (
+            ProposeSongBoundariesQuery(
+                "synthetic",
+                "1:1",
+                "1 Sing.",
+                SongBoundaryPolicy(PermittedEnding.SENTENCE),
+            ),
+            "pins",
         ),
         (SOURCE, "edition"),
         (WORD, "text"),
@@ -250,6 +260,7 @@ FINALIST = FinalistView("rubric-review", "take", "audio", 80, "Clear chorus.")
     ],
     ids=[
         "preview-query",
+        "propose-song-boundaries-query",
         "range-view",
         "word-view",
         "verse-view",

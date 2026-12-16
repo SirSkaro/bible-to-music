@@ -7,6 +7,7 @@ from ..queries import (
     ListPassagesQuery,
     PreviewPassagePlanDeletionQuery,
     PreviewPassageQuery,
+    ProposeSongBoundariesQuery,
 )
 from ..views import ListPassagesView, PassagePlanPreviewView, SavedPassageView
 
@@ -14,6 +15,12 @@ from ..views import ListPassagesView, PassagePlanPreviewView, SavedPassageView
 class PreviewPassagePort(Protocol):
     def __call__(self, query: PreviewPassageQuery) -> PassagePlanPreviewView:
         """Preview boundaries for a source passage in the selected edition."""
+        ...
+
+
+class ProposeSongBoundariesPort(Protocol):
+    def __call__(self, query: ProposeSongBoundariesQuery) -> PassagePlanPreviewView:
+        """Ask the offline artist to propose additional cuts around fixed pins."""
         ...
 
 

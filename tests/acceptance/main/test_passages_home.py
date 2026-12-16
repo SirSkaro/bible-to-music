@@ -364,6 +364,81 @@ def test_producer_corrects_and_saves_a_plan_for_a_whole_pasted_passage(
     )
 
 
+WARNING = (
+    "He heard the sound of many feet upon the road beyond the hill and called "
+    "to those who watched the eastern gate to light their lamps and wake the "
+    "sleepers in the houses by the river before the travelers reached the bridge "
+    "where the children of the village had gathered to wait for the morning."
+)
+WELCOME = (
+    "When the travelers came into view the children saw their brothers walking "
+    "at the head of the company and ran to meet them with songs of welcome "
+    "while their mothers brought bread and water from the houses and set a "
+    "table in the shade of the trees beside the road for everyone who was weary."
+)
+
+
+def test_producer_pins_one_cut_delegates_the_rest_and_arranges_a_saved_song(
+    producer_browsing_passages: PassagesScenario,
+) -> None:
+    opening = "The watchman listened."
+    producer = producer_browsing_passages
+    producer.open_workspace()
+    producer.start_passage(
+        "Studio edition", "Titus 1:1–3", f"1 {opening} 2 {WARNING} 3 {WELCOME}"
+    )
+    producer.preview_passage()
+    producer.pin_cut_after("listened.")
+    producer.ask_artist_to_propose_cuts()
+    producer.expect_planned_song(1, "Titus 1:1", "Producer pinned", opening)
+    producer.expect_planned_song(2, "Titus 1:2", "Artist proposed", WARNING)
+    producer.expect_planned_song(3, "Titus 1:3", "Source endpoint", WELCOME)
+    producer.save_passage()
+
+    producer.restart()
+    producer.open_source_passage("Titus 1:1–3")
+    producer.expect_song_passage(1, "Titus 1:1", opening)
+    producer.expect_song_passage(2, "Titus 1:2", WARNING)
+    producer.expect_song_passage(3, "Titus 1:3", WELCOME)
+    producer.arrange_song_passage(2)
+    producer.fix_structure("Verse only")
+    producer.preview_arrangement()
+    producer.expect_verse_only(WARNING)
+    producer.approve_arrangement()
+
+
+def test_producer_can_remove_or_pin_a_suggestion_inside_a_verse(
+    producer_browsing_passages: PassagesScenario,
+) -> None:
+    producer = producer_browsing_passages
+    producer.open_workspace()
+    whole_verse = f"{WARNING} {WELCOME}"
+    producer.start_passage("Studio edition", "Titus 1:1", f"1 {whole_verse}")
+    producer.preview_passage()
+    producer.expect_planned_song(1, "Titus 1:1", "Source endpoint", whole_verse)
+
+    producer.ask_artist_to_propose_cuts()
+    producer.expect_planned_song(
+        1, "Titus 1:1 (words 1–55)", "Artist proposed", WARNING
+    )
+    producer.expect_planned_song(
+        2, "Titus 1:1 (words 56–110)", "Source endpoint", WELCOME
+    )
+    producer.remove_cut_after("morning.")
+    producer.expect_passage_error("Preview the plan")
+    producer.preview_passage()
+    producer.expect_planned_song(1, "Titus 1:1", "Source endpoint", whole_verse)
+
+    producer.ask_artist_to_propose_cuts()
+    producer.pin_cut_after("morning.")
+    producer.ask_artist_to_propose_cuts()
+    producer.expect_planned_song(
+        1, "Titus 1:1 (words 1–55)", "Producer pinned", WARNING
+    )
+    producer.save_passage()
+    producer.expect_song_passage(2, "Titus 1:1 (words 56–110)", WELCOME)
+
+
 def test_producer_previews_a_reference_and_the_supplied_source_endpoint(
     producer_browsing_passages: PassagesScenario,
 ) -> None:

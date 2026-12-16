@@ -18,6 +18,16 @@ class PreviewPassageQuery:
 
 
 @dataclass(frozen=True)
+class ProposeSongBoundariesQuery:
+    translation: str
+    reference: str
+    text: str
+    policy: SongBoundaryPolicy
+    pins: frozenset[int] = frozenset()
+    source_stop: int | None = None
+
+
+@dataclass(frozen=True)
 class ListPassagesQuery:
     """List saved source passages in the workspace."""
 
