@@ -23,7 +23,10 @@ from bible_music.app.arranging.views import (
     PlacementView,
 )
 from bible_music.desktop_adapter.arrangement_gateway import QtArrangementGateway
-from bible_music.desktop_adapter.arrangement_presenter import ArrangementPresenter
+from bible_music.desktop_adapter.arrangement_presenter import (
+    ArrangementPresenter,
+    ArrangementVm,
+)
 from bible_music.desktop_adapter.arranging import ArrangementEditor
 from bible_music.domain.creative_direction import (
     Authority,
@@ -60,26 +63,38 @@ PROPOSAL = ArrangementView(
 )
 
 
+type ArrangementBinding = tuple[
+    ArrangementEditor, ArrangementPresenter[SongPassage], Mock
+]
+
+
 @pytest.fixture
-def arrangement_editor(
-    qt_app: QApplication,
-    qt_wait: Callable[[Callable[[], bool]], bool],
-) -> Iterator[tuple[ArrangementEditor, Mock]]:
+def arrangement_binding(qt_app: QApplication) -> Iterator[ArrangementBinding]:
     actions = Mock()
     actions.latest.return_value = LatestArrangementView(None)
     actions.preview.return_value = PROPOSAL
     actions.approve.return_value = PROPOSAL
     gateway = QtArrangementGateway(actions.preview, actions.approve, actions.latest)
-    editor = ArrangementEditor(ArrangementPresenter(gateway))
+    presenter = ArrangementPresenter(gateway)
+    editor = ArrangementEditor(presenter)
     gateway.setParent(editor)
-    editor.open_song(SONG, "Song passage 2", "We sing with joy.")
     editor.show()
-    assert qt_wait(editor.isEnabled)
     try:
-        yield editor, actions
+        yield editor, presenter, actions
     finally:
         editor.close()
         editor.deleteLater()
+
+
+@pytest.fixture
+def arrangement_editor(
+    arrangement_binding: ArrangementBinding,
+    qt_wait: Callable[[Callable[[], bool]], bool],
+) -> tuple[ArrangementEditor, Mock]:
+    editor, _, actions = arrangement_binding
+    editor.open_song(SONG, "Song passage 2", "We sing with joy.")
+    assert qt_wait(editor.isEnabled)
+    return editor, actions
 
 
 def test_producer_approves_the_arrangement_they_previewed(
@@ -165,10 +180,10 @@ def test_changing_direction_or_song_discards_unapproved_preview(
 
 
 def test_latest_approval_restores_the_brief_and_expected_performance(
-    arrangement_editor: tuple[ArrangementEditor, Mock],
+    arrangement_binding: ArrangementBinding,
     qt_wait: Callable[[Callable[[], bool]], bool],
 ) -> None:
-    editor, actions = arrangement_editor
+    editor, presenter, actions = arrangement_binding
     actions.latest.return_value = LatestArrangementView(PROPOSAL)
     editor.open_song(SONG, "Song passage 2", "We sing with joy.")
     assert qt_wait(editor.isEnabled)
@@ -176,6 +191,9 @@ def test_latest_approval_restores_the_brief_and_expected_performance(
     assert description.toPlainText().startswith(
         "Approved arrangement · fifth · revision 1"
     )
+    late_subscriber: list[ArrangementVm] = []
+    with presenter.vm.subscribe(late_subscriber.append):
+        assert late_subscriber[-1].description == description.toPlainText()
     assert (
         editor.findChild(QComboBox, "fixedStructure").currentText()
         == "Single terminal chorus"

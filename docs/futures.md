@@ -1,6 +1,6 @@
 # Bible Music futures roadmap
 
-**Next up is [F7](#f7-extract-arrangement-presentation).** The [offline arrangement feature](roadmap.md#1-creative-direction-and-arrangement) is working. This round improves the design of the workbench people can use today. Resume [artist-proposed song boundaries](roadmap.md#2-artist-proposed-song-boundaries) after this round. No new producer actions, provider integrations or paid calls are needed.
+**Next up is [F8](#f8-improve-test-vocabulary-and-cost).** The [offline arrangement feature](roadmap.md#1-creative-direction-and-arrangement) is working. This round improves the design of the workbench people can use today. Resume [artist-proposed song boundaries](roadmap.md#2-artist-proposed-song-boundaries) after this round. No new producer actions, provider integrations or paid calls are needed.
 
 | Cycle | Design question | Priority | Status |
 | --- | --- | --- | --- |
@@ -10,8 +10,8 @@
 | [F4](#f4-own-the-preview-lifecycle) | When can the producer still approve a preview? | High | Complete |
 | [F5](#f5-resolve-fixed-choices-once) | Which decisions has the producer already made? | Medium | Complete |
 | [F6](#f6-strengthen-approval-contracts) | What does every arrangement at the approval boundary guarantee? | Medium | Covered by F1 |
-| [F7](#f7-extract-arrangement-presentation) | Which display decisions need Qt? | Medium | Next |
-| [F8](#f8-improve-test-vocabulary-and-cost) | Where is the cheapest convincing evidence for each rule? | Medium | Throughout |
+| [F7](#f7-extract-arrangement-presentation) | Which display decisions need Qt? | Medium | Complete |
+| [F8](#f8-improve-test-vocabulary-and-cost) | Where is the cheapest convincing evidence for each rule? | Medium | Next |
 | [F9](#f9-simplify-workspace-initialization) | How do we create and reopen the current workspace safely? | Medium | After model decisions |
 
 ## Working agreement
@@ -146,10 +146,14 @@ The [arrangement presenter](../src/bible_music/desktop_adapter/arrangement_prese
 | Producer action | Evidence |
 | --- | --- |
 | Inspect the expected performance. | [Headless examples](../tests/unit/desktop_adapter/test_arrangement_presenter.py) cover one-based source words and placements, repeats, echoes, simultaneous voices and a custom refrain with no Scripture range. |
-| Edit a direction or reopen a song. | The presenter separates saved guidance from the chosen treatment and clears obsolete proposals. [Qt examples](../tests/component/desktop_adapter/test_arranging.py) cover edits, undo, cursor position, song changes, spaces, nonbreaking spaces and blank lines. |
+| Edit a direction or reopen a song. | The presenter separates saved guidance from the chosen treatment and clears obsolete proposals. [Qt examples](../tests/component/desktop_adapter/test_arranging.py) cover edits, undo, cursor position, song changes, spaces, nonbreaking spaces and blank lines. A view that subscribes after the editor restores the brief receives the same approved performance shown on screen. |
 | Recover from an error or close during a save. | [Gateway checks](../tests/component/desktop_adapter/test_arrangement_gateway.py) cover thread delivery, conflicts and storage errors. The [workspace](../tests/component/desktop_adapter/test_passages.py) waits for a pending lookup even if it fails. [Acceptance examples](../tests/acceptance/main/test_passages_home.py) cover approvals and restart. |
 
 In an offscreen check with temporary SQLite storage, a rejected Bluegrass approval left the earlier Acoustic folk approval intact after restart. A second connection then held a write lock during a fresh approval. Closing the workspace waited for the lock to clear. The next restart showed the exact new approval. A separate restart preserved guided EDM and a verbatim prompt alongside the approved Jazz treatment. Removing the prompt directives restored EDM and the repeated chorus.
+
+**Verification.** All 992 tests passed, including 675 unit, 180 component and 26 functional examples. The portfolio, lint and all nine architecture contracts passed. The full mutation run exposed one gap in the editor examples. With signal blocking removed, restoring the brief counted as a producer edit. The editor still displayed the approval even though the presenter had cleared it. The reopening example now checks both sides of the [view-model contract](decisions/0018-reactive-desktop-presenters.md).
+
+The focused desktop rerun confirmed 929/961 kills in 395 seconds, all fresh. Every file met its floor. The editor caught 18/18 mutations in 24 seconds and the presenter caught 77/78 in 53 seconds. The remaining comparison is equivalent for every nonempty [Scripture range](../src/bible_music/domain/scripture.py). The other six packages had passed in the full run, including 5/5 in the desktop composition root.
 
 ## F8. Improve test vocabulary and cost
 
