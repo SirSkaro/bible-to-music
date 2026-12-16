@@ -1,5 +1,5 @@
 from collections.abc import Callable, Iterator
-from dataclasses import replace
+from copy import replace
 from unittest.mock import Mock
 
 import pytest
@@ -24,6 +24,8 @@ from bible_music.app.arranging.views import (
 )
 from bible_music.desktop_adapter.arrangement_gateway import QtArrangementGateway
 from bible_music.desktop_adapter.arrangement_presenter import (
+    Arrangement,
+    ArrangementGateway,
     ArrangementPresenter,
     ArrangementVm,
 )
@@ -31,6 +33,7 @@ from bible_music.desktop_adapter.arranging import ArrangementEditor
 from bible_music.domain.creative_direction import (
     Authority,
     Direction,
+    Latitude,
     ProducerBrief,
     Structure,
 )
@@ -39,11 +42,13 @@ from bible_music.domain.scripture import (
     ScriptureRange,
     SongPassage,
 )
+from tests.fixtures.arrangement_presentations import JAZZ_CHORUS, SHARED_REFRAIN
 
 pytestmark = [pytest.mark.component, pytest.mark.q2]
 
 SONG = SongPassage(PassagePlanRevision("plan", "2"), ScriptureRange("edition", 4, 8))
-PROPOSAL = ArrangementView(
+NEXT_SONG = SongPassage(SONG.plan_revision, ScriptureRange("edition", 8, 9))
+FOLK_CHORUS = ArrangementView(
     "fifth",
     "1",
     "Single terminal chorus",
@@ -63,24 +68,17 @@ PROPOSAL = ArrangementView(
 )
 
 
-type ArrangementBinding = tuple[
-    ArrangementEditor, ArrangementPresenter[SongPassage], Mock
-]
-
-
 @pytest.fixture
-def arrangement_binding(qt_app: QApplication) -> Iterator[ArrangementBinding]:
+def connected_editor(qt_app: QApplication) -> Iterator[tuple[ArrangementEditor, Mock]]:
     actions = Mock()
     actions.latest.return_value = LatestArrangementView(None)
-    actions.preview.return_value = PROPOSAL
-    actions.approve.return_value = PROPOSAL
+    actions.preview.return_value = FOLK_CHORUS
+    actions.approve.return_value = FOLK_CHORUS
     gateway = QtArrangementGateway(actions.preview, actions.approve, actions.latest)
-    presenter = ArrangementPresenter(gateway)
-    editor = ArrangementEditor(presenter)
+    editor = ArrangementEditor(ArrangementPresenter(gateway))
     gateway.setParent(editor)
-    editor.show()
     try:
-        yield editor, presenter, actions
+        yield editor, actions
     finally:
         editor.close()
         editor.deleteLater()
@@ -88,10 +86,10 @@ def arrangement_binding(qt_app: QApplication) -> Iterator[ArrangementBinding]:
 
 @pytest.fixture
 def arrangement_editor(
-    arrangement_binding: ArrangementBinding,
+    connected_editor: tuple[ArrangementEditor, Mock],
     qt_wait: Callable[[Callable[[], bool]], bool],
 ) -> tuple[ArrangementEditor, Mock]:
-    editor, _, actions = arrangement_binding
+    editor, actions = connected_editor
     editor.open_song(SONG, "Song passage 2", "We sing with joy.")
     assert qt_wait(editor.isEnabled)
     return editor, actions
@@ -134,77 +132,6 @@ def test_producer_approves_the_arrangement_they_previewed(
     assert not approve.isEnabled()
 
 
-def test_changing_direction_or_song_discards_unapproved_preview(
-    arrangement_editor: tuple[ArrangementEditor, Mock],
-    qt_wait: Callable[[Callable[[], bool]], bool],
-) -> None:
-    editor, actions = arrangement_editor
-    genre = editor.findChild(QLineEdit, "genreDirection")
-    prompt = editor.findChild(QPlainTextEdit, "promptDirection")
-    structure = editor.findChild(QComboBox, "fixedStructure")
-    preview = editor.findChild(QPushButton, "previewArrangement")
-    approve = editor.findChild(QPushButton, "approveArrangement")
-    description = editor.findChild(QPlainTextEdit, "arrangementPreview")
-    editor.findChild(QComboBox, "genreAuthority").setCurrentText("Guided")
-    genre.setText("folk")
-    editor.findChild(QComboBox, "promptAuthority").setCurrentText("Guided")
-    prompt.setPlainText("quiet")
-    for edit in (
-        lambda: editor.findChild(QComboBox, "genreAuthority").setCurrentText("Fixed"),
-        lambda: genre.setText("Acoustic folk"),
-        lambda: editor.findChild(QComboBox, "promptAuthority").setCurrentText("Fixed"),
-        lambda: prompt.setPlainText("An original prompt"),
-        lambda: editor.findChild(QComboBox, "structureAuthority").setCurrentText(
-            "Fixed"
-        ),
-        lambda: structure.setCurrentText("Single terminal chorus"),
-        lambda: editor.open_song(
-            SongPassage(SONG.plan_revision, ScriptureRange("edition", 8, 9)),
-            "Song passage 3",
-            "Remember.",
-        ),
-    ):
-        preview.click()
-        assert qt_wait(editor.isEnabled)
-        assert approve.isEnabled()
-        edit()
-        assert qt_wait(editor.isEnabled)
-        assert not approve.isEnabled()
-        assert "Quiet acoustic guitar" not in description.toPlainText()
-    assert genre.text() == ""
-    assert not genre.isEnabled()
-    assert prompt.toPlainText() == ""
-    assert not prompt.isEnabled()
-    assert not structure.isEnabled()
-    actions.approve.assert_not_called()
-
-
-def test_latest_approval_restores_the_brief_and_expected_performance(
-    arrangement_binding: ArrangementBinding,
-    qt_wait: Callable[[Callable[[], bool]], bool],
-) -> None:
-    editor, presenter, actions = arrangement_binding
-    actions.latest.return_value = LatestArrangementView(PROPOSAL)
-    editor.open_song(SONG, "Song passage 2", "We sing with joy.")
-    assert qt_wait(editor.isEnabled)
-    description = editor.findChild(QPlainTextEdit, "arrangementPreview")
-    assert description.toPlainText().startswith(
-        "Approved arrangement · fifth · revision 1"
-    )
-    late_subscriber: list[ArrangementVm] = []
-    with presenter.vm.subscribe(late_subscriber.append):
-        assert late_subscriber[-1].description == description.toPlainText()
-    assert (
-        editor.findChild(QComboBox, "fixedStructure").currentText()
-        == "Single terminal chorus"
-    )
-    assert editor.findChild(QLineEdit, "genreDirection").text() == "Acoustic folk"
-    assert not editor.findChild(QPushButton, "approveArrangement").isEnabled()
-    assert editor.findChild(QComboBox, "genreAuthority").currentText() == "Fixed"
-    assert editor.findChild(QComboBox, "promptAuthority").currentText() == "Delegated"
-    assert not editor.findChild(QPlainTextEdit, "promptDirection").isEnabled()
-
-
 def test_correcting_a_conflict_preserves_exact_prompt_text(
     arrangement_editor: tuple[ArrangementEditor, Mock],
     qt_wait: Callable[[Callable[[], bool]], bool],
@@ -222,7 +149,20 @@ def test_correcting_a_conflict_preserves_exact_prompt_text(
     assert "Jazz" in description and "Folk" in description
     assert not editor.findChild(QPushButton, "approveArrangement").isEnabled()
     actions.preview.assert_not_called()
-    prompt.setPlainText("  Genre: Jazz\n\u00a0 Quiet.  ")
+    corrected = "  Genre: Jazz\n\u00a0 Quiet.  "
+    actions.preview.return_value = replace(
+        FOLK_CHORUS,
+        genre="Jazz",
+        prompt=corrected,
+        brief=BriefView(
+            DirectionView("Delegated", ""),
+            DirectionView("Fixed", "Jazz"),
+            DirectionView("Fixed", corrected),
+            "Balanced",
+            "",
+        ),
+    )
+    prompt.setPlainText(corrected)
     preview.click()
     assert qt_wait(editor.isEnabled)
     assert actions.preview.call_args.args[0].brief.prompt == Direction(
@@ -230,120 +170,223 @@ def test_correcting_a_conflict_preserves_exact_prompt_text(
     )
 
 
-def test_producer_guides_the_artist_and_authorizes_the_exact_shared_refrain(
-    arrangement_editor: tuple[ArrangementEditor, Mock],
+def test_changing_latitude_after_reopening_preserves_the_guidance_prompt_and_refrain(
+    connected_editor: tuple[ArrangementEditor, Mock],
     qt_wait: Callable[[Callable[[], bool]], bool],
 ) -> None:
-    editor, actions = arrangement_editor
-    actions.latest.return_value = LatestArrangementView(
-        replace(
-            PROPOSAL,
-            structure="Shared custom refrain",
-            placements=(
-                PlacementView("Verse", "Lead", "We sing with joy.", "Scripture", 4, 8),
-                PlacementView(
-                    "Refrain",
-                    "All",
-                    "Remember, remember!",
-                    "Custom refrain",
-                    None,
-                    None,
-                ),
+    editor, actions = connected_editor
+    approval = ArrangementView(
+        "sixth",
+        "1",
+        "Shared custom refrain",
+        "Acoustic folk",
+        "  Begin\u00a0softly.\n\nBuild.  ",
+        (
+            PlacementView("Verse", "Lead", "We sing with joy.", "Scripture", 4, 8),
+            PlacementView(
+                "Refrain", "All", "Remember, remember!", "Custom refrain", None, None
             ),
-            brief=BriefView(
-                DirectionView("Guided", "Use the shared refrain"),
-                DirectionView("Guided", "Acoustic"),
-                DirectionView("Fixed", "  Begin\u00a0softly.\n\nBuild.  "),
-                "Wide",
+        ),
+        BriefView(
+            DirectionView("Guided", "Use the shared refrain"),
+            DirectionView("Guided", "Acoustic"),
+            DirectionView("Fixed", "  Begin\u00a0softly.\n\nBuild.  "),
+            "Wide",
+            "Remember, remember!",
+        ),
+    )
+    actions.latest.return_value = LatestArrangementView(approval)
+    actions.preview.return_value = replace(
+        approval,
+        arrangement_id="seventh",
+        brief=replace(approval.brief, latitude="Narrow"),
+    )
+    editor.open_song(SONG, "Song passage 2", "We sing with joy.")
+    assert qt_wait(editor.isEnabled)
+    latitude = editor.findChild(QComboBox, "creativeLatitude")
+    assert latitude.currentText() == "Wide"
+    latitude.setCurrentText("Narrow")
+    editor.findChild(QPushButton, "previewArrangement").click()
+    assert qt_wait(editor.isEnabled)
+    actions.preview.assert_called_once_with(
+        PreviewArrangementCommand(
+            SONG,
+            ProducerBrief(
+                Direction(Authority.GUIDED, "Use the shared refrain"),
+                Direction(Authority.GUIDED, "Acoustic"),
+                Direction(Authority.FIXED, "  Begin\u00a0softly.\n\nBuild.  "),
+                Latitude.NARROW,
                 "Remember, remember!",
             ),
         )
     )
-    editor.open_song(SONG, "Song passage 2", "We sing with joy.")
-    assert qt_wait(editor.isEnabled)
+
+
+class SongEditor:
+    """Exercise Qt signals with an explicit reply to each presenter request."""
+
+    def __init__(self) -> None:
+        self.gateway = Mock(spec_set=ArrangementGateway)
+        self.presenter = ArrangementPresenter[SongPassage](self.gateway)
+        self.editor = ArrangementEditor(self.presenter)
+        self.approve = self.editor.findChild(QPushButton, "approveArrangement")
+        self.preview = self.editor.findChild(QPushButton, "previewArrangement")
+        self.description = self.editor.findChild(QPlainTextEdit, "arrangementPreview")
+
+    def open(self, approval: Arrangement) -> None:
+        self.editor.open_song(SONG, "Song passage 2", "We sing with joy.")
+        _, loaded, _ = self.gateway.latest.call_args.args
+        loaded(approval)
+
+    def preview_again(self, approval: Arrangement) -> None:
+        self.open(approval)
+        self.preview.click()
+        _, _, proposed, _ = self.gateway.preview.call_args.args
+        proposed(replace(approval, arrangement_id="new-preview"))
+        assert self.approve.isEnabled()
+
+
+@pytest.fixture
+def song_editor(qt_app: QApplication) -> Iterator[SongEditor]:
+    screen = SongEditor()
+    try:
+        yield screen
+    finally:
+        screen.editor.close()
+        screen.editor.deleteLater()
+
+
+@pytest.mark.parametrize(
+    ("approval", "choice", "value"),
+    [
+        pytest.param(
+            SHARED_REFRAIN, "structureAuthority", "Fixed", id="structure-authority"
+        ),
+        pytest.param(JAZZ_CHORUS, "fixedStructure", "Verse only", id="fixed-structure"),
+        pytest.param(SHARED_REFRAIN, "genreAuthority", "Fixed", id="genre-authority"),
+        pytest.param(
+            SHARED_REFRAIN, "promptAuthority", "Guided", id="prompt-authority"
+        ),
+        pytest.param(
+            SHARED_REFRAIN, "creativeLatitude", "Narrow", id="creative-latitude"
+        ),
+    ],
+)
+def test_changing_a_choice_withdraws_the_preview(
+    song_editor: SongEditor,
+    approval: Arrangement,
+    choice: str,
+    value: str,
+) -> None:
+    song_editor.preview_again(approval)
+    song_editor.editor.findChild(QComboBox, choice).setCurrentText(value)
+    assert not song_editor.approve.isEnabled()
+    assert not song_editor.description.toPlainText()
+
+
+@pytest.mark.parametrize(
+    ("field", "text"),
+    [
+        pytest.param("structureGuidance", "Repeat the chorus", id="structure-guidance"),
+        pytest.param("genreDirection", "Bluegrass", id="genre-guidance"),
+        pytest.param("authorizedRefrain", "", id="revoke-refrain"),
+    ],
+)
+def test_editing_a_direction_withdraws_the_preview(
+    song_editor: SongEditor,
+    field: str,
+    text: str,
+) -> None:
+    song_editor.preview_again(SHARED_REFRAIN)
+    song_editor.editor.findChild(QLineEdit, field).setText(text)
+    assert not song_editor.approve.isEnabled()
+    assert not song_editor.description.toPlainText()
+
+
+def test_opening_another_song_clears_the_unsaved_preview_and_directions(
+    song_editor: SongEditor,
+) -> None:
+    song_editor.preview_again(JAZZ_CHORUS)
+    editor = song_editor.editor
+    editor.open_song(NEXT_SONG, "Song passage 3", "Remember.")
+    song, loaded, _ = song_editor.gateway.latest.call_args.args
+    assert song == NEXT_SONG
+    loaded(None)
+    assert not song_editor.approve.isEnabled()
+    assert not song_editor.description.toPlainText()
+    genre = editor.findChild(QLineEdit, "genreDirection")
+    prompt = editor.findChild(QPlainTextEdit, "promptDirection")
+    assert genre.text() == ""
+    assert not genre.isEnabled()
+    assert prompt.toPlainText() == ""
+    assert not prompt.isEnabled()
+    assert not editor.findChild(QComboBox, "fixedStructure").isEnabled()
+    song_editor.gateway.approve.assert_not_called()
+
+
+def test_restoring_an_approval_does_not_count_as_an_edit(
+    song_editor: SongEditor,
+) -> None:
+    song_editor.open(JAZZ_CHORUS)
+    description = song_editor.description.toPlainText()
+    assert description.startswith("Approved arrangement · fifth · revision 3")
+    late_subscriber: list[ArrangementVm] = []
+    with song_editor.presenter.vm.subscribe(late_subscriber.append):
+        assert late_subscriber[-1].description == description
+    assert not song_editor.approve.isEnabled()
+
+
+def test_the_reopened_song_shows_the_saved_directions(song_editor: SongEditor) -> None:
+    song_editor.open(JAZZ_CHORUS)
+    editor = song_editor.editor
+    assert (
+        editor.findChild(QComboBox, "fixedStructure").currentText()
+        == "Single terminal chorus"
+    )
+    assert editor.findChild(QComboBox, "genreAuthority").currentText() == "Guided"
+    assert editor.findChild(QLineEdit, "genreDirection").text() == "Try EDM"
+    assert editor.findChild(QComboBox, "promptAuthority").currentText() == "Fixed"
+    assert editor.findChild(QPlainTextEdit, "promptDirection").isEnabled()
+
+
+def test_guided_structure_shows_the_guidance_in_place_of_the_fixed_choice(
+    song_editor: SongEditor,
+) -> None:
+    song_editor.open(SHARED_REFRAIN)
+    editor = song_editor.editor
+    editor.show()
     guide = editor.findChild(QLineEdit, "structureGuidance")
     assert guide.isVisible() and guide.isEnabled()
     assert not editor.findChild(QComboBox, "fixedStructure").isVisible()
-    latitude = editor.findChild(QComboBox, "creativeLatitude")
-    refrain = editor.findChild(QLineEdit, "authorizedRefrain")
-    preview = editor.findChild(QPushButton, "previewArrangement")
-    preview.click()
-    assert qt_wait(editor.isEnabled)
-    brief = actions.preview.call_args.args[0].brief
-    assert brief.structure == Direction(Authority.GUIDED, "Use the shared refrain")
-    assert brief.genre == Direction(Authority.GUIDED, "Acoustic")
-    assert brief.prompt == Direction(
-        Authority.FIXED, "  Begin\u00a0softly.\n\nBuild.  "
-    )
-    assert brief.latitude == "Wide"
-    assert brief.refrain == "Remember, remember!"
-    approve = editor.findChild(QPushButton, "approveArrangement")
-    for edit in (
-        lambda: refrain.clear(),
-        lambda: latitude.setCurrentText("Narrow"),
-        lambda: guide.setText("Chorus"),
-    ):
-        assert approve.isEnabled()
-        edit()
-        assert qt_wait(editor.isEnabled)
-        assert not approve.isEnabled()
-        preview.click()
-        assert qt_wait(editor.isEnabled)
 
 
-def test_delegated_choices_leave_hidden_directions_out_of_the_brief(
-    arrangement_editor: tuple[ArrangementEditor, Mock],
-    qt_wait: Callable[[Callable[[], bool]], bool],
+def test_prompt_edits_withdraw_the_preview_but_keep_the_cursor_and_undo_history(
+    song_editor: SongEditor,
 ) -> None:
-    editor, actions = arrangement_editor
-    source = editor.findChild(QPlainTextEdit, "arrangedSongText")
-    assert source.isReadOnly() and source.toPlainText() == "We sing with joy."
-    authority = editor.findChild(QComboBox, "promptAuthority")
-    prompt = editor.findChild(QPlainTextEdit, "promptDirection")
-    authority.setCurrentText("Fixed")
-    assert prompt.isEnabled()
-    prompt.setPlainText("Genre: Folk")
-    authority.setCurrentText("Guided")
-    assert prompt.isEnabled()
-    authority.setCurrentText("Delegated")
-    assert not prompt.isEnabled()
-    editor.findChild(QPushButton, "previewArrangement").click()
-    assert qt_wait(editor.isEnabled)
-    delegated = Direction(Authority.DELEGATED)
-    assert actions.preview.call_args.args[0].brief == ProducerBrief(
-        delegated, delegated, delegated
-    )
-
-
-def test_prompt_edits_keep_the_cursor_and_undo_history(
-    arrangement_editor: tuple[ArrangementEditor, Mock],
-) -> None:
-    editor, _ = arrangement_editor
-    editor.findChild(QComboBox, "promptAuthority").setCurrentText("Fixed")
-    prompt = editor.findChild(QPlainTextEdit, "promptDirection")
-    prompt.setPlainText("Sing softly.")
+    song_editor.preview_again(SHARED_REFRAIN)
+    prompt = song_editor.editor.findChild(QPlainTextEdit, "promptDirection")
     cursor = prompt.textCursor()
-    cursor.setPosition(5)
+    cursor.setPosition(8)
     prompt.setTextCursor(cursor)
     prompt.insertPlainText("very ")
-    assert prompt.textCursor().position() == 10
+    assert not song_editor.approve.isEnabled()
+    assert not song_editor.description.toPlainText()
+    assert prompt.textCursor().position() == 13
     prompt.undo()
-    assert prompt.toPlainText() == "Sing softly."
+    song_editor.preview.click()
+    _, brief, proposed, _ = song_editor.gateway.preview.call_args.args
+    assert brief.prompt.text == "  Begin\u00a0softly.\n\nBuild.  "
+    proposed(SHARED_REFRAIN)
 
 
 def test_another_song_cannot_replace_the_display_while_a_lookup_is_pending(
-    arrangement_editor: tuple[ArrangementEditor, Mock],
-    qt_wait: Callable[[Callable[[], bool]], bool],
+    song_editor: SongEditor,
 ) -> None:
-    editor, _ = arrangement_editor
+    editor = song_editor.editor
     editor.open_song(SONG, "Song passage 2", "We sing with joy.")
-    editor.open_song(
-        SongPassage(SONG.plan_revision, ScriptureRange("edition", 8, 9)),
-        "Song passage 3",
-        "Remember.",
-    )
-    assert qt_wait(editor.isEnabled)
-    assert (
-        editor.findChild(QPlainTextEdit, "arrangedSongText").toPlainText()
-        == "We sing with joy."
-    )
+    editor.open_song(NEXT_SONG, "Song passage 3", "Remember.")
+    _, loaded, _ = song_editor.gateway.latest.call_args.args
+    loaded(None)
+    source = editor.findChild(QPlainTextEdit, "arrangedSongText")
+    assert source.isReadOnly()
+    assert source.toPlainText() == "We sing with joy."

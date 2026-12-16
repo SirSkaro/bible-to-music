@@ -12,48 +12,15 @@ from bible_music.desktop_adapter.arrangement_presenter import (
     Direction,
     Placement,
 )
+from tests.fixtures.arrangement_presentations import (
+    DELEGATED_BRIEF,
+    JAZZ_CHORUS,
+    SHARED_REFRAIN,
+)
 
 pytestmark = [pytest.mark.unit, pytest.mark.q2]
 
-
-def test_opening_a_song_waits_for_its_latest_approval_before_preview() -> None:
-    gateway = Mock(spec_set=ArrangementGateway)
-    presenter = ArrangementPresenter(gateway)
-    views: list[ArrangementVm] = []
-    presenter.vm.subscribe(views.append)
-    assert not views[-1].preview_enabled
-
-    presenter.open_song("Song passage 2")
-    song, loaded, _ = gateway.latest.call_args.args
-    assert song == "Song passage 2"
-    assert not views[-1].preview_enabled
-    assert not views[-1].approve_enabled
-
-    loaded(None)
-    assert views[-1].preview_enabled
-    assert not views[-1].approve_enabled
-    assert views[-1].description == ""
-
-
 SONG = "Song passage 2"
-APPROVAL = Arrangement(
-    "fifth",
-    "3",
-    "Single terminal chorus",
-    "Jazz",
-    "  Genre: Jazz\nQuiet.  ",
-    (
-        Placement("Verse", "Lead", "We sing", "Scripture", 4, 6),
-        Placement("Chorus", "All", "with joy.", "Scripture", 6, 8),
-    ),
-    Brief(
-        Direction("Fixed", "Single terminal chorus"),
-        Direction("Guided", "Try EDM"),
-        Direction("Fixed", "  Genre: Jazz\nQuiet.  "),
-        "Wide",
-        "",
-    ),
-)
 
 
 class Editor:
@@ -69,7 +36,8 @@ class Editor:
 
     def open(self, approval: Arrangement | None = None) -> None:
         self.presenter.open_song(SONG)
-        self.gateway.latest.call_args.args[1](approval)
+        _, loaded, _ = self.gateway.latest.call_args.args
+        loaded(approval)
 
 
 @pytest.fixture
@@ -77,10 +45,38 @@ def editor() -> Editor:
     return Editor()
 
 
+@pytest.fixture
+def previewed_chorus(editor: Editor) -> Editor:
+    editor.open(JAZZ_CHORUS)
+    editor.presenter.preview()
+    _, _, proposed, _ = editor.gateway.preview.call_args.args
+    proposed(replace(JAZZ_CHORUS, arrangement_id="new-chorus"))
+    assert editor.view.approve_enabled
+    return editor
+
+
+def test_opening_a_song_waits_for_its_latest_approval_before_preview(
+    editor: Editor,
+) -> None:
+    assert not editor.view.closed
+    assert not editor.view.preview_enabled
+    editor.presenter.open_song(SONG)
+    song, loaded, _ = editor.gateway.latest.call_args.args
+    assert song == SONG
+    assert not editor.view.preview_enabled
+    assert not editor.view.approve_enabled
+
+    loaded(None)
+    assert not editor.view.closed
+    assert editor.view.preview_enabled
+    assert not editor.view.approve_enabled
+    assert editor.view.description == ""
+
+
 def test_reopened_approval_distinguishes_original_guidance_from_the_treatment(
     editor: Editor,
 ) -> None:
-    editor.open(APPROVAL)
+    editor.open(JAZZ_CHORUS)
     restored = editor.view.directions
     assert restored.genre_authority == "Guided"
     assert restored.genre == "Try EDM"
@@ -97,27 +93,27 @@ def test_reopened_approval_distinguishes_original_guidance_from_the_treatment(
     assert not editor.view.approve_enabled
 
 
+def test_the_first_preview_delegates_all_three_choices(editor: Editor) -> None:
+    editor.open()
+    editor.presenter.preview()
+    song, brief, _, _ = editor.gateway.preview.call_args.args
+    assert song == SONG
+    assert brief == DELEGATED_BRIEF
+    assert not editor.view.preview_enabled
+    assert not editor.view.approve_enabled
+
+
 def test_proposal_numbers_the_source_words_repeats_and_simultaneous_voices(
     editor: Editor,
 ) -> None:
     editor.open()
     editor.presenter.preview()
-    song, brief, proposed, _ = editor.gateway.preview.call_args.args
-    assert song == SONG
-    assert brief == Brief(
-        Direction("Delegated"),
-        Direction("Delegated"),
-        Direction("Delegated"),
-        "Balanced",
-        "",
-    )
-    assert not editor.view.preview_enabled
-    assert not editor.view.approve_enabled
+    _, _, proposed, _ = editor.gateway.preview.call_args.args
     proposed(
         replace(
-            APPROVAL,
+            JAZZ_CHORUS,
             structure="Repeated Scripture chorus",
-            brief=brief,
+            brief=DELEGATED_BRIEF,
             placements=(
                 Placement("Verse", "Lead", "We sing", "Scripture", 4, 6),
                 Placement("Response", "Choir", "sing", "Echo of 1", 5, 6, 0),
@@ -136,14 +132,12 @@ def test_proposal_numbers_the_source_words_repeats_and_simultaneous_voices(
 
 
 def test_a_failed_save_leaves_the_brief_ready_for_a_fresh_preview(
-    editor: Editor,
+    previewed_chorus: Editor,
 ) -> None:
-    editor.open(APPROVAL)
-    editor.presenter.preview()
-    editor.gateway.preview.call_args.args[2](APPROVAL)
+    editor = previewed_chorus
     editor.presenter.approve()
     song, arrangement_id, _, failed = editor.gateway.approve.call_args.args
-    assert (song, arrangement_id) == (SONG, "fifth")
+    assert (song, arrangement_id) == (SONG, "new-chorus")
     assert not editor.view.approve_enabled
     assert not editor.view.preview_enabled
     failed("Could not save.")
@@ -153,10 +147,10 @@ def test_a_failed_save_leaves_the_brief_ready_for_a_fresh_preview(
     editor.presenter.approve()
     editor.gateway.approve.assert_called_once()
 
-    fresh = replace(APPROVAL, arrangement_id="sixth")
+    fresh = replace(JAZZ_CHORUS, arrangement_id="sixth")
     editor.presenter.preview()
     _, brief, proposed, _ = editor.gateway.preview.call_args.args
-    assert brief == APPROVAL.brief
+    assert brief == JAZZ_CHORUS.brief
     proposed(fresh)
     editor.presenter.approve()
     _, arrangement_id, saved, _ = editor.gateway.approve.call_args.args
@@ -169,74 +163,91 @@ def test_a_failed_save_leaves_the_brief_ready_for_a_fresh_preview(
     assert editor.view.preview_enabled
 
 
-def test_editing_a_direction_clears_the_proposal_and_sends_only_active_fields(
+def test_editing_the_brief_discards_the_displayed_proposal(
+    previewed_chorus: Editor,
+) -> None:
+    editor = previewed_chorus
+    editor.presenter.edit(replace(editor.view.directions, latitude="Narrow"))
+    assert not editor.view.approve_enabled
+    assert editor.view.description == ""
+    editor.presenter.approve()
+    editor.gateway.approve.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("approval", "expected", "enabled"),
+    [
+        pytest.param(
+            JAZZ_CHORUS,
+            Direction("Fixed", "Single terminal chorus"),
+            True,
+            id="fixed-chorus",
+        ),
+        pytest.param(
+            SHARED_REFRAIN,
+            Direction("Guided", "Use the shared refrain"),
+            True,
+            id="guided-refrain",
+        ),
+        pytest.param(JAZZ_CHORUS, Direction("Delegated"), False, id="previously-fixed"),
+        pytest.param(
+            SHARED_REFRAIN, Direction("Delegated"), False, id="previously-guided"
+        ),
+    ],
+)
+def test_only_the_active_structure_direction_reaches_the_artist(
+    editor: Editor,
+    approval: Arrangement,
+    expected: Direction,
+    enabled: bool,
+) -> None:
+    editor.open(approval)
+    editor.presenter.edit(
+        replace(editor.view.directions, structure_authority=expected.authority)
+    )
+    assert editor.view.structure_enabled is enabled
+    editor.presenter.preview()
+    _, brief, _, _ = editor.gateway.preview.call_args.args
+    assert brief.structure == expected
+
+
+def test_delegating_genre_and_prompt_omits_the_old_text_but_keeps_the_refrain(
     editor: Editor,
 ) -> None:
-    editor.open(APPROVAL)
-    editor.presenter.preview()
-    editor.gateway.preview.call_args.args[2](APPROVAL)
+    editor.open(SHARED_REFRAIN)
     editor.presenter.edit(
         replace(
             editor.view.directions,
-            structure_authority="Guided",
-            guidance="Try a shared refrain",
             genre_authority="Delegated",
             prompt_authority="Delegated",
-            refrain="Remember, remember!",
         )
     )
-    assert not editor.view.approve_enabled
-    assert editor.view.description == ""
     assert not editor.view.genre_enabled
     assert not editor.view.prompt_enabled
-    editor.presenter.approve()
-    editor.gateway.approve.assert_not_called()
     editor.presenter.preview()
-    _, brief, proposed, _ = editor.gateway.preview.call_args.args
+    _, brief, _, _ = editor.gateway.preview.call_args.args
     assert brief == Brief(
-        Direction("Guided", "Try a shared refrain"),
+        Direction("Guided", "Use the shared refrain"),
         Direction("Delegated"),
         Direction("Delegated"),
         "Wide",
         "Remember, remember!",
     )
-    proposed(
-        replace(
-            APPROVAL,
-            structure="Shared custom refrain",
-            brief=brief,
-            placements=(
-                Placement("Verse", "Lead", "We sing with joy.", "Scripture", 4, 8),
-                Placement(
-                    "Refrain",
-                    "All",
-                    "Remember, remember!",
-                    "Custom refrain",
-                    None,
-                    None,
-                ),
-            ),
-        )
-    )
+
+
+def test_authorized_refrain_words_have_no_scripture_range(editor: Editor) -> None:
+    editor.open(SHARED_REFRAIN)
     assert editor.view.description.endswith(
         "2. Refrain · All · Custom refrain\nRemember, remember!"
     )
 
 
-@pytest.mark.parametrize("operation", ["latest", "preview"])
-def test_failed_lookup_or_replacement_removes_the_old_proposal_and_recovers(
-    editor: Editor,
-    operation: str,
+def test_failed_lookup_discards_the_old_proposal_and_starts_the_new_song_with_a_clean_brief(
+    previewed_chorus: Editor,
 ) -> None:
-    editor.open(APPROVAL)
-    editor.presenter.preview()
-    editor.gateway.preview.call_args.args[2](APPROVAL)
-    if operation == "latest":
-        editor.presenter.open_song("Song passage 3")
-        failed = editor.gateway.latest.call_args.args[-1]
-    else:
-        editor.presenter.preview()
-        failed = editor.gateway.preview.call_args.args[-1]
+    editor = previewed_chorus
+    editor.presenter.open_song("Song passage 3")
+    _, _, failed = editor.gateway.latest.call_args.args
     assert not editor.view.approve_enabled
     assert not editor.view.preview_enabled
     failed("Unavailable.")
@@ -245,18 +256,24 @@ def test_failed_lookup_or_replacement_removes_the_old_proposal_and_recovers(
     assert editor.view.preview_enabled
     editor.presenter.preview()
     song, brief, _, _ = editor.gateway.preview.call_args.args
-    if operation == "latest":
-        assert song == "Song passage 3"
-        assert brief == Brief(
-            Direction("Delegated"),
-            Direction("Delegated"),
-            Direction("Delegated"),
-            "Balanced",
-            "",
-        )
-    else:
-        assert song == SONG
-        assert brief == APPROVAL.brief
+    assert (song, brief) == ("Song passage 3", DELEGATED_BRIEF)
+
+
+def test_failed_replacement_discards_the_old_proposal_but_keeps_the_brief(
+    previewed_chorus: Editor,
+) -> None:
+    editor = previewed_chorus
+    editor.presenter.preview()
+    _, _, _, failed = editor.gateway.preview.call_args.args
+    assert not editor.view.approve_enabled
+    assert not editor.view.preview_enabled
+    failed("Unavailable.")
+    assert editor.view.description == "Unavailable."
+    assert not editor.view.approve_enabled
+    assert editor.view.preview_enabled
+    editor.presenter.preview()
+    song, brief, _, _ = editor.gateway.preview.call_args.args
+    assert (song, brief) == (SONG, JAZZ_CHORUS.brief)
 
 
 def test_busy_editor_ignores_other_actions_until_the_operation_finishes(
@@ -265,20 +282,21 @@ def test_busy_editor_ignores_other_actions_until_the_operation_finishes(
     editor.presenter.approve()
     editor.presenter.preview()
     editor.gateway.preview.assert_not_called()
-    editor.presenter.open_song(SONG)
-    editor.presenter.open_song("Song passage 3")
+    assert editor.presenter.open_song(SONG)
+    assert not editor.presenter.open_song("Song passage 3")
     editor.presenter.edit(replace(editor.view.directions, refrain="Remember!"))
     editor.presenter.preview()
     editor.presenter.approve()
     editor.gateway.latest.assert_called_once()
     editor.gateway.preview.assert_not_called()
     editor.gateway.approve.assert_not_called()
-    editor.gateway.latest.call_args.args[1](None)
+    _, loaded, _ = editor.gateway.latest.call_args.args
+    loaded(None)
     assert editor.view.directions.refrain == ""
 
 
 def test_a_late_subscriber_sees_the_current_read_only_snapshot(editor: Editor) -> None:
-    editor.open(APPROVAL)
+    editor.open(JAZZ_CHORUS)
     later: list[ArrangementVm] = []
     editor.presenter.vm.subscribe(later.append)
     assert later == [editor.view]
@@ -294,7 +312,7 @@ def test_an_echo_far_into_the_edition_keeps_its_exact_word_number(
 ) -> None:
     editor.open(
         replace(
-            APPROVAL,
+            JAZZ_CHORUS,
             placements=(
                 Placement("Verse", "Lead", "We", "Scripture", 303, 304),
                 Placement("Chorus", "Lead", "call", "Scripture", 304, 305),
@@ -308,14 +326,15 @@ def test_an_echo_far_into_the_edition_keeps_its_exact_word_number(
     )
 
 
-def test_requesting_close_during_a_save_waits_for_its_result(editor: Editor) -> None:
-    editor.open()
-    editor.presenter.preview()
-    editor.gateway.preview.call_args.args[2](APPROVAL)
+def test_requesting_close_during_a_save_waits_for_its_result(
+    previewed_chorus: Editor,
+) -> None:
+    editor = previewed_chorus
     editor.presenter.approve()
     assert not editor.presenter.request_close()
     assert editor.view.busy
     assert not editor.view.closed
-    editor.gateway.approve.call_args.args[2](APPROVAL)
+    _, proposal_id, saved, _ = editor.gateway.approve.call_args.args
+    saved(replace(JAZZ_CHORUS, arrangement_id=proposal_id))
     assert editor.view.closed
     assert editor.presenter.request_close()

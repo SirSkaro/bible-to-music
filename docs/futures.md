@@ -1,6 +1,6 @@
 # Bible Music futures roadmap
 
-**Next up is [F8](#f8-improve-test-vocabulary-and-cost).** The [offline arrangement feature](roadmap.md#1-creative-direction-and-arrangement) is working. This round improves the design of the workbench people can use today. Resume [artist-proposed song boundaries](roadmap.md#2-artist-proposed-song-boundaries) after this round. No new producer actions, provider integrations or paid calls are needed.
+**Next up is [F9](#f9-simplify-workspace-initialization).** The [offline arrangement feature](roadmap.md#1-creative-direction-and-arrangement) is working. This round improves the design of the workbench people can use today. Resume [artist-proposed song boundaries](roadmap.md#2-artist-proposed-song-boundaries) after this round. No new producer actions, provider integrations or paid calls are needed.
 
 | Cycle | Design question | Priority | Status |
 | --- | --- | --- | --- |
@@ -11,8 +11,8 @@
 | [F5](#f5-resolve-fixed-choices-once) | Which decisions has the producer already made? | Medium | Complete |
 | [F6](#f6-strengthen-approval-contracts) | What does every arrangement at the approval boundary guarantee? | Medium | Covered by F1 |
 | [F7](#f7-extract-arrangement-presentation) | Which display decisions need Qt? | Medium | Complete |
-| [F8](#f8-improve-test-vocabulary-and-cost) | Where is the cheapest convincing evidence for each rule? | Medium | Next |
-| [F9](#f9-simplify-workspace-initialization) | How do we create and reopen the current workspace safely? | Medium | After model decisions |
+| [F8](#f8-improve-test-vocabulary-and-cost) | Where is the cheapest convincing evidence for each rule? | Medium | Complete |
+| [F9](#f9-simplify-workspace-initialization) | How do we create and reopen the current workspace safely? | Medium | Next |
 
 ## Working agreement
 
@@ -88,7 +88,7 @@ The [arrangement](../src/bible_music/domain/arrangement.py) binds one immutable 
 | The lyric sequence owns coverage and origins. | [Arrangement examples](../tests/unit/domain/test_arrangement.py) locate the first missing word, distinguish exact repeats from subspan echoes and preserve the performance when a caller later edits its input list. |
 | The sequence separates a single closing refrain from Scripture. The root checks permission against the treatment. | The [refrain examples](../tests/unit/domain/test_creative_direction.py) reject a second refrain, a changed word or even an extra space. Singing “sing” in the refrain cannot fill a gap at Scripture word 7. Coverage and chorus discovery now receive only Scripture placements. |
 | The musical form rule uses the existing `Structure` choices. | An echo can continue the terminal chorus. Quoting the entire chorus as an echo still leaves the repeated chorus structure one occurrence short. A verse echo cannot stand in for a chorus. |
-| The sequence identifies which two voices sing together. Review decides what the listener evidence supports. | A choir can echo one line while the lead sings another. [Vocal alignment](../src/bible_music/domain/overlapping_lyrics.py) now keeps the original placement numbers even when a line has no lyric words. The [review example](../tests/unit/domain/test_take_review.py) previously reported an inconclusive result for a valid interleaving after such a line. |
+| The sequence identifies which two voices sing together. Review decides what the listener evidence supports. | A choir can echo one line while the lead sings another. [Vocal alignment](../src/bible_music/domain/overlapping_lyrics.py) now keeps the original placement numbers even when a line has no lyric words. The [review example](../tests/unit/domain/test_vocal_alignment.py) previously reported an inconclusive result for a valid interleaving after such a line. |
 
 **Verification.** All 967 tests passed, including the [approval and restart scenarios](../tests/acceptance/main/test_passages_home.py). The portfolio contained 652 unit, 178 component and 26 functional examples. Lint and all nine architecture contracts passed.
 
@@ -157,9 +157,32 @@ The focused desktop rerun confirmed 929/961 kills in 395 seconds, all fresh. Eve
 
 ## F8. Improve test vocabulary and cost
 
-Review tests alongside each change. The [approval examples](../tests/unit/app/arranging/test_arranging.py) now use an independently constructed song passage and two real preview IDs in place of encoding tricks and artificial IDs. F7 moved the detailed performance descriptions and recovery cases into [headless examples](../tests/unit/desktop_adapter/test_arrangement_presenter.py). The [Qt examples](../tests/component/desktop_adapter/test_arranging.py) exercise the binding and the fidelity of edits. Name representative fixtures in producer language. Parameterize variations of one rule and separate unrelated reasons for failure.
+The [presenter examples](../tests/unit/desktop_adapter/test_arrangement_presenter.py) check which directions reach the artist without opening a window. The [editor examples](../tests/component/desktop_adapter/test_arranging.py) check which Qt signals withdraw a preview. Both use the same [Jazz chorus and shared refrain](../tests/fixtures/arrangement_presentations.py). The [approval examples](../tests/unit/app/arranging/test_arranging.py) use an independently selected song passage and two real preview IDs. The [producer scenarios](../tests/acceptance/main/test_passages_home.py) keep approval, restart and reopening together.
 
-**Completion evidence.** Exercise rules at the [lowest useful scope](decisions/0012-test-scope-and-quadrants.md). Keep saving and reopening together when the sequence proves durability. Review meaningful survivors against real regressions. Avoid assertions aimed solely at equivalent mutations. Compare test distribution and focused mutation timings with comparable cache conditions. For reference, the original editor run took about 52 seconds for 55 fresh mutants.
+| Decision | Evidence |
+| --- | --- |
+| Distinguish a producer’s fixed choices from the artist’s response. | The [artist examples](../tests/unit/domain/test_offline_artist.py) vary latitude separately for fixed and delegated choices. One generated prompt shows each instruction exactly once. The [arrangement examples](../tests/unit/domain/test_creative_direction.py) name the offending chorus order, echo or gap in Scripture. |
+| Keep a preview only while it describes the current brief. | Each edit has its own Qt example with a controlled reply. The [gateway](../tests/component/desktop_adapter/test_arrangement_gateway.py) still exercises worker delivery. A real edit to latitude after reopening checks that the next command preserves the guidance, refrain, nonbreaking space and blank lines. |
+| Keep revision selection tied to the open take. | A surviving mutation let the presenter open a revision of take one after the producer entered take two. The [audition examples](../tests/unit/desktop_adapter/test_take_review_presenter.py) catch that request and check repair failures and playback at each end of the recording independently. |
+| Name a singer only when the evidence supports it. | In the [overlapping voices examples](../tests/unit/domain/test_vocal_alignment.py), the extra word “now” falls between two backing lyrics. If the lead’s end time is unknown, the finding retains its audition window and leaves the voice open. A clear solo word also separates two uncertain echoes into distinct findings. |
+
+**Verification.** All 1,036 tests passed along with lint, the portfolio and all nine architecture contracts. No production code, verification thresholds or test selectors changed.
+
+| Behavioral scope | Before F8 | After F8 |
+| --- | ---: | ---: |
+| Unit | 675 | 710 |
+| Component | 180 | 189 |
+| Functional | 26 | 26 |
+
+**Cost.** The desktop arrangement examples grew from 22 to 38 cases. Median pytest time fell from 0.72 to 0.43 seconds in six alternating runs per version on the same machine. Each run used a fresh Python process for the presenter, gateway and editor files. The editor can now check a single edit without waiting for a background lookup and preview.
+
+The [mutation history](../README.md#offline-verification) tied 979 confirmed kills to a single review test file. Now 331 belong to the [general review examples](../tests/unit/domain/test_take_review.py) and 659 to [vocal alignment](../tests/unit/domain/test_vocal_alignment.py). An edit confined to one file lets the runner reuse the other file’s kills when the source and shared inputs still match. Both exercise the review through the [same full-mix observation setup](../tests/fixtures/take_reviews.py).
+
+**Mutation evidence.** The domain confirmed 2,172/2,252 kills. Its final run reused 873 kills and ran 1,379 fresh verdicts in 277 seconds. The timing and echo examples caught 11 additional mutations in `take_review.py`, taking it from 790 to 801 of 848. The remaining arrangement comparison described in [F3](#f3-clarify-arrangement-responsibilities) still has no effect on a valid performance.
+
+The desktop confirmed 930/961 kills, including 18/18 in the editor. Its final run reused 765 kills and ran 196 fresh verdicts in 88 seconds. Every file in both packages met its floor.
+
+For a comparison with the same cache conditions, the arrangement presenter ran all 78 mutations fresh in both cycles. It took 53 seconds in F7 and 43 seconds in F8. All 77 confirmed kills now occur in the headless suite. One example catches an editor that would immediately close before Qt even builds the screen. The remaining word-range comparison is equivalent as described in [F7](#f7-extract-arrangement-presentation).
 
 ## F9. Simplify workspace initialization
 

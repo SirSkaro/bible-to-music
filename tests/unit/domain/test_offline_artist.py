@@ -26,7 +26,7 @@ pytestmark = [pytest.mark.unit, pytest.mark.q2]
 SONG = SongPassage(PassagePlanRevision("plan", "2"), ScriptureRange("studio", 16, 19))
 WORDS = ("Begin", "again", "today.")
 DELEGATE = Direction(Authority.DELEGATED)
-BRIEF = ProducerBrief(
+FIXED_TERMINAL_CHORUS = ProducerBrief(
     Direction(Authority.FIXED, Structure.TERMINAL),
     Direction(Authority.FIXED, "Acoustic folk"),
     DELEGATE,
@@ -34,7 +34,7 @@ BRIEF = ProducerBrief(
 
 
 def test_offline_artist_proposes_a_terminal_chorus_and_writes_the_prompt() -> None:
-    proposal = OfflineArtist().propose(SONG, WORDS, BRIEF)
+    proposal = OfflineArtist().propose(SONG, WORDS, FIXED_TERMINAL_CHORUS)
     assert proposal.structure == Structure.TERMINAL
     assert proposal.genre == "Acoustic folk"
     assert proposal.placements == (
@@ -50,7 +50,7 @@ def test_offline_artist_proposes_a_terminal_chorus_and_writes_the_prompt() -> No
 
 def test_fixed_prompt_and_shared_refrain_are_used_verbatim() -> None:
     brief = replace(
-        BRIEF,
+        FIXED_TERMINAL_CHORUS,
         structure=Direction(Authority.FIXED, Structure.REFRAIN),
         prompt=Direction(Authority.FIXED, "  Play it\nsoftly.  "),
         refrain="Peace, peace!",
@@ -65,7 +65,9 @@ def test_fixed_prompt_and_shared_refrain_are_used_verbatim() -> None:
 
 def test_repeated_chorus_uses_the_opening_span_and_marks_the_return() -> None:
     song = replace(SONG, scripture=ScriptureRange("studio", 16, 21))
-    brief = replace(BRIEF, structure=Direction(Authority.FIXED, Structure.REPEATED))
+    brief = replace(
+        FIXED_TERMINAL_CHORUS, structure=Direction(Authority.FIXED, Structure.REPEATED)
+    )
     proposal = OfflineArtist().propose(
         song, ("Sing", "again!", "Begin", "again", "today."), brief
     )
@@ -89,7 +91,9 @@ def test_one_word_passage_never_creates_an_empty_section(
     structure: Structure, sections: list[str]
 ) -> None:
     song = replace(SONG, scripture=ScriptureRange("studio", 1, 2))
-    brief = replace(BRIEF, structure=Direction(Authority.FIXED, structure))
+    brief = replace(
+        FIXED_TERMINAL_CHORUS, structure=Direction(Authority.FIXED, structure)
+    )
     proposal = OfflineArtist().propose(song, ("Sing!",), brief)
     assert [p.section for p in proposal.placements] == sections
     assert all(p.source == song.scripture for p in proposal.placements)
@@ -103,17 +107,20 @@ def test_one_word_passage_never_creates_an_empty_section(
         (Latitude.WIDE, "Gospel soul", Structure.REPEATED),
     ],
 )
-def test_latitude_varies_the_delegated_treatment_only(
+def test_latitude_varies_the_delegated_treatment(
     latitude: Latitude, genre: str, structure: Structure
 ) -> None:
-    artist = OfflineArtist()
-    proposal = artist.propose(
+    proposal = OfflineArtist().propose(
         SONG, WORDS, ProducerBrief(DELEGATE, DELEGATE, DELEGATE, latitude)
     )
     assert (proposal.genre, proposal.structure) == (genre, structure)
-    fixed = artist.propose(SONG, WORDS, replace(BRIEF, latitude=latitude))
-    assert fixed.structure == Structure.TERMINAL
-    assert fixed.genre == "Acoustic folk"
+
+
+@pytest.mark.parametrize("latitude", list(Latitude))
+def test_latitude_preserves_the_fixed_genre_and_structure(latitude: Latitude) -> None:
+    brief = replace(FIXED_TERMINAL_CHORUS, latitude=latitude)
+    proposal = OfflineArtist().propose(SONG, WORDS, brief)
+    assert (proposal.genre, proposal.structure) == ("Acoustic folk", Structure.TERMINAL)
 
 
 @pytest.mark.parametrize(
@@ -157,22 +164,38 @@ def test_artist_uses_guidance_only_for_choices_left_open_by_the_fixed_prompt(
         ("Use the shared refrain", Structure.REFRAIN),
     ],
 )
-def test_artist_applies_guidance_and_carries_it_into_the_proposed_prompt(
+def test_the_artist_follows_structure_guidance(
     direction: str, structure: Structure
 ) -> None:
     brief = ProducerBrief(
         Direction(Authority.GUIDED, direction),
-        Direction(Authority.GUIDED, "Let EDM lead and experiment with brass"),
-        Direction(Authority.GUIDED, "Build slowly."),
+        DELEGATE,
+        DELEGATE,
         Latitude.NARROW,
         "Amen!",
     )
     proposal = OfflineArtist().propose(SONG, WORDS, brief)
     assert proposal.structure == structure
-    assert proposal.genre == "EDM"
-    assert "Let EDM lead and experiment with brass" in proposal.prompt
-    assert "Build slowly." in proposal.prompt
     assert direction in proposal.prompt
+
+
+def test_the_generated_prompt_includes_each_direction_once() -> None:
+    brief = ProducerBrief(
+        Direction(Authority.GUIDED, "End with one chorus"),
+        Direction(Authority.GUIDED, "Let EDM lead and experiment with brass"),
+        Direction(Authority.GUIDED, "Build slowly."),
+        Latitude.NARROW,
+    )
+    proposal = OfflineArtist().propose(SONG, WORDS, brief)
+    assert proposal.genre == "EDM"
+    assert proposal.prompt.splitlines() == [
+        "Genre: EDM",
+        "Structure: Single terminal chorus",
+        "Sing the arranged words exactly as written with clear diction. Keep one steady melody.",
+        "End with one chorus",
+        "Let EDM lead and experiment with brass",
+        "Build slowly.",
+    ]
 
 
 @pytest.mark.parametrize(
@@ -186,7 +209,9 @@ def test_chorus_uses_a_third_rounded_up_inside_the_selected_song(
     structure: Structure, chorus_start: int, chorus_stop: int
 ) -> None:
     song = replace(SONG, scripture=ScriptureRange("studio", 6, 10))
-    brief = replace(BRIEF, structure=Direction(Authority.FIXED, structure))
+    brief = replace(
+        FIXED_TERMINAL_CHORUS, structure=Direction(Authority.FIXED, structure)
+    )
     proposal = OfflineArtist().propose(
         song, ("Come", "home", "today", "please."), brief
     )

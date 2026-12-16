@@ -84,171 +84,258 @@ def test_producer_sees_saved_review_evidence_when_its_audio_is_unavailable() -> 
     assert late_subscriber == [views[-1]]
 
 
-@pytest.mark.parametrize("unopened_id", ["another-take", "unopened-take"])
-def test_review_requires_opening_the_entered_take(unopened_id: str) -> None:
-    gateway = Mock(spec_set=TakeReviewGateway)
-    gateway.listener_available.return_value = True
-    presenter = _presenter(gateway, Mock())
-    views: list[TakeReviewVm] = []
-    presenter.vm.subscribe(views.append)
-    presenter.take_id_edited("take-1")
-    presenter.open_take()
-    gateway.open_take.call_args.args[2](
-        OpenedTake(
-            RegisteredTake("take-1", "audio-1", "arrangement", "1", (), PASSAGE),
-            (),
-            AudioLoad(None),
-        )
+class Audition:
+    def __init__(self, *, listener_available: bool = False) -> None:
+        self.gateway = Mock(spec_set=TakeReviewGateway)
+        self.gateway.listener_available.return_value = listener_available
+        self.playback = Mock(spec_set=AudioPlayback)
+        self.presenter = _presenter(self.gateway, self.playback)
+        self.views: list[TakeReviewVm] = []
+        self.presenter.vm.subscribe(self.views.append)
+
+    @property
+    def view(self) -> TakeReviewVm:
+        return self.views[-1]
+
+    def open(self, take: RegisteredTake, audio: AuditionAudio | None = None) -> None:
+        self.presenter.take_id_edited(take.take_id)
+        self.presenter.open_take()
+        _, _, opened, _ = self.gateway.open_take.call_args.args
+        opened(OpenedTake(take, (), AudioLoad(audio)))
+
+
+@pytest.fixture
+def original_take() -> RegisteredTake:
+    take_id = "take-1"
+    original = AudioRevision(f"{take_id}-original", None, (), None)
+    return RegisteredTake(
+        take_id, original.revision, "arrangement", "1", (), PASSAGE, (original,)
     )
 
-    presenter.take_id_edited(unopened_id)
-    assert not views[-1].review_selected_enabled
-    presenter.review_selected_take()
-    gateway.review_take.assert_not_called()
 
-    presenter.take_id_edited("-".join(("take", "1")))
-    assert views[-1].review_selected_enabled
+@pytest.fixture
+def take_with_repairs(original_take: RegisteredTake) -> RegisteredTake:
+    parent = original_take.audio_revision
+    return replace(
+        original_take,
+        audio_revisions=(
+            *original_take.audio_revisions,
+            AudioRevision("take-1-edited-verse", parent, (800, 2200), 3000),
+            AudioRevision("take-1-whole-mix", parent, (), 3000),
+        ),
+    )
+
+
+@pytest.fixture
+def audition(take_with_repairs: RegisteredTake) -> Audition:
+    session = Audition()
+    session.open(
+        take_with_repairs, AuditionAudio("take-1", "take-1-original", b"original WAV")
+    )
+    return session
+
+
+def test_correcting_the_entered_take_id_restores_review_of_the_open_take(
+    original_take: RegisteredTake,
+) -> None:
+    session = Audition(listener_available=True)
+    session.open(original_take)
+    session.presenter.take_id_edited("take-12")
+    assert not session.view.review_selected_enabled
+    session.presenter.review_selected_take()
+    session.gateway.review_take.assert_not_called()
+
+    session.presenter.take_id_edited(session.view.take_id.removesuffix("2"))
+    assert session.view.review_selected_enabled
 
 
 def test_blank_take_id_prompts_for_an_identity() -> None:
-    gateway = Mock(spec_set=TakeReviewGateway)
-    gateway.listener_available.return_value = False
-    presenter = _presenter(gateway, Mock())
-    views: list[TakeReviewVm] = []
-    presenter.vm.subscribe(views.append)
-    presenter.take_id_edited(" ")
-
-    presenter.open_take()
-
-    assert views[-1].status == "Enter a take ID."
-    gateway.open_take.assert_not_called()
+    session = Audition()
+    session.presenter.take_id_edited(" ")
+    session.presenter.open_take()
+    assert session.view.status == "Enter a take ID."
+    session.gateway.open_take.assert_not_called()
 
 
-def test_the_producer_can_record_a_repair_with_the_listener_disabled() -> None:
-    gateway = Mock(spec_set=TakeReviewGateway)
-    gateway.listener_available.return_value = False
-    presenter = _presenter(gateway, Mock(spec_set=AudioPlayback))
-    views: list[TakeReviewVm] = []
-    presenter.vm.subscribe(views.append)
-    choose_source = Mock(return_value="render.wav")
-
-    presenter.register_repair("", choose_source)
+def test_recording_a_repair_requires_an_open_take() -> None:
+    session = Audition()
+    choose_source = Mock()
+    session.presenter.register_repair("", choose_source)
     choose_source.assert_not_called()
-    assert not views[-1].register_repair_enabled
+    assert not session.view.register_repair_enabled
 
-    presenter.take_id_edited("take-1")
-    presenter.open_take()
-    original = AudioRevision("original", None, (), None)
-    take = RegisteredTake(
-        "take-1", "original", "arrangement", "1", (), PASSAGE, (original,)
+
+def test_changing_the_take_id_blocks_repair_of_the_previous_take(
+    audition: Audition,
+) -> None:
+    choose_source = Mock()
+    audition.presenter.take_id_edited("take-2")
+    audition.presenter.register_repair("", choose_source)
+    choose_source.assert_not_called()
+    assert not audition.view.register_repair_enabled
+
+
+def test_invalid_join_times_are_reported_before_choosing_a_repaired_wav(
+    audition: Audition,
+) -> None:
+    choose_source = Mock()
+    audition.presenter.register_repair("800, no time", choose_source)
+    choose_source.assert_not_called()
+    assert "whole milliseconds" in audition.view.status
+
+
+def test_cancelling_the_wav_selection_leaves_the_take_unchanged(
+    audition: Audition,
+) -> None:
+    audition.presenter.register_repair("", lambda: "")
+    audition.gateway.register_repair.assert_not_called()
+
+
+def test_a_failed_repair_leaves_the_original_ready_for_retry(
+    audition: Audition,
+) -> None:
+    audition.presenter.register_repair("", lambda: "render.wav")
+    take_id, parent, source, cues, _, failed = (
+        audition.gateway.register_repair.call_args.args
     )
-    gateway.open_take.call_args.args[2](OpenedTake(take, (), AudioLoad(None)))
-    assert views[-1].register_repair_enabled
-    assert not views[-1].review_selected_enabled
+    assert (take_id, parent, source, cues) == (
+        "take-1",
+        "take-1-original",
+        "render.wav",
+        (),
+    )
+    assert audition.view.status == "Recording repair…"
+    assert not audition.view.register_repair_enabled
 
-    presenter.take_id_edited("unsaved-take-id")
-    presenter.register_repair("", choose_source)
-    choose_source.assert_not_called()
-    assert not views[-1].register_repair_enabled
-    presenter.take_id_edited("take-1")
-
-    presenter.register_repair("800, no time", choose_source)
-    choose_source.assert_not_called()
-    assert "whole milliseconds" in views[-1].status
-    presenter.register_repair("", lambda: "")
-    gateway.register_repair.assert_not_called()
-
-    presenter.register_repair("", choose_source)
-    take_id, parent, source, cues, _, failed = gateway.register_repair.call_args.args
-    assert (take_id, parent, source, cues) == ("take-1", "original", "render.wav", ())
-    assert views[-1].status == "Recording repair…"
-    assert not views[-1].register_repair_enabled
     failed("The repaired WAV could not be recorded.")
-    assert views[-1].selected_audio_revision == "original"
-    assert views[-1].register_repair_enabled
-    assert views[-1].status == "The repaired WAV could not be recorded."
+    assert audition.view.selected_audio_revision == "take-1-original"
+    assert audition.view.register_repair_enabled
+    assert audition.view.status == "The repaired WAV could not be recorded."
 
-    presenter.register_repair("800, 2200", choose_source)
-    _, _, _, cues, completed, _ = gateway.register_repair.call_args.args
+
+def test_the_producer_can_record_a_repair_with_the_listener_disabled(
+    original_take: RegisteredTake,
+) -> None:
+    session = Audition(listener_available=False)
+    session.open(original_take)
+    assert session.view.register_repair_enabled
+    assert not session.view.review_selected_enabled
+
+    session.presenter.register_repair("800, 2200", lambda: "render.wav")
+    _, _, _, cues, completed, _ = session.gateway.register_repair.call_args.args
     assert cues == (800, 2200)
-    repair = AudioRevision("repair", "original", cues, 3000)
-    repaired = take._replace(
-        audio_revision="repair", audio_revisions=(original, repair)
+    repair = AudioRevision("repair", "take-1-original", cues, 3000)
+    repaired = replace(
+        original_take,
+        audio_revision="repair",
+        audio_revisions=(*original_take.audio_revisions, repair),
     )
     audio = AuditionAudio("take-1", "repair", b"verified repair WAV")
     completed(OpenedTake(repaired, (), AudioLoad(audio)))
-    assert views[-1].status == "Repair recorded."
-    assert views[-1].selected_audio_revision == "repair"
-    assert views[-1].repair_joins == (800, 2200)
-    assert tuple(row.label for row in views[-1].audio_revisions) == (
+    assert session.view.status == "Repair recorded."
+    assert session.view.selected_audio_revision == "repair"
+    assert session.view.repair_joins == (800, 2200)
+    assert tuple(row.label for row in session.view.audio_revisions) == (
         "Original",
         "Repair 1",
     )
-    assert "Parent audio revision: original" in views[-1].evidence
+    assert "Parent audio revision: take-1-original" in session.view.evidence
     with pytest.raises(FrozenInstanceError):
-        views[-1].audio_revisions[1].label = "Other repair"
+        session.view.audio_revisions[1].label = "Other repair"
 
 
-def test_join_playback_is_bounded_by_the_selected_recording() -> None:
-    gateway = Mock(spec_set=TakeReviewGateway)
-    playback = Mock(spec_set=AudioPlayback)
-    presenter = _presenter(gateway, playback)
-    views: list[TakeReviewVm] = []
-    presenter.vm.subscribe(views.append)
-    presenter.play_repair_join()
-    playback.play.assert_not_called()
-    presenter.select_audio_revision("missing")
-    gateway.open_audio_revision.assert_not_called()
+def test_changing_the_take_id_blocks_switching_revisions_of_the_previous_take(
+    audition: Audition,
+) -> None:
+    audition.presenter.take_id_edited("take-2")
+    audition.presenter.select_audio_revision("take-1-edited-verse")
+    audition.gateway.open_audio_revision.assert_not_called()
 
-    original = AudioRevision("zz-original", None, (), None)
-    repair = AudioRevision("aa-repair", "zz-original", (800, 2200), 3000)
-    whole_mix_repair = AudioRevision("bb-repair", "zz-original", (), 3000)
-    take = RegisteredTake(
-        "take-1",
-        "zz-original",
-        "arrangement",
-        "1",
-        (),
-        PASSAGE,
-        (original, repair, whole_mix_repair),
+
+def test_selecting_the_open_revision_does_not_reload_it(audition: Audition) -> None:
+    audition.presenter.select_audio_revision("take-1-original")
+    audition.gateway.open_audio_revision.assert_not_called()
+
+
+def test_revision_selection_requires_an_open_take() -> None:
+    session = Audition()
+    session.presenter.select_audio_revision("take-1-original")
+    session.gateway.open_audio_revision.assert_not_called()
+
+
+def test_playing_a_join_requires_an_open_take() -> None:
+    session = Audition()
+    session.presenter.play_repair_join()
+    session.playback.play.assert_not_called()
+
+
+def test_the_original_recording_has_no_repair_joins(audition: Audition) -> None:
+    assert not audition.view.play_repair_join_enabled
+    audition.presenter.play_repair_join()
+    audition.playback.play.assert_not_called()
+
+
+def test_a_whole_mix_repair_can_have_no_join_cues(
+    audition: Audition, take_with_repairs: RegisteredTake
+) -> None:
+    audition.presenter.select_audio_revision("take-1-whole-mix")
+    _, _, _, opened, _ = audition.gateway.open_audio_revision.call_args.args
+    repair = replace(take_with_repairs, audio_revision="take-1-whole-mix")
+    audio = AuditionAudio("take-1", "take-1-whole-mix", b"whole mix WAV")
+    opened(OpenedTake(repair, (), AudioLoad(audio)))
+
+    assert not audition.view.play_repair_join_enabled
+    audition.presenter.play_repair_join()
+    audition.playback.play.assert_not_called()
+
+
+@pytest.fixture
+def edited_verse(audition: Audition, take_with_repairs: RegisteredTake) -> Audition:
+    audition.presenter.select_audio_revision("take-1-edited-verse")
+    take_id, revision, _, opened, _ = (
+        audition.gateway.open_audio_revision.call_args.args
     )
-    presenter.take_id_edited("take-1")
-    presenter.open_take()
-    original_wav = AuditionAudio("take-1", "zz-original", b"verified original WAV")
-    gateway.open_take.call_args.args[2](OpenedTake(take, (), AudioLoad(original_wav)))
-    presenter.select_audio_revision("-".join(("zz", "original")))
-    gateway.open_audio_revision.assert_not_called()
-    assert not views[-1].play_repair_join_enabled
-    presenter.play_repair_join()
-    playback.play.assert_not_called()
+    assert (take_id, revision) == ("take-1", "take-1-edited-verse")
+    repair = replace(take_with_repairs, audio_revision=revision)
+    audio = AuditionAudio(take_id, revision, b"edited verse WAV")
+    opened(OpenedTake(repair, (), AudioLoad(audio)))
+    return audition
 
-    presenter.select_audio_revision("bb-repair")
-    no_cues = take._replace(audio_revision="bb-repair")
-    global_wav = AuditionAudio("take-1", "bb-repair", b"verified whole-mix repair WAV")
-    gateway.open_audio_revision.call_args.args[3](
-        OpenedTake(no_cues, (), AudioLoad(global_wav))
-    )
-    presenter.play_repair_join()
-    playback.play.assert_not_called()
 
-    presenter.select_audio_revision("-".join(("aa", "repair")))
-    assert gateway.open_audio_revision.call_args.args[:2] == ("take-1", "aa-repair")
-    repaired = take._replace(audio_revision="-".join(("aa", "repair")))
-    audio = AuditionAudio("take-1", "aa-repair", b"verified repair WAV")
-    gateway.open_audio_revision.call_args.args[3](
-        OpenedTake(repaired, (), AudioLoad(audio))
+def test_playing_the_first_join_starts_no_earlier_than_the_repair(
+    edited_verse: Audition,
+) -> None:
+    edited_verse.presenter.play_repair_join()
+    edited_verse.playback.play.assert_called_once_with(
+        b"edited verse WAV", AuditionWindow(0, 1800, "precise")
     )
 
-    presenter.play_repair_join()
-    playback.play.assert_called_once_with(audio.wav, AuditionWindow(0, 1800, "precise"))
-    presenter.select_repair_join(1)
-    presenter.select_repair_join(-1)
-    presenter.play_repair_join()
-    assert views[-1].repair_join_index == 1
-    assert views[-1].status == "Playing repair join."
-    playback.play.assert_called_with(audio.wav, AuditionWindow(1200, 3000, "precise"))
-    presenter.select_audio_revision("zz-original")
-    assert not views[-1].play_repair_join_enabled
+
+def test_playing_the_last_join_stops_at_the_end_of_the_repair(
+    edited_verse: Audition,
+) -> None:
+    edited_verse.presenter.select_repair_join(1)
+    edited_verse.presenter.play_repair_join()
+    assert edited_verse.view.status == "Playing repair join."
+    edited_verse.playback.play.assert_called_once_with(
+        b"edited verse WAV", AuditionWindow(1200, 3000, "precise")
+    )
+
+
+def test_clearing_the_join_selection_keeps_the_last_valid_cue(
+    edited_verse: Audition,
+) -> None:
+    edited_verse.presenter.select_repair_join(1)
+    edited_verse.presenter.select_repair_join(-1)
+    assert edited_verse.view.repair_join_index == 1
+
+
+def test_join_playback_waits_while_opening_another_revision(
+    edited_verse: Audition,
+) -> None:
+    assert edited_verse.view.play_repair_join_enabled
+    edited_verse.presenter.select_audio_revision("take-1-original")
+    assert not edited_verse.view.play_repair_join_enabled
 
 
 def test_blank_saved_review_id_prompts_for_an_identity() -> None:
