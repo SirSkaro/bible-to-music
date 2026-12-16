@@ -6,7 +6,7 @@ A listener might transcribe *fulfillment* correctly while the singer audibly dro
 
 ## From passage to a keeper
 
-See the [feature roadmap](docs/roadmap.md) for what works today and the milestones toward producing songs from a brief. The [futures roadmap](docs/futures.md) tracks design improvements to the existing workbench.
+The [creative principles](docs/creative-principles.md) explain how the producer weighs meaning, memorization and musical choices. See the [feature roadmap](docs/roadmap.md) for what works today and the milestones toward producing songs from a brief. The [futures roadmap](docs/futures.md) tracks design improvements to the existing workbench.
 
 | Producer decision | How the workbench should respond |
 | --- | --- |
