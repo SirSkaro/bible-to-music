@@ -8,4 +8,12 @@
 
 **Recording limit.** Before starting a new take, check whether stored recording bytes are below the workspace limit. Save the result of an admitted operation when disk space allows and show any overage. The workspace measures disk space independently of the recording limit. [Storage-aware production](../workflows/production.md#storage-aware-production)
 
+## Offline accounting contract
+
+The [production run](../../src/bible_music/domain/production_run.py) owns admission and evidence transitions. [Dedicated commands](../../src/bible_music/app/production_runs/commands.py) distinguish artist work, generation for an exact song passage, listening to an exact audio revision and a region repair of an existing take. All four share one reservation contract once the work is specified. A provider can supply price and job facts without deciding the producer’s limits. The [SQLite adapter](0010-local-sqlite-persistence.md#persisted-state) serializes competing writers.
+
+Use whole US cents in this slice. The maximum is for the **whole request**. Each run has a finite cap. A missing maximum blocks admission. A zero price is known and still requires any applicable slots. A confirmed charge above the quoted bound conflicts with the reservation. Reject that evidence, leave the hold intact and resolve the discrepancy before proceeding. Never silently clamp the charge.
+
+The caller supplies a stable operation ID within the run. Reusing that ID cannot grant another submission, even after rejection. A reservation left by a crash, including one that predates a timeout report, needs reconciliation. Acceptance can include a job ID. Preserve it through settlement and reject contradictory evidence. Immediate settlement can confirm acceptance and the final amount together. A second identical settlement has no effect. The [worked example](../workflows/production.md#reserve-work-and-reconcile-charges) distinguishes accepted work that cost nothing from rejection before any work.
+
 **Durability choice.** Start the offline slice with ordinary Python calls. Consider LangGraph for persistence of a real paid or paused use case once crash/restart and replay contracts exist. The ledger stays the sole authority for spending. Persist progress independently of the GUI. [Production workflow](../workflows/production.md) · [Mureka generation](https://platform.mureka.ai/docs/api/operations/post-v1-song-generate.html) · [SoundCraft](https://craft.wiki/apps/soundcraft/ai-agents/)

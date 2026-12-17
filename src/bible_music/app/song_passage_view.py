@@ -1,6 +1,6 @@
 from bible_music.domain.scripture import SongPassage
 
-from ..views import SongPassageView
+from .views import SongPassageView
 
 
 def to_song_passage_view(passage: SongPassage) -> SongPassageView:

@@ -76,14 +76,20 @@ The producer pastes the numbered text through the end of the final verse. The wo
 
 | Term | Meaning in this project |
 | --- | --- |
-| **Production run** · aggregate root | One production under a run-wide spending cap and per-song-passage generation limits. It owns the operation ledger and grants funds and generation slots atomically. |
-| **Run budget** | The run’s cap, settled spend and outstanding reservations. Available budget equals the cap less spend and reservations. |
-| **Paid operation** · entity within a run | A potentially billable action with an identity that survives a timeout or restart. Planning, generation, listening and region repair can all incur costs. |
-| **Cost reservation** | The conservative maximum held for an operation before submission. Settlement records the actual charge and releases unused funds. Unknown submission status keeps the reservation outstanding. |
+| **Production run** · aggregate root | One production with a spending cap, attempts per song passage and repairs per take. It grants funds and any required slots together. A run may pay for artist work before the first song passage exists. All generation in a run names one passage plan revision. |
+| **Run budget** | The run’s cap, settled spend and outstanding reservations in whole US cents. Available budget equals the cap less spend and reservations. |
+| **Paid operation** · entity within a run | A potentially billable action identified within its run. The same identity survives submission, timeout, restart and settlement. The provider may also assign a job ID. |
+| **Cost reservation** | The maximum total charge held before submission. An unknown maximum prevents admission. A timeout keeps the reservation outstanding. |
+| **Acceptance** | Evidence that the provider accepted the work. Held slots become used even if the job later fails. A known job ID stays with the operation. |
+| **Settlement** | Confirmation of the actual charge for accepted work. Release the unused portion of the reservation. A zero charge still counts the accepted work. |
+| **Rejection** | Confirmation that the provider did no work and charged nothing. Release funds and slots together. |
+| **Reconciliation** | Resolve an outstanding reservation using evidence for the original operation. A repeated settlement cannot spend the money twice. |
 | **Generation attempt** | One requested full performance for a song passage. A request for two full performances needs two slots. An accepted attempt can yield no usable take. |
-| **Repair allowance** | A bound on repair iterations for a take. A region regeneration uses this allowance and any applicable budget. A fresh full performance uses another generation attempt. |
+| **Repair allowance** | A bound on repair iterations for one take across its audio revisions in the run. A region regeneration uses this allowance and any applicable budget. A fresh full performance uses another generation attempt. |
 | **Recording usage** | The total encoded bytes of the workspace's stored audio revisions, including original recordings and repairs. A saved passage plan shows the usage attributable to its exact plan revision. |
 | **Deletion impact** | The records affected by deleting a take or an exact passage plan revision. It identifies arrangements kept for surviving takes and totals the encoded recording bytes to remove. |
 | **Workspace recording limit** · value object | An optional byte threshold for starting a new take. With a limit set, usage must be strictly below it at admission. A take admitted below the limit may finish above it. |
+
+**In conversation.** “The provider accepted two performances, then both failed. Keep both attempts used and settle the confirmed charge.” [Worked example](../workflows/production.md#reserve-work-and-reconcile-charges)
 
 The six aggregate boundaries are a starting model for the producer’s invariants. The editable drawing shows structural references between them. Workflow branches live separately. [Editable domain model](domain-model.drawio) · [Production workflow](../workflows/production.md) · [Eric Evans, Domain-Driven Design Reference, mirrored copy](https://studylib.net/doc/26315235/ddd-reference-2015-03)

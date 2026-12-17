@@ -27,3 +27,12 @@ class DeletionImpactView(View):
     rubric_review_ids: tuple[str, ...]
     finalist_list_ids: tuple[str, ...]
     encoded_recording_bytes_to_remove: int
+
+
+@dataclass(frozen=True)
+class SongPassageView(View):
+    plan_id: str
+    plan_revision: str
+    edition: str
+    source_start: int
+    source_stop: int

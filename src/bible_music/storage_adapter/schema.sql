@@ -383,3 +383,41 @@ BEGIN
     ON CONFLICT (plan_id, plan_revision)
     DO UPDATE SET position = excluded.position;
 END;
+
+-- A production run owns the history of reservations. Totals derive from this ledger.
+CREATE TABLE production_runs (
+    run_id TEXT PRIMARY KEY NOT NULL,
+    budget_cents INTEGER NOT NULL CHECK (budget_cents >= 0),
+    attempts_per_song INTEGER NOT NULL CHECK (attempts_per_song >= 0),
+    repairs_per_take INTEGER NOT NULL CHECK (repairs_per_take >= 0)
+) STRICT;
+
+CREATE TABLE paid_operations (
+    position INTEGER PRIMARY KEY,
+    run_id TEXT NOT NULL REFERENCES production_runs (run_id),
+    operation_id TEXT NOT NULL,
+    maximum_cents INTEGER NOT NULL CHECK (maximum_cents >= 0),
+    status TEXT NOT NULL DEFAULT 'RESERVED' CHECK (status IN ('RESERVED', 'UNCERTAIN', 'ACCEPTED', 'SETTLED', 'REJECTED')),
+    job_id TEXT,
+    charge_cents INTEGER CHECK (charge_cents BETWEEN 0 AND maximum_cents),
+    kind TEXT NOT NULL CHECK (kind IN ('generation', 'artist', 'listening', 'region_repair')),
+    plan_id TEXT,
+    plan_revision TEXT,
+    edition TEXT,
+    source_start INTEGER CHECK (source_start >= 0),
+    source_stop INTEGER CHECK (source_stop > source_start),
+    choices INTEGER CHECK (choices > 0),
+    take_id TEXT,
+    audio_revision TEXT,
+    CHECK ((kind = 'generation') = (plan_id IS NOT NULL)),
+    CHECK ((kind = 'generation') = (plan_revision IS NOT NULL)),
+    CHECK ((kind = 'generation') = (edition IS NOT NULL)),
+    CHECK ((kind = 'generation') = (source_start IS NOT NULL)),
+    CHECK ((kind = 'generation') = (source_stop IS NOT NULL)),
+    CHECK ((kind = 'generation') = (choices IS NOT NULL)),
+    CHECK ((kind IN ('listening', 'region_repair')) = (take_id IS NOT NULL)),
+    CHECK ((kind IN ('listening', 'region_repair')) = (audio_revision IS NOT NULL)),
+    CHECK (job_id IS NULL OR status IN ('ACCEPTED', 'SETTLED')),
+    CHECK ((status = 'SETTLED') = (charge_cents IS NOT NULL)),
+    UNIQUE (run_id, operation_id)
+) STRICT;

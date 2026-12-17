@@ -159,6 +159,7 @@ forbidden_modules = [
     "bible_music.app.passage_planning.list_passages",
     "bible_music.app.passage_planning.preview_passage",
     "bible_music.app.passage_planning.save_passage",
+    "bible_music.app.production_runs.runs",
     "bible_music.app.take_review.browse_takes",
     "bible_music.app.take_review.clean_up_song_passage",
     "bible_music.app.take_review.delete_take",

@@ -77,11 +77,62 @@ flowchart TD
 
 Reserve before **every billable step** in this flow, including artist proposals and listening. Stored observations drive this same workflow during offline acceptance. [Operation and recovery decision](../decisions/0002-replaceable-workflow-steps.md)
 
+## Reserve work and reconcile charges
+
+The [offline run interface](../../src/bible_music/main/production.py) takes a budget in whole US cents, an attempt limit for each song passage and a repair limit for each take. Zero is a valid limit. Each operation needs a known upper bound on its total charge. The offline artist, local Whisper and importing an existing repair remain free and independent of this interface.
+
+In the [worked examples](../../tests/acceptance/main/test_production_runs.py), the producer allows $10 and six attempts per song passage. Reserving a pair at a maximum total price of $3 leaves $7 available and four attempts open for this song. A different song still has all six attempts. Changing the arrangement for the first song gives it no extra slots.
+
+| Evidence for this pair | Money held | Settled spend | Attempts held | Attempts used |
+| --- | ---: | ---: | ---: | ---: |
+| Reservation saved before submission | $3 | $0 | 2 | 0 |
+| Timed out with acceptance unknown | $3 | $0 | 2 | 0 |
+| Provider confirms acceptance | $3 | $0 | 0 | 2 |
+| Final charge is $1.30, even if neither take is usable | $0 | $1.30 | 0 | 2 |
+| Instead, provider confirms rejection with no work or charge | $0 | $0 | 0 | 0 |
+
+The rejection row is an alternative outcome before acceptance. An accepted job with a zero charge still costs two attempts. A region regeneration uses one repair allowance on the take, even if it starts from a later audio revision. Artist proposals and listening use only the shared budget.
+
+Reopen the run with its run ID. Every operation retains its original identity, maximum, status and any known provider job ID. An interrupted reservation might already have been submitted. Check the original operation, or poll its known job, before considering new work. Recording the same settlement again has no additional effect. The offline examples supply the evidence directly. Live job lookup and submission belong to [generation](../roadmap.md#4-generate-and-register-takes).
+
+### Inspect a reservation offline
+
+This example runs in the [development environment](../../README.md#offline-verification) and creates a temporary workspace. It stops at the point where a caller must reconcile an uncertain submission. The song reference is synthetic. The ledger accounts for the request without reading lyrics or contacting a provider.
+
+```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from bible_music.app.production_runs.commands import (
+    ReportTimeoutCommand,
+    ReserveGenerationCommand,
+    StartProductionRunCommand,
+)
+from bible_music.app.production_runs.queries import GetProductionRunQuery
+from bible_music.domain.scripture import PassagePlanRevision, ScriptureRange, SongPassage
+from bible_music.main.production import production_runs
+
+with TemporaryDirectory() as directory:
+    workspace = Path(directory) / "production.sqlite"
+    runs = production_runs(workspace)
+    run = runs.start(StartProductionRunCommand(
+        budget_cents=1000, attempts_per_song=6, repairs_per_take=1
+    ))
+    song = SongPassage(PassagePlanRevision("example", "1"), ScriptureRange("demo", 0, 6))
+    runs.reserve_generation(ReserveGenerationCommand(run.run_id, "pair", 300, song, 2))
+    runs.timeout(ReportTimeoutCommand(run.run_id, "pair"))
+
+    reopened = production_runs(workspace).get(GetProductionRunQuery(run.run_id))
+    assert reopened.available_cents == 700
+    assert reopened.attempts[0].remaining == 4
+    assert reopened.operations[0].status == "UNCERTAIN"
+```
+
 ## Storage-aware production
 
 Set the optional **Recording limit** in Passages. The workspace measures the encoded bytes of every saved audio revision, including repairs and takes that have no saved passage plan. It shows usage, remaining capacity or overage, and free space on the workspace disk. Open a saved source passage to see its plan revision's share of recording usage. [SQLite persistence](../decisions/0010-local-sqlite-persistence.md)
 
-The planned generation workflow checks the recording limit before submitting a request for a new take. Usage must be strictly below a configured limit. An admitted take can push the workspace over the limit and still be saved. Any concurrent takes admitted while below the limit can finish. Repairs add to usage as audio revisions of an existing take and can be imported at the limit. [Record a repair](../decisions/0013-offline-desktop-take-review.md#record-a-repair)
+The run checks recording usage in the same transaction that admits a full-performance request. Usage must be strictly below a configured limit. An admitted take can push the workspace over the limit and still be saved. Any concurrent takes admitted while below the limit can finish. Repairs add to usage as audio revisions of an existing take and can be imported at the limit. [Record a repair](../decisions/0013-offline-desktop-take-review.md#record-a-repair)
 
 The offline acceptance example sets the limit one byte below current usage, reopens the workspace, and verifies the saved limit and overage. The producer can still audition an existing take. [Storage acceptance example](../../tests/acceptance/main/test_passages_home.py)
 

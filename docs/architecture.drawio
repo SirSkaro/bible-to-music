@@ -147,7 +147,7 @@
         <mxCell id="dip-app" value="app owns the outbound protocols" style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=1;" parent="1" vertex="1">
           <mxGeometry x="1108" y="472" width="352" height="25" as="geometry" />
         </mxCell>
-        <mxCell id="dip-app-detail" value="Passage planning owns SongBoundaryArtist and plan deletion. Arranging owns ArrangementArtist and approval. Take review owns cleanup and VerifiedTakeAudio." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
+        <mxCell id="dip-app-detail" value="Planning owns SongBoundaryArtist. Arranging owns ArrangementArtist. Production runs own Reservations and EvidenceRecorder." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
           <mxGeometry x="1108" y="500" width="352" height="86" as="geometry" />
         </mxCell>
         <mxCell id="dip-adapters" value="Adapters conform by method signature" style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=1;" parent="1" vertex="1">
@@ -156,13 +156,13 @@
         <mxCell id="dip-audio-detail" value="OfflineBoundaryArtist proposes cuts. OfflineArtist arranges songs. ScriptureReferenceIndex resolves verses. WhisperListener implements BlindListener." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
           <mxGeometry x="1108" y="630" width="358" height="77" as="geometry" />
         </mxCell>
-        <mxCell id="dip-storage-detail" value="SqliteArrangementStore saves approvals. SqliteRubricReviewStore saves judgments. SqliteFinalistStore saves selections. SqliteProductionDeletion removes data." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
+        <mxCell id="dip-storage-detail" value="SqliteProductionRuns commits funds and slots together. SqliteArrangementStore saves approvals. SqliteFinalistStore saves selections." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
           <mxGeometry x="1108" y="711" width="358" height="77" as="geometry" />
         </mxCell>
         <mxCell id="dip-main" value="main wires the implementations" style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=1;" parent="1" vertex="1">
           <mxGeometry x="1108" y="813" width="352" height="25" as="geometry" />
         </mxCell>
-        <mxCell id="dip-main-detail" value="main injects GreedyScriptureParser via the domain’s ScriptureParsingStrategy. It injects WavPackCodec via the storage adapter’s AudioCodec." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
+        <mxCell id="dip-main-detail" value="main.desktop wires Qt, Scripture parsing and audio. main.production wires run accounting to SQLite without Qt." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
           <mxGeometry x="1108" y="843" width="352" height="65" as="geometry" />
         </mxCell>
         <mxCell id="gate" value="Import Linter enforces inward dependencies. Architecture tests restrict reconstitution to storage_adapter." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">

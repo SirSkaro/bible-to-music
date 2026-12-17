@@ -97,6 +97,42 @@
           class views {
           }
           style views fill:#99DDFF
+          class production_runs {
+          }
+          style production_runs fill:#99DDFF
+          class commands {
+          }
+          style commands fill:#99DDFF
+          class errors {
+          }
+          style errors fill:#99DDFF
+          class mapping {
+          }
+          style mapping fill:#99DDFF
+          class run {
+          }
+          style run fill:#99DDFF
+          class ports {
+          }
+          style ports fill:#99DDFF
+          class inbound {
+          }
+          style inbound fill:#99DDFF
+          class outbound {
+          }
+          style outbound fill:#99DDFF
+          class queries {
+          }
+          style queries fill:#99DDFF
+          class runs {
+          }
+          style runs fill:#99DDFF
+          class views {
+          }
+          style views fill:#99DDFF
+          class song_passage_view {
+          }
+          style song_passage_view fill:#99DDFF
           class take_review {
           }
           style take_review fill:#99DDFF
@@ -157,9 +193,6 @@
           class song_passage_cleanup {
           }
           style song_passage_cleanup fill:#99DDFF
-          class song_passage_view {
-          }
-          style song_passage_view fill:#99DDFF
           class take_review_view {
           }
           style take_review_view fill:#99DDFF
@@ -283,6 +316,9 @@
           class production_deletion {
           }
           style production_deletion fill:#AAAA00
+          class production_run {
+          }
+          style production_run fill:#AAAA00
           class recording_storage {
           }
           style recording_storage fill:#AAAA00
@@ -316,6 +352,9 @@
           class desktop {
           }
           style desktop fill:#EE8866
+          class production {
+          }
+          style production fill:#EE8866
           class scripture_adapter {
           }
           style scripture_adapter fill:#FFAABB
@@ -343,6 +382,9 @@
           class production_deletion {
           }
           style production_deletion fill:#DDDDDD
+          class production_runs {
+          }
+          style production_runs fill:#DDDDDD
           class recording_storage {
           }
           style recording_storage fill:#DDDDDD
@@ -437,6 +479,22 @@
           save_passage --> passage_plan
           save_passage --> scripture_parsing
           views --> view_validation
+          commands --> scripture
+          commands --> take
+          run --> song_passage_view
+          run --> views
+          run --> production_run
+          outbound --> production_run
+          runs --> commands
+          runs --> run
+          runs --> outbound
+          runs --> queries
+          runs --> views
+          runs --> production_run
+          views --> view_validation
+          views --> views
+          song_passage_view --> views
+          song_passage_view --> scripture
           browse_takes --> browse_takes_view
           browse_takes --> outbound
           browse_takes --> queries
@@ -505,7 +563,6 @@
           song_passage_cleanup --> deletion_impact
           song_passage_cleanup --> views
           song_passage_cleanup --> production_deletion
-          song_passage_view --> scripture
           take_review_view --> take_review
           take_view --> song_passage_view
           take_view --> arrangement
@@ -623,6 +680,9 @@
           production_deletion --> arrangement
           production_deletion --> finalist_list
           production_deletion --> take
+          production_run --> recording_storage
+          production_run --> scripture
+          production_run --> take
           recording_storage --> scripture
           rubric_review --> arrangement
           rubric_review --> scripture
@@ -688,6 +748,12 @@
           desktop --> wav_export
           desktop --> wav_import
           desktop --> wavpack
+          production --> production_runs
+          production --> ports
+          production --> inbound
+          production --> runs
+          production --> production_runs
+          production --> sqlite
           catalog --> scripture
           _song_passage --> scripture
           arrangements --> errors
@@ -717,6 +783,12 @@
           production_deletion --> finalists
           production_deletion --> sqlite
           production_deletion --> takes
+          production_runs --> errors
+          production_runs --> production_run
+          production_runs --> take
+          production_runs --> _song_passage
+          production_runs --> recording_storage
+          production_runs --> sqlite
           recording_storage --> errors
           recording_storage --> recording_storage
           recording_storage --> scripture

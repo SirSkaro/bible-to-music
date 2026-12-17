@@ -25,7 +25,7 @@ class SqliteRecordingStorage:
     def read_recording_storage(self) -> WorkspaceRecordingStorage:
         try:
             with self._connect() as connection:
-                return _read_recording_storage(connection)
+                return read_recording_storage(connection)
         except Error as error:
             raise TakeReviewStorageError(
                 "Could not read workspace recording usage."
@@ -38,7 +38,7 @@ class SqliteRecordingStorage:
                     "UPDATE workspace_recording_limit SET limit_bytes = ? WHERE singleton = 1",
                     (limit.bytes,),
                 )
-                return _read_recording_storage(connection)
+                return read_recording_storage(connection)
         except OverflowError:
             raise ValueError("The recording limit is too large.") from None
         except Error as error:
@@ -58,7 +58,7 @@ class LocalWorkspaceDiskSpace:
             return None
 
 
-def _read_recording_storage(connection: Connection) -> WorkspaceRecordingStorage:
+def read_recording_storage(connection: Connection) -> WorkspaceRecordingStorage:
     snapshot = connection.execute("""
         WITH usage_by_plan AS (
             SELECT planned.plan_id, planned.plan_revision,

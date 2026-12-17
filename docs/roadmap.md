@@ -2,7 +2,7 @@
 
 The [offline workbench futures round](futures.md) is complete. The [creative principles](creative-principles.md) guide the six cycles below. See [longer-term production opportunities](production-opportunities.md) for ideas still open for exploration.
 
-**Next feature — [Production runs and limits](#3-production-runs-and-limits).** The producer can [delegate song boundaries](#2-artist-proposed-song-boundaries) and [direct arrangements](workflows/production.md#direct-the-artist) offline. Give paid work a budget and an attempt limit before connecting a live provider.
+**Next feature — [Generate and register takes](#4-generate-and-register-takes).** Start with the approved arrangement and the [offline run ledger](#3-production-runs-and-limits). Replay two performances and recover both recordings across a restart.
 
 ## At a glance
 
@@ -23,8 +23,8 @@ The [offline workbench futures round](futures.md) is complete. The [creative pri
 | Clean up a song passage while retaining the keeper or saved finalists | [Available](#passage-cleanup) |
 | Direct the artist and approve an arrangement offline | [Available · 1](#1-creative-direction-and-arrangement) |
 | Delegate some or all song boundaries | [Available · 2](#2-artist-proposed-song-boundaries) |
-| Enforce production budgets, attempts and recording limits | [Next · 3](#3-production-runs-and-limits) |
-| Generate and register new takes | [Planned · 4](#4-generate-and-register-takes) |
+| Enforce production budgets, attempts and recording limits | [Available offline · 3](#3-production-runs-and-limits) |
+| Generate and register new takes | [Next · 4](#4-generate-and-register-takes) |
 | Coordinate generation, review, repair and ranking across restarts | [Planned · 5](#5-automated-production-and-review) |
 | Monitor a production run in the desktop workspace | [Planned · 6](#6-production-workspace-and-monitoring) |
 | Evaluate pronunciation and other rubric criteria with a targeted listener | [Needs labeled examples](#targeted-listening) |
@@ -166,9 +166,11 @@ For example, in 120 words an eligible sentence ending at 89 wins over a semicolo
 
 ### 3. Production runs and limits
 
-Before **every billable operation**, including artist proposals, listening and region repairs, persist its identity and reserve its maximum cost against the run. If a cap applies and the maximum is unknown, block submission. For full performances, reserve the requested attempt slots against the song passage in the same transaction. Concurrent requests must respect both limits.
+**Available through the offline application interface.** [Start and reopen a run](../src/bible_music/main/production.py) without Qt, credentials or a provider. [Seven executable examples](../tests/acceptance/main/test_production_runs.py) exercise the real composition and SQLite. See the [worked budget](workflows/production.md#reserve-work-and-reconcile-charges) for the effect of each decision. Live submission and the desktop run display remain in cycles 4 and 6.
 
-**Offline example.** Give a run a $10 budget and six attempts per song passage. A request for two full performances reserves two attempts. With five attempts already committed, decline the whole request and leave the budget unchanged. Exercise the other outcomes independently.
+The [production run](../src/bible_music/domain/production_run.py) owns the caps and one ledger. Each run specifies its budget in whole US cents, attempts per song passage and repairs per take. [Reserve](../src/bible_music/app/production_runs/runs.py) the maximum total price **before every billable operation**. Unknown maximums block submission. Artist work and listening need funds. Full performances also require one attempt per choice against the exact song passage. Region regeneration holds a repair slot on the parent revision’s take. The first generation reservation binds the run to one plan revision. All arrangements for the same song draw from the same attempts.
+
+**Offline example.** With a $10 budget and six attempts per song, five accepted choices leave one attempt. Decline a request for two more in full. Neither the budget nor the single remaining attempt changes. With $6 settled and $1 held, two concurrent $3 requests compete for the last $3. Only one succeeds. The [SQLite store](../src/bible_music/storage_adapter/production_runs.py) takes the write lock before the domain decides. The same protection applies when only two attempt slots remain.
 
 | Provider evidence | Effect on the run |
 | --- | --- |
@@ -176,7 +178,11 @@ Before **every billable operation**, including artist proposals, listening and r
 | Confirmed rejection with no work or charge | Release the reserved funds and slots. |
 | Timeout with uncertain acceptance | Keep the reservations across restart. Poll a known job or reconcile the original operation before risking another charge. |
 
-Check [recording usage](workflows/production.md#storage-aware-production) before starting a new take. One byte remaining is enough to start. Save admitted recordings if disk space allows, show any overage and block further starts while at or above the limit. Repairs can still add revisions to existing takes, subject to repair and spending limits.
+The [recording limit](workflows/production.md#storage-aware-production) applies at admission. One byte remaining suffices. A full workspace still permits settlement, listening and repairs within their own limits.
+
+**Handoff to generation.** Retain the run ID and a stable operation ID for each request. Only a fresh successful reservation grants submission. After a crash even a plain reservation may represent paid work. Reopen it, poll a known job or reconcile the original identity. Never infer rejection from a timeout, missing job ID or missing recording. [Evidence and recovery rules](decisions/0002-replaceable-workflow-steps.md#offline-accounting-contract)
+
+The ledger records the accounting target. Cycle 4 must bind the exact approved arrangement and prompt to the request, protect the affected passage plan, retain provider result identities and register each performance once. Save results already admitted if disk space allows, even after crossing the recording limit. Reuse the existing usage display to show any overage.
 
 ### 4. Generate and register takes
 
@@ -213,7 +219,7 @@ The [current architecture](architecture.drawio) keeps policy in the domain and u
 | Boundary | Responsibility and decision point |
 | --- | --- |
 | Artist proposals · 1–2 | [Use replaceable artist strategies](decisions/0021-replaceable-artist-strategies.md). `artist_adapter` supplies the offline song boundary artist. Arrangement has its own contract. Keep those roles separate even if a provider can handle both. |
-| Billable work · 3 | The production run owns the ledger, caps and atomic reservations. `storage_adapter` persists them in SQLite. Provider adapters translate price and job evidence. Add a separate billing adapter if an independent pricing or reconciliation service becomes necessary. |
+| Billable work · 3 | The [run ledger](#3-production-runs-and-limits) owns caps and atomic reservations. `storage_adapter` persists them in SQLite. Provider adapters translate price and job evidence. Add a separate billing adapter if an independent pricing or reconciliation service becomes necessary. |
 | Live generation · 4 | Isolate Mureka submission, job lookup, result retrieval and provider errors in a generation adapter. Establish what the provider can prove about acceptance and idempotency before enabling retries. |
 | Credentials · first live integration | Resolve secret references through a credential adapter backed by the OS store or environment. Keep secret values out of saved briefs, run history and checkpoints. |
 | Durable orchestration · 5 | Start with ordinary Python calls. Evaluate a LangGraph adapter once a real paid or paused run has crash, restart and replay examples. The application chooses the next action. Checkpoints can resume progress, and the run ledger remains authoritative for spending. |

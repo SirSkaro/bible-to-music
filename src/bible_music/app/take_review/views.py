@@ -4,16 +4,11 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from bible_music.app.view_validation import View
-from bible_music.app.views import DeletionImpactView, TakeAudioReferenceView
-
-
-@dataclass(frozen=True)
-class SongPassageView(View):
-    plan_id: str
-    plan_revision: str
-    edition: str
-    source_start: int
-    source_stop: int
+from bible_music.app.views import (
+    DeletionImpactView,
+    SongPassageView,
+    TakeAudioReferenceView,
+)
 
 
 @dataclass(frozen=True)

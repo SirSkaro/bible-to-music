@@ -1,3 +1,4 @@
+from bible_music.app.song_passage_view import to_song_passage_view
 from bible_music.domain.arrangement import (
     Arrangement,
     Placement,
@@ -13,7 +14,6 @@ from ..views import (
     PlacementOriginView,
     TakeView,
 )
-from .song_passage_view import to_song_passage_view
 
 
 def to_take_view(

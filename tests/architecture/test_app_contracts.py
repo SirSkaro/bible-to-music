@@ -18,6 +18,7 @@ import pytest
 
 from bible_music.app import arranging as arranging_app
 from bible_music.app import passage_planning as passage_planning_app
+from bible_music.app import production_runs as production_runs_app
 from bible_music.app import take_review as take_review_app
 from bible_music.app import views as shared_views
 from bible_music.app.take_review.get_take import GetTake
@@ -39,7 +40,12 @@ from bible_music.domain.scripture import (
 )
 from bible_music.domain.take import AudioRevisionRef, Take
 
-APPLICATIONS = (arranging_app, passage_planning_app, take_review_app)
+APPLICATIONS = (
+    arranging_app,
+    passage_planning_app,
+    production_runs_app,
+    take_review_app,
+)
 REQUEST_SCALARS = (bool, int, str, NoneType, Ellipsis)
 VIEW_SCALARS = (*REQUEST_SCALARS, bytes)
 UNION_TYPES = (Union, UnionType)
