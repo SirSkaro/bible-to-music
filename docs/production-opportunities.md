@@ -29,6 +29,12 @@ Introduce controls when the producer has a decision to make. Which choices shoul
 
 The current treatment includes approved text. A generator might work from lyrics alone, or accept an audio reference. Before changing the treatment, establish what the producer approves, what the artist may change, how to preserve the reference across restart and how to handle a generator that cannot honor it.
 
+## Portable offline speech
+
+The [macOS speech adapter](../src/bible_music/generation_adapter/speech.py) proved that an approved arrangement can become an audible take, survive restart and reach review. Keep it for now. Before distributing the workbench on other operating systems, evaluate a cross-platform offline speech engine behind the same [generation ports](../src/bible_music/app/generation/ports/outbound.py).
+
+Try a clean installation on each target platform. How much do the engine and voice data add to the download? Can we redistribute both and generate a take without network access? Check that the producer can reopen and audition the saved take on a machine without the original voice. If synthesis is interrupted, establish what evidence survives and whether the original recording can be recovered without starting another performance. [Current recovery limits](workflows/production.md#resume-generation)
+
 ## Recording quality and surgical repair
 
 The producer usually downloads the WAV for a keeper that needs no repair or was fixed by region regeneration. A manual repair calls for both the WAV and separated stems. In the producer’s experience, recombining the stems can change the sound elsewhere in the song.
