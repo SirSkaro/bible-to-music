@@ -334,6 +334,9 @@
           class finalist_list {
           }
           style finalist_list fill:#AAAA00
+          class generation_progress {
+          }
+          style generation_progress fill:#AAAA00
           class generation_request {
           }
           style generation_request fill:#AAAA00
@@ -472,18 +475,22 @@
           deletion_impact --> production_deletion
           commands --> arrangement
           commands --> scripture
+          errors --> production_run
           generation --> commands
           generation --> errors
           generation --> generation
           generation --> outbound
           generation --> queries
           generation --> views
+          generation --> generation_progress
           generation --> generation_request
           generation --> production_run
           generation --> take
+          generation --> generation_progress
           generation --> production_run
           generation --> scripture
           outbound --> arrangement
+          outbound --> generation_progress
           outbound --> generation_request
           outbound --> production_run
           outbound --> scripture
@@ -674,6 +681,7 @@
           arrangement_gateway --> errors
           arrangement_gateway --> inbound
           arrangement_gateway --> queries
+          arrangement_gateway --> views
           arrangement_gateway --> errors
           arrangement_gateway --> errors
           arrangement_gateway --> arrangement_presenter
@@ -742,6 +750,8 @@
           finalist_list --> rubric_review
           finalist_list --> scripture
           finalist_list --> take
+          generation_progress --> generation_request
+          generation_progress --> production_run
           generation_request --> arrangement
           offline_artist --> arrangement
           offline_artist --> artist_proposal
@@ -768,7 +778,9 @@
           take_review --> take
           speech --> errors
           speech --> arrangement
+          speech --> generation_progress
           speech --> generation_request
+          speech --> production_run
           runtime --> whisper
           whisper --> lyric_words
           whisper --> take_review
@@ -862,6 +874,8 @@
           production_deletion --> sqlite
           production_deletion --> takes
           production_runs --> errors
+          production_runs --> arrangement
+          production_runs --> generation_progress
           production_runs --> generation_request
           production_runs --> production_run
           production_runs --> scripture
@@ -895,6 +909,7 @@
           takes --> _song_passage
           takes --> arrangements
           takes --> audio_codec
+          takes --> production_runs
           takes --> sqlite
           wavpack --> audio_codec
   

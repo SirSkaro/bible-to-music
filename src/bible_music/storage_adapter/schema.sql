@@ -442,18 +442,30 @@ CREATE TABLE generation_requests (
     lyrics TEXT NOT NULL,
     prompt TEXT,
     settings TEXT NOT NULL,
+    results_known INTEGER NOT NULL DEFAULT 0 CHECK (results_known IN (0, 1)),
     PRIMARY KEY (run_id, operation_id),
     FOREIGN KEY (run_id, operation_id) REFERENCES paid_operations (run_id, operation_id),
     FOREIGN KEY (arrangement_id, arrangement_revision)
         REFERENCES approved_arrangements (arrangement_id, revision) ON DELETE CASCADE
 ) STRICT;
 
--- Result identities are local to a request. Removing a take preserves the attempt.
-CREATE TABLE generated_takes (
-    take_id TEXT PRIMARY KEY REFERENCES registered_takes (take_id) ON DELETE CASCADE,
+-- A known result can await retrieval even after the charge is settled.
+CREATE TABLE generation_results (
+    position INTEGER PRIMARY KEY,
     run_id TEXT NOT NULL,
     operation_id TEXT NOT NULL,
     result_id TEXT NOT NULL,
+    take_id TEXT UNIQUE REFERENCES registered_takes (take_id),
+    unavailable TEXT CHECK (length(trim(unavailable)) > 0),
+    CHECK (take_id IS NULL OR unavailable IS NULL),
     UNIQUE (run_id, operation_id, result_id),
-    FOREIGN KEY (run_id, operation_id) REFERENCES generation_requests (run_id, operation_id)
+    FOREIGN KEY (run_id, operation_id)
+        REFERENCES generation_requests (run_id, operation_id) ON DELETE CASCADE
 ) STRICT;
+
+-- Every deletion path retires the result. A later status check cannot restore it.
+CREATE TRIGGER retire_deleted_performance BEFORE DELETE ON registered_takes
+BEGIN
+    UPDATE generation_results SET take_id = NULL, unavailable = 'Take deleted.'
+    WHERE take_id = OLD.take_id;
+END;

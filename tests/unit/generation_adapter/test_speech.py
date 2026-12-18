@@ -1,14 +1,28 @@
 import subprocess
 import wave
+from dataclasses import replace
 from unittest.mock import Mock
 
 import pytest
 
-from bible_music.app.generation.errors import GenerationFailed, GenerationRejected
+from bible_music.app.generation.errors import (
+    GenerationFailed,
+    GenerationRejected,
+    RecordingUnavailable,
+    RecoveryFailed,
+)
 from bible_music.domain.arrangement import Arrangement, LyricPlacement, ScriptureUse
+from bible_music.domain.generation_progress import GenerationProgress, GenerationReport
 from bible_music.domain.generation_request import (
     GeneratedPerformance,
     GenerationRequest,
+)
+from bible_music.domain.production_run import (
+    Evidence,
+    Generation,
+    PaidOperation,
+    Reservation,
+    Status,
 )
 from bible_music.domain.scripture import (
     PassagePlanRevision,
@@ -50,9 +64,26 @@ def test_voice_receives_only_the_arranged_lines_including_the_repeated_chorus() 
         "System default voice · sequential lines · WAVE · LEI16@22050",
     )
     assert generator.performance_count() == 1
-    assert generator.generate(request) == (
-        GeneratedPerformance("speech", b"recording"),
+    report, inline = generator.submit("run", "one", request)
+    assert report == GenerationReport(
+        Evidence(Status.SETTLED, charge_cents=0), ("speech",)
     )
+    assert inline == (GeneratedPerformance("speech", b"recording"),)
+    held = GenerationProgress(
+        "run",
+        replace(request, generator=b"macOS speech".decode()),
+        PaidOperation(Reservation("one", 0, Generation(song, 1))),
+    )
+    with pytest.raises(RecoveryFailed, match="acceptance"):
+        generator.reconcile(held)
+    with pytest.raises(RecordingUnavailable, match="temporary"):
+        generator.retrieve(held.advance(report), "speech")
+    for name in ("Studio", "voice"):
+        other = replace(held, request=replace(request, generator=name))
+        with pytest.raises(RecoveryFailed, match="original generator"):
+            generator.retrieve(other, "song")
+        with pytest.raises(RecoveryFailed, match="original generator"):
+            generator.reconcile(other)
     voice.assert_called_once_with("Hear me!\nSing again.\nHear me!")
 
 
@@ -83,8 +114,10 @@ def test_unavailable_voice_and_failed_render_have_different_attempt_costs(
     monkeypatch: pytest.MonkeyPatch, failure: Exception, expected: type[Exception]
 ) -> None:
     monkeypatch.setattr(subprocess, "run", Mock(side_effect=failure))
-    with pytest.raises(expected):
+    with pytest.raises(expected) as failure_info:
         speak("Begin")
+    if isinstance(failure_info.value, GenerationFailed):
+        assert failure_info.value.evidence == Evidence(Status.SETTLED, charge_cents=0)
 
 
 def test_an_unreadable_output_is_not_a_recording(

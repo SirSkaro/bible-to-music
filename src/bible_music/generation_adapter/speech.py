@@ -6,15 +6,27 @@ from collections.abc import Callable
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from bible_music.app.generation.errors import GenerationFailed, GenerationRejected
+from bible_music.app.generation.errors import (
+    GenerationFailed,
+    GenerationRejected,
+    RecordingUnavailable,
+    RecoveryFailed,
+)
 from bible_music.domain.arrangement import Arrangement
+from bible_music.domain.generation_progress import GenerationProgress, GenerationReport
 from bible_music.domain.generation_request import (
     GeneratedPerformance,
     GenerationRequest,
 )
+from bible_music.domain.production_run import Evidence, Status
 
+_GENERATOR = "macOS speech"
 _FILE_FORMAT = "WAVE"
 _DATA_FORMAT = "LEI16@22050"
+
+
+def _free_performance() -> Evidence:
+    return Evidence(Status.SETTLED, charge_cents=0)
 
 
 class SpokenPerformance:
@@ -28,7 +40,7 @@ class SpokenPerformance:
         )
         return GenerationRequest(
             approval.revision,
-            "macOS speech",
+            _GENERATOR,
             "\n".join(lines),
             None,
             f"System default voice · sequential lines · {_FILE_FORMAT} · {_DATA_FORMAT}",
@@ -37,8 +49,28 @@ class SpokenPerformance:
     def performance_count(self) -> int:
         return 1
 
-    def generate(self, request: GenerationRequest) -> tuple[GeneratedPerformance, ...]:
-        return (GeneratedPerformance("speech", self._speak(request.lyrics)),)
+    def submit(
+        self, run_id: str, operation_id: str, request: GenerationRequest
+    ) -> tuple[GenerationReport, tuple[GeneratedPerformance, ...]]:
+        spoken = GeneratedPerformance("speech", self._speak(request.lyrics))
+        return GenerationReport(_free_performance(), (spoken.result_id,)), (spoken,)
+
+    def reconcile(self, progress: GenerationProgress) -> GenerationReport:
+        _require_speech(progress)
+        raise RecoveryFailed(
+            "Local speech has no job history to confirm acceptance. The hold remains."
+        )
+
+    def retrieve(self, progress: GenerationProgress, result_id: str) -> bytes:
+        _require_speech(progress)
+        raise RecordingUnavailable(
+            "The temporary speech recording is no longer available."
+        )
+
+
+def _require_speech(progress: GenerationProgress) -> None:
+    if progress.request.generator != _GENERATOR:
+        raise RecoveryFailed("Reopen with the original generator.")
 
 
 def speak(text: str) -> bytes:
@@ -71,11 +103,17 @@ def speak(text: str) -> bytes:
                 "Offline speech requires macOS with a local voice."
             ) from error
         except subprocess.SubprocessError as error:
-            raise GenerationFailed("Local speech synthesis failed.") from error
+            raise GenerationFailed(
+                "Local speech synthesis failed.", _free_performance()
+            ) from error
         try:
             with wave.open(str(wav)) as audio:
                 if not audio.getnframes():
-                    raise GenerationFailed("The local voice produced no audio.")
+                    raise GenerationFailed(
+                        "The local voice produced no audio.", _free_performance()
+                    )
             return wav.read_bytes()
         except (OSError, EOFError, wave.Error) as error:
-            raise GenerationFailed("Could not read the spoken recording.") from error
+            raise GenerationFailed(
+                "Could not read the spoken recording.", _free_performance()
+            ) from error

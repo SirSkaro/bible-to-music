@@ -70,6 +70,8 @@ On macOS with a local system voice, choose **Attempts per song in this plan** on
 
 Choose **Back to song passages**, select the song and choose **Open song passage**. Select the saved take, then **Open selected take** and **Play take**. Scroll down in **Arrangement** to compare the approved prompt with the lyrics and settings sent to speech. A later approval changes the editor while this take keeps its original direction. Speech uses the built-in `/usr/bin/say` and requires neither a provider account nor the optional listener. Use a fresh workspace for this schema. [Offline generation and listening check](docs/workflows/production.md#generate-a-spoken-take)
 
+After an interruption, open **Arrange song passage** and select the outstanding request. **Resume generation** checks that operation and retrieves any missing recordings still available. A new **Generate take** spends a fresh attempt. Local speech has no remote job history or download service. [Recovery behavior and controlled examples](docs/workflows/production.md#resume-generation)
+
 Use **Recording limit…** in Passages to set the workspace limit in bytes. Passages shows the stored recording usage, available space on disk, and any overage. Open a saved source passage to see the recording usage for its plan revision. [Storage-aware production](docs/workflows/production.md#storage-aware-production)
 
 Choose **Delete take…** from an open take or **Delete passage plan…** from a saved source passage. Review the affected data and estimated reusable recording space before confirming. [Production deletion](docs/workflows/production.md#deletion-and-passage-cleanup)

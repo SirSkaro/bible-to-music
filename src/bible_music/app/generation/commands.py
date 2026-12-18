@@ -10,3 +10,9 @@ class GenerateTakesCommand:
     song: SongPassage
     attempts_per_song: int
     operation_id: str
+
+
+@dataclass(frozen=True)
+class ResumeGenerationCommand:
+    run_id: str
+    operation_id: str

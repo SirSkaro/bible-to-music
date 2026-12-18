@@ -1,0 +1,217 @@
+from dataclasses import FrozenInstanceError, replace
+from hashlib import sha256
+from unittest.mock import Mock
+
+import pytest
+
+from bible_music.app.generation.commands import ResumeGenerationCommand
+from bible_music.app.generation.errors import RecordingUnavailable, RecoveryFailed
+from bible_music.app.generation.generation import ResumeGeneration
+from bible_music.app.generation.mapping.generation import generation_progress
+from bible_music.domain.arrangement import ArrangementRevision
+from bible_music.domain.generation_progress import (
+    GenerationProgress,
+    GenerationReport,
+    Recording,
+)
+from bible_music.domain.generation_request import (
+    GeneratedPerformance,
+    GenerationRequest,
+)
+from bible_music.domain.production_run import (
+    Evidence,
+    Generation,
+    PaidOperation,
+    Reservation,
+    Status,
+)
+from bible_music.domain.scripture import (
+    PassagePlanRevision,
+    ScriptureRange,
+    SongPassage,
+)
+
+pytestmark = [pytest.mark.unit, pytest.mark.q2]
+SONG = SongPassage(PassagePlanRevision("plan", "1"), ScriptureRange("test", 0, 2))
+REQUEST = GenerationRequest(
+    ArrangementRevision("music", "3"), "Studio", "Sing together.", None, "Solo"
+)
+COMMAND = ResumeGenerationCommand("run", "pair")
+HELD = GenerationProgress(
+    "run", REQUEST, PaidOperation(Reservation("pair", 300, Generation(SONG, 2)))
+)
+SETTLED = Evidence(Status.SETTLED, "job", 175)
+SAVED = (Recording("first", "one"), Recording("second", "two"))
+
+
+def test_recover_only_the_missing_recording_even_when_the_operation_is_settled() -> (
+    None
+):
+    ledger, generator, takes = Mock(), Mock(), Mock()
+    partial = replace(
+        HELD,
+        operation=HELD.operation.record(SETTLED),
+        recordings=(SAVED[0], Recording("second")),
+    )
+    ledger.progress.side_effect = [partial, replace(partial, recordings=SAVED)]
+    generator.retrieve.return_value = b"second audio"
+    result = ResumeGeneration(ledger, generator, takes)(COMMAND)
+    generator.submit.assert_not_called()
+    generator.reconcile.assert_not_called()
+    generator.retrieve.assert_called_once_with(partial, "second")
+    ledger.record_progress.assert_not_called()
+    run, operation, take, audio = takes.register_generated_take.call_args.args
+    assert (run, operation) == ("run", "pair")
+    assert take.arrangement_revision == REQUEST.approval
+    assert take.original_audio.sha256 == sha256(b"second audio").hexdigest()
+    assert audio == GeneratedPerformance("second", b"second audio")
+    assert result.take_ids == ("one", "two")
+    assert result.charge_cents == 175
+    assert not result.outstanding
+
+
+@pytest.mark.parametrize(
+    "original", [HELD, HELD.advance(GenerationReport(Evidence(Status.UNCERTAIN)))]
+)
+def test_reconcile_a_missing_submission_reply_under_its_original_identity(
+    original: GenerationProgress,
+) -> None:
+    records, recovery, takes = Mock(), Mock(), Mock()
+    records.progress.return_value = original
+    report = GenerationReport(Evidence(Status.ACCEPTED, "job"))
+    recovery.reconcile.return_value = report
+    records.record_progress.return_value = original.advance(report)
+    result = ResumeGeneration(records, recovery, takes)(COMMAND)
+    records.progress.assert_called_once_with("run", "pair")
+    recovery.reconcile.assert_called_once_with(original)
+    records.record_progress.assert_called_once_with("run", "pair", report)
+    records.admit.assert_not_called()
+    recovery.submit.assert_not_called()
+    recovery.retrieve.assert_not_called()
+    assert result.status == "ACCEPTED"
+    assert result.awaiting_results and result.outstanding
+    assert result.charge_cents is None and result.held_cents == 300
+
+
+def test_poll_the_known_job_for_billing_without_retrieving_saved_audio() -> None:
+    records, recovery, takes = Mock(), Mock(), Mock()
+    known = replace(
+        HELD,
+        operation=HELD.operation.record(Evidence(Status.ACCEPTED, "job")),
+        recordings=SAVED,
+    )
+    report = GenerationReport(SETTLED, ("second", "first"))
+    done = known.advance(report)
+    records.progress.side_effect = [known, done]
+    records.record_progress.return_value = done
+    recovery.reconcile.return_value = report
+    resume = ResumeGeneration(records, recovery, takes)
+    result = resume(COMMAND)
+    assert result.charge_cents == 175
+    assert resume(COMMAND) == result
+    recovery.reconcile.assert_called_once_with(known)
+    records.record_progress.assert_called_once_with("run", "pair", report)
+    recovery.retrieve.assert_not_called()
+    recovery.submit.assert_not_called()
+    takes.register_generated_take.assert_not_called()
+
+
+def test_a_failed_charge_lookup_still_allows_retrieval_and_temporary_failure_can_retry() -> (
+    None
+):
+    records, recovery, takes = Mock(), Mock(), Mock()
+    job = HELD.advance(
+        GenerationReport(Evidence(Status.ACCEPTED, "job"), ("first", "second"))
+    )
+    partial = replace(job, recordings=(Recording("first"), SAVED[1]))
+    records.progress.side_effect = [job, partial]
+    recovery.reconcile.side_effect = RecoveryFailed("Billing offline.")
+    recovery.retrieve.side_effect = [RecoveryFailed("Try again."), b"second"]
+    result = ResumeGeneration(records, recovery, takes)(COMMAND)
+    assert result.take_ids == ("two",) and result.pending == ("first",)
+    assert result.held_cents == 300 and result.charge_cents is None
+    assert result.failures == ("Billing offline.", "Try again.")
+    assert result.outstanding and not result.awaiting_results
+    records.mark_unavailable.assert_not_called()
+    records.record_progress.assert_not_called()
+
+
+def test_a_permanently_unavailable_result_is_explained_after_reopen() -> None:
+    records, recovery, takes = Mock(), Mock(), Mock()
+    job = HELD.advance(GenerationReport(SETTLED, ("lost",)))
+    finished = replace(
+        job, recordings=(Recording("lost", unavailable="Download expired."),)
+    )
+    records.progress.side_effect = [job, finished, finished]
+    recovery.retrieve.side_effect = RecordingUnavailable("Download expired.")
+    resume = ResumeGeneration(records, recovery, takes)
+    result = resume(COMMAND)
+    assert result == resume(COMMAND)
+    assert not result.outstanding and not result.take_ids
+    assert result.failures == ("Download expired.",)
+    records.mark_unavailable.assert_called_once_with(
+        "run", "pair", "lost", "Download expired."
+    )
+    recovery.retrieve.assert_called_once_with(job, "lost")
+
+
+def test_the_progress_projection_distinguishes_rejection_from_unresolved_acceptance() -> (
+    None
+):
+    held = generation_progress(HELD)
+    assert (held.run_id, held.operation_id, held.arrangement_id, held.revision) == (
+        "run",
+        "pair",
+        "music",
+        "3",
+    )
+    assert held.status == "RESERVED" and held.performances == 2
+    assert held.awaiting_results
+    declined = generation_progress(
+        HELD.advance(GenerationReport(Evidence(Status.REJECTED)))
+    )
+    assert not declined.awaiting_results and not declined.outstanding
+    assert declined.status == "REJECTED" and declined.held_cents == 0
+
+
+def test_resume_names_and_projects_an_immutable_operation() -> None:
+    view = generation_progress(HELD)
+    with pytest.raises(FrozenInstanceError):
+        COMMAND.operation_id = "other"
+    with pytest.raises(FrozenInstanceError):
+        view.take_ids = ("new",)
+
+
+def test_a_temporary_check_failure_leaves_an_unknown_submission_outstanding() -> None:
+    records, recovery, takes = Mock(), Mock(), Mock()
+    records.progress.return_value = HELD
+    recovery.reconcile.side_effect = RecoveryFailed("Check again later.")
+    result = ResumeGeneration(records, recovery, takes)(COMMAND)
+    assert result.failures == ("Check again later.",)
+    assert result.status == "RESERVED" and result.awaiting_results
+    assert result.held_cents == 300 and not result.take_ids
+    records.record_progress.assert_not_called()
+    recovery.submit.assert_not_called()
+    recovery.retrieve.assert_not_called()
+
+
+def test_an_identified_result_precedes_download_even_after_a_process_interruption() -> (
+    None
+):
+    records, recovery, takes = Mock(), Mock(), Mock()
+    records.progress.return_value = HELD
+    report = GenerationReport(SETTLED, ("first", "second"))
+    latest = HELD.advance(report)
+    recovery.reconcile.return_value = report
+    records.record_progress.return_value = latest
+
+    def interrupt(progress: GenerationProgress, result_id: str) -> bytes:
+        records.record_progress.assert_called_once_with("run", "pair", report)
+        assert progress == latest and result_id == "first"
+        raise InterruptedError("Shutdown")
+
+    recovery.retrieve.side_effect = interrupt
+    with pytest.raises(InterruptedError, match="Shutdown"):
+        ResumeGeneration(records, recovery, takes)(COMMAND)
+    records.mark_unavailable.assert_not_called()
+    takes.register_generated_take.assert_not_called()

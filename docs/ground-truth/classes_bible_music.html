@@ -349,9 +349,6 @@
           class GeneratedPerformance {
           }
           style GeneratedPerformance fill:#AAAA00
-          class GeneratedTakesView {
-          }
-          style GeneratedTakesView fill:#99DDFF
           class Generation {
           }
           style Generation fill:#BBCC33
@@ -370,9 +367,24 @@
           class GenerationOfferView {
           }
           style GenerationOfferView fill:#99DDFF
+          class GenerationProgress {
+          }
+          style GenerationProgress fill:#AAAA00
+          class GenerationProgressView {
+          }
+          style GenerationProgressView fill:#99DDFF
+          class GenerationRecords {
+          }
+          style GenerationRecords fill:#99DDFF
+          class GenerationRecovery {
+          }
+          style GenerationRecovery fill:#99DDFF
           class GenerationRejected {
           }
           style GenerationRejected fill:#99DDFF
+          class GenerationReport {
+          }
+          style GenerationReport fill:#AAAA00
           class GenerationRequest {
           }
           style GenerationRequest fill:#AAAA00
@@ -784,18 +796,30 @@
           class RecordRubricReviewPort {
           }
           style RecordRubricReviewPort fill:#99DDFF
+          class Recording {
+          }
+          style Recording fill:#AAAA00
           class RecordingLimit {
           }
           style RecordingLimit fill:#AAAA00
           class RecordingLimitWriter {
           }
           style RecordingLimitWriter fill:#99DDFF
+          class RecordingRetrieval {
+          }
+          style RecordingRetrieval fill:#99DDFF
           class RecordingStorageReader {
           }
           style RecordingStorageReader fill:#99DDFF
           class RecordingStorageView {
           }
           style RecordingStorageView fill:#99DDFF
+          class RecordingUnavailable {
+          }
+          style RecordingUnavailable fill:#99DDFF
+          class RecoveryFailed {
+          }
+          style RecoveryFailed fill:#99DDFF
           class RefrainPlacement {
           }
           style RefrainPlacement fill:#AAAA00
@@ -877,6 +901,15 @@
           class ReserveRegionRepairPort {
           }
           style ReserveRegionRepairPort fill:#99DDFF
+          class ResumeGeneration {
+          }
+          style ResumeGeneration fill:#99DDFF
+          class ResumeGenerationCommand {
+          }
+          style ResumeGenerationCommand fill:#99DDFF
+          class ResumeGenerationPort {
+          }
+          style ResumeGenerationPort fill:#99DDFF
           class RetainedTakes {
           }
           style RetainedTakes fill:#BBCC33
@@ -1314,9 +1347,12 @@
           DirectionView --|> View
           LatestArrangementView --|> View
           PlacementView --|> View
+          GenerationLedger --|> GenerationRecords
+          GenerationRecovery --|> RecordingRetrieval
+          PerformanceGenerator --|> RecordingRetrieval
           AllowanceView --|> View
-          GeneratedTakesView --|> View
           GenerationOfferView --|> View
+          GenerationProgressView --|> View
           BoundaryConflictView --|> View
           ListPassagesView --|> View
           PassagePlanPreviewView --|> View
@@ -1448,6 +1484,7 @@
           KeeperSelection --> FinalistEntry : keeper
           KeeperSelection --> FinalistList : shortlist
           SongPassageCleanupImpact --> KeeperSelection : saved_selection
+          GenerationProgress --> GenerationRequest : request
           _Selection --> BibleEdition : edition
           BoundaryConflict --> BoundaryConflictKind : kind
           PassagePlan --> PassagePlanApproval : approval
@@ -1460,6 +1497,7 @@
           CleanUpSongPassageCommand --> SongPassageRetention : retention
           PreviewSongPassageCleanupQuery --> SongPassageRetention : retention
           PaidOperation --> Evidence : evidence
+          GenerationProgress --> PaidOperation : operation
           PaidOperation --> Reservation : reservation
           ProductionRun --> RunLimits : limits
           Evidence --> Status : status
@@ -1525,6 +1563,7 @@
           AuditionWindow --> TimingPrecision : precision
           WordTiming --> TimingPrecision : precision
           PassagePlanPreview --o InvalidPassagePlan : preview
+          Evidence --o GenerationFailed : evidence
   
        </div>
   </body>

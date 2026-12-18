@@ -16,13 +16,18 @@ from bible_music.app.arranging.ports.inbound import (
 )
 from bible_music.app.arranging.queries import LatestArrangementQuery
 from bible_music.app.arranging.views import ArrangementView, DirectionView
-from bible_music.app.generation.commands import GenerateTakesCommand
+from bible_music.app.generation.commands import (
+    GenerateTakesCommand,
+    ResumeGenerationCommand,
+)
 from bible_music.app.generation.errors import GenerationFailed, GenerationRejected
 from bible_music.app.generation.ports.inbound import (
     GenerateTakesPort,
     GetGenerationOfferPort,
+    ResumeGenerationPort,
 )
 from bible_music.app.generation.queries import GenerationOfferQuery
+from bible_music.app.generation.views import GenerationProgressView
 from bible_music.app.production_runs.errors import ProductionRunStorageError
 from bible_music.app.take_review.errors import TakeReviewStorageError
 from bible_music.domain.arrangement import ArrangementRevision
@@ -54,6 +59,7 @@ class QtArrangementGateway(BackgroundGateway):
         latest: LatestArrangementPort,
         offer: GetGenerationOfferPort,
         generate: GenerateTakesPort,
+        resume: ResumeGenerationPort,
     ) -> None:
         super().__init__(
             (
@@ -71,6 +77,7 @@ class QtArrangementGateway(BackgroundGateway):
         self._latest = latest
         self._offer = offer
         self._generate = generate
+        self._resume = resume
 
     def offer(
         self,
@@ -86,6 +93,7 @@ class QtArrangementGateway(BackgroundGateway):
                 view.maximum_cents,
                 view.available_cents,
                 Allowance(saved.attempts_per_song, saved.remaining) if saved else None,
+                tuple(map(_operation, view.operations)),
             )
 
         self._perform(read, loaded, failed)
@@ -101,11 +109,17 @@ class QtArrangementGateway(BackgroundGateway):
         revision = ArrangementRevision(approval.arrangement_id, approval.revision)
         command = GenerateTakesCommand(revision, song, attempts, uuid4().hex)
 
-        def perform() -> GenerationResult:
-            view = self._generate(command)
-            return GenerationResult(view.take_ids, view.failures)
+        self._perform(lambda: _operation(self._generate(command)), saved, failed)
 
-        self._perform(perform, saved, failed)
+    def resume(
+        self,
+        run_id: str,
+        operation_id: str,
+        saved: Callable[[GenerationResult], None],
+        failed: Callable[[str], None],
+    ) -> None:
+        command = ResumeGenerationCommand(run_id, operation_id)
+        self._perform(lambda: _operation(self._resume(command)), saved, failed)
 
     def latest(
         self,
@@ -147,6 +161,24 @@ class QtArrangementGateway(BackgroundGateway):
     ) -> None:
         command = ApproveArrangementCommand(song, arrangement_id)
         self._perform(lambda: _present(self._approve(command)), saved, failed)
+
+
+def _operation(view: GenerationProgressView) -> GenerationResult:
+    return GenerationResult(
+        view.run_id,
+        view.operation_id,
+        view.arrangement_id,
+        view.revision,
+        view.performances,
+        view.status,
+        view.held_cents,
+        view.charge_cents,
+        view.awaiting_results,
+        len(view.pending),
+        view.take_ids,
+        view.failures,
+        view.outstanding,
+    )
 
 
 def _direction(choice: PresentedDirection) -> Direction:

@@ -54,6 +54,18 @@ For example, approve a repeated Scripture chorus and start speech. If another wi
 
 **Listening check outside the test suite.** Try the synthetic line “Sing together! We remember these words.” with **Repeated Scripture chorus**. Generate and play the take. You should hear “Sing together!” at both ends. In a second example change just those first two words to “Listen closely!” and check both occurrences again. This checks the words reaching a real voice. Musical quality remains a separate judgment.
 
+### Resume generation
+
+Open **Arrange song passage** for the original song. The request selector distinguishes outstanding and finished work. Check the arrangement ID and revision shown beside the charge and recording count. The editor above may already show a newer approval. Each request keeps its own approved lyrics, prompt and settings.
+
+Choose **Resume generation** on an outstanding request, even if no attempts remain. Each click checks the existing job or tries to resolve the original submission and retrieves any missing recordings it can. An unknown outcome keeps the reservation. A confirmed refusal releases it. A confirmed charge can appear while a recording is still missing. Leave a temporary failure pending and resume again later. A permanent loss shows the reason. Deleting a registered take also prevents it from returning.
+
+**Generate take** starts another performance. Use it only when you intend to spend another attempt. Opening an editor or listening to a saved take never submits or polls a request. A recording is ready to audition and review as soon as it is saved, even if its charge remains unconfirmed.
+
+**Local speech limitation.** macOS speech supplies its WAV immediately and has no job lookup. If the process stops before recording the outcome, the workbench cannot prove whether the voice started. The attempt stays held. If the result was identified but its temporary audio was lost, resuming explains the loss. The workbench never speaks the words again automatically.
+
+The [desktop examples](../../tests/acceptance/main/test_passages_home.py) use controlled generators. One request settles with only the first of two recordings saved. Resuming retrieves the second. Another request loses its first reply, acquires a job ID and delivers audio before the charge is confirmed. The producer can review it, settle the operation and reopen the same review.
+
 ## Produce, review, and choose
 
 ```mermaid
@@ -156,7 +168,7 @@ The offline acceptance example sets the limit one byte below current usage, reop
 
 Open a take and choose **Delete take…**, or open a saved source passage and choose **Delete passage plan…**. The preview shows the affected takes, audio revisions, reviews, arrangements and saved finalist lists. It uses the encoded recordings' size to estimate reusable workspace storage. Confirm to remove the selected data in one transaction. A retained take keeps its arrangement and complete audio revision history. [Offline deletion examples](../../tests/acceptance/main/test_passages_home.py)
 
-Deletion removes any saved finalist list that includes a deleted take. A keeper's take can be deleted through the same action. The workbench shows the most recent surviving saved choice. Take review keeps the passage-plan action unavailable while a repair is being saved. An outstanding offline generation reservation blocks both deletion preview and deletion of its plan, even from another window.
+Deletion removes any saved finalist list that includes a deleted take. A keeper's take can be deleted through the same action. The workbench shows the most recent surviving saved choice. Take review keeps the passage-plan action unavailable while a repair is being saved. Unresolved generation, including a settled operation awaiting retrieval, blocks both deletion preview and deletion of its plan, even from another window.
 
 Open **Keeper selection** for a take from the song passage and choose **Clean up song passage…**. Choose **Keep the keeper’s take** or **Keep the saved finalists’ takes**. The saved selection determines the retained takes even when a newer comparison ranks other recordings higher. The preview lists the takes, audio revisions, arrangements, reviews and saved finalist lists affected and estimates the recording space SQLite can reuse. Confirm to remove those takes from the exact song passage. Each retained take keeps all its audio revisions and reviews.
 

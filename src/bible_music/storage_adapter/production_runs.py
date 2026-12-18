@@ -2,9 +2,17 @@
 
 from collections.abc import Callable, Iterator
 from contextlib import AbstractContextManager, contextmanager
+from itertools import groupby
+from operator import itemgetter
 from sqlite3 import Connection, Error, Row
 
 from bible_music.app.production_runs.errors import ProductionRunStorageError
+from bible_music.domain.arrangement import ArrangementRevision
+from bible_music.domain.generation_progress import (
+    GenerationProgress,
+    GenerationReport,
+    Recording,
+)
 from bible_music.domain.generation_request import GenerationRequest
 from bible_music.domain.production_run import (
     ArtistRequest,
@@ -19,10 +27,10 @@ from bible_music.domain.production_run import (
     RunLimits,
     Status,
 )
-from bible_music.domain.scripture import PassagePlanRevision
+from bible_music.domain.scripture import PassagePlanRevision, SongPassage
 from bible_music.domain.take import AudioRevisionRef
 
-from ._song_passage import song_passage_from_row, song_passage_key
+from ._song_passage import SONG_PASSAGE_FILTER, song_passage_from_row, song_passage_key
 from .arrangements import latest_approval
 from .recording_storage import read_recording_storage
 from .sqlite import write_transaction
@@ -114,19 +122,115 @@ class SqliteProductionRuns:
     ) -> ProductionRun:
         with self._workspace() as connection, write_transaction(connection):
             updated = _read_run(connection, run_id).record(operation_id, evidence)
-            confirmed = updated.operation(operation_id).evidence
-            connection.execute(
-                """UPDATE paid_operations SET status = ?, job_id = ?, charge_cents = ?
-                   WHERE run_id = ? AND operation_id = ?""",
-                (
-                    confirmed.status.name,
-                    confirmed.job_id,
-                    confirmed.charge_cents,
-                    run_id,
-                    operation_id,
-                ),
-            )
+            _save_evidence(connection, run_id, updated.operation(operation_id))
             return updated
+
+    def progress(self, run_id: str, operation_id: str) -> GenerationProgress:
+        with self._workspace() as connection:
+            return _progress(connection, run_id, operation_id)
+
+    def generations(self, song: SongPassage) -> tuple[GenerationProgress, ...]:
+        with self._workspace() as connection:
+            return tuple(
+                _generations(connection, SONG_PASSAGE_FILTER, song_passage_key(song))
+            )
+
+    def mark_unavailable(
+        self, run_id: str, operation_id: str, result_id: str, reason: str
+    ) -> None:
+        with self._workspace() as connection, write_transaction(connection):
+            connection.execute(
+                """UPDATE generation_results SET unavailable = ?
+                   WHERE run_id = ? AND operation_id = ? AND result_id = ?
+                     AND take_id IS NULL AND unavailable IS NULL""",
+                (reason, run_id, operation_id, result_id),
+            )
+
+    def record_progress(
+        self, run_id: str, operation_id: str, report: GenerationReport
+    ) -> GenerationProgress:
+        with self._workspace() as connection, write_transaction(connection):
+            current = _progress(connection, run_id, operation_id)
+            updated = current.advance(report)
+            if current.operation != updated.operation:
+                _save_evidence(connection, run_id, updated.operation)
+            if current.recordings != updated.recordings:
+                connection.execute(
+                    """UPDATE generation_requests SET results_known = 1
+                       WHERE run_id = ? AND operation_id = ?""",
+                    (run_id, operation_id),
+                )
+                connection.executemany(
+                    """INSERT INTO generation_results (run_id, operation_id, result_id)
+                       VALUES (?, ?, ?)""",
+                    ((run_id, operation_id, result) for result in updated.pending),
+                )
+            return updated
+
+
+def _save_evidence(
+    connection: Connection, run_id: str, operation: PaidOperation
+) -> None:
+    confirmed = operation.evidence
+    connection.execute(
+        """UPDATE paid_operations SET status = ?, job_id = ?, charge_cents = ?
+           WHERE run_id = ? AND operation_id = ?""",
+        (
+            confirmed.status.name,
+            confirmed.job_id,
+            confirmed.charge_cents,
+            run_id,
+            operation.reservation.operation_id,
+        ),
+    )
+
+
+def read_request(row: Row) -> GenerationRequest:
+    return GenerationRequest(
+        ArrangementRevision(row["arrangement_id"], row["arrangement_revision"]),
+        row["generator"],
+        row["lyrics"],
+        row["prompt"],
+        row["settings"],
+    )
+
+
+def _progress(
+    connection: Connection, run_id: str, operation_id: str
+) -> GenerationProgress:
+    rows = _generations(
+        connection, "op.run_id = ? AND op.operation_id = ?", (run_id, operation_id)
+    )
+    try:
+        return next(rows)
+    except StopIteration as error:
+        raise ProductionRunStorageError("Generation request unavailable.") from error
+
+
+def _generations(
+    connection: Connection, condition: str, parameters: tuple[object, ...]
+) -> Iterator[GenerationProgress]:
+    rows = connection.execute(
+        f"""SELECT op.*, request.*, result.result_id, result.take_id AS saved, result.unavailable
+            FROM paid_operations AS op
+            JOIN generation_requests AS request USING (run_id, operation_id)
+            LEFT JOIN generation_results AS result USING (run_id, operation_id)
+            WHERE {condition}
+            ORDER BY op.position, result.position""",
+        parameters,
+    )
+    for _, group in groupby(rows, itemgetter("position")):
+        first, *others = group
+        recordings = None
+        if first["results_known"]:
+            recordings = tuple(
+                Recording(row["result_id"], row["saved"], row["unavailable"])
+                for row in (first, *others)
+                if row["result_id"] is not None
+            )
+        yield GenerationProgress(
+            first["run_id"], read_request(first), _operation(first), recordings
+        )
 
 
 def _add(connection: Connection, run: ProductionRun) -> None:

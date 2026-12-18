@@ -36,7 +36,7 @@ def test_latest_reads_the_selected_song_off_thread_and_delivers_on_the_gui_threa
         lookups.append((QThread.isMainThread(), query))
         return LatestArrangementView(None)
 
-    gateway = QtArrangementGateway(Mock(), Mock(), latest, Mock(), Mock())
+    gateway = QtArrangementGateway(Mock(), Mock(), latest, Mock(), Mock(), Mock())
     gateway.latest(
         SONG,
         lambda result: results.append((QThread.isMainThread(), result)),
@@ -52,7 +52,7 @@ def test_preview_rejects_conflicting_directions_before_it_calls_the_artist(
     qt_wait: Callable[[Callable[[], bool]], bool],
 ) -> None:
     preview = Mock()
-    gateway = QtArrangementGateway(preview, Mock(), Mock(), Mock(), Mock())
+    gateway = QtArrangementGateway(preview, Mock(), Mock(), Mock(), Mock(), Mock())
     errors: list[str] = []
     brief = Brief(
         Direction("Delegated"),
@@ -71,7 +71,7 @@ def test_approval_reports_storage_failure_for_the_displayed_proposal(
     qt_wait: Callable[[Callable[[], bool]], bool],
 ) -> None:
     approve = Mock(side_effect=ArrangementStorageError("Could not save."))
-    gateway = QtArrangementGateway(Mock(), approve, Mock(), Mock(), Mock())
+    gateway = QtArrangementGateway(Mock(), approve, Mock(), Mock(), Mock(), Mock())
     errors: list[str] = []
     gateway.approve(SONG, "fifth", Mock(), errors.append)
     assert qt_wait(lambda: bool(errors))

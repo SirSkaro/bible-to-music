@@ -159,6 +159,24 @@ class ArrangementEditor(QWidget):
         self._generate.setObjectName("generateTake")
         self._generate.clicked.connect(self._presenter.generate)
         row.addWidget(self._generate)
+        history = QHBoxLayout()
+        panel.addLayout(history)
+        self._operations = QComboBox()
+        self._operations.setObjectName("generationOperation")
+        self._operations.setAccessibleName("Generation request")
+        self._operations.currentIndexChanged.connect(self._show_progress)
+        history.addWidget(self._operations)
+        self._resume = QPushButton("Resume generation")
+        self._resume.setObjectName("resumeGeneration")
+        self._resume.clicked.connect(
+            lambda: self._presenter.resume(self._operations.currentIndex())
+        )
+        history.addWidget(self._resume)
+        self._progress = QLabel()
+        self._progress.setObjectName("generationProgress")
+        self._progress.setWordWrap(True)
+        self._progress.setTextFormat(Qt.TextFormat.PlainText)
+        panel.addWidget(self._progress)
         self._status = QLabel()
         self._status.setObjectName("generationStatus")
         self._status.setTextFormat(Qt.TextFormat.PlainText)
@@ -211,8 +229,34 @@ class ArrangementEditor(QWidget):
         self._attempts.setEnabled(view.attempts_editable)
         self._generate.setText(view.generate_label)
         self._generate.setEnabled(view.generate_enabled)
+        self._render_operations(view)
         self._status.setText(view.generation_status)
         self._status.setVisible(bool(view.generation_status))
+
+    def _render_operations(self, view: ArrangementVm) -> None:
+        previous = self._operations.currentIndex()
+        selected = len(view.operations) - 1
+        reopening = not self._operations.count()
+        if len(view.operations) == self._operations.count():
+            selected = previous
+        with QSignalBlocker(self._operations):
+            self._operations.clear()
+            for index, operation in enumerate(view.operations):
+                label = "Outstanding" if operation.outstanding else "Finished"
+                self._operations.addItem(
+                    f"{label} · Request {operation.operation_id}", operation
+                )
+                if reopening and operation.outstanding:
+                    selected = index
+            self._operations.setCurrentIndex(selected)
+        self._operations.setVisible(bool(view.operations))
+        self._show_progress(selected)
+
+    def _show_progress(self, index: int) -> None:
+        operation = self._operations.itemData(index)
+        self._progress.setText(operation.description if operation else "")
+        self._progress.setVisible(bool(operation))
+        self._resume.setVisible(bool(operation and operation.outstanding))
 
     def _restore(self, fields: Directions) -> None:
         with ExitStack() as blockers:

@@ -4,15 +4,26 @@ from bible_music.app.view_validation import View
 
 
 @dataclass(frozen=True)
-class GeneratedTakesView(View):
-    take_ids: tuple[str, ...]
-    failures: tuple[str, ...] = ()
-
-
-@dataclass(frozen=True)
 class AllowanceView(View):
     attempts_per_song: int
     remaining: int
+
+
+@dataclass(frozen=True)
+class GenerationProgressView(View):
+    run_id: str
+    operation_id: str
+    arrangement_id: str
+    revision: str
+    performances: int
+    status: str
+    held_cents: int
+    charge_cents: int | None
+    awaiting_results: bool
+    pending: tuple[str, ...]
+    take_ids: tuple[str, ...]
+    failures: tuple[str, ...]
+    outstanding: bool
 
 
 @dataclass(frozen=True)
@@ -21,3 +32,4 @@ class GenerationOfferView(View):
     maximum_cents: int
     available_cents: int
     allowance: AllowanceView | None
+    operations: tuple[GenerationProgressView, ...] = ()

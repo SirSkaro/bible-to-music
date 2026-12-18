@@ -35,7 +35,6 @@ from bible_music.app.views import DeletionImpactView
 from bible_music.desktop_adapter.arrangement_presenter import (
     ArrangementGateway,
     ArrangementPresenter,
-    GenerationResult,
     Offer,
 )
 from bible_music.desktop_adapter.passage_planner import PassagePlanner
@@ -56,7 +55,7 @@ from bible_music.domain.scripture import (
     ScriptureRange,
     SongPassage,
 )
-from tests.fixtures.arrangement_presentations import JAZZ_CHORUS
+from tests.fixtures.arrangement_presentations import JAZZ_CHORUS, completed_generation
 
 pytestmark = [pytest.mark.component, pytest.mark.q2]
 
@@ -527,7 +526,7 @@ def test_generating_refreshes_both_workspace_and_song_plan_recording_totals(
         220, 200, 0, 20, 5000, (PassageRecordingUsageView("plan", "1", 144),)
     )
     workspace.arranging.generate.call_args.args[3](
-        GenerationResult(("first", "second"))
+        completed_generation(("first", "second"), 2)
     )
     assert "20 bytes over" in screen.findChild(QLabel, "workspaceRecordingUsage").text()
     screen.findChild(QPushButton, "backToSongPassages").click()

@@ -1,12 +1,12 @@
 from typing import Optional, Protocol
 
 from bible_music.domain.arrangement import Arrangement
+from bible_music.domain.generation_progress import GenerationProgress, GenerationReport
 from bible_music.domain.generation_request import (
     GeneratedPerformance,
     GenerationRequest,
 )
 from bible_music.domain.production_run import (
-    Evidence,
     Generation,
     ProductionRun,
     RunLimits,
@@ -19,7 +19,33 @@ class ApprovedArrangementReader(Protocol):
     def latest_arrangement(self, song: SongPassage) -> Optional[Arrangement]: ...
 
 
-class GenerationLedger(Protocol):
+class GenerationRecords(Protocol):
+    def mark_unavailable(
+        self, run_id: str, operation_id: str, result_id: str, reason: str
+    ) -> None: ...
+
+    def record_progress(
+        self, run_id: str, operation_id: str, report: GenerationReport
+    ) -> GenerationProgress:
+        """Commit evidence and final result identities before retrieval."""
+        ...
+
+    def progress(self, run_id: str, operation_id: str) -> GenerationProgress: ...
+
+
+class RecordingRetrieval(Protocol):
+    def retrieve(self, progress: GenerationProgress, result_id: str) -> bytes:
+        """Fetch this original WAV without initiating new work."""
+        ...
+
+
+class GenerationRecovery(RecordingRetrieval, Protocol):
+    def reconcile(self, progress: GenerationProgress) -> GenerationReport:
+        """Poll the known job or check the original operation. Never submit."""
+        ...
+
+
+class GenerationLedger(GenerationRecords, Protocol):
     def admit(
         self,
         request: GenerationRequest,
@@ -31,12 +57,8 @@ class GenerationLedger(Protocol):
         """Save the request and reserve against the current approval in one transaction."""
         ...
 
-    def record(
-        self, run_id: str, operation_id: str, evidence: Evidence
-    ) -> ProductionRun: ...
 
-
-class PerformanceGenerator(Protocol):
+class PerformanceGenerator(RecordingRetrieval, Protocol):
     def performance_count(self) -> int:
         """Number of full performances requested together by this configuration."""
         ...
@@ -45,8 +67,10 @@ class PerformanceGenerator(Protocol):
         """Render the exact input or explain unsupported direction without submitting."""
         ...
 
-    def generate(self, request: GenerationRequest) -> tuple[GeneratedPerformance, ...]:
-        """Return available recordings with stable result IDs within this operation."""
+    def submit(
+        self, run_id: str, operation_id: str, request: GenerationRequest
+    ) -> tuple[GenerationReport, tuple[GeneratedPerformance, ...]]:
+        """Submit once. Return the report and any recordings delivered inline."""
         ...
 
 
@@ -63,4 +87,6 @@ class TakeRegistration(Protocol):
 
 
 class OfflineRunReader(Protocol):
+    def generations(self, song: SongPassage) -> tuple[GenerationProgress, ...]: ...
+
     def offline_run(self, plan: PassagePlanRevision) -> Optional[ProductionRun]: ...

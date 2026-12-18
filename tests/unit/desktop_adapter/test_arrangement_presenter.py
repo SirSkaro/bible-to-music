@@ -11,7 +11,6 @@ from bible_music.desktop_adapter.arrangement_presenter import (
     ArrangementVm,
     Brief,
     Direction,
-    GenerationResult,
     Offer,
     Placement,
 )
@@ -19,6 +18,7 @@ from tests.fixtures.arrangement_presentations import (
     DELEGATED_BRIEF,
     JAZZ_CHORUS,
     SHARED_REFRAIN,
+    completed_generation,
 )
 
 pytestmark = [pytest.mark.unit, pytest.mark.q2]
@@ -196,7 +196,10 @@ def test_editing_the_brief_discards_the_displayed_proposal(
         ),
         pytest.param(JAZZ_CHORUS, Direction("Delegated"), False, id="previously-fixed"),
         pytest.param(
-            SHARED_REFRAIN, Direction("Delegated"), False, id="previously-guided"
+            SHARED_REFRAIN,
+            Direction("Delegated"),
+            False,
+            id="previously-guided",
         ),
     ],
 )
@@ -360,7 +363,7 @@ def test_generation_uses_the_displayed_approval_and_refreshes_the_allowance(
     song, approval, limit, saved, _ = editor.gateway.generate.call_args.args
     assert (song, approval, limit) == (SONG, JAZZ_CHORUS, 5)
     editor.offer = Offer(1, 0, 0, Allowance(5, 4))
-    saved(GenerationResult(("spoken",)))
+    saved(completed_generation(("spoken",)))
     assert editor.view.generation_status == "Saved take spoken"
     assert editor.view.generate_enabled and not editor.view.attempts_editable
     assert "4 attempts remaining" in editor.view.offer
@@ -396,7 +399,7 @@ def test_failed_allowance_refresh_keeps_the_result_and_blocks_another_request(
     editor.gateway.offer.side_effect = lambda song, loaded, failed: failed(
         "Run unavailable."
     )
-    editor.gateway.generate.call_args.args[3](GenerationResult(("song",)))
+    editor.gateway.generate.call_args.args[3](completed_generation(("song",)))
     assert editor.view.generation_status == "Saved take song Run unavailable."
     assert not editor.view.offer
     assert not editor.view.generate_label
@@ -424,7 +427,7 @@ def test_one_request_uses_both_attempts_even_when_recordings_are_missing(
     assert editor.view.generate_enabled
     editor.presenter.generate()
     editor.offer = Offer(2, 0, 0, Allowance(2, 0))
-    editor.gateway.generate.call_args.args[3](GenerationResult(takes))
+    editor.gateway.generate.call_args.args[3](completed_generation(takes, 2))
     assert editor.view.generation_status == status
     assert not editor.view.generate_enabled
 
@@ -432,5 +435,84 @@ def test_one_request_uses_both_attempts_even_when_recordings_are_missing(
 def test_no_usable_audio_after_one_accepted_attempt(editor: Editor) -> None:
     editor.open(JAZZ_CHORUS)
     editor.presenter.generate()
-    editor.gateway.generate.call_args.args[3](GenerationResult(()))
+    editor.gateway.generate.call_args.args[3](completed_generation(()))
     assert editor.view.generation_status == "No usable recordings · 1 attempt used"
+
+
+def test_a_producer_can_resume_the_selected_earlier_operation_even_at_the_attempt_limit(
+    editor: Editor,
+) -> None:
+    partial = replace(completed_generation(("one",), 2), pending=1, outstanding=True)
+    editor.offer = Offer(1, 0, 0, Allowance(2, 0), (partial,))
+    editor.open(JAZZ_CHORUS)
+    assert not editor.view.generate_enabled
+    (operation,) = editor.view.operations
+    assert "1 recording to retrieve" in operation.description
+    assert "$1.75 settled" in operation.description
+    assert "original" in operation.description and "revision 3" in operation.description
+    assert operation.outstanding
+    editor.presenter.resume(0)
+    editor.presenter.resume(0)
+    assert editor.view.busy
+    editor.gateway.resume.assert_called_once()
+    run, operation_id, saved, _ = editor.gateway.resume.call_args.args
+    assert (run, operation_id) == ("run", "operation")
+    result = completed_generation(("one", "two"), 2)
+    editor.offer = replace(editor.offer, operations=(result,))
+    saved(result)
+    assert not editor.view.busy
+    assert editor.view.generation_status == "Saved takes one, two"
+    editor.presenter.resume(0)
+    editor.gateway.resume.assert_called_once()
+    editor.gateway.generate.assert_not_called()
+
+
+def test_pending_work_does_not_claim_the_attempt_was_used_or_the_money_spent() -> None:
+    held = replace(
+        completed_generation(()),
+        status="UNCERTAIN",
+        charge_cents=None,
+        held_cents=260,
+        awaiting_results=True,
+        outstanding=True,
+    )
+    assert held.describe() == "Generation pending"
+    assert "Acceptance unknown · $2.60 reserved · Awaiting results" in held.description
+    refused = replace(
+        held,
+        status=b"REJECTED".decode(),
+        held_cents=0,
+        awaiting_results=False,
+        outstanding=False,
+    )
+    assert refused.describe() == "Generation rejected · reservation released"
+    assert "Rejected · reservation released" in refused.description
+    assert "0 of 1 recording saved" in refused.description
+    failed = replace(completed_generation(()), failures=("Recording expired.",))
+    assert "Recording expired." in failed.description
+    assert "Recording expired." in failed.describe()
+    both = replace(completed_generation((), 2), pending=2, outstanding=True)
+    assert "2 recordings to retrieve" in both.description
+
+
+def test_invalid_selection_cannot_resume_another_operation(editor: Editor) -> None:
+    editor.presenter.resume(0)
+    pending = replace(completed_generation(()), pending=1, outstanding=True)
+    editor.offer = Offer(1, 0, 0, Allowance(1, 0), (pending,))
+    editor.open(JAZZ_CHORUS)
+    editor.presenter.resume(-1)
+    editor.presenter.resume(1)
+    editor.presenter.resume(2)
+    editor.gateway.resume.assert_not_called()
+
+
+def test_resume_targets_the_selected_request_when_several_are_outstanding(
+    editor: Editor,
+) -> None:
+    first = replace(completed_generation(()), pending=1, outstanding=True)
+    second = replace(first, operation_id="next")
+    editor.offer = Offer(1, 0, 0, Allowance(2, 0), (first, second))
+    editor.open(JAZZ_CHORUS)
+    editor.presenter.resume(1)
+    editor.gateway.resume.assert_called_once()
+    assert editor.gateway.resume.call_args.args[:2] == ("run", "next")

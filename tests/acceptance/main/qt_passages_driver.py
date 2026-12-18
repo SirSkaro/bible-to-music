@@ -24,10 +24,13 @@ from PySide6.QtWidgets import (
 )
 from pytest import MonkeyPatch
 
+from bible_music.app.generation.errors import RecoveryFailed
+from bible_music.domain.generation_progress import GenerationProgress, GenerationReport
 from bible_music.domain.generation_request import (
     GeneratedPerformance,
     GenerationRequest,
 )
+from bible_music.domain.production_run import Evidence, Status
 from bible_music.domain.take_review import ObservedWord
 from bible_music.main import desktop
 
@@ -468,19 +471,125 @@ class QtPassagesDriver:
         self._click("backToSongPassages")
 
     def offer_pair(self, first: bytes, second: bytes) -> None:
+        self._pair(first, second, interrupt=False)
+
+    def interrupt_second_download(self, first: bytes, second: bytes) -> None:
+        self._pair(first, second, interrupt=True)
+
+    def _pair(self, first: bytes, second: bytes, *, interrupt: bool) -> None:
+        submissions: list[tuple[str, str]] = []
+        downloads: list[str] = []
+
         class Pair(desktop.SpokenPerformance):
             def performance_count(self) -> int:
                 return 2
 
-            def generate(
-                self, request: GenerationRequest
-            ) -> tuple[GeneratedPerformance, ...]:
-                return (
-                    GeneratedPerformance("a", first),
-                    GeneratedPerformance("b", second),
-                )
+            def submit(
+                self, run_id: str, operation_id: str, request: GenerationRequest
+            ) -> tuple[GenerationReport, tuple[GeneratedPerformance, ...]]:
+                assert not submissions
+                submissions.append((run_id, operation_id))
+                return GenerationReport(
+                    Evidence(Status.SETTLED, "job", 0), ("a", "b")
+                ), ()
+
+            def retrieve(self, progress: GenerationProgress, result_id: str) -> bytes:
+                assert submissions == [
+                    (progress.run_id, progress.operation.reservation.operation_id)
+                ]
+                assert progress.operation.evidence.job_id == "job"
+                if result_id == "a":
+                    assert not downloads
+                    downloads.append("a")
+                    return first
+                assert result_id == "b"
+                if interrupt and "b" not in downloads:
+                    downloads.append("b")
+                    raise RecoveryFailed("Download interrupted.")
+                return second
 
         self._monkeypatch.setattr(desktop, "SpokenPerformance", Pair)
+
+    def delay_acceptance_and_billing(self, audio: bytes) -> None:
+        submitted: list[tuple[str, str, GenerationRequest]] = []
+        downloads: list[str] = []
+
+        class Delayed(desktop.SpokenPerformance):
+            def submit(
+                self, run_id: str, operation_id: str, request: GenerationRequest
+            ) -> tuple[GenerationReport, tuple[GeneratedPerformance, ...]]:
+                assert not submitted
+                submitted.append((run_id, operation_id, request))
+                return GenerationReport(Evidence(Status.UNCERTAIN)), ()
+
+            def reconcile(self, progress: GenerationProgress) -> GenerationReport:
+                operation = progress.operation
+                assert submitted == [
+                    (
+                        progress.run_id,
+                        operation.reservation.operation_id,
+                        progress.request,
+                    )
+                ]
+                if operation.evidence.status is Status.UNCERTAIN:
+                    assert operation.evidence.job_id is None
+                    return GenerationReport(Evidence(Status.ACCEPTED, "job"))
+                assert operation.evidence.job_id == "job"
+                if not downloads:
+                    return GenerationReport(None, ("only",))
+                return GenerationReport(Evidence(Status.SETTLED, "job", 0), ("only",))
+
+            def retrieve(self, progress: GenerationProgress, result_id: str) -> bytes:
+                assert not downloads
+                assert result_id == "only"
+                downloads.append(result_id)
+                return audio
+
+        self._monkeypatch.setattr(desktop, "SpokenPerformance", Delayed)
+
+    def request_performance(self) -> None:
+        self._click("generateTake")
+        assert self._wait_until(self._button("previewArrangement").isEnabled)
+
+    def resume_generation(self) -> None:
+        self._click("resumeGeneration")
+        assert self._wait_until(self._button("previewArrangement").isEnabled)
+
+    def expect_saved_matching_review(self) -> None:
+        assert self._window is not None
+        history = self._window.findChild(QListWidget, "reviewHistory")
+        assert history.count() == 1
+        history.setCurrentRow(0)
+        self._click("openHistoryReview")
+        self._expect_review_status("Saved review opened.")
+        evidence = self._window.findChild(
+            QPlainTextEdit, "reviewEvidence"
+        ).toPlainText()
+        assert "Outcome: Matches arrangement" in evidence, evidence
+
+    def generate_first_of_pair(self) -> str:
+        assert self._window is not None
+        self._click("generateTake")
+        assert self._wait_until(self._button("previewArrangement").isEnabled)
+        status = self._window.findChild(QLabel, "generationStatus").text()
+        assert "1 of 2 recordings available" in status, status
+        return status.removeprefix("Saved take ").split()[0]
+
+    def expect_generation_progress(self, *details: str) -> None:
+        assert self._window is not None
+        progress = self._window.findChild(QLabel, "generationProgress")
+        assert progress is not None and progress.isVisible()
+        for detail in details:
+            assert detail in progress.text(), progress.text()
+
+    def resume_pair(self) -> tuple[str, str]:
+        assert self._window is not None
+        self._click("resumeGeneration")
+        assert self._wait_until(self._button("previewArrangement").isEnabled)
+        status = self._window.findChild(QLabel, "generationStatus").text()
+        assert status.startswith("Saved takes "), status
+        first, second = status.removeprefix("Saved takes ").split(" · ")[0].split(", ")
+        return first, second
 
     def generate_pair(self) -> tuple[str, str]:
         assert self._window is not None

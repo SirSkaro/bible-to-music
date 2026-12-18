@@ -24,11 +24,12 @@ from bible_music.app.arranging.views import (
     LatestArrangementView,
     PlacementView,
 )
+from bible_music.app.generation.commands import ResumeGenerationCommand
 from bible_music.app.generation.queries import GenerationOfferQuery
 from bible_music.app.generation.views import (
     AllowanceView,
-    GeneratedTakesView,
     GenerationOfferView,
+    GenerationProgressView,
 )
 from bible_music.desktop_adapter.arrangement_gateway import QtArrangementGateway
 from bible_music.desktop_adapter.arrangement_presenter import (
@@ -91,6 +92,7 @@ def connected_editor(qt_app: QApplication) -> Iterator[tuple[ArrangementEditor, 
         actions.latest,
         actions.offer,
         actions.generate,
+        actions.resume,
     )
     editor = ArrangementEditor(ArrangementPresenter(gateway))
     gateway.setParent(editor)
@@ -346,7 +348,10 @@ def test_opening_another_song_clears_the_unsaved_preview_and_directions(
 def test_restoring_an_approval_does_not_count_as_an_edit(
     song_editor: SongEditor,
 ) -> None:
+    edits = Mock()
+    song_editor.editor.findChild(QLineEdit, "genreDirection").textChanged.connect(edits)
     song_editor.open(JAZZ_CHORUS)
+    edits.assert_not_called()
     description = song_editor.description.toPlainText()
     assert description.startswith("Approved arrangement · fifth · revision 3")
     late_subscriber: list[ArrangementVm] = []
@@ -449,13 +454,35 @@ def test_reopening_an_approval_resumes_the_saved_run_and_can_exhaust_it(
 ) -> None:
     editor, actions = connected_editor
     actions.latest.return_value = LatestArrangementView(FOLK_CHORUS)
+    latest = GenerationProgressView(
+        "run",
+        "one",
+        "fifth",
+        "1",
+        1,
+        "SETTLED",
+        0,
+        0,
+        False,
+        (),
+        ("original",),
+        (),
+        False,
+    )
+    previous = tuple(
+        replace(latest, operation_id=f"earlier-{i}", take_ids=(f"take-{i}",))
+        for i in range(7)
+    )
     actions.offer.side_effect = [
-        GenerationOfferView(1, 0, 0, AllowanceView(8, 1)),
-        GenerationOfferView(1, 0, 0, AllowanceView(8, 0)),
+        GenerationOfferView(1, 0, 0, AllowanceView(8, 1), previous),
+        GenerationOfferView(1, 0, 0, AllowanceView(8, 0), (*previous, latest)),
     ]
-    actions.generate.return_value = GeneratedTakesView(("original",))
+    actions.generate.return_value = latest
     editor.open_song(SONG, "Song passage 2", "We sing with joy.")
     assert qt_wait(editor.isEnabled)
+    selector = editor.findChild(QComboBox, "generationOperation")
+    assert selector.currentText() == "Finished · Request earlier-6"
+    selector.setCurrentIndex(2)
     actions.offer.assert_called_once_with(GenerationOfferQuery(SONG))
     button = editor.findChild(QPushButton, "generateTake")
     limit = editor.findChild(QSpinBox, "attemptsPerSong")
@@ -468,6 +495,9 @@ def test_reopening_an_approval_resumes_the_saved_run_and_can_exhaust_it(
     assert not button.isEnabled()
     assert "0 attempts remaining" in editor.findChild(QLabel, "generationOffer").text()
     assert editor.findChild(QLabel, "generationStatus").text() == "Saved take original"
+    assert selector.currentText() == "Finished · Request one"
+    progress = editor.findChild(QLabel, "generationProgress")
+    assert progress.wordWrap() and "1 of 1 recording saved" in progress.text()
 
 
 def test_a_pair_shows_the_saved_take_and_explains_the_missing_recording(
@@ -480,8 +510,20 @@ def test_a_pair_shows_the_saved_take_and_explains_the_missing_recording(
         GenerationOfferView(2, 0, 0, None),
         GenerationOfferView(2, 0, 0, AllowanceView(3, 1)),
     ]
-    actions.generate.return_value = GeneratedTakesView(
-        ("second",), ("Unreadable WAV.",)
+    actions.generate.return_value = GenerationProgressView(
+        "run",
+        "pair",
+        "fifth",
+        "1",
+        2,
+        "SETTLED",
+        0,
+        0,
+        False,
+        ("first",),
+        ("second",),
+        ("Unreadable WAV.",),
+        True,
     )
     editor.open_song(SONG, "Song passage 2", "We sing with joy.")
     assert qt_wait(editor.isEnabled)
@@ -495,3 +537,107 @@ def test_a_pair_shows_the_saved_take_and_explains_the_missing_recording(
         status.text()
         == "Saved take second · 1 of 2 recordings available Unreadable WAV."
     )
+
+
+def test_the_producer_selects_an_outstanding_request_after_a_different_approval(
+    connected_editor: tuple[ArrangementEditor, Mock],
+    qt_wait: Callable[[Callable[[], bool]], bool],
+) -> None:
+    editor, actions = connected_editor
+    actions.latest.return_value = LatestArrangementView(FOLK_CHORUS)
+    pending = GenerationProgressView(
+        "run",
+        "lost",
+        "third",
+        "7",
+        2,
+        "ACCEPTED",
+        300,
+        None,
+        False,
+        (),
+        ("a", "b"),
+        (),
+        True,
+    )
+    settled = replace(
+        pending, status="SETTLED", held_cents=0, charge_cents=175, outstanding=False
+    )
+    newer = replace(
+        settled, operation_id="recent", arrangement_id="fifth", take_ids=("c", "d")
+    )
+    actions.offer.side_effect = [
+        GenerationOfferView(1, 0, 200, AllowanceView(4, 0), (pending, newer)),
+        GenerationOfferView(1, 0, 325, AllowanceView(4, 0), (settled, newer)),
+    ]
+    actions.resume.return_value = settled
+    editor.open_song(SONG, "Song passage 2", "We sing with joy.")
+    editor.show()
+    assert qt_wait(editor.isEnabled)
+    selector = editor.findChild(QComboBox, "generationOperation")
+    assert selector.isVisible() and selector.count() == 2
+    progress = editor.findChild(QLabel, "generationProgress")
+    resume = editor.findChild(QPushButton, "resumeGeneration")
+    assert "third" in progress.text()
+    assert "2 of 2 recordings saved" in progress.text()
+    assert (
+        "Charge unconfirmed" in progress.text() and "$3.00 reserved" in progress.text()
+    )
+    assert resume.isVisible() and resume.isEnabled()
+    selector.setCurrentIndex(1)
+    assert not resume.isVisible()
+    assert "fifth" in progress.text()
+    selector.setCurrentIndex(0)
+    resume.click()
+    assert qt_wait(editor.isEnabled)
+    actions.resume.assert_called_once_with(ResumeGenerationCommand("run", "lost"))
+    actions.generate.assert_not_called()
+    assert not resume.isVisible()
+    assert "$1.75 settled" in progress.text()
+
+
+def test_resume_keeps_the_selected_request_when_other_jobs_are_still_pending(
+    connected_editor: tuple[ArrangementEditor, Mock],
+    qt_wait: Callable[[Callable[[], bool]], bool],
+) -> None:
+    editor, actions = connected_editor
+    actions.latest.return_value = LatestArrangementView(FOLK_CHORUS)
+    first = GenerationProgressView(
+        "run",
+        "first",
+        "earlier",
+        "3",
+        2,
+        "SETTLED",
+        0,
+        0,
+        False,
+        ("b",),
+        ("a",),
+        (),
+        True,
+    )
+    other = replace(first, operation_id="second", arrangement_id="later")
+    done = replace(first, pending=(), take_ids=("a", "b"), outstanding=False)
+    actions.offer.side_effect = [
+        GenerationOfferView(1, 0, 0, AllowanceView(4, 0), (first, other)),
+        GenerationOfferView(1, 0, 0, AllowanceView(4, 0), (done, other)),
+    ]
+    actions.resume.return_value = done
+    editor.open_song(SONG, "Song passage 2", "We sing with joy.")
+    editor.show()
+    assert qt_wait(editor.isEnabled)
+    selector = editor.findChild(QComboBox, "generationOperation")
+    selector.setCurrentIndex(0)
+    assert (
+        "1 recording to retrieve"
+        in editor.findChild(QLabel, "generationProgress").text()
+    )
+    editor.findChild(QPushButton, "resumeGeneration").click()
+    assert qt_wait(editor.isEnabled)
+    actions.resume.assert_called_once_with(ResumeGenerationCommand("run", "first"))
+    assert selector.currentText() == "Finished · Request first"
+    assert not editor.findChild(QPushButton, "resumeGeneration").isVisible()
+    selector.setCurrentIndex(1)
+    assert selector.currentText() == "Outstanding · Request second"
+    assert editor.findChild(QPushButton, "resumeGeneration").isVisible()

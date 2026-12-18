@@ -669,3 +669,92 @@ def test_producer_gets_two_distinct_takes_for_one_request_even_with_identical_au
     producer.expect_takes(first, second)
     producer.open_registered_take(second)
     producer.audition_open_take(recording)
+
+
+def test_producer_recovers_the_second_recording_without_spending_another_attempt(
+    producer_browsing_passages: PassagesScenario,
+) -> None:
+    producer = producer_browsing_passages
+    second_audio = REPEATED_WAV.read_bytes()
+    producer.interrupt_second_download(TERMINAL_WAV.read_bytes(), second_audio)
+    producer.open_workspace()
+    producer.start_passage("Studio edition 2026", "Titus 1:1", "1 Begin again today.")
+    producer.preview_passage()
+    producer.save_passage()
+    producer.arrange_song_passage(1)
+    producer.fix_structure("Verse only")
+    producer.preview_arrangement()
+    producer.approve_arrangement()
+    producer.allow_attempts_per_song(2)
+    first = producer.generate_first_of_pair()
+
+    producer.restart()
+    producer.open_source_passage("Titus 1:1")
+    producer.arrange_song_passage(1)
+    producer.expect_offline_offer(remaining=0, performances=2)
+    producer.expect_generation_progress("1 recording to retrieve", "$0.00 settled")
+    original, recovered = producer.resume_pair()
+    assert original == first
+    producer.expect_offline_offer(remaining=0, performances=2)
+    producer.back_to_song_passages()
+    producer.open_song_passage(1)
+    producer.expect_takes(first, recovered)
+    producer.open_registered_take(recovered)
+    producer.audition_open_take(second_audio)
+
+
+def test_producer_can_audition_and_review_with_an_unconfirmed_charge(
+    producer_browsing_passages: PassagesScenario,
+) -> None:
+    producer = producer_browsing_passages
+    audio = REPEATED_WAV.read_bytes()
+    producer.delay_acceptance_and_billing(audio)
+    producer.listener_hears("Begin again today")
+    producer.open_workspace()
+    producer.start_passage("Studio edition 2026", "Titus 1:1", "1 Begin again today.")
+    producer.preview_passage()
+    producer.save_passage()
+    producer.arrange_song_passage(1)
+    producer.fix_structure("Verse only")
+    producer.fix_prompt("The original direction.")
+    producer.preview_arrangement()
+    producer.approve_arrangement()
+    producer.allow_attempts_per_song(1)
+    producer.request_performance()
+    producer.expect_generation_progress("Acceptance unknown", "$0.00 reserved")
+
+    producer.restart()
+    producer.open_source_passage("Titus 1:1")
+    producer.arrange_song_passage(1)
+    producer.expect_offline_offer(remaining=0)
+    producer.fix_prompt("A different direction.")
+    producer.preview_arrangement()
+    producer.approve_arrangement()
+    producer.resume_generation()
+    producer.expect_generation_progress("Charge unconfirmed", "Awaiting results")
+
+    producer.restart()
+    producer.open_source_passage("Titus 1:1")
+    producer.arrange_song_passage(1)
+    producer.resume_generation()
+    take = producer.wait_for_spoken_take()
+    producer.expect_generation_progress("Charge unconfirmed", "1 of 1 recording saved")
+    producer.back_to_song_passages()
+    producer.open_song_passage(1)
+    producer.open_registered_take(take)
+    producer.expect_spoken_request("The original direction.", "Begin again today.")
+    producer.audition_open_take(audio)
+    producer.review_and_expect_match()
+
+    producer.restart()
+    producer.open_source_passage("Titus 1:1")
+    producer.arrange_song_passage(1)
+    producer.expect_generation_progress("Charge unconfirmed", "1 of 1 recording saved")
+    producer.resume_generation()
+    producer.expect_generation_progress("$0.00 settled")
+    producer.expect_offline_offer(remaining=0)
+    producer.back_to_song_passages()
+    producer.open_song_passage(1)
+    producer.expect_takes(take)
+    producer.open_registered_take(take)
+    producer.expect_saved_matching_review()

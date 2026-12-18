@@ -14,11 +14,15 @@ from bible_music.app.generation.generation import GenerateTakes, GetGenerationOf
 from bible_music.app.generation.queries import GenerationOfferQuery
 from bible_music.app.generation.views import (
     AllowanceView,
-    GeneratedTakesView,
     GenerationOfferView,
 )
 from bible_music.domain.arrangement import Arrangement, LyricPlacement
 from bible_music.domain.creative_direction import Authority, Direction
+from bible_music.domain.generation_progress import (
+    GenerationProgress,
+    GenerationReport,
+    Recording,
+)
 from bible_music.domain.generation_request import (
     GeneratedPerformance,
     GenerationRequest,
@@ -64,6 +68,26 @@ COMMAND = GenerateTakesCommand(replace(APPROVAL.revision), SONG, 4, "request")
 LIMITS = RunLimits(0, 4, 0)
 
 
+FREE = Evidence(Status.SETTLED, charge_cents=0)
+
+
+def offered(ledger: Mock, generator: Mock, *results: str) -> GenerationProgress:
+    held = ProductionRun.create(LIMITS).reserve(
+        Reservation(
+            "request", 0, Generation(SONG, generator.performance_count.return_value)
+        ),
+        WorkspaceRecordingStorage(RecordingLimit(None), 0, ()),
+    )
+    ledger.admit.return_value = held
+    report = GenerationReport(FREE, results)
+    progress = GenerationProgress(
+        held.run_id, REQUEST, held.operation("request")
+    ).advance(report)
+    ledger.record_progress.return_value = progress
+    generator.submit.return_value = report, ()
+    return progress
+
+
 def test_admit_register_and_settle_one_performance_in_the_same_run() -> None:
     ledger = Mock()
     takes = Mock()
@@ -78,7 +102,19 @@ def test_admit_register_and_settle_one_performance_in_the_same_run() -> None:
     generator.performance_count.return_value = 1
     generator.prepare.return_value = REQUEST
 
-    def perform(request: GenerationRequest) -> tuple[GeneratedPerformance, ...]:
+    report = GenerationReport(FREE, ("solo",))
+    progress = GenerationProgress(
+        held.run_id, REQUEST, held.operation("request")
+    ).advance(report)
+    ledger.record_progress.return_value = progress
+    ledger.progress.return_value = replace(
+        progress, recordings=(Recording("solo", "registered"),)
+    )
+
+    def perform(
+        run_id: str, operation_id: str, request: GenerationRequest
+    ) -> tuple[GenerationReport, tuple[GeneratedPerformance, ...]]:
+        assert (run_id, operation_id) == (held.run_id, "request")
         ledger.admit.assert_called_once_with(
             REQUEST, LIMITS, "request", 0, Generation(SONG, 1)
         )
@@ -86,14 +122,12 @@ def test_admit_register_and_settle_one_performance_in_the_same_run() -> None:
         approvals.latest_arrangement.assert_called_once_with(SONG)
         assert request == REQUEST
         assert request.prompt == "  Tango — très doux.\nPiano\u00a0solo.  "
-        return (GeneratedPerformance("solo", b"the arranged words"),)
+        return report, (GeneratedPerformance("solo", b"the arranged words"),)
 
-    generator.generate.side_effect = perform
+    generator.submit.side_effect = perform
     takes.register_generated_take.return_value = "registered"
     result = GenerateTakes(approvals, ledger, generator, takes)(COMMAND)
-    ledger.record.assert_called_once_with(
-        held.run_id, "request", Evidence(Status.SETTLED, charge_cents=0)
-    )
+    ledger.record_progress.assert_called_once_with(held.run_id, "request", report)
     run_id, operation, take, performance = takes.register_generated_take.call_args.args
     assert (run_id, operation) == (held.run_id, "request")
     assert take.arrangement_revision == APPROVAL.revision
@@ -105,12 +139,15 @@ def test_admit_register_and_settle_one_performance_in_the_same_run() -> None:
 @pytest.mark.parametrize(
     ("failure", "outcome"),
     [
-        (GenerationRejected("Unavailable"), Evidence(Status.REJECTED)),
-        (GenerationFailed("No recording"), Evidence(Status.SETTLED, charge_cents=0)),
+        (
+            GenerationRejected("Unavailable"),
+            GenerationReport(Evidence(Status.REJECTED)),
+        ),
+        (GenerationFailed("No recording", FREE), GenerationReport(FREE, ())),
     ],
 )
 def test_only_a_confirmed_refusal_releases_the_attempt(
-    failure: Exception, outcome: Evidence
+    failure: Exception, outcome: GenerationReport
 ) -> None:
     ledger, generator, takes = Mock(), Mock(), Mock()
     approvals = Mock()
@@ -119,10 +156,10 @@ def test_only_a_confirmed_refusal_releases_the_attempt(
     generator.prepare.return_value = REQUEST
     run = ProductionRun.create(LIMITS)
     ledger.admit.return_value = run
-    generator.generate.side_effect = failure
+    generator.submit.side_effect = failure
     with pytest.raises(type(failure), match=str(failure)):
         GenerateTakes(approvals, ledger, generator, takes)(COMMAND)
-    ledger.record.assert_called_once_with(run.run_id, "request", outcome)
+    ledger.record_progress.assert_called_once_with(run.run_id, "request", outcome)
     takes.register_generated_take.assert_not_called()
 
 
@@ -133,6 +170,7 @@ def test_offer_distinguishes_a_new_plan_from_the_next_song_and_a_used_attempt() 
     generator.performance_count.return_value = 1
     offer = GetGenerationOffer(reader, generator)
     query = GenerationOfferQuery(SONG)
+    reader.generations.return_value = ()
     reader.offline_run.return_value = None
     assert offer(query) == GenerationOfferView(1, 0, 0, None)
     reader.offline_run.assert_called_once_with(SONG.plan_revision)
@@ -155,7 +193,6 @@ def test_offer_distinguishes_a_new_plan_from_the_next_song_and_a_used_attempt() 
         (GenerationOfferQuery(SONG), "song"),
         (GenerationOfferView(1, 0, 0, None), "performances"),
         (AllowanceView(4, 2), "remaining"),
-        (GeneratedTakesView(("take",)), "take_ids"),
     ],
 )
 def test_generation_contracts_are_immutable(value: object, field: str) -> None:
@@ -172,9 +209,9 @@ def test_refused_admission_never_reaches_the_generator() -> None:
     ledger.admit.side_effect = ValueError("Insufficient attempts")
     with pytest.raises(ValueError, match="Insufficient attempts"):
         GenerateTakes(approvals, ledger, generator, takes)(COMMAND)
-    generator.generate.assert_not_called()
+    generator.submit.assert_not_called()
     takes.register_generated_take.assert_not_called()
-    ledger.record.assert_not_called()
+    ledger.record_progress.assert_not_called()
 
 
 def test_a_failed_save_still_counts_the_attempt() -> None:
@@ -183,14 +220,13 @@ def test_a_failed_save_still_counts_the_attempt() -> None:
     approvals.latest_arrangement.return_value = APPROVAL
     generator.performance_count.return_value = 1
     generator.prepare.return_value = REQUEST
-    run = ProductionRun.create(LIMITS)
-    ledger.admit.return_value = run
-    generator.generate.return_value = (GeneratedPerformance("solo", b"performance"),)
+    progress = offered(ledger, generator, "solo")
+    generator.retrieve.return_value = b"performance"
     takes.register_generated_take.side_effect = OSError("Disk full")
     with pytest.raises(OSError, match="Disk full"):
         GenerateTakes(approvals, ledger, generator, takes)(COMMAND)
-    ledger.record.assert_called_once_with(
-        run.run_id, "request", Evidence(Status.SETTLED, charge_cents=0)
+    ledger.record_progress.assert_called_once_with(
+        progress.run_id, "request", GenerationReport(FREE, ("solo",))
     )
 
 
@@ -216,7 +252,7 @@ def test_a_generator_cannot_rewrite_the_approved_prompt_before_admission() -> No
     with pytest.raises(ValueError, match="verbatim"):
         GenerateTakes(approvals, ledger, generator, Mock())(COMMAND)
     ledger.admit.assert_not_called()
-    generator.generate.assert_not_called()
+    generator.submit.assert_not_called()
 
 
 def test_unsupported_direction_never_spends_an_attempt() -> None:
@@ -228,7 +264,7 @@ def test_unsupported_direction_never_spends_an_attempt() -> None:
     with pytest.raises(GenerationRejected, match="limit"):
         GenerateTakes(approvals, ledger, generator, Mock())(COMMAND)
     ledger.admit.assert_not_called()
-    generator.generate.assert_not_called()
+    generator.submit.assert_not_called()
 
 
 @pytest.mark.parametrize(
@@ -246,20 +282,24 @@ def test_accepted_pair_costs_two_attempts_regardless_of_usable_recordings(
     approvals.latest_arrangement.return_value = APPROVAL
     generator.prepare.return_value = REQUEST
     generator.performance_count.return_value = 2
-    generator.generate.return_value = tuple(
-        GeneratedPerformance(result_id, b"same audio") for result_id in results
+    progress = offered(ledger, generator, *results)
+    ledger.progress.return_value = replace(
+        progress,
+        recordings=tuple(
+            Recording(result, take)
+            for result, take in zip(dict.fromkeys(results), saved, strict=True)
+        ),
     )
-    run = ProductionRun.create(LIMITS)
-    ledger.admit.return_value = run
+    generator.retrieve.return_value = b"same audio"
     takes.register_generated_take.side_effect = saved
     result = GenerateTakes(approvals, ledger, generator, takes)(COMMAND)
     assert result.take_ids == saved
     ledger.admit.assert_called_once_with(
         REQUEST, LIMITS, "request", 0, Generation(SONG, 2)
     )
-    generator.generate.assert_called_once_with(REQUEST)
-    ledger.record.assert_called_once_with(
-        run.run_id, "request", Evidence(Status.SETTLED, charge_cents=0)
+    generator.submit.assert_called_once_with(progress.run_id, "request", REQUEST)
+    ledger.record_progress.assert_called_once_with(
+        progress.run_id, "request", GenerationReport(FREE, results)
     )
     assert takes.register_generated_take.call_count == len(saved)
 
@@ -269,10 +309,11 @@ def test_a_bad_recording_does_not_hide_a_good_one() -> None:
     approvals.latest_arrangement.return_value = APPROVAL
     generator.prepare.return_value = REQUEST
     generator.performance_count.return_value = 2
-    generator.generate.return_value = (
-        GeneratedPerformance("a", b"broken"),
-        GeneratedPerformance("b", b"valid"),
+    progress = offered(ledger, generator, "a", "b")
+    ledger.progress.return_value = replace(
+        progress, recordings=(Recording("a"), Recording("b", "second"))
     )
+    generator.retrieve.side_effect = [b"broken", b"valid"]
     takes.register_generated_take.side_effect = [
         RegistrationFailed("Unreadable WAV"),
         "second",
@@ -280,3 +321,30 @@ def test_a_bad_recording_does_not_hide_a_good_one() -> None:
     result = GenerateTakes(approvals, ledger, generator, takes)(COMMAND)
     assert result.take_ids == ("second",)
     assert result.failures == ("Unreadable WAV",)
+
+
+def test_an_unconfirmed_submission_remains_held_and_visible_on_reopening() -> None:
+    ledger, generator, takes, approvals = Mock(), Mock(), Mock(), Mock()
+    approvals.latest_arrangement.return_value = APPROVAL
+    generator.prepare.return_value = REQUEST
+    generator.performance_count.return_value = 2
+    offered(ledger, generator)
+    run = ledger.admit.return_value
+    report = GenerationReport(Evidence(Status.UNCERTAIN))
+    generator.submit.return_value = report, ()
+    uncertain = GenerationProgress(
+        run.run_id, REQUEST, run.operation("request")
+    ).advance(report)
+    ledger.record_progress.return_value = uncertain
+    result = GenerateTakes(approvals, ledger, generator, takes)(COMMAND)
+    ledger.record_progress.assert_called_once_with(run.run_id, "request", report)
+    assert result.status == "UNCERTAIN" and result.outstanding
+    ledger.offline_run.return_value = run
+    ledger.generations.return_value = (uncertain,)
+    offer = GetGenerationOffer(ledger, generator)(GenerationOfferQuery(SONG))
+    ledger.generations.assert_called_once_with(SONG)
+    assert offer.operations == (result,)
+    assert offer.allowance == AllowanceView(4, 2)
+    generator.submit.assert_called_once()
+    generator.retrieve.assert_not_called()
+    takes.register_generated_take.assert_not_called()

@@ -47,11 +47,70 @@ class Allowance(NamedTuple):
     remaining: int
 
 
+class GenerationResult(NamedTuple):
+    run_id: str
+    operation_id: str
+    arrangement_id: str
+    revision: str
+    performances: int
+    status: str
+    held_cents: int
+    charge_cents: Optional[int]
+    awaiting_results: bool
+    pending: int
+    take_ids: tuple[str, ...]
+    failures: tuple[str, ...]
+    outstanding: bool
+
+    @property
+    def description(self) -> str:
+        approval = f"Arrangement {self.arrangement_id} · revision {self.revision}"
+        return f"{approval} · {self._billing()} · {self._recordings()}"
+
+    def _billing(self) -> str:
+        if self.status == "REJECTED":
+            return "Rejected · reservation released"
+        if self.charge_cents is not None:
+            return f"${self.charge_cents / 100:.2f} settled"
+        reason = (
+            "Charge unconfirmed" if self.status == "ACCEPTED" else "Acceptance unknown"
+        )
+        return f"{reason} · ${self.held_cents / 100:.2f} reserved"
+
+    def _recordings(self) -> str:
+        if self.awaiting_results:
+            return "Awaiting results"
+        unit = "recording" if self.performances == 1 else "recordings"
+        summary = f"{len(self.take_ids)} of {self.performances} {unit} saved"
+        if self.pending:
+            noun = "recording" if self.pending == 1 else "recordings"
+            summary += f" · {self.pending} {noun} to retrieve"
+        return " ".join((summary, *self.failures))
+
+    def describe(self) -> str:
+        count = self.performances
+        saved = len(self.take_ids)
+        if saved:
+            noun = "take" if saved == 1 else "takes"
+            status = f"Saved {noun} {', '.join(self.take_ids)}"
+            if saved < count:
+                status += f" · {saved} of {count} recordings available"
+        elif self.status == "REJECTED":
+            status = "Generation rejected · reservation released"
+        elif self.outstanding:
+            status = "Generation pending"
+        else:
+            unit = "attempt" if count == 1 else "attempts"
+            status = f"No usable recordings · {count} {unit} used"
+        return " ".join((status, *self.failures))
+
+
 class Offer(NamedTuple):
     performances: int
     maximum_cents: int
     available_cents: int
     allowance: Optional[Allowance]
+    operations: tuple[GenerationResult, ...] = ()
 
     def action(self) -> str:
         verb = "Start run and generate" if self.allowance is None else "Generate"
@@ -67,23 +126,6 @@ class Offer(NamedTuple):
         )
 
 
-class GenerationResult(NamedTuple):
-    take_ids: tuple[str, ...]
-    failures: tuple[str, ...] = ()
-
-    def describe(self, count: int) -> str:
-        saved = len(self.take_ids)
-        if saved:
-            noun = "take" if saved == 1 else "takes"
-            status = f"Saved {noun} {', '.join(self.take_ids)}"
-            if saved < count:
-                status += f" · {saved} of {count} recordings available"
-        else:
-            unit = "attempt" if count == 1 else "attempts"
-            status = f"No usable recordings · {count} {unit} used"
-        return " ".join((status, *self.failures))
-
-
 class ArrangementGateway[Song](Protocol):
     def offer(
         self, song: Song, loaded: Callable[[Offer], None], failed: Callable[[str], None]
@@ -94,6 +136,14 @@ class ArrangementGateway[Song](Protocol):
         song: Song,
         approval: Arrangement,
         attempts: int,
+        saved: Callable[[GenerationResult], None],
+        failed: Callable[[str], None],
+    ) -> None: ...
+
+    def resume(
+        self,
+        run_id: str,
+        operation_id: str,
         saved: Callable[[GenerationResult], None],
         failed: Callable[[str], None],
     ) -> None: ...
@@ -189,6 +239,7 @@ class ArrangementVm:
     generate_label: str
     generate_enabled: bool
     generation_status: str
+    operations: tuple[GenerationResult, ...]
 
 
 class _State[Song](NamedTuple):
@@ -228,6 +279,7 @@ class _State[Song](NamedTuple):
             and not self.busy
             and remaining >= self.offer.performances,
             self.generation_status,
+            self.offer.operations if self.offer else (),
         )
 
 
@@ -310,11 +362,26 @@ class ArrangementPresenter[Song]:
             self._generation_done,
         )
 
+    def resume(self, index: int) -> None:
+        state = self._state.value
+        operations = state.view().operations
+        if state.busy or not 0 <= index < len(operations):
+            return
+        operation = operations[index]
+        if not operation.outstanding:
+            return
+        self._state.on_next(replace(state, busy=True, generation_status="Resuming…"))
+        self._gateway.resume(
+            operation.run_id,
+            operation.operation_id,
+            self._generated,
+            self._generation_done,
+        )
+
     def _generated(self, result: GenerationResult) -> None:
-        offer = cast(Offer, self._state.value.offer)
         if result.take_ids:
             self._recorded.on_next(result.take_ids)
-        self._generation_done(result.describe(offer.performances))
+        self._generation_done(result.describe())
 
     def _generation_done(self, status: str) -> None:
         self._refresh_offer(replace(self._state.value, generation_status=status))

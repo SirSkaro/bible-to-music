@@ -25,6 +25,7 @@ from bible_music.domain.take import AudioRevision, AudioRevisionRef, Repair, Tak
 from ._song_passage import SONG_PASSAGE_FILTER, song_passage_from_row, song_passage_key
 from .arrangements import load_arrangement
 from .audio_codec import AudioCodec, AudioCodecError
+from .production_runs import read_request
 from .sqlite import write_transaction
 
 _WAV_UNAVAILABLE = "WAV unavailable for this audio revision."
@@ -78,18 +79,20 @@ class SqliteTakeStore:
     ) -> str:
         original = take.original_audio
         reference = original.ref
-        payload = self._verified_payload(original, wav)
         arrangement = take.arrangement_revision
         try:
+            if result is not None:
+                with self._connect() as connection:
+                    existing = _registered_result(connection, result)
+                if existing is not None:
+                    return existing
+            payload = self._verified_payload(original, wav)
             with self._connect() as connection, write_transaction(connection):
                 if result is not None:
-                    existing = connection.execute(
-                        """SELECT take_id FROM generated_takes
-                           WHERE run_id = ? AND operation_id = ? AND result_id = ?""",
-                        result,
-                    ).fetchone()
+                    # Another window may have registered it while the codec ran.
+                    existing = _registered_result(connection, result)
                     if existing is not None:
-                        return existing["take_id"]
+                        return existing
                 connection.execute(
                     """
                     INSERT INTO registered_takes (take_id, audio_revision, arrangement_id,
@@ -118,24 +121,14 @@ class SqliteTakeStore:
         try:
             with self._connect() as connection:
                 row = connection.execute(
-                    """SELECT request.* FROM generated_takes
+                    """SELECT request.* FROM generation_results
                        JOIN generation_requests AS request USING (run_id, operation_id)
                        WHERE take_id = ?""",
                     (take_id,),
                 ).fetchone()
                 if row is None:
                     return None
-                approval = ArrangementRevision(
-                    row["arrangement_id"], row["arrangement_revision"]
-                )
-                request = GenerationRequest(
-                    approval,
-                    row["generator"],
-                    row["lyrics"],
-                    row["prompt"],
-                    row["settings"],
-                )
-                return row["run_id"], row["operation_id"], request
+                return row["run_id"], row["operation_id"], read_request(row)
         except (Error, ValueError) as error:
             raise TakeReviewStorageError(
                 "Could not read the generation request."
@@ -349,27 +342,38 @@ def _insert_recording(
     )
 
 
+def _registered_result(
+    connection: Connection, result: tuple[str, str, str]
+) -> str | None:
+    row = connection.execute(
+        """SELECT take_id FROM generation_results
+           WHERE run_id = ? AND operation_id = ? AND result_id = ? AND unavailable IS NULL""",
+        result,
+    ).fetchone()
+    if row is None:
+        raise TakeReviewStorageError("No matching generation slot for this take.")
+    return row["take_id"]
+
+
 def _link_result(
     connection: Connection, take: Take, result: tuple[str, str, str]
 ) -> None:
     run_id, operation_id, result_id = result
     approval = take.arrangement_revision
     linked = connection.execute(
-        """INSERT INTO generated_takes (take_id, result_id, run_id, operation_id)
-           SELECT ?, ?, run_id, operation_id
-           FROM generation_requests AS request
-           JOIN paid_operations USING (run_id, operation_id)
-           WHERE run_id = ? AND operation_id = ?
-             AND arrangement_id = ? AND arrangement_revision = ?
-             AND status != 'REJECTED'
-             AND choices > (SELECT COUNT(*) FROM generated_takes AS saved
-                            WHERE saved.run_id = request.run_id
-                              AND saved.operation_id = request.operation_id)""",
+        """UPDATE generation_results SET take_id = ?
+           WHERE run_id = ? AND operation_id = ? AND result_id = ?
+             AND take_id IS NULL AND unavailable IS NULL
+             AND EXISTS (
+                SELECT 1 FROM generation_requests AS request
+                WHERE request.run_id = generation_results.run_id
+                  AND request.operation_id = generation_results.operation_id
+                  AND arrangement_id = ? AND arrangement_revision = ?)""",
         (
             take.original_audio.ref.take_id,
-            result_id,
             run_id,
             operation_id,
+            result_id,
             approval.arrangement_id,
             approval.revision,
         ),

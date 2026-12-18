@@ -4,6 +4,7 @@ from bible_music.desktop_adapter.arrangement_presenter import (
     Arrangement,
     Brief,
     Direction,
+    GenerationResult,
     Placement,
 )
 
@@ -54,3 +55,21 @@ SHARED_REFRAIN = Arrangement(
         "Remember, remember!",
     ),
 )
+
+
+def completed_generation(takes: tuple[str, ...], count: int = 1) -> GenerationResult:
+    return GenerationResult(
+        run_id="run",
+        operation_id="operation",
+        arrangement_id="original",
+        revision="3",
+        performances=count,
+        status="SETTLED",
+        held_cents=0,
+        charge_cents=175,
+        awaiting_results=False,
+        pending=0,
+        take_ids=takes,
+        failures=(),
+        outstanding=False,
+    )
