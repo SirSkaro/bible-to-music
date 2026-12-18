@@ -21,6 +21,22 @@ Keep the [offline boundary strategy](decisions/0021-replaceable-artist-strategie
 
 Keep examples where several divisions work. Record which cuts the producer kept, moved or removed and why. Compare the time to reach approval and the amount of intervention alongside the producer’s assessment of cohesion. A strategy that earns approval quickly still needs to respect every fixed choice. Introduce [billable operation safeguards](roadmap.md#3-production-runs-and-limits) before any paid proposal.
 
+## Generation controls
+
+[Cycle 4](roadmap.md#46-mureka) starts with a small set of choices. The producer has used Mureka O2 because other models tended toward gospel regardless of the intended genre. Preserve the freedom to pair the same artist with a different generator, such as Suno or a local engine.
+
+Introduce controls when the producer has a decision to make. Which choices should the producer fix, guide or delegate to the artist? Which belong to a particular generator? Revisit model selection, batch size, vocal direction and reference material with examples where they affect memorization, creative control or cost. Show the effect of any batch-size change on both spending and attempts.
+
+The current treatment includes approved text. A generator might work from lyrics alone, or accept an audio reference. Before changing the treatment, establish what the producer approves, what the artist may change, how to preserve the reference across restart and how to handle a generator that cannot honor it.
+
+## Recording quality and surgical repair
+
+The producer usually downloads the WAV for a keeper that needs no repair or was fixed by region regeneration. A manual repair calls for both the WAV and separated stems. In the producer’s experience, recombining the stems can change the sound elsewhere in the song.
+
+Preserve the full mix outside the defect. Cut out only the affected interval, insert the matching interval from each stem and correct the vocal there. Save the complete edited mix as a child audio revision of the same take. Audition both joins and review the whole new mix. Keep the original available for comparison.
+
+If a provider offers cheaper previews, can the producer audition one locally, then obtain the exact full-quality performance after selection? What evidence carries across recordings with different bytes or timing? Resolve this before letting a later download inherit a review or keeper selection. Account for any paid separation or retrieval explicitly. [Generation questions](roadmap.md#46-mureka) · [Automated production and review](roadmap.md#5-automated-production-and-review)
+
 ## Album direction
 
 The producer made **one album per chapter of 1 Peter**. A single source passage could therefore supply several albums. The passage plan answers which words belong to each song. Album direction asks how a group of songs sounds together. The relationship between those decisions is still open.

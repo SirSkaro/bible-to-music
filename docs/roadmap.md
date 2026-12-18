@@ -2,7 +2,7 @@
 
 The [offline workbench futures round](futures.md) is complete. The [creative principles](creative-principles.md) guide the six cycles below. See [longer-term production opportunities](production-opportunities.md) for ideas still open for exploration.
 
-**Next feature — [Generate and register takes](#4-generate-and-register-takes).** Start with the approved arrangement and the [offline run ledger](#3-production-runs-and-limits). Replay two performances and recover both recordings across a restart.
+**Next feature — [Generate and register takes](#4-generate-and-register-takes).** Start in the desktop with one approved arrangement. Generate a spoken performance of its arranged words offline, reopen the workspace and audition the original recording.
 
 ## At a glance
 
@@ -186,9 +186,81 @@ The ledger records the accounting target. Cycle 4 must bind the exact approved a
 
 ### 4. Generate and register takes
 
-Submit the approved arrangement and prompt through a generation port. Give each full performance a distinct take linked to the exact song passage, arrangement revision, operation and original audio revision. Store the recordings in the workspace and protect the affected passage plan from deletion during generation.
+**Planned.** Deliver through the desktop from the first example. The producer needs to see which arrangement will be performed, what the run can afford and what happened to the request. Let those interactions shape the use cases. [Cycle 6](#6-production-workspace-and-monitoring) brings monitoring together across the whole run.
 
-**First complete path from Scripture to audio.** Replay a two-choice response offline. Reopen the workspace, find two distinct takes and review each original recording against its arrangement. Recover the same provider result after an interruption without duplicating takes or charges. Exercise the same contract with the live Mureka adapter, including verbatim prompt delivery.
+| Slice | Demonstration | Estimated effort |
+| --- | --- | --- |
+| 4.1 | [Generate and audition one take offline](#41-one-offline-performance-in-the-desktop) | Small–moderate |
+| 4.2 | [Preserve the approved performance](#42-the-approved-performance) across a change of direction | Small–moderate |
+| 4.3 | [Register several performances](#43-several-performances-from-one-request) from one request | Small |
+| 4.4 | [Recover interrupted work](#44-generation-progress-and-billing) without paying twice | Moderate–substantial |
+| 4.5 | [Protect work in progress](#45-when-an-action-is-allowed) during deletion and storage pressure | Small–moderate |
+| 4.6 | [Integrate Mureka](#46-mureka) behind the same contract | Moderate–substantial, highest uncertainty |
+| 4.7 | [Prove the complete path](#47-from-scripture-to-two-reviewable-takes) through restart and review | Small–moderate |
+
+#### 4.1 One offline performance in the desktop
+
+**First [acceptance example](decisions/0014-acceptance-test-driven-development.md).** From a saved song passage, approve an arrangement with a repeated chorus. Generate one take. Close and reopen the workspace, browse the song’s takes and play the original audio. Verify that the arranged words reached the speech engine with the chorus in both places and that playback receives the exact recording it returned.
+
+Start with a minimal interaction on the approved arrangement. Show the performance count, maximum charge, available funds and attempts before submission. Make progress, a refusal with its reason, or the resulting take visible. Work out how the producer starts or resumes a bounded run here. Reopening the screen must never reset the limits. Even a free offline performance consumes an accepted attempt.
+
+Use simple local speech synthesis for the offline generator. Render the arranged words in performance order. Make the limits of spoken delivery clear, particularly for musical direction and simultaneous voices. Choose the engine during implementation. In a separate listening check, change the words and hear the difference without a provider account.
+
+**Test boundary.** Replay means supplying known responses, audio and failures in tests. Use it to reproduce timeouts, partial deliveries and duplicate results cheaply. Exercise the real desktop, application, SQLite and adapter translations with controlled inputs at the external boundaries. A lightweight in-process library can run in focused tests. Keep speech models, system voices, live services and charges outside the automated suite and mutation runs. [Evaluation policy](decisions/0003-replay-and-live-evaluation.md)
+
+#### 4.2 The approved performance
+
+Request revision 3, then approve revision 4 before the first recording arrives. Reopen the resulting take and review it against revision 3. Bind the exact song passage, arrangement revision and run operation before submission. Retain what was sent, including the rendered lyrics, prompt and effective settings. A newer approval must never change a pending request.
+
+The [producer brief and treatment](../src/bible_music/domain/creative_direction.py) already express authority over the prompt and the approved text. Test fixed text with whitespace, line breaks and Unicode all the way to the provider request. Keep provider lyric tags, field names and input limits in the adapter. Surface unsupported direction before submission. Never silently truncate, rewrite or claim a generator followed instructions it cannot use. Revisit [other kinds of direction](production-opportunities.md#generation-controls) when a concrete workflow needs them.
+
+#### 4.3 Several performances from one request
+
+Use a controlled two-choice response even if the first live configuration requests one. Reserve two slots together. Each delivered performance gets its own take, original audio revision and stable link to its provider result and operation. Reordered results and duplicate deliveries must preserve take identities. Two distinct results can have identical audio checksums. Exercise partial success and accepted work with no usable recordings. Count attempts from acceptance and register only the performances actually obtained.
+
+#### 4.4 Generation progress and billing
+
+**Keep two questions distinct.** Which recordings are safely in the workspace? What charge has been confirmed? A provider can charge before a download succeeds. Both recordings can arrive before the charge is known. Show either outstanding obligation after restart. Keep the [run ledger](#3-production-runs-and-limits) authoritative for money and slots. Decide how to persist generation progress from these examples in 4.4. Start with ordinary Python use cases and defer workflow orchestration to cycle 5.
+
+| Where the application stops | What reopening must allow |
+| --- | --- |
+| Reservation saved, acceptance unknown | Preserve the hold and reconcile the original operation. Never assume a missing job ID makes another submission safe. |
+| Provider job known | Query that job without paying for a new one. |
+| Results identified, first recording saved | Recover the missing recording. Keep the first take and its reviews. |
+| Settlement recorded, audio missing | Resume retrieval without submitting or settling again. Explain any unavailable result. |
+| Audio saved, charge unknown | Allow audition while retaining the outstanding financial reservation. |
+| Work complete | Return the existing takes and settled amount on repeated delivery. |
+
+#### 4.5 When an action is allowed
+
+| Producer action | Decision |
+| --- | --- |
+| Start generation | Check approval, run and operation identity, price bound, available budget, slots and recording capacity together at admission. |
+| Delete a plan revision needed for outstanding work | Explain the conflict. Enforce it at deletion even after a restart or a stale preview. Close the race between deletion and admission before enabling submission. |
+| Save an admitted result above the recording limit | Save it if disk space permits. Show the overage and block new admissions until usage drops below the limit. |
+| Recover after a disk write failure | Retain the job and result identities. Leave no take without its original recording. Retry retrieval while available. |
+
+The [usage query](../src/bible_music/storage_adapter/recording_storage.py) already counts stored payload bytes, currently [compressed with WavPack](decisions/0017-lossless-wavpack-storage.md). Decoded audio in memory and exported files do not count against the workspace recording limit. Free disk space is a separate constraint. Recheck authority in the use case and transaction even when the desktop has disabled an action.
+
+#### 4.6 Mureka
+
+Start with **O2**, let the artist choose vocal gender and request the smallest supported number of performances explicitly. The producer found O2 better at exploring genres with Scripture lyrics. Prior experience was with the web application. Verify the API independently. The [song endpoint](https://platform.mureka.ai/docs/api/operations/post-v1-song-generate.html) documents a default of two and a maximum of three. Confirm the minimum for O2 before reserving slots. Defer [vendor controls](production-opportunities.md#generation-controls).
+
+| Establish before relying on it | Why it matters |
+| --- | --- |
+| Can O2 express the chosen vocal direction, lyric length, sections, repetitions and voices? | Identify incompatible requests before spending. Preserve the approved prompt verbatim. |
+| Can a caller supply an idempotency key or look up a job after losing the submission response? Which errors prove zero work and zero charge? | Determine which operations can safely resume automatically and which need reconciliation. |
+| What bounds the total charge? What evidence settles one operation after partial results, failure or a refund? | Reserve conservatively. Avoid inferring a charge from the number of recordings retrieved. |
+| How stable are job and result IDs? How long do jobs, download links and recordings remain available? Can links be renewed? | Recover duplicate or delayed deliveries. Save audio promptly in SQLite so normal use never depends on provider storage. |
+| Which formats does O2 return? Is the original WAV included, and can it be obtained later without another charge? | Decide whether the current original WAV contract suffices or a separately identified local preview needs its own review and export rules. |
+
+The [API FAQ](https://platform.mureka.ai/docs/en/faq.html) describes free song downloads and separate charges for stems. The [changelog](https://platform.mureka.ai/docs/en/changelog.html) records a `wav_url` field. Verify actual O2 availability and terms before introducing a preview concept or requesting extra paid work. Preserve the exact recording auditioned. Never silently replace it with a later download or describe transcoded lossy audio as a lossless original. [The producer’s repair workflow](production-opportunities.md#recording-quality-and-surgical-repair)
+
+Test the adapter against controlled HTTP responses, including the outgoing request. Keep credentials behind secret references. Any paid live demonstration needs an agreed budget and separate authorization.
+
+#### 4.7 From Scripture to two reviewable takes
+
+Plan a supplied passage, approve an arrangement with a fixed prompt and request two performances through the desktop. Interrupt after saving the first. Reopen, recover the second and review both originals against the approved arrangement. Verify two distinct takes, two accepted attempts and one settled operation. Reopen with the provider unavailable and audition both recordings from SQLite.
 
 ### 5. Automated production and review
 
@@ -220,7 +292,7 @@ The [current architecture](architecture.drawio) keeps policy in the domain and u
 | --- | --- |
 | Artist proposals · 1–2 | [Use replaceable artist strategies](decisions/0021-replaceable-artist-strategies.md). `artist_adapter` supplies the offline song boundary artist. Arrangement has its own contract. Keep those roles separate even if a provider can handle both. |
 | Billable work · 3 | The [run ledger](#3-production-runs-and-limits) owns caps and atomic reservations. `storage_adapter` persists them in SQLite. Provider adapters translate price and job evidence. Add a separate billing adapter if an independent pricing or reconciliation service becomes necessary. |
-| Live generation · 4 | Isolate Mureka submission, job lookup, result retrieval and provider errors in a generation adapter. Establish what the provider can prove about acceptance and idempotency before enabling retries. |
+| Generation · 4 | `app/generation` coordinates approved performances, admission, recovery and registration through application-owned ports. `generation_adapter` supplies offline speech and Mureka independently of the artist. Keep submission syntax, job lookup, result retrieval and provider errors there. If provider-specific state needs persistence, isolate it behind a narrow internal contract and keep workspace schema ownership in `storage_adapter`. |
 | Credentials · first live integration | Resolve secret references through a credential adapter backed by the OS store or environment. Keep secret values out of saved briefs, run history and checkpoints. |
 | Durable orchestration · 5 | Start with ordinary Python calls. Evaluate a LangGraph adapter once a real paid or paused run has crash, restart and replay examples. The application chooses the next action. Checkpoints can resume progress, and the run ledger remains authoritative for spending. |
 | Repair · 5 | Keep local rendering behind a SoundCraft adapter. Give region regeneration a dedicated operation even if it shares the Mureka client. Both return work for an existing take. |
