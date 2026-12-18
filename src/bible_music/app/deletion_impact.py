@@ -1,6 +1,19 @@
+from dataclasses import astuple
+from hashlib import sha256
+from json import dumps
+
 from bible_music.domain.production_deletion import DeletionImpact
+from bible_music.domain.scripture import PassagePlanRevision
 
 from .views import ArrangementRevisionView, DeletionImpactView, TakeAudioReferenceView
+
+
+def plan_deletion_confirmation(
+    plan: PassagePlanRevision, impact: DeletionImpact
+) -> str:
+    """Bind the preview to the plan and every affected identity, even at equal counts."""
+    snapshot = dumps((astuple(plan), astuple(impact)))
+    return sha256(snapshot.encode()).hexdigest()
 
 
 def to_deletion_impact_view(impact: DeletionImpact) -> DeletionImpactView:

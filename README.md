@@ -74,7 +74,7 @@ After an interruption, open **Arrange song passage** and select the outstanding 
 
 Use **Recording limit…** in Passages to set the workspace limit in bytes. Passages shows the stored recording usage, available space on disk, and any overage. Open a saved source passage to see the recording usage for its plan revision. [Storage-aware production](docs/workflows/production.md#storage-aware-production)
 
-Choose **Delete take…** from an open take or **Delete passage plan…** from a saved source passage. Review the affected data and estimated reusable recording space before confirming. [Production deletion](docs/workflows/production.md#deletion-and-passage-cleanup)
+Choose **Delete take…** from an open take or **Delete passage plan…** from a saved source passage. Review the affected data and estimated reusable recording space before confirming. Outstanding generation protects its plan. If the affected records change, preview plan deletion again. [Production deletion](docs/workflows/production.md#deletion-and-passage-cleanup)
 
 To record a repair, open the take and select the **Audio revision** you edited. Enter any join positions in milliseconds on the repaired recording, separated by commas, then choose **Import repaired WAV…** and select the complete WAV. The workbench opens the new revision. Select each join and click **Play repair join**, then use **Review selected take** to review the full mix. Use the revision picker to return to the original or compare another repair and its saved reviews.
 

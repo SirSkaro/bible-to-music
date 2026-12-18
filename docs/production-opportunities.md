@@ -29,6 +29,16 @@ Introduce controls when the producer has a decision to make. Which choices shoul
 
 The current treatment includes approved text. A generator might work from lyrics alone, or accept an audio reference. Before changing the treatment, establish what the producer approves, what the artist may change, how to preserve the reference across restart and how to handle a generator that cannot honor it.
 
+## Conversational production and reactive updates
+
+Try an assistant inside the desktop workspace. Start with a question that would otherwise require inspecting several songs, such as “Which songs have no attempts left and fewer than three eligible finalists?” Then consider “Try two quieter performances of this song for at most $5.” Clarify which creative decisions can change and what the producer has authorized before spending anything.
+
+A local tool can call an application port directly. Consider an MCP driving adapter if a second client or agent runtime needs the same tools. Both chat and conventional controls must honor the same approvals, budgets, attempt limits, deletion confirmations and [recovery rules](roadmap.md#45-when-an-action-is-allowed). A lost reply never authorizes a fresh submission. Decide which actions require an explicit confirmation in the owning window.
+
+If chat can change what the producer sees, try **application-owned change notifications**. For example, once a generation reservation commits, notify interested presenters of the affected run and song. They can reissue existing queries to refresh attempts, budget and progress. Registration could also refresh recording usage and the take list. Preserve any unsaved edits. Keep Qt, thread dispatch and reactive library types in the adapter.
+
+Start in process if the desktop hosts both callers. Publish only after commit. A missing subscriber or failed refresh must leave a successful operation successful. Reopening or refreshing must recover current state from storage. Keep durable recovery independent of notification delivery. A separate process would need a way to observe changes across that boundary. Wait for a concrete consumer before choosing a transport.
+
 ## Portable offline speech
 
 The [macOS speech adapter](../src/bible_music/generation_adapter/speech.py) proved that an approved arrangement can become an audible take, survive restart and reach review. Keep it for now. Before distributing the workbench on other operating systems, evaluate a cross-platform offline speech engine behind the same [generation ports](../src/bible_music/app/generation/ports/outbound.py).

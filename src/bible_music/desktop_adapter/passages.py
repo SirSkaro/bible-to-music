@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
 
 from bible_music.app.passage_planning.commands import DeletePassagePlanCommand
 from bible_music.app.passage_planning.errors import (
+    OutstandingGeneration,
     PassagePlanNotFound,
     PassageStorageError,
 )
@@ -257,12 +258,13 @@ class PassagesWindow(QWidget):
             if not confirm_deletion(
                 self,
                 f"Delete passage plan for {saved.reference}?",
-                *deletion_description(preview),
+                *deletion_description(preview.impact),
             ):
                 return
-            self._deletion.delete(DeletePassagePlanCommand(plan))
+            self._deletion.delete(DeletePassagePlanCommand(plan, preview.confirmation))
         except (PassagePlanNotFound, PassageStorageError) as error:
-            self._show_error(str(error))
+            self._refresh_selection()
+            self._show_error(_deletion_message(saved, error))
             return
         self._selected = None
         self.show_home()
@@ -393,10 +395,16 @@ class PassagesWindow(QWidget):
         if self._closing:
             self.close()
             return
+        self._refresh_selection()
+
+    def _refresh_selection(self) -> None:
         self._refresh_passages()
         if self._pages.currentWidget() is self._detail and self._selected is not None:
             refreshed = self._passages.get(_plan_revision(self._selected))
-            if refreshed is not None:
+            if refreshed is None:
+                self._selected = None
+                self._pages.setCurrentWidget(self._home)
+            else:
                 self._show_source(refreshed, self._songs.currentRow())
 
     def closeEvent(self, event: QCloseEvent) -> None:
@@ -407,6 +415,19 @@ class PassagesWindow(QWidget):
             event.ignore()
         else:
             super().closeEvent(event)
+
+
+def _deletion_message(
+    saved: SavedPassageView, error: PassagePlanNotFound | PassageStorageError
+) -> str:
+    if isinstance(error, OutstandingGeneration):
+        for number, song in enumerate(saved.song_passages, start=1):
+            if song.start == error.source_start:
+                return (
+                    f"{error} Select Song passage {number}, open Arrange song passage "
+                    "and choose Resume generation."
+                )
+    return str(error)
 
 
 def _song(passage: SavedPassageView, song: SavedSongPassageView) -> SongPassage:

@@ -5,6 +5,7 @@ from sqlite3 import Connection
 
 import pytest
 
+from bible_music.app.deletion_impact import plan_deletion_confirmation
 from bible_music.app.passage_planning.errors import (
     PassagePlanNotFound,
     PassageStorageError,
@@ -178,7 +179,10 @@ def test_deleting_one_plan_revision_preserves_the_older_keepers_exact_recording(
     assert preview.retained_arrangements == ()
     assert preview.blind_review_ids == ("blind", "legacy")
     assert preview.encoded_recording_bytes_to_remove == 3 * len(packed)
-    assert deletion.delete_passage_plan(PLAN) == preview
+    assert (
+        deletion.delete_passage_plan(PLAN, plan_deletion_confirmation(PLAN, preview))
+        == preview
+    )
 
     ((survivor, keepers),) = plans.list_passages()
     assert survivor.approval.revision == "prior"
@@ -347,7 +351,7 @@ def test_failed_deletion_leaves_recordings_and_saved_selections_available(
     assert deletion.preview_passage_plan_deletion(PLAN) == before
 
     with pytest.raises(PassageStorageError, match="Could not delete production data"):
-        deletion.delete_passage_plan(PLAN)
+        deletion.delete_passage_plan(PLAN, plan_deletion_confirmation(PLAN, before))
 
     assert deletion.preview_passage_plan_deletion(PLAN) == before
     saved = SqliteFinalistStore(lambda: nullcontext(connection)).find_keeper_selection(
@@ -356,6 +360,39 @@ def test_failed_deletion_leaves_recordings_and_saved_selections_available(
     assert saved is not None and saved.keeper.audio_revision == SHARED
     takes = SqliteTakeStore(lambda: nullcontext(connection), WavPackCodec())
     assert takes.read_audio(REPAIR) == recording[0]
+
+
+def test_a_plan_cannot_be_deleted_without_its_confirmation(
+    deletion: SqliteProductionDeletion,
+) -> None:
+    with pytest.raises(
+        PassageStorageError, match="Review the updated deletion preview"
+    ):
+        deletion.delete_passage_plan(PLAN, "")
+    assert deletion.preview_passage_plan_deletion(PLAN).take_ids == (
+        "repaired-take",
+        "shared-take",
+    )
+
+
+def test_confirming_an_old_plan_preview_preserves_every_remaining_record(
+    deletion: SqliteProductionDeletion,
+) -> None:
+    confirmation = plan_deletion_confirmation(
+        PLAN, deletion.preview_passage_plan_deletion(PLAN)
+    )
+    deletion.delete_take("shared-take")
+    current = deletion.preview_passage_plan_deletion(PLAN)
+    with pytest.raises(
+        PassageStorageError, match="Review the updated deletion preview"
+    ):
+        deletion.delete_passage_plan(PLAN, confirmation)
+    assert deletion.preview_passage_plan_deletion(PLAN) == current
+    deletion.delete_take("older-take")
+    assert (
+        deletion.delete_passage_plan(PLAN, plan_deletion_confirmation(PLAN, current))
+        == current
+    )
 
 
 def test_deletion_preview_reports_a_missing_take(
@@ -410,5 +447,11 @@ def test_cleanup_keeps_approved_arrangements_until_the_passage_is_deleted(
     )
     assert impact.retained_arrangements == (approval,)
     assert arrangements.latest_arrangement(SONG) == expected
-    assert approval in deletion.delete_passage_plan(PLAN).removed_arrangements
+    confirmation = plan_deletion_confirmation(
+        PLAN, deletion.preview_passage_plan_deletion(PLAN)
+    )
+    assert (
+        approval
+        in deletion.delete_passage_plan(PLAN, confirmation).removed_arrangements
+    )
     assert arrangements.latest_arrangement(SONG) is None

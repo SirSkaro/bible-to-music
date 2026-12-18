@@ -599,10 +599,10 @@
         <mxCell id="deletion-confirmation" value="&lt;b&gt;Delete take or passage plan&lt;/b&gt;&lt;br&gt;Show the affected data and ask the producer to confirm." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
           <mxGeometry x="40" y="1954" width="230" height="108" as="geometry" />
         </mxCell>
-        <mxCell id="deletion-use-cases" value="&lt;b&gt;Preview and delete&lt;/b&gt;&lt;br&gt;Take review uses a take ID. Passage planning uses an exact plan revision." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#8474AA;fillColor=#EDE9F7;" parent="1" vertex="1">
+        <mxCell id="deletion-use-cases" value="&lt;b&gt;Preview and delete&lt;/b&gt;&lt;br&gt;Take ID or exact plan revision with its confirmed deletion impact." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#8474AA;fillColor=#EDE9F7;" parent="1" vertex="1">
           <mxGeometry x="334" y="1954" width="235" height="108" as="geometry" />
         </mxCell>
-        <mxCell id="deletion-adapter" value="&lt;b&gt;SqliteProductionDeletion&lt;/b&gt;&lt;br&gt;Find dependents, total recording bytes and preserve shared arrangements." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#519481;fillColor=#E2F2ED;" parent="1" vertex="1">
+        <mxCell id="deletion-adapter" value="&lt;b&gt;SqliteProductionDeletion&lt;/b&gt;&lt;br&gt;Recheck plan impact and outstanding work under the write lock." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#519481;fillColor=#E2F2ED;" parent="1" vertex="1">
           <mxGeometry x="635" y="1954" width="275" height="108" as="geometry" />
         </mxCell>
         <mxCell id="deletion-records" value="&lt;b&gt;SQLite&lt;/b&gt;&lt;br&gt;Remove the selected data, recordings, reviews and affected lists in one transaction." style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=8;fontSize=16;fontFamily=Helvetica;fontColor=#173746;strokeColor=#86999C;fillColor=#F1F4F4;" parent="1" vertex="1">

@@ -329,6 +329,42 @@ def test_producer_deletes_a_saved_passage_plan_and_auditions_a_take_from_another
     producer.audition_open_take(survivor)
 
 
+def approve_one_verse(producer: PassagesScenario) -> None:
+    producer.start_passage("Studio edition 2026", "Titus 1:1", "1 Begin again today.")
+    producer.preview_passage()
+    producer.save_passage()
+    producer.arrange_song_passage(1)
+    producer.fix_structure("Verse only")
+    producer.preview_arrangement()
+    producer.approve_arrangement()
+
+
+def test_plan_deletion_requires_a_fresh_preview_when_a_take_arrives(
+    producer_browsing_passages: PassagesScenario,
+) -> None:
+    producer = producer_browsing_passages
+    producer.use_local_voice(TERMINAL_WAV.read_bytes())
+    producer.open_workspace()
+    approve_one_verse(producer)
+
+    with producer.another_session() as editor:
+        editor.set_recording_limit(1)
+        editor.open_source_passage("Titus 1:1")
+        preview = editor.delete_source_passage(
+            before_confirmation=producer.generate_spoken_take
+        )
+        assert "Takes · 0" in preview
+        editor.expect_deletion_blocked("Review the updated deletion preview")
+        size = len(WavPackCodec().encode(TERMINAL_WAV.read_bytes()))
+        editor.expect_recording_usage(size, 1, size - 1)
+        assert "Takes · 1" in editor.delete_source_passage()
+        editor.expect_no_saved_passage("Titus 1:1")
+
+    producer.expect_generation_refused(
+        "The latest approved arrangement is no longer available."
+    )
+
+
 def test_producer_corrects_and_saves_a_plan_for_a_whole_pasted_passage(
     producer_browsing_passages: PassagesScenario,
 ) -> None:
@@ -580,7 +616,7 @@ def test_producer_generates_and_reopens_a_spoken_take_with_a_repeated_chorus(
     producer.audition_open_take(recording)
 
 
-def test_recording_limit_refuses_speech_without_consuming_the_last_attempt(
+def test_recording_limit_refuses_new_speech_until_the_producer_raises_it(
     producer_browsing_passages: PassagesScenario,
 ) -> None:
     producer = producer_browsing_passages
@@ -589,20 +625,19 @@ def test_recording_limit_refuses_speech_without_consuming_the_last_attempt(
     producer.use_local_voice(recording)
     producer.open_workspace()
     producer.set_recording_limit(0)
-    producer.start_passage("Studio edition 2026", "Titus 1:1", "1 Begin again today.")
-    producer.preview_passage()
-    producer.save_passage()
-    producer.arrange_song_passage(1)
-    producer.fix_structure("Verse only")
-    producer.preview_arrangement()
-    producer.approve_arrangement()
-    producer.allow_attempts_per_song(1)
+    approve_one_verse(producer)
+    producer.allow_attempts_per_song(2)
     producer.expect_generation_refused("Workspace recording limit reached.")
-    producer.expect_offline_offer(remaining=1)
+    producer.expect_offline_offer(remaining=2)
     producer.set_recording_limit(1)
     producer.generate_spoken_take()
     producer.expect_spoken_words("Begin again today.")
     producer.expect_recording_usage(size, 1, size - 1)
+    producer.expect_generation_refused("Workspace recording limit reached.")
+    producer.expect_offline_offer(remaining=1)
+    producer.set_recording_limit(size + 1)
+    producer.generate_spoken_take()
+    producer.expect_recording_usage(2 * size, size + 1, size - 1)
     producer.expect_offline_offer(remaining=0)
 
 
@@ -650,13 +685,7 @@ def test_producer_gets_two_distinct_takes_for_one_request_even_with_identical_au
     recording = TERMINAL_WAV.read_bytes()
     producer.offer_pair(recording, recording)
     producer.open_workspace()
-    producer.start_passage("Studio edition 2026", "Titus 1:1", "1 Begin again today.")
-    producer.preview_passage()
-    producer.save_passage()
-    producer.arrange_song_passage(1)
-    producer.fix_structure("Verse only")
-    producer.preview_arrangement()
-    producer.approve_arrangement()
+    approve_one_verse(producer)
     producer.allow_attempts_per_song(3)
     producer.expect_offline_offer(remaining=3, performances=2)
     first, second = producer.generate_pair()
@@ -676,17 +705,27 @@ def test_producer_recovers_the_second_recording_without_spending_another_attempt
 ) -> None:
     producer = producer_browsing_passages
     second_audio = REPEATED_WAV.read_bytes()
-    producer.interrupt_second_download(TERMINAL_WAV.read_bytes(), second_audio)
+    first_audio = TERMINAL_WAV.read_bytes()
+    used = len(WavPackCodec().encode(first_audio)) + len(
+        WavPackCodec().encode(second_audio)
+    )
+    producer.interrupt_second_download(first_audio, second_audio)
     producer.open_workspace()
-    producer.start_passage("Studio edition 2026", "Titus 1:1", "1 Begin again today.")
-    producer.preview_passage()
-    producer.save_passage()
-    producer.arrange_song_passage(1)
-    producer.fix_structure("Verse only")
-    producer.preview_arrangement()
-    producer.approve_arrangement()
+    producer.set_recording_limit(1)
+    approve_one_verse(producer)
     producer.allow_attempts_per_song(2)
     first = producer.generate_first_of_pair()
+
+    producer.reopen_without_disk_space()
+    producer.open_source_passage("Titus 1:1")
+    producer.expect_deletion_preview_blocked("outstanding generation")
+    producer.arrange_song_passage(1)
+    producer.resume_generation()
+    producer.expect_generation_status("Free disk space")
+    producer.expect_generation_status("Resume generation")
+    producer.expect_generation_progress(
+        "1 of 2 recordings saved", "1 recording to retrieve", "$0.00 settled"
+    )
 
     producer.restart()
     producer.open_source_passage("Titus 1:1")
@@ -695,6 +734,7 @@ def test_producer_recovers_the_second_recording_without_spending_another_attempt
     producer.expect_generation_progress("1 recording to retrieve", "$0.00 settled")
     original, recovered = producer.resume_pair()
     assert original == first
+    producer.expect_recording_usage(used, 1, used - 1)
     producer.expect_offline_offer(remaining=0, performances=2)
     producer.back_to_song_passages()
     producer.open_song_passage(1)
@@ -720,7 +760,11 @@ def test_producer_can_audition_and_review_with_an_unconfirmed_charge(
     producer.preview_arrangement()
     producer.approve_arrangement()
     producer.allow_attempts_per_song(1)
-    producer.request_performance()
+    with producer.another_session() as editor:
+        editor.open_source_passage("Titus 1:1")
+        editor.delete_source_passage(before_confirmation=producer.request_performance)
+        editor.expect_deletion_blocked("Song passage 1")
+        editor.expect_deletion_blocked("Resume generation")
     producer.expect_generation_progress("Acceptance unknown", "$0.00 reserved")
 
     producer.restart()
@@ -748,6 +792,7 @@ def test_producer_can_audition_and_review_with_an_unconfirmed_charge(
 
     producer.restart()
     producer.open_source_passage("Titus 1:1")
+    producer.expect_deletion_preview_blocked("outstanding generation")
     producer.arrange_song_passage(1)
     producer.expect_generation_progress("Charge unconfirmed", "1 of 1 recording saved")
     producer.resume_generation()

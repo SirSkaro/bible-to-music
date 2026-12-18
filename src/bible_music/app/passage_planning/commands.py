@@ -20,3 +20,4 @@ class SavePassageCommand:
 @dataclass(frozen=True)
 class DeletePassagePlanCommand:
     plan_revision: PassagePlanRevision
+    confirmation: str

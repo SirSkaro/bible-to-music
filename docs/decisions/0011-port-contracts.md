@@ -8,6 +8,8 @@
 
 Saving a keeper requires a selection that names the chosen finalist and its exact shortlist. The comparison query supplies a shortlist for audition, and the keeper lookup used by export supplies the exact recording reference. [Explicit entity roles](0020-dedicated-business-contracts.md)
 
+A [plan deletion preview](../../src/bible_music/app/passage_planning/delete_passage_plan.py) returns the affected data and an opaque confirmation for that plan revision and impact. The driver displays the data and passes the confirmation back unchanged if the producer agrees. The writer checks the current impact and outstanding generation together with the deletion. Two previews with equal counts can describe different recordings. A workspace-wide change counter would also invalidate previews when unrelated plans change.
+
 The cleanup query names a song passage and a retention choice. The cleanup command also names the saved shortlist used for the preview. This gives the writer enough information to check the producer’s choice and preserve it in the transaction that removes the other takes. [SQLite persistence](0010-local-sqlite-persistence.md)
 
 **Reason.** App use cases coordinate domain operations and should be able to receive the inputs they need from a real provider or a test double through the same contract. An adapter translates technical representations at the boundary. The producer-facing view follows what the caller needs to see.

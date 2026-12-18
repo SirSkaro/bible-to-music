@@ -5,7 +5,9 @@ from contextlib import AbstractContextManager
 from json import dumps
 from sqlite3 import Connection, Error
 
+from bible_music.app.deletion_impact import plan_deletion_confirmation
 from bible_music.app.passage_planning.errors import (
+    OutstandingGeneration,
     PassagePlanNotFound,
     PassageStorageError,
 )
@@ -59,10 +61,16 @@ class SqliteProductionDeletion:
         except Error as error:
             raise PassageStorageError("Could not preview deletion.") from error
 
-    def delete_passage_plan(self, plan_revision: PassagePlanRevision) -> DeletionImpact:
+    def delete_passage_plan(
+        self, plan_revision: PassagePlanRevision, confirmation: str
+    ) -> DeletionImpact:
         try:
             with self._connect() as connection, write_transaction(connection):
                 impact = _read_passage_plan_deletion_impact(connection, plan_revision)
+                if plan_deletion_confirmation(plan_revision, impact) != confirmation:
+                    raise PassageStorageError(
+                        "The affected records changed. Review the updated deletion preview before confirming."
+                    )
                 _remove_production_data(connection, impact)
                 connection.execute(
                     "DELETE FROM passage_plans WHERE plan_id = ? AND plan_revision = ?",
@@ -236,20 +244,18 @@ def _passage_plan_contents(
     ):
         raise PassagePlanNotFound("The selected passage plan is unavailable.")
     pending = connection.execute(
-        """SELECT 1 FROM offline_runs AS r JOIN paid_operations AS op USING (run_id)
+        """SELECT op.source_start FROM offline_runs AS r JOIN paid_operations AS op USING (run_id)
            LEFT JOIN generation_requests AS request USING (run_id, operation_id)
            LEFT JOIN generation_results AS result USING (run_id, operation_id)
            WHERE r.plan_id = ? AND r.plan_revision = ? AND op.kind = 'generation'
            AND (op.status NOT IN ('SETTLED', 'REJECTED')
                 OR (op.status = 'SETTLED' AND request.results_known = 0)
                 OR (result.result_id IS NOT NULL AND result.take_id IS NULL
-                    AND result.unavailable IS NULL))""",
+                    AND result.unavailable IS NULL)) ORDER BY op.source_start LIMIT 1""",
         key,
     ).fetchone()
     if pending is not None:
-        raise PassageStorageError(
-            "This passage plan is needed for outstanding generation."
-        )
+        raise OutstandingGeneration(pending["source_start"])
     takes = connection.execute(
         """
         SELECT take_id FROM registered_takes AS take

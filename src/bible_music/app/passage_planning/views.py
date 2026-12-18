@@ -4,6 +4,13 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from bible_music.app.view_validation import View
+from bible_music.app.views import DeletionImpactView
+
+
+@dataclass(frozen=True)
+class PassagePlanDeletionView(View):
+    impact: DeletionImpactView
+    confirmation: str
 
 
 class WordEndingView(StrEnum):

@@ -607,6 +607,9 @@
           class OpenedTake {
           }
           style OpenedTake fill:#BBCC33
+          class OutstandingGeneration {
+          }
+          style OutstandingGeneration fill:#99DDFF
           class PaidOperation {
           }
           style PaidOperation fill:#AAAA00
@@ -637,6 +640,9 @@
           class PassagePlanDeletionPreview {
           }
           style PassagePlanDeletionPreview fill:#99DDFF
+          class PassagePlanDeletionView {
+          }
+          style PassagePlanDeletionView fill:#99DDFF
           class PassagePlanDeletionWriter {
           }
           style PassagePlanDeletionWriter fill:#99DDFF
@@ -1353,8 +1359,10 @@
           AllowanceView --|> View
           GenerationOfferView --|> View
           GenerationProgressView --|> View
+          OutstandingGeneration --|> PassageStorageError
           BoundaryConflictView --|> View
           ListPassagesView --|> View
+          PassagePlanDeletionView --|> View
           PassagePlanPreviewView --|> View
           SavedPassageView --|> View
           SavedSongPassageView --|> View
@@ -1453,6 +1461,7 @@
           SavedTakeReviewSummaryView --> ReviewOutcomeView : outcome
           TakeReviewView --> ReviewOutcomeView : outcome
           AuditionWindowView --> TimingPrecisionView : precision
+          PassagePlanDeletionView --> DeletionImpactView : impact
           SongPassageCleanupView --> DeletionImpactView : deletion
           SongAttemptsView --> SongPassageView : song
           SongPassageTakesView --> SongPassageView : song_passage

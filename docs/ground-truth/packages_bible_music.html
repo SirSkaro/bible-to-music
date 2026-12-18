@@ -473,6 +473,7 @@
           views --> view_validation
           deletion_impact --> views
           deletion_impact --> production_deletion
+          deletion_impact --> scripture
           commands --> arrangement
           commands --> scripture
           errors --> production_run
@@ -506,8 +507,10 @@
           commands --> scripture
           delete_passage_plan --> deletion_impact
           delete_passage_plan --> commands
+          delete_passage_plan --> saved_passage
           delete_passage_plan --> outbound
           delete_passage_plan --> queries
+          delete_passage_plan --> views
           delete_passage_plan --> views
           errors --> passage_plan
           errors --> scripture_parsing
@@ -518,8 +521,10 @@
           passage_preview --> scripture
           passage_preview --> passage_plan
           passage_preview --> scripture
+          saved_passage --> deletion_impact
           saved_passage --> scripture
           saved_passage --> passage_plan
+          saved_passage --> production_deletion
           saved_passage --> scripture
           scripture --> scripture
           inbound --> views
@@ -548,6 +553,7 @@
           save_passage --> passage_plan
           save_passage --> scripture_parsing
           views --> view_validation
+          views --> views
           commands --> scripture
           commands --> take
           run --> song_passage_view
@@ -863,6 +869,7 @@
           passages --> passage_plan
           passages --> scripture
           passages --> sqlite
+          production_deletion --> deletion_impact
           production_deletion --> errors
           production_deletion --> errors
           production_deletion --> arrangement

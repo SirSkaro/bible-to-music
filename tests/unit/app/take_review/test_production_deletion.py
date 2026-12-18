@@ -8,11 +8,13 @@ from bible_music.app.passage_planning.delete_passage_plan import (
     DeletePassagePlan,
     PreviewPassagePlanDeletion,
 )
+from bible_music.app.passage_planning.mapping.saved_passage import to_plan_deletion_view
 from bible_music.app.passage_planning.ports.outbound import (
     PassagePlanDeletionPreview,
     PassagePlanDeletionWriter,
 )
 from bible_music.app.passage_planning.queries import PreviewPassagePlanDeletionQuery
+from bible_music.app.passage_planning.views import PassagePlanDeletionView
 from bible_music.app.take_review.clean_up_song_passage import (
     CleanUpSongPassage,
     PreviewSongPassageCleanup,
@@ -190,8 +192,22 @@ def test_passage_plan_preview_identifies_unused_arrangements_in_that_revision() 
     )
 
     storage.preview_passage_plan_deletion.assert_called_once_with(PLAN_REVISION)
-    assert preview.removed_arrangements == (
+    assert preview.impact.removed_arrangements == (
         ArrangementRevisionView("unsung-chorus", "v4"),
+    )
+
+
+def test_confirmation_distinguishes_plans_and_same_size_changes_to_the_impact() -> None:
+    first = DeletionImpact(("first",), (), (), (), (), (), (), 123)
+    second = DeletionImpact(("second",), (), (), (), (), (), (), 123)
+    other = PassagePlanRevision("another", "1")
+    preview = to_plan_deletion_view(PLAN_REVISION, first)
+    assert preview.impact.take_ids == ("first",)
+    assert preview == to_plan_deletion_view(PLAN_REVISION, first)
+    assert preview.confirmation != to_plan_deletion_view(other, first).confirmation
+    assert (
+        preview.confirmation
+        != to_plan_deletion_view(PLAN_REVISION, second).confirmation
     )
 
 
@@ -201,9 +217,11 @@ def test_confirmed_deletion_uses_the_exact_saved_passage_plan_revision() -> None
         (), (), (ArrangementRevision("unsung-chorus", "v4"),), (), (), (), (), 0
     )
 
-    removed = DeletePassagePlan(storage)(DeletePassagePlanCommand(PLAN_REVISION))
+    removed = DeletePassagePlan(storage)(
+        DeletePassagePlanCommand(PLAN_REVISION, "reviewed")
+    )
 
-    storage.delete_passage_plan.assert_called_once_with(PLAN_REVISION)
+    storage.delete_passage_plan.assert_called_once_with(PLAN_REVISION, "reviewed")
     assert removed == DeletionImpactView(
         (), (), (ArrangementRevisionView("unsung-chorus", "v4"),), (), (), (), (), 0
     )
@@ -230,9 +248,16 @@ def test_confirmed_deletion_uses_the_exact_saved_passage_plan_revision() -> None
             PassagePlanRevision("source", "v4"),
         ),
         (
-            DeletePassagePlanCommand(PLAN_REVISION),
+            DeletePassagePlanCommand(PLAN_REVISION, "reviewed"),
             "plan_revision",
             PassagePlanRevision("source", "v4"),
+        ),
+        (
+            PassagePlanDeletionView(
+                DeletionImpactView((), (), (), (), (), (), (), 0), "reviewed"
+            ),
+            "confirmation",
+            "replaced",
         ),
         (TakeAudioReferenceView("take", "original"), "revision", "repair"),
         (ArrangementRevisionView("chorus", "1"), "revision", "2"),

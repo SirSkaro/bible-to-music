@@ -9,7 +9,12 @@ from ..queries import (
     PreviewPassageQuery,
     ProposeSongBoundariesQuery,
 )
-from ..views import ListPassagesView, PassagePlanPreviewView, SavedPassageView
+from ..views import (
+    ListPassagesView,
+    PassagePlanDeletionView,
+    PassagePlanPreviewView,
+    SavedPassageView,
+)
 
 
 class PreviewPassagePort(Protocol):
@@ -39,7 +44,7 @@ class ListPassagesPort(Protocol):
 class PreviewPassagePlanDeletionPort(Protocol):
     def __call__(
         self, query: PreviewPassagePlanDeletionQuery
-    ) -> DeletionImpactView: ...
+    ) -> PassagePlanDeletionView: ...
 
 
 class DeletePassagePlanPort(Protocol):

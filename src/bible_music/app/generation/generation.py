@@ -53,7 +53,9 @@ class GenerateTakes:
     def __call__(self, command: GenerateTakesCommand) -> GenerationProgressView:
         limits = RunLimits(0, command.attempts_per_song, 0)
         approval = self._approvals.latest_arrangement(command.song)
-        if approval is None or approval.revision != command.approval:
+        if approval is None:
+            raise ValueError("The latest approved arrangement is no longer available.")
+        if approval.revision != command.approval:
             raise ValueError(
                 "Reopen the latest approved arrangement before generating."
             )

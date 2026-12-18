@@ -1,8 +1,30 @@
+from bible_music.app.deletion_impact import (
+    plan_deletion_confirmation,
+    to_deletion_impact_view,
+)
 from bible_music.domain.passage_plan import PassagePlan
-from bible_music.domain.scripture import ScriptureRange, ScriptureWord
+from bible_music.domain.production_deletion import DeletionImpact
+from bible_music.domain.scripture import (
+    PassagePlanRevision,
+    ScriptureRange,
+    ScriptureWord,
+)
 
-from ..views import ListPassagesView, SavedPassageView, SavedSongPassageView
+from ..views import (
+    ListPassagesView,
+    PassagePlanDeletionView,
+    SavedPassageView,
+    SavedSongPassageView,
+)
 from .scripture import scripture_reference
+
+
+def to_plan_deletion_view(
+    plan: PassagePlanRevision, impact: DeletionImpact
+) -> PassagePlanDeletionView:
+    return PassagePlanDeletionView(
+        to_deletion_impact_view(impact), plan_deletion_confirmation(plan, impact)
+    )
 
 
 def to_list_passages_view(

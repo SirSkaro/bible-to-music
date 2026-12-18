@@ -162,13 +162,19 @@ Set the optional **Recording limit** in Passages. The workspace measures the enc
 
 The run checks recording usage in the same transaction that admits a full-performance request. Usage must be strictly below a configured limit. An admitted take can push the workspace over the limit and still be saved. Any concurrent takes admitted while below the limit can finish. Repairs add to usage as audio revisions of an existing take and can be imported at the limit. [Record a repair](../decisions/0013-offline-desktop-take-review.md#record-a-repair)
 
+At or above the limit, reduce usage or raise the limit before starting another performance. **Resume generation** can still retrieve admitted results, even after a restart with no attempts remaining. If the workspace disk fills while saving a recording, free physical space and resume the original request while that result is available. Raising the recording limit alone cannot fix a full disk. Local speech cannot retrieve a lost temporary WAV.
+
 The offline acceptance example sets the limit one byte below current usage, reopens the workspace, and verifies the saved limit and overage. The producer can still audition an existing take. [Storage acceptance example](../../tests/acceptance/main/test_passages_home.py)
 
 ## Deletion and passage cleanup
 
 Open a take and choose **Delete take…**, or open a saved source passage and choose **Delete passage plan…**. The preview shows the affected takes, audio revisions, reviews, arrangements and saved finalist lists. It uses the encoded recordings' size to estimate reusable workspace storage. Confirm to remove the selected data in one transaction. A retained take keeps its arrangement and complete audio revision history. [Offline deletion examples](../../tests/acceptance/main/test_passages_home.py)
 
-Deletion removes any saved finalist list that includes a deleted take. A keeper's take can be deleted through the same action. The workbench shows the most recent surviving saved choice. Take review keeps the passage-plan action unavailable while a repair is being saved. Unresolved generation, including a settled operation awaiting retrieval, blocks both deletion preview and deletion of its plan, even from another window.
+Deletion removes any saved finalist list that includes a deleted take. A keeper's take can be deleted through the same action. The workbench shows the most recent surviving saved choice. Take review keeps the passage-plan action unavailable while a repair is being saved.
+
+**Passage plans.** An uncertain submission, an unconfirmed charge, unknown results or a pending recording blocks both preview and confirmation. Open **Arrange song passage** for the indicated song and choose **Resume generation**. If other songs still have outstanding work, resolve those too. Rejection or a settled charge with every result saved or permanently unavailable releases that protection.
+
+When confirming a plan deletion, the workbench checks the exact records again. For example, if the preview showed three takes and a fourth arrived before confirmation, all four remain. Choose **Delete passage plan…** again to review the new impact. Changes to unrelated plans leave the preview valid. If the plan was already deleted, an open arrangement cannot start generation for it.
 
 Open **Keeper selection** for a take from the song passage and choose **Clean up song passage…**. Choose **Keep the keeper’s take** or **Keep the saved finalists’ takes**. The saved selection determines the retained takes even when a newer comparison ranks other recordings higher. The preview lists the takes, audio revisions, arrangements, reviews and saved finalist lists affected and estimates the recording space SQLite can reuse. Confirm to remove those takes from the exact song passage. Each retained take keeps all its audio revisions and reviews.
 

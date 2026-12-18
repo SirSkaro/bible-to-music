@@ -1,6 +1,7 @@
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from sqlite3 import Connection
 from threading import Event
 
 from PySide6.QtCore import QBuffer, QCoreApplication, QEvent, Qt
@@ -134,13 +135,20 @@ class QtPassagesDriver:
         self._expect_review_status("Take deleted." if confirm else "Deletion canceled.")
         return preview
 
-    def _confirm_deletion(self, action: str, confirm: bool) -> str:
+    def _confirm_deletion(
+        self,
+        action: str,
+        confirm: bool,
+        before_confirmation: Callable[[], object] | None = None,
+    ) -> str:
         previews: list[str] = []
 
         def choose(box: QMessageBox) -> int:
             previews.append(
                 "\n".join((box.text(), box.informativeText(), box.detailedText()))
             )
+            if before_confirmation:
+                before_confirmation()
             button = (
                 QMessageBox.StandardButton.Yes
                 if confirm
@@ -200,8 +208,38 @@ class QtPassagesDriver:
         rows.setCurrentItem(row)
         self._click("openSourcePassage")
 
-    def delete_source_passage(self) -> str:
-        return self._confirm_deletion("deletePassagePlan", confirm=True)
+    @contextmanager
+    def another_session(self) -> Iterator["QtPassagesDriver"]:
+        editor = QtPassagesDriver(self._database, self._wait_until, self._monkeypatch)
+        editor.open_workspace()
+        try:
+            yield editor
+        finally:
+            editor.close()
+
+    def delete_source_passage(
+        self, before_confirmation: Callable[[], object] | None = None
+    ) -> str:
+        return self._confirm_deletion("deletePassagePlan", True, before_confirmation)
+
+    def expect_deletion_preview_blocked(self, reason: str) -> None:
+        shown: list[QMessageBox] = []
+
+        def cancel(box: QMessageBox) -> int:
+            shown.append(box)
+            return int(QMessageBox.StandardButton.Cancel)
+
+        with self._monkeypatch.context() as dialog:
+            dialog.setattr(QMessageBox, "exec", cancel)
+            self._click("deletePassagePlan")
+        assert not shown
+        self.expect_deletion_blocked(reason)
+
+    def expect_deletion_blocked(self, reason: str) -> None:
+        assert self._window is not None
+        status = self._window.findChild(QLabel, "passagesStatus")
+        assert status.isVisible() and reason in status.text(), status.text()
+        assert self._button("deletePassagePlan").isEnabled()
 
     def open_song_passage(self, number: int) -> None:
         self._list("songPassages").setCurrentRow(number - 1)
@@ -551,6 +589,25 @@ class QtPassagesDriver:
         self._click("generateTake")
         assert self._wait_until(self._button("previewArrangement").isEnabled)
 
+    def reopen_without_disk_space(self) -> None:
+        connect = desktop.connect
+
+        @contextmanager
+        def full_disk(path: Path) -> Iterator[Connection]:
+            with connect(path) as connection:
+                # SQLite clamps this to the existing size. A new BLOB needs more pages.
+                connection.execute("PRAGMA max_page_count = 1")
+                yield connection
+
+        with self._monkeypatch.context() as workspace:
+            workspace.setattr(desktop, "connect", full_disk)
+            self.restart()
+
+    def expect_generation_status(self, message: str) -> None:
+        assert self._window is not None
+        status = self._window.findChild(QLabel, "generationStatus")
+        assert status.isVisible() and message in status.text(), status.text()
+
     def resume_generation(self) -> None:
         self._click("resumeGeneration")
         assert self._wait_until(self._button("previewArrangement").isEnabled)
@@ -651,10 +708,11 @@ class QtPassagesDriver:
 
     def expect_generation_refused(self, reason: str) -> None:
         assert self._window is not None
-        self._click("generateTake")
-        assert self._wait_until(self._button("previewArrangement").isEnabled)
-        assert self._window.findChild(QLabel, "generationStatus").text() == reason
-        assert not self._spoken
+        before = tuple(self._spoken)
+        self.request_performance()
+        status = self._window.findChild(QLabel, "generationStatus").text()
+        assert status == reason, status
+        assert tuple(self._spoken) == before
 
     def listener_hears(self, words: str) -> None:
         self._listener = RecordedListener(
@@ -663,16 +721,14 @@ class QtPassagesDriver:
 
     @contextmanager
     def while_generating_spoken_take(self) -> Iterator["QtPassagesDriver"]:
-        editor = QtPassagesDriver(self._database, self._wait_until, self._monkeypatch)
         self._release.clear()
         try:
             self._click("generateTake")
             assert self._wait_until(self._started.is_set)
-            editor.open_workspace()
-            yield editor
+            with self.another_session() as editor:
+                yield editor
         finally:
             self._release.set()
-            editor.close()
 
     def expect_spoken_request(self, approved_prompt: str, lyrics: str) -> None:
         assert self._window is not None

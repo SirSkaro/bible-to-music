@@ -7,8 +7,12 @@ from sqlite3 import Connection, IntegrityError
 import pytest
 
 from bible_music.app.arranging.errors import ArrangementStorageError
+from bible_music.app.deletion_impact import plan_deletion_confirmation
 from bible_music.app.generation.errors import RegistrationFailed
-from bible_music.app.passage_planning.errors import PassageStorageError
+from bible_music.app.passage_planning.errors import (
+    OutstandingGeneration,
+    PassageStorageError,
+)
 from bible_music.app.production_runs.errors import ProductionRunStorageError
 from bible_music.app.take_review.errors import TakeReviewStorageError
 from bible_music.domain.arrangement import (
@@ -313,13 +317,17 @@ def test_offline_admission_holds_a_slot_and_protects_the_plan_until_settlement(
     deletion = SqliteProductionDeletion(lambda: nullcontext(connection))
     plan = SONG.plan_revision
     assert ledger.offline_run(plan) is None
+    confirmation = plan_deletion_confirmation(
+        plan, deletion.preview_passage_plan_deletion(plan)
+    )
     limits = RunLimits(0, 1, 0)
     work = Generation(SONG, 1)
     run = ledger.admit(rendered(terminal), limits, "one", 0, work)
     assert ledger.offline_run(plan) == run
     assert run.limits == limits and run.attempts[SONG].held == 1
-    with pytest.raises(PassageStorageError, match="generation"):
-        deletion.delete_passage_plan(plan)
+    with pytest.raises(OutstandingGeneration, match="generation") as blocked:
+        deletion.delete_passage_plan(plan, confirmation)
+    assert blocked.value.source_start == 7
     ledger.record(run.run_id, "one", Evidence(Status.SETTLED, charge_cents=0))
     with pytest.raises(PassageStorageError, match="generation"):
         deletion.preview_passage_plan_deletion(plan)
@@ -327,7 +335,7 @@ def test_offline_admission_holds_a_slot_and_protects_the_plan_until_settlement(
     assert ledger.progress(run.run_id, "one").recordings == ()
     with pytest.raises(ValueError, match="Insufficient attempts"):
         ledger.admit(rendered(terminal), limits, "two", 0, work)
-    deletion.delete_passage_plan(plan)
+    deletion.delete_passage_plan(plan, confirmation)
     assert ledger.offline_run(plan) is None
 
 
@@ -454,7 +462,11 @@ def test_registration_links_only_the_requested_revision_even_after_another_appro
     assert store.latest_arrangement(SONG) == fourth
     ledger.record(run.run_id, "one", Evidence(Status.SETTLED, charge_cents=0))
     deletion = SqliteProductionDeletion(lambda: nullcontext(connection))
-    deletion.delete_passage_plan(SONG.plan_revision)
+    plan = SONG.plan_revision
+    deletion.delete_passage_plan(
+        plan,
+        plan_deletion_confirmation(plan, deletion.preview_passage_plan_deletion(plan)),
+    )
     assert reopened.generation_for_take(take.original_audio.ref.take_id) is None
 
 
@@ -563,6 +575,11 @@ def test_a_known_job_and_results_survive_separately_from_retrieval(
     store.save_arrangement(terminal)
     ledger = SqliteProductionRuns(lambda: nullcontext(connection))
     request = rendered(terminal)
+    deletion = SqliteProductionDeletion(lambda: nullcontext(connection))
+    plan = SONG.plan_revision
+    confirmation = plan_deletion_confirmation(
+        plan, deletion.preview_passage_plan_deletion(plan)
+    )
     run = ledger.admit(request, RunLimits(500, 2, 0), "pair", 300, Generation(SONG, 2))
     key = run.run_id, "pair"
     assert ledger.progress(*key).request == request
@@ -581,10 +598,9 @@ def test_a_known_job_and_results_survive_separately_from_retrieval(
     assert response.operation.evidence == Evidence(Status.SETTLED, "job", 175)
     assert ledger.progress(*key) == response
     assert ledger.record_progress(*key, report) == response
-    with pytest.raises(PassageStorageError, match="generation"):
-        SqliteProductionDeletion(lambda: nullcontext(connection)).delete_passage_plan(
-            SONG.plan_revision
-        )
+    with pytest.raises(OutstandingGeneration, match="generation") as blocked:
+        deletion.delete_passage_plan(plan, confirmation)
+    assert blocked.value.source_start == 7
 
     ledger.mark_unavailable(*key, "b", "Download expired.")
     assert ledger.progress(*key).pending == ("a",)
@@ -593,11 +609,71 @@ def test_a_known_job_and_results_survive_separately_from_retrieval(
         Recording("b", unavailable="Download expired."),
         Recording("a", unavailable="Provider removed it."),
     )
-    SqliteProductionDeletion(lambda: nullcontext(connection)).delete_passage_plan(
-        SONG.plan_revision
-    )
+    deletion.delete_passage_plan(plan, confirmation)
     with pytest.raises(ProductionRunStorageError, match="unavailable"):
         ledger.progress(*key)
+
+
+@pytest.mark.parametrize(
+    ("constraint", "restore", "message"),
+    [
+        (
+            "PRAGMA max_page_count = 1",
+            "PRAGMA max_page_count = 10000",
+            "Free disk space",
+        ),
+        (
+            "PRAGMA query_only = ON",
+            "PRAGMA query_only = OFF",
+            "Could not register take",
+        ),
+        (
+            """CREATE TRIGGER reject_audio BEFORE INSERT ON take_audio_revisions
+             BEGIN SELECT RAISE(ABORT, 'Test write failure'); END""",
+            "DROP TRIGGER reject_audio",
+            "Could not register take",
+        ),
+    ],
+    ids=["full-disk", "read-only", "rejected-recording"],
+)
+def test_failed_write_rolls_back_the_take_and_preserves_the_settled_result(
+    connection: Connection,
+    store: SqliteArrangementStore,
+    terminal: Arrangement,
+    constraint: str,
+    restore: str,
+    message: str,
+) -> None:
+    store.save_arrangement(terminal)
+    ledger = SqliteProductionRuns(lambda: nullcontext(connection))
+    run = ledger.admit(
+        rendered(terminal), RunLimits(500, 1, 0), "solo", 300, Generation(SONG, 1)
+    )
+    key = run.run_id, "solo"
+    settled = ledger.record_progress(
+        *key, GenerationReport(Evidence(Status.SETTLED, "job", 175), ("result",))
+    )
+    wav = (
+        Path(__file__).parents[2] / "fixtures/replays/terminal-chorus/take.wav"
+    ).read_bytes()
+    performance = GeneratedPerformance("result", wav)
+    take = Take.create(terminal.revision, sha256(wav).hexdigest())
+    takes = SqliteTakeStore(lambda: nullcontext(connection), WavPackCodec())
+
+    connection.execute(constraint)
+    with pytest.raises(RegistrationFailed, match=message):
+        takes.register_generated_take(*key, take, performance)
+    assert takes.list_take_ids_for_song_passage(SONG) == ()
+    assert ledger.progress(*key) == settled
+    assert settled.pending == ("result",)
+
+    connection.execute(restore)
+    saved = takes.register_generated_take(*key, take, performance)
+    assert takes.list_take_ids_for_song_passage(SONG) == (saved,)
+    assert takes.read_audio(take.original_audio.ref) == wav
+    assert not ledger.progress(*key).outstanding
+    assert ledger.get(run.run_id).spent_cents == 175
+    assert ledger.get(run.run_id).attempts[SONG].remaining == 0
 
 
 def test_a_failed_result_write_preserves_the_job_and_its_reservation_for_recovery(

@@ -2,7 +2,7 @@
 
 The [offline workbench futures round](futures.md) is complete. The [creative principles](creative-principles.md) guide the six cycles below. See [longer-term production opportunities](production-opportunities.md) for ideas still open for exploration.
 
-**Next — [4.5 When an action is allowed](#45-when-an-action-is-allowed).** Recovery now follows the original request across restarts. Verify that deletion and storage pressure cannot strand that work, even with two windows open.
+**Next — [4.6 Mureka](#46-mureka).** The offline path now protects outstanding work, checks plan deletion against the producer’s preview and recovers a recording after a failed write. Establish the provider’s pricing and recovery guarantees before enabling paid submission.
 
 ## At a glance
 
@@ -28,8 +28,8 @@ The [offline workbench futures round](futures.md) is complete. The [creative pri
 | Preserve the submitted performance across changes of direction | [Available offline · 4.2](#42-the-approved-performance) |
 | Register several performances from one request | [Verified with a controlled pair · 4.3](#43-several-performances-from-one-request) |
 | Recover interrupted generation and reconcile charges | [Verified offline · 4.4](#44-generation-progress-and-billing) |
-| Protect outstanding work during deletion and storage pressure | [Next · 4.5](#45-when-an-action-is-allowed) |
-| Connect a live generator and prove the complete workflow | [Planned · 4.6–4.7](#46-mureka) |
+| Protect outstanding work during deletion and storage pressure | [Verified offline · 4.5](#45-when-an-action-is-allowed) |
+| Connect a live generator and prove the complete workflow | [Next · 4.6–4.7](#46-mureka) |
 | Coordinate generation, review, repair and ranking across restarts | [Planned · 5](#5-automated-production-and-review) |
 | Monitor a production run in the desktop workspace | [Planned · 6](#6-production-workspace-and-monitoring) |
 | Evaluate pronunciation and other rubric criteria with a targeted listener | [Needs labeled examples](#targeted-listening) |
@@ -199,8 +199,8 @@ The ledger records the accounting target. Offline generation binds the approved 
 | 4.2 · Done | [Preserve the approved performance](#42-the-approved-performance) across a change of direction | Small–moderate | — |
 | 4.3 · Done | [Register several performances](#43-several-performances-from-one-request) from one request | Small | High |
 | 4.4 · Done | [Recover interrupted work](#44-generation-progress-and-billing) without paying twice | Moderate–substantial | Extra High |
-| 4.5 · Next | [Protect work in progress](#45-when-an-action-is-allowed) during deletion and storage pressure | Small–moderate | High |
-| 4.6 | [Integrate Mureka](#46-mureka) behind the same contract | Moderate–substantial, highest uncertainty | Extra High |
+| 4.5 · Done | [Protect work in progress](#45-when-an-action-is-allowed) during deletion and storage pressure | Small–moderate | High |
+| 4.6 · Next | [Integrate Mureka](#46-mureka) behind the same contract | Moderate–substantial, highest uncertainty | Extra High |
 | 4.7 | [Prove the complete path](#47-from-scripture-to-two-reviewable-takes) through restart and review | Small–moderate | Extra High |
 
 Use **High** for changes with established contracts and local invariants. Budget **Extra High** for independent lifecycles in 4.4, provider uncertainty in 4.6 and the interrupted end-to-end path in 4.7. These are planning recommendations. Revisit them as the open questions become clearer.
@@ -256,18 +256,23 @@ Use **High** for changes with established contracts and local invariants. Budget
 
 **Durability.** A [report](decisions/0002-replaceable-workflow-steps.md#generation-recovery) can add billing evidence, a final set of result IDs or both. Save it before downloading. No final set yet and an empty final set have different meanings. Later checks can repeat or reorder the set. Conflicting identities require investigation. Keep unavailable results and deliberate deletions distinct from retryable errors. [Storage examples](../tests/component/storage_adapter/test_arrangements.py) cover a $3 hold settling at $1.75, an interrupted report transaction, simultaneous registration, reprocessing and deletion. The [application examples](../tests/unit/app/generation/test_recovery.py) cover failed charge lookup, expired audio and repeat recovery without further provider calls.
 
-**Handoff to 4.5.** The current [plan deletion guard](../src/bible_music/storage_adapter/production_deletion.py) already checks outstanding charges, unresolved jobs and pending recordings. A result survives a failed registration without a half-written take. Exercise these guarantees from the producer’s perspective under competing actions. Keep the [SQLite transaction](decisions/0010-local-sqlite-persistence.md#offline-generation) authoritative even with a stale preview. Check how the desktop communicates a block and how the producer recovers after space becomes available. The example that fails midway through writing a report does not yet prove failure while saving the recording itself.
-
 #### 4.5 When an action is allowed
 
 | Producer action | Decision |
 | --- | --- |
 | Start generation | Check approval, run and operation identity, price bound, available budget, slots and recording capacity together at admission. |
-| Delete a plan revision needed for outstanding work | Explain the conflict. Enforce it at deletion even after a restart or a stale preview. Close the race between deletion and admission before enabling submission. |
+| Delete a plan revision needed for outstanding work | Block both preview and confirmation. Identify the first affected song and direct the producer to **Resume generation**. |
+| Confirm plan deletion after the impact changes | Refuse the old confirmation. Show why and require a fresh preview, even if all generation has finished. |
 | Save an admitted result above the recording limit | Save it if disk space permits. Show the overage and block new admissions until usage drops below the limit. |
 | Recover after a disk write failure | Retain the job and result identities. Leave no take without its original recording. Retry retrieval while available. |
 
-The [usage query](../src/bible_music/storage_adapter/recording_storage.py) already counts stored payload bytes, currently [compressed with WavPack](decisions/0017-lossless-wavpack-storage.md). Decoded audio in memory and exported files do not count against the workspace recording limit. Free disk space is a separate constraint. Recheck authority in the use case and transaction even when the desktop has disabled an action.
+**Competing actions.** The [desktop examples](../tests/acceptance/main/test_passages_home.py) exercise both orders through independent connections. Admission first protects the plan. Deletion first prevents submission from a stale editor. The [write transaction](decisions/0010-local-sqlite-persistence.md#offline-generation) decides even if the display is out of date. An uncertain submission, a known job with unresolved results, a pending download or an unsettled charge each protect the plan. Another approval can still be saved. Recovery keeps the original request and cannot submit work.
+
+**Confirmation.** If a fourth take arrives after the producer reviewed three, even a completed job can invalidate the preview. The [plan deletion writer](../src/bible_music/storage_adapter/production_deletion.py) checks the [confirmation](decisions/0011-port-contracts.md) against the exact plan revision and every affected identity under the same lock. Equal counts alone are insufficient. Changes to unrelated plans leave the confirmation usable. This rule covers plan deletion. Individual take deletion and keeper cleanup retain their own contracts. [Conversational delivery and reactive updates](production-opportunities.md#conversational-production-and-reactive-updates) could introduce another caller in the same window.
+
+**Two kinds of space.** The [workspace limit](../src/bible_music/storage_adapter/recording_storage.py) counts stored [WavPack payloads](decisions/0017-lossless-wavpack-storage.md) across all revisions, including repairs. Decoded audio and exported files are excluded. At or above the limit, new generation waits. Recovery, repair, audition and deletion remain available. The desktop example admits a pair below the limit, saves the first above it and interrupts the second download. With no attempts left, retrieval encounters a full disk, then succeeds after restart. The [storage example](../tests/component/storage_adapter/test_arrangements.py) uses SQLite’s page limit to fail a real recording write, verifies no partial take and recovers with the same $1.75 settlement.
+
+**Handoff to 4.6.** Preserve result identities before downloading. A disk failure can happen after settlement. Retry only the original retrieval while available. An expired result needs a permanent explanation. Distinguish an unavailable original from an optional paid request for a different format. Keep paid operations explicit. The speech adapter has no second copy to fetch.
 
 #### 4.6 Mureka
 

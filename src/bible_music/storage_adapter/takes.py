@@ -4,7 +4,7 @@ import json
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 from hashlib import sha256
-from sqlite3 import Connection, Error, Row
+from sqlite3 import SQLITE_FULL, Connection, Error, Row
 
 from bible_music.app.generation.errors import RegistrationFailed
 from bible_music.app.take_review.errors import (
@@ -111,6 +111,11 @@ class SqliteTakeStore:
                     _link_result(connection, take, result)
                 return reference.take_id
         except Error as error:
+            if error.sqlite_errorcode == SQLITE_FULL and result is not None:
+                raise RegistrationFailed(
+                    "The workspace disk is full. Free disk space. "
+                    "Resume generation to retry retrieval while the recording is available."
+                ) from error
             raise TakeReviewStorageError(
                 f"Could not register take {reference.take_id!r}."
             ) from error

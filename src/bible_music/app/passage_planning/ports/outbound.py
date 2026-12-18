@@ -51,6 +51,8 @@ class PassagePlanDeletionPreview(Protocol):
 
 
 class PassagePlanDeletionWriter(Protocol):
-    def delete_passage_plan(self, plan_revision: PassagePlanRevision) -> DeletionImpact:
-        """Remove the exact passage plan revision and its dependent data atomically."""
+    def delete_passage_plan(
+        self, plan_revision: PassagePlanRevision, confirmation: str
+    ) -> DeletionImpact:
+        """Delete only if the plan is free of outstanding work and its impact still matches."""
         ...

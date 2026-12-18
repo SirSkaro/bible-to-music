@@ -15,13 +15,18 @@ from PySide6.QtWidgets import (
 )
 
 from bible_music.app.passage_planning.commands import DeletePassagePlanCommand
-from bible_music.app.passage_planning.errors import PassageStorageError
+from bible_music.app.passage_planning.errors import (
+    OutstandingGeneration,
+    PassagePlanNotFound,
+    PassageStorageError,
+)
 from bible_music.app.passage_planning.queries import (
     ListPassagesQuery,
     PreviewPassagePlanDeletionQuery,
 )
 from bible_music.app.passage_planning.views import (
     ListPassagesView,
+    PassagePlanDeletionView,
     SavedPassageView,
     SavedSongPassageView,
 )
@@ -112,8 +117,8 @@ class Workspace:
         self.deletion = Mock()
         self.planning = Mock(spec_set=PassageGateway)
         self.arranging = Mock(spec_set=ArrangementGateway)
-        self.deletion.preview.return_value = DeletionImpactView(
-            (), (), (), (), (), (), (), 0
+        self.deletion.preview.return_value = PassagePlanDeletionView(
+            DeletionImpactView((), (), (), (), (), (), (), 0), "reviewed"
         )
 
     def list_passages(self, query: ListPassagesQuery) -> ListPassagesView:
@@ -315,6 +320,44 @@ def test_passage_plan_deletion_is_unavailable_during_take_work(
     assert qt_wait(delete.isEnabled)
 
 
+def test_a_plan_already_deleted_disappears_when_preview_is_requested(
+    workspace_screen: tuple[PassagesWindow, Workspace],
+) -> None:
+    screen, workspace = workspace_screen
+    screen.findChild(QPushButton, "openSourcePassage").click()
+    workspace.passages = (EARLIER,)
+    workspace.deletion.preview.side_effect = PassagePlanNotFound("Plan unavailable.")
+    screen.findChild(QPushButton, "deletePassagePlan").click()
+    assert screen.findChild(QListWidget, "sourcePassages").isVisible()
+    assert screen.findChild(QLabel, "passagesStatus").text() == "Plan unavailable."
+    workspace.deletion.delete.assert_not_called()
+
+
+def test_blocked_plan_deletion_identifies_the_song_to_resume(
+    workspace_screen: tuple[PassagesWindow, Workspace],
+) -> None:
+    screen, workspace = workspace_screen
+    screen.findChild(QPushButton, "openSourcePassage").click()
+    workspace.deletion.preview.side_effect = OutstandingGeneration(16)
+    screen.findChild(QPushButton, "deletePassagePlan").click()
+    status = screen.findChild(QLabel, "passagesStatus")
+    assert "Song passage 2" in status.text()
+    assert "Resume generation" in status.text()
+    workspace.deletion.delete.assert_not_called()
+
+
+def test_outstanding_work_without_a_matching_song_still_blocks_deletion(
+    workspace_screen: tuple[PassagesWindow, Workspace],
+) -> None:
+    screen, workspace = workspace_screen
+    screen.findChild(QPushButton, "openSourcePassage").click()
+    workspace.deletion.preview.side_effect = OutstandingGeneration(14)
+    screen.findChild(QPushButton, "deletePassagePlan").click()
+    status = screen.findChild(QLabel, "passagesStatus")
+    assert status.text() == "This passage plan is needed for outstanding generation."
+    workspace.deletion.delete.assert_not_called()
+
+
 def test_producer_can_cancel_passage_deletion_and_retry_after_a_failure(
     workspace_screen: tuple[PassagesWindow, Workspace], monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -342,7 +385,7 @@ def test_producer_can_cancel_passage_deletion_and_retry_after_a_failure(
     delete.click()
 
     workspace.deletion.delete.assert_called_once_with(
-        DeletePassagePlanCommand(PassagePlanRevision("plan", "1"))
+        DeletePassagePlanCommand(PassagePlanRevision("plan", "1"), "reviewed")
     )
     assert (
         screen.findChild(QLabel, "passagesStatus").text()
