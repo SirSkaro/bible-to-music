@@ -7,6 +7,7 @@ from sqlite3 import Connection, IntegrityError
 import pytest
 
 from bible_music.app.arranging.errors import ArrangementStorageError
+from bible_music.app.generation.errors import RegistrationFailed
 from bible_music.app.passage_planning.errors import PassageStorageError
 from bible_music.app.production_runs.errors import ProductionRunStorageError
 from bible_music.app.take_review.errors import TakeReviewStorageError
@@ -24,7 +25,10 @@ from bible_music.domain.creative_direction import (
     Structure,
     Treatment,
 )
-from bible_music.domain.generation_request import GenerationRequest
+from bible_music.domain.generation_request import (
+    GeneratedPerformance,
+    GenerationRequest,
+)
 from bible_music.domain.production_run import (
     Evidence,
     Generation,
@@ -423,11 +427,15 @@ def test_registration_links_only_the_requested_revision_even_after_another_appro
     ).read_bytes()
     takes = SqliteTakeStore(lambda: nullcontext(connection), WavPackCodec())
     wrong = Take.create(fourth.revision, sha256(wav).hexdigest())
-    with pytest.raises(TakeReviewStorageError):
-        takes.register_generated_take(run.run_id, "one", wrong, wav)
+    with pytest.raises(RegistrationFailed, match="No matching generation slot"):
+        takes.register_generated_take(
+            run.run_id, "one", wrong, GeneratedPerformance("local", wav)
+        )
     assert takes.list_take_ids_for_song_passage(SONG) == ()
     take = Take.create(third.revision, sha256(wav).hexdigest())
-    takes.register_generated_take(run.run_id, "one", take, wav)
+    takes.register_generated_take(
+        run.run_id, "one", take, GeneratedPerformance("local", wav)
+    )
     reopened = SqliteTakeStore(lambda: nullcontext(connection), WavPackCodec())
     assert reopened.load(take.original_audio.ref) == (take, third)
     assert reopened.generation_for_take(take.original_audio.ref.take_id) == (
@@ -455,9 +463,45 @@ def test_damaged_generation_input_is_reported_instead_of_an_absent_request(
         Path(__file__).parents[2] / "fixtures/replays/terminal-chorus/take.wav"
     ).read_bytes()
     take = Take.create(terminal.revision, sha256(wav).hexdigest())
-    takes.register_generated_take(run.run_id, "one", take, wav)
+    takes.register_generated_take(
+        run.run_id, "one", take, GeneratedPerformance("local", wav)
+    )
     connection.execute("UPDATE generation_requests SET lyrics = ''")
     with pytest.raises(
         TakeReviewStorageError, match="Could not read the generation request"
     ):
         takes.generation_for_take(take.original_audio.ref.take_id)
+
+
+def test_reprocessing_results_in_reverse_order_preserves_both_originals(
+    connection: Connection, store: SqliteArrangementStore, terminal: Arrangement
+) -> None:
+    store.save_arrangement(terminal)
+    ledger = SqliteProductionRuns(lambda: nullcontext(connection))
+    request = rendered(terminal)
+    run = ledger.admit(request, RunLimits(0, 3, 0), "pair", 0, Generation(SONG, 2))
+    wav = (
+        Path(__file__).parents[2] / "fixtures/replays/terminal-chorus/take.wav"
+    ).read_bytes()
+
+    def register(result: str, operation: str = "pair") -> str:
+        takes = SqliteTakeStore(lambda: nullcontext(connection), WavPackCodec())
+        take = Take.create(terminal.revision, sha256(wav).hexdigest())
+        return takes.register_generated_take(
+            run.run_id, operation, take, GeneratedPerformance(result, wav)
+        )
+
+    first = register("a")
+    second = register("b")
+    assert first != second
+    ledger.record(run.run_id, "pair", Evidence(Status.SETTLED, charge_cents=0))
+    assert register("b") == second
+    assert register("a") == first
+    with pytest.raises(RegistrationFailed, match="No matching generation slot"):
+        register("extra")
+    takes = SqliteTakeStore(lambda: nullcontext(connection), WavPackCodec())
+    assert set(takes.list_take_ids_for_song_passage(SONG)) == {first, second}
+    for identity in (first, second):
+        assert takes.generation_for_take(identity) == (run.run_id, "pair", request)
+    ledger.admit(request, RunLimits(0, 3, 0), "another", 0, Generation(SONG, 1))
+    assert register("a", "another") not in {first, second}

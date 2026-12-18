@@ -28,3 +28,17 @@ class GenerationRequest:
             )
         if self.prompt is not None and self.prompt != arrangement.treatment.prompt:
             raise ValueError("Send the approved prompt verbatim.")
+
+
+@dataclass(frozen=True)
+class GeneratedPerformance:
+    """One available recording, identified within its generation operation."""
+
+    result_id: str
+    wav: bytes
+
+    def __post_init__(self) -> None:
+        if not self.result_id.strip():
+            raise ValueError("A performance needs a result identity.")
+        if not self.wav:
+            raise ValueError("A performance needs a recording.")

@@ -11,6 +11,7 @@ from bible_music.desktop_adapter.arrangement_presenter import (
     ArrangementVm,
     Brief,
     Direction,
+    GenerationResult,
     Offer,
     Placement,
 )
@@ -359,12 +360,13 @@ def test_generation_uses_the_displayed_approval_and_refreshes_the_allowance(
     song, approval, limit, saved, _ = editor.gateway.generate.call_args.args
     assert (song, approval, limit) == (SONG, JAZZ_CHORUS, 5)
     editor.offer = Offer(1, 0, 0, Allowance(5, 4))
-    saved("spoken")
+    saved(GenerationResult(("spoken",)))
     assert editor.view.generation_status == "Saved take spoken"
     assert editor.view.generate_enabled and not editor.view.attempts_editable
     assert "4 attempts remaining" in editor.view.offer
     editor.presenter.edit(editor.view.directions)
     assert not editor.view.offer
+    assert not editor.view.generate_label
     assert not editor.view.generate_enabled
     editor.presenter.generate()
     editor.gateway.generate.assert_called_once()
@@ -394,8 +396,41 @@ def test_failed_allowance_refresh_keeps_the_result_and_blocks_another_request(
     editor.gateway.offer.side_effect = lambda song, loaded, failed: failed(
         "Run unavailable."
     )
-    editor.gateway.generate.call_args.args[3]("song")
+    editor.gateway.generate.call_args.args[3](GenerationResult(("song",)))
     assert editor.view.generation_status == "Saved take song Run unavailable."
     assert not editor.view.offer
+    assert not editor.view.generate_label
     assert not editor.view.generate_enabled
     assert editor.view.preview_enabled
+
+
+@pytest.mark.parametrize(
+    ("takes", "status"),
+    [
+        (("first", "second"), "Saved takes first, second"),
+        (("first",), "Saved take first · 1 of 2 recordings available"),
+        ((), "No usable recordings · 2 attempts used"),
+    ],
+)
+def test_one_request_uses_both_attempts_even_when_recordings_are_missing(
+    editor: Editor, takes: tuple[str, ...], status: str
+) -> None:
+    editor.offer = Offer(2, 0, 0, None)
+    editor.open(JAZZ_CHORUS)
+    assert "2 spoken performances" in editor.view.offer
+    editor.presenter.set_attempts(1)
+    assert not editor.view.generate_enabled
+    editor.presenter.set_attempts(2)
+    assert editor.view.generate_enabled
+    editor.presenter.generate()
+    editor.offer = Offer(2, 0, 0, Allowance(2, 0))
+    editor.gateway.generate.call_args.args[3](GenerationResult(takes))
+    assert editor.view.generation_status == status
+    assert not editor.view.generate_enabled
+
+
+def test_no_usable_audio_after_one_accepted_attempt(editor: Editor) -> None:
+    editor.open(JAZZ_CHORUS)
+    editor.presenter.generate()
+    editor.gateway.generate.call_args.args[3](GenerationResult(()))
+    assert editor.view.generation_status == "No usable recordings · 1 attempt used"

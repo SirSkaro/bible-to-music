@@ -337,18 +337,21 @@
           class FixedChoices {
           }
           style FixedChoices fill:#AAAA00
-          class GenerateTake {
+          class GenerateTakes {
           }
-          style GenerateTake fill:#99DDFF
-          class GenerateTakeCommand {
+          style GenerateTakes fill:#99DDFF
+          class GenerateTakesCommand {
           }
-          style GenerateTakeCommand fill:#99DDFF
-          class GenerateTakePort {
+          style GenerateTakesCommand fill:#99DDFF
+          class GenerateTakesPort {
           }
-          style GenerateTakePort fill:#99DDFF
-          class GeneratedTakeView {
+          style GenerateTakesPort fill:#99DDFF
+          class GeneratedPerformance {
           }
-          style GeneratedTakeView fill:#99DDFF
+          style GeneratedPerformance fill:#AAAA00
+          class GeneratedTakesView {
+          }
+          style GeneratedTakesView fill:#99DDFF
           class Generation {
           }
           style Generation fill:#BBCC33
@@ -373,6 +376,9 @@
           class GenerationRequest {
           }
           style GenerationRequest fill:#AAAA00
+          class GenerationResult {
+          }
+          style GenerationResult fill:#BBCC33
           class GenerationView {
           }
           style GenerationView fill:#99DDFF
@@ -811,6 +817,9 @@
           class RegisteredTakeCatalog {
           }
           style RegisteredTakeCatalog fill:#99DDFF
+          class RegistrationFailed {
+          }
+          style RegistrationFailed fill:#99DDFF
           class Repair {
           }
           style Repair fill:#AAAA00
@@ -1306,7 +1315,7 @@
           LatestArrangementView --|> View
           PlacementView --|> View
           AllowanceView --|> View
-          GeneratedTakeView --|> View
+          GeneratedTakesView --|> View
           GenerationOfferView --|> View
           BoundaryConflictView --|> View
           ListPassagesView --|> View
@@ -1419,7 +1428,7 @@
           Source --> Ending : ending
           ArrangementPlacement --> PlacementOrigin : origin
           _State --> _ScreenPhase : phase
-          GenerateTakeCommand --> ArrangementRevision : approval
+          GenerateTakesCommand --> ArrangementRevision : approval
           Arrangement --> ArrangementRevision : revision
           GenerationRequest --> ArrangementRevision : approval
           RubricReview --> ArrangementRevision : arrangement_revision
@@ -1472,7 +1481,7 @@
           ApproveArrangementCommand --> SongPassage : song
           PreviewArrangementCommand --> SongPassage : song
           LatestArrangementQuery --> SongPassage : song
-          GenerateTakeCommand --> SongPassage : song
+          GenerateTakesCommand --> SongPassage : song
           GenerationOfferQuery --> SongPassage : song
           ReserveGenerationCommand --> SongPassage : song
           ChooseKeeperCommand --> SongPassage : song_passage

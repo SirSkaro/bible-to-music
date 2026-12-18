@@ -641,3 +641,31 @@ def test_a_later_approval_cannot_change_a_performance_already_requested(
     producer.open_registered_take(take)
     producer.expect_spoken_request(prompt, "Begin\nagain today.\nBegin")
     producer.review_and_expect_match()
+
+
+def test_producer_gets_two_distinct_takes_for_one_request_even_with_identical_audio(
+    producer_browsing_passages: PassagesScenario,
+) -> None:
+    producer = producer_browsing_passages
+    recording = TERMINAL_WAV.read_bytes()
+    producer.offer_pair(recording, recording)
+    producer.open_workspace()
+    producer.start_passage("Studio edition 2026", "Titus 1:1", "1 Begin again today.")
+    producer.preview_passage()
+    producer.save_passage()
+    producer.arrange_song_passage(1)
+    producer.fix_structure("Verse only")
+    producer.preview_arrangement()
+    producer.approve_arrangement()
+    producer.allow_attempts_per_song(3)
+    producer.expect_offline_offer(remaining=3, performances=2)
+    first, second = producer.generate_pair()
+    assert first != second
+    producer.expect_offline_offer(remaining=1, performances=2)
+
+    producer.restart()
+    producer.open_source_passage("Titus 1:1")
+    producer.open_song_passage(1)
+    producer.expect_takes(first, second)
+    producer.open_registered_take(second)
+    producer.audition_open_take(recording)

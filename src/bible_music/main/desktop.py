@@ -16,7 +16,7 @@ from bible_music.app.arranging.arranging import (
     LatestArrangement,
     PreviewArrangement,
 )
-from bible_music.app.generation.generation import GenerateTake, GetGenerationOffer
+from bible_music.app.generation.generation import GenerateTakes, GetGenerationOffer
 from bible_music.app.passage_planning.delete_passage_plan import (
     DeletePassagePlan,
     PreviewPassagePlanDeletion,
@@ -213,15 +213,16 @@ def create_workspace_window(
     arrangements = SqliteArrangementStore(connection)
     preview = ArrangementPreview()
     ledger = SqliteProductionRuns(connection)
+    generator = SpokenPerformance(speak)
     gateway = QtArrangementGateway(
         PreviewArrangement(arrangements, OfflineArtist(), preview),
         ApproveArrangement(arrangements, preview),
         LatestArrangement(arrangements),
-        GetGenerationOffer(ledger),
-        GenerateTake(
+        GetGenerationOffer(ledger, generator),
+        GenerateTakes(
             arrangements,
             ledger,
-            SpokenPerformance(speak),
+            generator,
             SqliteTakeStore(connection, WavPackCodec()),
         ),
     )

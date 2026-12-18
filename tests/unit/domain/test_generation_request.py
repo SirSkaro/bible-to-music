@@ -4,7 +4,10 @@ import pytest
 
 from bible_music.domain.arrangement import Arrangement, LyricPlacement
 from bible_music.domain.creative_direction import Authority, Direction
-from bible_music.domain.generation_request import GenerationRequest
+from bible_music.domain.generation_request import (
+    GeneratedPerformance,
+    GenerationRequest,
+)
 from bible_music.domain.scripture import (
     PassagePlanRevision,
     ScriptureRange,
@@ -61,3 +64,13 @@ def test_speech_has_no_submitted_prompt() -> None:
 def test_generation_requires_an_inspectable_request(field: str) -> None:
     with pytest.raises(ValueError, match="request"):
         replace(REQUEST, **{field: "  "})
+
+
+def test_a_generated_performance_needs_a_stable_identity_and_recording() -> None:
+    result = GeneratedPerformance("local", b"wav")
+    with pytest.raises(FrozenInstanceError):
+        result.result_id = "other"
+    with pytest.raises(ValueError, match="identity"):
+        replace(result, result_id="  ")
+    with pytest.raises(ValueError, match="recording"):
+        replace(result, wav=b"")

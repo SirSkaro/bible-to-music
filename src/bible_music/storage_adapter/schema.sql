@@ -448,11 +448,12 @@ CREATE TABLE generation_requests (
         REFERENCES approved_arrangements (arrangement_id, revision) ON DELETE CASCADE
 ) STRICT;
 
--- One offline performance per request. Removing a take preserves the attempt.
+-- Result identities are local to a request. Removing a take preserves the attempt.
 CREATE TABLE generated_takes (
     take_id TEXT PRIMARY KEY REFERENCES registered_takes (take_id) ON DELETE CASCADE,
     run_id TEXT NOT NULL,
     operation_id TEXT NOT NULL,
-    UNIQUE (run_id, operation_id),
+    result_id TEXT NOT NULL,
+    UNIQUE (run_id, operation_id, result_id),
     FOREIGN KEY (run_id, operation_id) REFERENCES generation_requests (run_id, operation_id)
 ) STRICT;

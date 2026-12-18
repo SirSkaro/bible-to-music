@@ -27,7 +27,7 @@ from bible_music.app.arranging.views import (
 from bible_music.app.generation.queries import GenerationOfferQuery
 from bible_music.app.generation.views import (
     AllowanceView,
-    GeneratedTakeView,
+    GeneratedTakesView,
     GenerationOfferView,
 )
 from bible_music.desktop_adapter.arrangement_gateway import QtArrangementGateway
@@ -453,7 +453,7 @@ def test_reopening_an_approval_resumes_the_saved_run_and_can_exhaust_it(
         GenerationOfferView(1, 0, 0, AllowanceView(8, 1)),
         GenerationOfferView(1, 0, 0, AllowanceView(8, 0)),
     ]
-    actions.generate.return_value = GeneratedTakeView("original")
+    actions.generate.return_value = GeneratedTakesView(("original",))
     editor.open_song(SONG, "Song passage 2", "We sing with joy.")
     assert qt_wait(editor.isEnabled)
     actions.offer.assert_called_once_with(GenerationOfferQuery(SONG))
@@ -468,3 +468,30 @@ def test_reopening_an_approval_resumes_the_saved_run_and_can_exhaust_it(
     assert not button.isEnabled()
     assert "0 attempts remaining" in editor.findChild(QLabel, "generationOffer").text()
     assert editor.findChild(QLabel, "generationStatus").text() == "Saved take original"
+
+
+def test_a_pair_shows_the_saved_take_and_explains_the_missing_recording(
+    connected_editor: tuple[ArrangementEditor, Mock],
+    qt_wait: Callable[[Callable[[], bool]], bool],
+) -> None:
+    editor, actions = connected_editor
+    actions.latest.return_value = LatestArrangementView(FOLK_CHORUS)
+    actions.offer.side_effect = [
+        GenerationOfferView(2, 0, 0, None),
+        GenerationOfferView(2, 0, 0, AllowanceView(3, 1)),
+    ]
+    actions.generate.return_value = GeneratedTakesView(
+        ("second",), ("Unreadable WAV.",)
+    )
+    editor.open_song(SONG, "Song passage 2", "We sing with joy.")
+    assert qt_wait(editor.isEnabled)
+    button = editor.findChild(QPushButton, "generateTake")
+    assert button.text() == "Start run and generate takes"
+    button.click()
+    assert qt_wait(editor.isEnabled)
+    assert button.text() == "Generate takes" and not button.isEnabled()
+    status = editor.findChild(QLabel, "generationStatus")
+    assert (
+        status.text()
+        == "Saved take second · 1 of 2 recordings available Unreadable WAV."
+    )

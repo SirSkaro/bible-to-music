@@ -4,8 +4,9 @@ from bible_music.app.view_validation import View
 
 
 @dataclass(frozen=True)
-class GeneratedTakeView(View):
-    take_id: str
+class GeneratedTakesView(View):
+    take_ids: tuple[str, ...]
+    failures: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

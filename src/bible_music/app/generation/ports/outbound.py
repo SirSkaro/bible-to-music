@@ -1,7 +1,10 @@
 from typing import Optional, Protocol
 
 from bible_music.domain.arrangement import Arrangement
-from bible_music.domain.generation_request import GenerationRequest
+from bible_music.domain.generation_request import (
+    GeneratedPerformance,
+    GenerationRequest,
+)
 from bible_music.domain.production_run import (
     Evidence,
     Generation,
@@ -34,19 +37,29 @@ class GenerationLedger(Protocol):
 
 
 class PerformanceGenerator(Protocol):
+    def performance_count(self) -> int:
+        """Number of full performances requested together by this configuration."""
+        ...
+
     def prepare(self, approval: Arrangement) -> GenerationRequest:
         """Render the exact input or explain unsupported direction without submitting."""
         ...
 
-    def generate(self, request: GenerationRequest) -> bytes:
-        """Return the original WAV of one full performance."""
+    def generate(self, request: GenerationRequest) -> tuple[GeneratedPerformance, ...]:
+        """Return available recordings with stable result IDs within this operation."""
         ...
 
 
 class TakeRegistration(Protocol):
     def register_generated_take(
-        self, run_id: str, operation_id: str, take: Take, wav: bytes
-    ) -> None: ...
+        self,
+        run_id: str,
+        operation_id: str,
+        take: Take,
+        performance: GeneratedPerformance,
+    ) -> str:
+        """Save once and return the existing or newly registered take ID."""
+        ...
 
 
 class OfflineRunReader(Protocol):

@@ -53,12 +53,35 @@ class Offer(NamedTuple):
     available_cents: int
     allowance: Optional[Allowance]
 
+    def action(self) -> str:
+        verb = "Start run and generate" if self.allowance is None else "Generate"
+        noun = "take" if self.performances == 1 else "takes"
+        return f"{verb} {noun}"
+
     def describe(self, remaining: int) -> str:
+        noun = "performance" if self.performances == 1 else "performances"
         unit = "attempt" if remaining == 1 else "attempts"
         return (
-            f"{self.performances} spoken performance · ${self.maximum_cents / 100:.2f} maximum"
+            f"{self.performances} spoken {noun} · ${self.maximum_cents / 100:.2f} maximum"
             f" · ${self.available_cents / 100:.2f} available · {remaining} {unit} remaining"
         )
+
+
+class GenerationResult(NamedTuple):
+    take_ids: tuple[str, ...]
+    failures: tuple[str, ...] = ()
+
+    def describe(self, count: int) -> str:
+        saved = len(self.take_ids)
+        if saved:
+            noun = "take" if saved == 1 else "takes"
+            status = f"Saved {noun} {', '.join(self.take_ids)}"
+            if saved < count:
+                status += f" · {saved} of {count} recordings available"
+        else:
+            unit = "attempt" if count == 1 else "attempts"
+            status = f"No usable recordings · {count} {unit} used"
+        return " ".join((status, *self.failures))
 
 
 class ArrangementGateway[Song](Protocol):
@@ -71,7 +94,7 @@ class ArrangementGateway[Song](Protocol):
         song: Song,
         approval: Arrangement,
         attempts: int,
-        saved: Callable[[str], None],
+        saved: Callable[[GenerationResult], None],
         failed: Callable[[str], None],
     ) -> None: ...
 
@@ -163,6 +186,7 @@ class ArrangementVm:
     offer: str
     attempts: int
     attempts_editable: bool
+    generate_label: str
     generate_enabled: bool
     generation_status: str
 
@@ -199,7 +223,10 @@ class _State[Song](NamedTuple):
             self.offer.describe(remaining) if self.offer else "",
             limit,
             bool(self.offer) and allowance is None,
-            bool(self.offer) and not self.busy and bool(remaining),
+            self.offer.action() if self.offer else "",
+            self.offer is not None
+            and not self.busy
+            and remaining >= self.offer.performances,
             self.generation_status,
         )
 
@@ -209,7 +236,7 @@ class ArrangementPresenter[Song]:
 
     def __init__(self, gateway: ArrangementGateway[Song]) -> None:
         self._gateway = gateway
-        self._recorded = Subject[str]()
+        self._recorded = Subject[tuple[str, ...]]()
         self._state = BehaviorSubject(_State[Song]())
         self._vm = self._state.pipe(operators.map(_State.view))
 
@@ -218,7 +245,7 @@ class ArrangementPresenter[Song]:
         return self._vm
 
     @property
-    def recorded(self) -> Observable[str]:
+    def recorded(self) -> Observable[tuple[str, ...]]:
         return self._recorded
 
     def open_song(self, song: Song) -> bool:
@@ -274,9 +301,7 @@ class ArrangementPresenter[Song]:
         view = state.view()
         if not view.generate_enabled or state.approval is None or state.song is None:
             return
-        self._state.on_next(
-            replace(state, busy=True, generation_status="Generating spoken take…")
-        )
+        self._state.on_next(replace(state, busy=True, generation_status="Generating…"))
         self._gateway.generate(
             state.song,
             state.approval,
@@ -285,9 +310,11 @@ class ArrangementPresenter[Song]:
             self._generation_done,
         )
 
-    def _generated(self, take_id: str) -> None:
-        self._recorded.on_next(take_id)
-        self._generation_done(f"Saved take {take_id}")
+    def _generated(self, result: GenerationResult) -> None:
+        offer = cast(Offer, self._state.value.offer)
+        if result.take_ids:
+            self._recorded.on_next(result.take_ids)
+        self._generation_done(result.describe(offer.performances))
 
     def _generation_done(self, status: str) -> None:
         self._refresh_offer(replace(self._state.value, generation_status=status))

@@ -6,6 +6,7 @@ from contextlib import AbstractContextManager
 from hashlib import sha256
 from sqlite3 import Connection, Error, Row
 
+from bible_music.app.generation.errors import RegistrationFailed
 from bible_music.app.take_review.errors import (
     TakeAudioUnavailable,
     TakeReviewStorageError,
@@ -14,7 +15,10 @@ from bible_music.domain.arrangement import (
     Arrangement,
     ArrangementRevision,
 )
-from bible_music.domain.generation_request import GenerationRequest
+from bible_music.domain.generation_request import (
+    GeneratedPerformance,
+    GenerationRequest,
+)
 from bible_music.domain.scripture import SongPassage
 from bible_music.domain.take import AudioRevision, AudioRevisionRef, Repair, Take
 
@@ -56,19 +60,36 @@ class SqliteTakeStore:
         self._register(take, wav, None)
 
     def register_generated_take(
-        self, run_id: str, operation_id: str, take: Take, wav: bytes
-    ) -> None:
-        self._register(take, wav, (run_id, operation_id))
+        self,
+        run_id: str,
+        operation_id: str,
+        take: Take,
+        performance: GeneratedPerformance,
+    ) -> str:
+        try:
+            return self._register(
+                take, performance.wav, (run_id, operation_id, performance.result_id)
+            )
+        except TakeReviewStorageError as error:
+            raise RegistrationFailed(str(error)) from error
 
     def _register(
-        self, take: Take, wav: bytes, operation: tuple[str, str] | None
-    ) -> None:
+        self, take: Take, wav: bytes, result: tuple[str, str, str] | None
+    ) -> str:
         original = take.original_audio
         reference = original.ref
         payload = self._verified_payload(original, wav)
         arrangement = take.arrangement_revision
         try:
             with self._connect() as connection, write_transaction(connection):
+                if result is not None:
+                    existing = connection.execute(
+                        """SELECT take_id FROM generated_takes
+                           WHERE run_id = ? AND operation_id = ? AND result_id = ?""",
+                        result,
+                    ).fetchone()
+                    if existing is not None:
+                        return existing["take_id"]
                 connection.execute(
                     """
                     INSERT INTO registered_takes (take_id, audio_revision, arrangement_id,
@@ -83,23 +104,9 @@ class SqliteTakeStore:
                     ),
                 )
                 _insert_recording(connection, original, payload)
-                if operation is not None:
-                    linked = connection.execute(
-                        """INSERT INTO generated_takes (take_id, run_id, operation_id)
-                           SELECT ?, run_id, operation_id FROM generation_requests
-                           WHERE run_id = ? AND operation_id = ?
-                             AND arrangement_id = ? AND arrangement_revision = ?""",
-                        (
-                            reference.take_id,
-                            *operation,
-                            arrangement.arrangement_id,
-                            arrangement.revision,
-                        ),
-                    )
-                    if not linked.rowcount:
-                        raise TakeReviewStorageError(
-                            "The take does not match its generation request."
-                        )
+                if result is not None:
+                    _link_result(connection, take, result)
+                return reference.take_id
         except Error as error:
             raise TakeReviewStorageError(
                 f"Could not register take {reference.take_id!r}."
@@ -340,3 +347,32 @@ def _insert_recording(
         """,
         (revision.ref.take_id, revision.ref.revision, revision.sha256, payload),
     )
+
+
+def _link_result(
+    connection: Connection, take: Take, result: tuple[str, str, str]
+) -> None:
+    run_id, operation_id, result_id = result
+    approval = take.arrangement_revision
+    linked = connection.execute(
+        """INSERT INTO generated_takes (take_id, result_id, run_id, operation_id)
+           SELECT ?, ?, run_id, operation_id
+           FROM generation_requests AS request
+           JOIN paid_operations USING (run_id, operation_id)
+           WHERE run_id = ? AND operation_id = ?
+             AND arrangement_id = ? AND arrangement_revision = ?
+             AND status != 'REJECTED'
+             AND choices > (SELECT COUNT(*) FROM generated_takes AS saved
+                            WHERE saved.run_id = request.run_id
+                              AND saved.operation_id = request.operation_id)""",
+        (
+            take.original_audio.ref.take_id,
+            result_id,
+            run_id,
+            operation_id,
+            approval.arrangement_id,
+            approval.revision,
+        ),
+    )
+    if not linked.rowcount:
+        raise TakeReviewStorageError("No matching generation slot for this take.")

@@ -8,7 +8,10 @@ from tempfile import TemporaryDirectory
 
 from bible_music.app.generation.errors import GenerationFailed, GenerationRejected
 from bible_music.domain.arrangement import Arrangement
-from bible_music.domain.generation_request import GenerationRequest
+from bible_music.domain.generation_request import (
+    GeneratedPerformance,
+    GenerationRequest,
+)
 
 _FILE_FORMAT = "WAVE"
 _DATA_FORMAT = "LEI16@22050"
@@ -31,8 +34,11 @@ class SpokenPerformance:
             f"System default voice · sequential lines · {_FILE_FORMAT} · {_DATA_FORMAT}",
         )
 
-    def generate(self, request: GenerationRequest) -> bytes:
-        return self._speak(request.lyrics)
+    def performance_count(self) -> int:
+        return 1
+
+    def generate(self, request: GenerationRequest) -> tuple[GeneratedPerformance, ...]:
+        return (GeneratedPerformance("speech", self._speak(request.lyrics)),)
 
 
 def speak(text: str) -> bytes:

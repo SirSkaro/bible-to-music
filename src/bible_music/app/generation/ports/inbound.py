@@ -1,12 +1,12 @@
 from typing import Protocol
 
-from ..commands import GenerateTakeCommand
+from ..commands import GenerateTakesCommand
 from ..queries import GenerationOfferQuery
-from ..views import GeneratedTakeView, GenerationOfferView
+from ..views import GeneratedTakesView, GenerationOfferView
 
 
-class GenerateTakePort(Protocol):
-    def __call__(self, command: GenerateTakeCommand) -> GeneratedTakeView: ...
+class GenerateTakesPort(Protocol):
+    def __call__(self, command: GenerateTakesCommand) -> GeneratedTakesView: ...
 
 
 class GetGenerationOfferPort(Protocol):

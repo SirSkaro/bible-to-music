@@ -1,12 +1,7 @@
 from bible_music.domain.production_run import ProductionRun
 from bible_music.domain.scripture import SongPassage
-from bible_music.domain.take import Take
 
-from ..views import AllowanceView, GeneratedTakeView, GenerationOfferView
-
-
-def generated_take(take: Take) -> GeneratedTakeView:
-    return GeneratedTakeView(take.original_audio.ref.take_id)
+from ..views import AllowanceView, GenerationOfferView
 
 
 def generation_offer(

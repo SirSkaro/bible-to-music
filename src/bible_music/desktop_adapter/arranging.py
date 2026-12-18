@@ -209,9 +209,7 @@ class ArrangementEditor(QWidget):
         with QSignalBlocker(self._attempts):
             self._attempts.setValue(view.attempts)
         self._attempts.setEnabled(view.attempts_editable)
-        self._generate.setText(
-            "Start run and generate take" if view.attempts_editable else "Generate take"
-        )
+        self._generate.setText(view.generate_label)
         self._generate.setEnabled(view.generate_enabled)
         self._status.setText(view.generation_status)
         self._status.setVisible(bool(view.generation_status))

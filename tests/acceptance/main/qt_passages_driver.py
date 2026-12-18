@@ -24,6 +24,10 @@ from PySide6.QtWidgets import (
 )
 from pytest import MonkeyPatch
 
+from bible_music.domain.generation_request import (
+    GeneratedPerformance,
+    GenerationRequest,
+)
 from bible_music.domain.take_review import ObservedWord
 from bible_music.main import desktop
 
@@ -463,6 +467,30 @@ class QtPassagesDriver:
     def back_to_song_passages(self) -> None:
         self._click("backToSongPassages")
 
+    def offer_pair(self, first: bytes, second: bytes) -> None:
+        class Pair(desktop.SpokenPerformance):
+            def performance_count(self) -> int:
+                return 2
+
+            def generate(
+                self, request: GenerationRequest
+            ) -> tuple[GeneratedPerformance, ...]:
+                return (
+                    GeneratedPerformance("a", first),
+                    GeneratedPerformance("b", second),
+                )
+
+        self._monkeypatch.setattr(desktop, "SpokenPerformance", Pair)
+
+    def generate_pair(self) -> tuple[str, str]:
+        assert self._window is not None
+        self._click("generateTake")
+        assert self._wait_until(self._button("previewArrangement").isEnabled)
+        status = self._window.findChild(QLabel, "generationStatus").text()
+        assert status.startswith("Saved takes "), status
+        first, second = status.removeprefix("Saved takes ").split(", ")
+        return first, second
+
     def use_local_voice(self, recording: bytes) -> None:
         self._spoken: list[str] = []
 
@@ -480,11 +508,11 @@ class QtPassagesDriver:
         assert field is not None and field.isVisible() and field.isEnabled()
         field.setValue(attempts)
 
-    def expect_offline_offer(self, *, remaining: int) -> None:
+    def expect_offline_offer(self, *, remaining: int, performances: int = 1) -> None:
         assert self._window is not None
         offer = self._window.findChild(QLabel, "generationOffer")
         assert offer is not None and offer.isVisible()
-        assert "1 spoken performance" in offer.text()
+        assert f"{performances} spoken performance" in offer.text(), offer.text()
         assert "$0.00 maximum" in offer.text()
         assert "$0.00 available" in offer.text()
         expected = (
@@ -493,7 +521,7 @@ class QtPassagesDriver:
             else f"{remaining} attempts remaining"
         )
         assert expected in offer.text(), offer.text()
-        assert self._button("generateTake").isEnabled() == bool(remaining)
+        assert self._button("generateTake").isEnabled() == (remaining >= performances)
 
     def generate_spoken_take(self) -> str:
         assert self._window is not None

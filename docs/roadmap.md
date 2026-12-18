@@ -2,7 +2,7 @@
 
 The [offline workbench futures round](futures.md) is complete. The [creative principles](creative-principles.md) guide the six cycles below. See [longer-term production opportunities](production-opportunities.md) for ideas still open for exploration.
 
-**Next — [4.3 Several performances from one request](#43-several-performances-from-one-request).** Each generated take now preserves the approved performance across a change of direction. Next, register both choices from one submission and recognize each if results arrive again in a different order.
+**Next — [4.4 Generation progress and billing](#44-generation-progress-and-billing).** One request can now produce several takes. Reprocessing saved results preserves their identities. Next, recover unfinished work after restart while keeping retrieval and settlement independent.
 
 ## At a glance
 
@@ -26,8 +26,9 @@ The [offline workbench futures round](futures.md) is complete. The [creative pri
 | Enforce production budgets, attempts and recording limits | [Available offline · 3](#3-production-runs-and-limits) |
 | Generate, register and audition a spoken take on macOS | [Available offline · 4.1](#41-one-offline-performance-in-the-desktop) |
 | Preserve the submitted performance across changes of direction | [Available offline · 4.2](#42-the-approved-performance) |
-| Register several performances from one request | [Next · 4.3](#43-several-performances-from-one-request) |
-| Recover interrupted work and connect a live generator | [Planned · 4.4–4.7](#4-generate-and-register-takes) |
+| Register several performances from one request | [Verified with a controlled pair · 4.3](#43-several-performances-from-one-request) |
+| Recover interrupted generation and reconcile charges | [Next · 4.4](#44-generation-progress-and-billing) |
+| Protect pending work and connect a live generator | [Planned · 4.5–4.7](#4-generate-and-register-takes) |
 | Coordinate generation, review, repair and ranking across restarts | [Planned · 5](#5-automated-production-and-review) |
 | Monitor a production run in the desktop workspace | [Planned · 6](#6-production-workspace-and-monitoring) |
 | Evaluate pronunciation and other rubric criteria with a targeted listener | [Needs labeled examples](#targeted-listening) |
@@ -185,21 +186,23 @@ The [recording limit](workflows/production.md#storage-aware-production) applies 
 
 **Handoff to generation.** Retain the run ID and a stable operation ID for each request. Only a fresh successful reservation grants submission. After a crash even a plain reservation may represent paid work. Reopen it, poll a known job or reconcile the original identity. Never infer rejection from a timeout, missing job ID or missing recording. [Evidence and recovery rules](decisions/0002-replaceable-workflow-steps.md#offline-accounting-contract)
 
-The ledger records the accounting target. Offline generation binds the approved performance to the operation and protects the affected plan during generation. Live generation will also need to retain provider result identities and register each performance once. Save results already admitted if disk space allows, even after crossing the recording limit. Reuse the existing usage display to show any overage.
+The ledger records the accounting target. Offline generation binds the approved performance to the operation and protects the affected plan during generation. Registration preserves result identities. Live generation will also need to track results awaiting retrieval. Save results already admitted if disk space allows, even after crossing the recording limit. Reuse the existing usage display to show any overage.
 
 ### 4. Generate and register takes
 
 **In progress.** Each slice includes the desktop interaction that exercises it. The producer needs to see which arrangement will be performed, what the run can afford and what happened to the request. Let those interactions shape the use cases. [Cycle 6](#6-production-workspace-and-monitoring) brings monitoring together across the whole run.
 
-| Slice | Demonstration | Estimated effort |
-| --- | --- | --- |
-| 4.1 · Done | [Generate and audition one take offline](#41-one-offline-performance-in-the-desktop) | Small–moderate |
-| 4.2 · Done | [Preserve the approved performance](#42-the-approved-performance) across a change of direction | Small–moderate |
-| 4.3 · Next | [Register several performances](#43-several-performances-from-one-request) from one request | Small |
-| 4.4 | [Recover interrupted work](#44-generation-progress-and-billing) without paying twice | Moderate–substantial |
-| 4.5 | [Protect work in progress](#45-when-an-action-is-allowed) during deletion and storage pressure | Small–moderate |
-| 4.6 | [Integrate Mureka](#46-mureka) behind the same contract | Moderate–substantial, highest uncertainty |
-| 4.7 | [Prove the complete path](#47-from-scripture-to-two-reviewable-takes) through restart and review | Small–moderate |
+| Slice | Demonstration | Estimated effort | Recommended reasoning |
+| --- | --- | --- | --- |
+| 4.1 · Done | [Generate and audition one take offline](#41-one-offline-performance-in-the-desktop) | Small–moderate | — |
+| 4.2 · Done | [Preserve the approved performance](#42-the-approved-performance) across a change of direction | Small–moderate | — |
+| 4.3 · Done | [Register several performances](#43-several-performances-from-one-request) from one request | Small | High |
+| 4.4 · Next | [Recover interrupted work](#44-generation-progress-and-billing) without paying twice | Moderate–substantial | Extra High |
+| 4.5 | [Protect work in progress](#45-when-an-action-is-allowed) during deletion and storage pressure | Small–moderate | High |
+| 4.6 | [Integrate Mureka](#46-mureka) behind the same contract | Moderate–substantial, highest uncertainty | Extra High |
+| 4.7 | [Prove the complete path](#47-from-scripture-to-two-reviewable-takes) through restart and review | Small–moderate | Extra High |
+
+Use **High** for changes with established contracts and local invariants. Budget **Extra High** for independent lifecycles in 4.4, provider uncertainty in 4.6 and the interrupted end-to-end path in 4.7. These are planning recommendations. Revisit them as the open questions become clearer.
 
 #### 4.1 One offline performance in the desktop
 
@@ -207,9 +210,9 @@ The ledger records the accounting target. Offline generation binds the approved 
 
 **Run lifetime.** Choose attempts per song on the approved arrangement. The first admission starts a zero-dollar run for the saved plan revision. Subsequent songs have independent allowances under that same limit. A changed arrangement never resets the count. The [SQLite transaction](decisions/0010-local-sqlite-persistence.md#offline-generation) checks the displayed approval, locks in the limits and reserves one slot together. A concurrent change to the approval or limits requires reopening the song. The [presenter](../src/bible_music/desktop_adapter/arrangement_presenter.py) refreshes the offer after success or failure. Reopening an exhausted run leaves generation disabled.
 
-**What the generator knows.** [GenerateTake](../src/bible_music/app/generation/generation.py) passes the approved arrangement to a [PerformanceGenerator](../src/bible_music/app/generation/ports/outbound.py). [SpokenPerformance](../src/bible_music/generation_adapter/speech.py) reads each placement in order through macOS speech. It preserves repeated wording, treats simultaneous parts sequentially and ignores musical directions. The artist and generator remain independently replaceable. The existing treatment still carries the approved prompt. A successful system command can return an empty WAV, so check for audio frames before registration.
+**What the generator knows.** [GenerateTakes](../src/bible_music/app/generation/generation.py) passes the approved arrangement to a [PerformanceGenerator](../src/bible_music/app/generation/ports/outbound.py). [SpokenPerformance](../src/bible_music/generation_adapter/speech.py) reads each placement in order through macOS speech. It preserves repeated wording, treats simultaneous parts sequentially and ignores musical directions. The artist and generator remain independently replaceable. The existing treatment still carries the approved prompt. A successful system command can return an empty WAV, so check for audio frames before registration.
 
-**Handoff.** The offline operation ID comes from the desktop once per deliberate submission. Only a fresh reservation starts speech. A confirmed failure to start releases the slot. A completed or failed synthesis consumes one attempt at zero cost, even if registration fails. Registration and settlement are separate writes. Pending work protects the plan from deletion, but a crash can strand a reservation. The [generation request](#42-the-approved-performance) links the operation to the approval. One offline operation currently produces at most one take. Keep reconciliation in 4.4 and extend the deletion guard to unsettled retrieval obligations in 4.5. Do not infer a paid provider's outcome from a local process error.
+**Handoff.** The offline operation ID comes from the desktop once per deliberate submission. Only a fresh reservation starts speech. A confirmed failure to start releases the slot. A completed or failed synthesis consumes one attempt at zero cost, even if registration fails. Registration and settlement are separate writes. Pending work protects the plan from deletion, but a crash can strand a reservation. The [generation request](#42-the-approved-performance) links the operation to the approval. The speech adapter offers one performance per operation. Keep reconciliation in 4.4 and extend the deletion guard to unsettled retrieval obligations in 4.5. Do not infer a paid provider's outcome from a local process error.
 
 **Test boundary.** Replay means supplying known responses, audio and failures in tests. Use it to reproduce timeouts, partial deliveries and duplicate results cheaply. Exercise the real desktop, application, SQLite and adapter translations with controlled inputs at the external boundaries. A lightweight in-process library can run in focused tests. Keep speech models, system voices, live services and charges outside the automated suite and mutation runs. [Evaluation policy](decisions/0003-replay-and-live-evaluation.md)
 
@@ -221,11 +224,17 @@ The ledger records the accounting target. Offline generation binds the approved 
 
 **Prepare before reserving.** The [generator](../src/bible_music/app/generation/ports/outbound.py) renders the lyrics and effective settings without starting work. Unsupported direction can fail here without consuming an attempt. The [request](../src/bible_music/domain/generation_request.py) checks the approved revision and exact prompt whenever a prompt is sent. The [application example](../tests/unit/app/generation/test_generation.py) carries fixed whitespace, line breaks and Unicode to a prompt-taking generator double. The [speech adapter](../src/bible_music/generation_adapter/speech.py) explicitly takes lyrics alone. Its settings describe the system default voice and output format. Keep provider tags, field names and input limits in the adapter. Never silently rewrite or truncate direction. Revisit [other kinds of direction](production-opportunities.md#generation-controls) when a concrete workflow needs them.
 
-**Handoff.** [Admission](decisions/0010-local-sqlite-persistence.md#offline-generation) rechecks the latest approval under the write lock and commits the prepared input with the reservation. This proves what was prepared. Only subsequent evidence can establish acceptance. The generator receives the same immutable input after commit. Registration links the take and original recording to the run and operation atomically. The current `generated_takes` uniqueness rule assumes one result. In 4.3 distinguish results within an operation by stable identity. Preserve the link to the one shared request. Never deduplicate by checksum or response position.
+**Handoff.** [Admission](decisions/0010-local-sqlite-persistence.md#offline-generation) rechecks the latest approval under the write lock and commits the prepared input with the reservation. This proves what was prepared. Only subsequent evidence can establish acceptance. The generator receives the same immutable input after commit. Registration links the take and original recording to the run and operation atomically. All results from one operation share this request.
 
 #### 4.3 Several performances from one request
 
-Use a controlled two-choice response even if the first live configuration requests one. Reserve two slots together. Each delivered performance gets its own take, original audio revision and stable link to its provider result and operation. Reordered results and duplicate deliveries must preserve take identities. Two distinct results can have identical audio checksums. Exercise partial success and accepted work with no usable recordings. Count attempts from acceptance and register only the performances actually obtained.
+**Verified offline.** The [desktop example](../tests/acceptance/main/test_passages_home.py) substitutes a controlled pair at the generator boundary. With three attempts available, one click reserves two together and leaves one. Another pair is disabled. Both takes survive restart even with identical audio. The shipping macOS voice still offers one performance. No producer setting chooses the number of results.
+
+**Which performance?** The [adapter contract](../src/bible_music/app/generation/ports/outbound.py) supplies the configured count and translates each usable result to an opaque identity and its original WAV. The [take store](../src/bible_music/storage_adapter/takes.py) returns the saved take ID for the same run, operation and result. The [storage example](../tests/component/storage_adapter/test_arrangements.py) reprocesses the pair in reverse order, refuses a third identity and reuses an ID under a fresh operation. Checksums verify the bytes. Order and checksums cannot identify a performance.
+
+**Attempts and recordings.** [Generation](../src/bible_music/app/generation/generation.py) accounts for all accepted choices even when only one or neither yields audio. Each recording commits separately. A failed registration leaves the other recording eligible to save. The desktop reports the saved IDs, any missing recordings and registration errors. A confirmed refusal releases the whole reservation.
+
+**Handoff to 4.4.** A status query can return the same completed job every time. Reprocessing results is normal recovery behavior. Keep submission separate. Resume the original operation using the saved request, even after a newer approval. Today's synchronous path commits the result identity with the recording. It cannot yet distinguish a result awaiting download from one the provider never produced. Persist that evidence before retrieval. Skip work already saved, including encoding, and preserve reviews, repairs and keeper choices. A deliberate deletion currently removes the registration link. Ensure recovery cannot restore discarded takes when introducing resumable jobs. Coordinate this with [4.5](#45-when-an-action-is-allowed).
 
 #### 4.4 Generation progress and billing
 
@@ -238,7 +247,7 @@ Use a controlled two-choice response even if the first live configuration reques
 | Results identified, first recording saved | Recover the missing recording. Keep the first take and its reviews. |
 | Settlement recorded, audio missing | Resume retrieval without submitting or settling again. Explain any unavailable result. |
 | Audio saved, charge unknown | Allow audition while retaining the outstanding financial reservation. |
-| Work complete | Return the existing takes and settled amount on repeated delivery. |
+| Work complete | Return the existing takes and settled amount when reprocessing results. |
 
 #### 4.5 When an action is allowed
 
@@ -260,7 +269,7 @@ Start with **O2**, let the artist choose vocal gender and request the smallest s
 | Can O2 express the chosen vocal direction, lyric length, sections, repetitions and voices? | Identify incompatible requests before spending. Preserve the approved prompt verbatim. |
 | Can a caller supply an idempotency key or look up a job after losing the submission response? Which errors prove zero work and zero charge? | Determine which operations can safely resume automatically and which need reconciliation. |
 | What bounds the total charge? What evidence settles one operation after partial results, failure or a refund? | Reserve conservatively. Avoid inferring a charge from the number of recordings retrieved. |
-| How stable are job and result IDs? How long do jobs, download links and recordings remain available? Can links be renewed? | Recover duplicate or delayed deliveries. Save audio promptly in SQLite so normal use never depends on provider storage. |
+| How stable are job and result IDs? How long do jobs, download links and recordings remain available? Can links be renewed? | Recognize previously processed results and retrieve missing ones. Save audio promptly in SQLite so normal use never depends on provider storage. |
 | Which formats does O2 return? Is the original WAV included, and can it be obtained later without another charge? | Decide whether the current original WAV contract suffices or a separately identified local preview needs its own review and export rules. |
 
 The [API FAQ](https://platform.mureka.ai/docs/en/faq.html) describes free song downloads and separate charges for stems. The [changelog](https://platform.mureka.ai/docs/en/changelog.html) records a `wav_url` field. Verify actual O2 availability and terms before introducing a preview concept or requesting extra paid work. Preserve the exact recording auditioned. Never silently replace it with a later download or describe transcoded lossy audio as a lossless original. [The producer’s repair workflow](production-opportunities.md#recording-quality-and-surgical-repair)

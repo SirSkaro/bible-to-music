@@ -16,10 +16,10 @@ from bible_music.app.arranging.ports.inbound import (
 )
 from bible_music.app.arranging.queries import LatestArrangementQuery
 from bible_music.app.arranging.views import ArrangementView, DirectionView
-from bible_music.app.generation.commands import GenerateTakeCommand
+from bible_music.app.generation.commands import GenerateTakesCommand
 from bible_music.app.generation.errors import GenerationFailed, GenerationRejected
 from bible_music.app.generation.ports.inbound import (
-    GenerateTakePort,
+    GenerateTakesPort,
     GetGenerationOfferPort,
 )
 from bible_music.app.generation.queries import GenerationOfferQuery
@@ -34,7 +34,14 @@ from bible_music.domain.creative_direction import (
 )
 from bible_music.domain.scripture import SongPassage
 
-from .arrangement_presenter import Allowance, Arrangement, Brief, Offer, Placement
+from .arrangement_presenter import (
+    Allowance,
+    Arrangement,
+    Brief,
+    GenerationResult,
+    Offer,
+    Placement,
+)
 from .arrangement_presenter import Direction as PresentedDirection
 from .background import BackgroundGateway
 
@@ -46,7 +53,7 @@ class QtArrangementGateway(BackgroundGateway):
         approve: ApproveArrangementPort,
         latest: LatestArrangementPort,
         offer: GetGenerationOfferPort,
-        generate: GenerateTakePort,
+        generate: GenerateTakesPort,
     ) -> None:
         super().__init__(
             (
@@ -88,12 +95,17 @@ class QtArrangementGateway(BackgroundGateway):
         song: SongPassage,
         approval: Arrangement,
         attempts: int,
-        saved: Callable[[str], None],
+        saved: Callable[[GenerationResult], None],
         failed: Callable[[str], None],
     ) -> None:
         revision = ArrangementRevision(approval.arrangement_id, approval.revision)
-        command = GenerateTakeCommand(revision, song, attempts, uuid4().hex)
-        self._perform(lambda: self._generate(command).take_id, saved, failed)
+        command = GenerateTakesCommand(revision, song, attempts, uuid4().hex)
+
+        def perform() -> GenerationResult:
+            view = self._generate(command)
+            return GenerationResult(view.take_ids, view.failures)
+
+        self._perform(perform, saved, failed)
 
     def latest(
         self,

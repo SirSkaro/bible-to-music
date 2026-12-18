@@ -5,7 +5,7 @@ from bible_music.domain.scripture import SongPassage
 
 
 @dataclass(frozen=True)
-class GenerateTakeCommand:
+class GenerateTakesCommand:
     approval: ArrangementRevision
     song: SongPassage
     attempts_per_song: int
