@@ -107,6 +107,8 @@ class PassagesWindow(QWidget):
         self._home = self._make_home(new_passage)
         self._detail = self._make_detail()
         self._arrangement = ArrangementEditor(arranging)
+        subscription = arranging.recorded.subscribe(self._take_recorded)
+        self.destroyed.connect(subscription.dispose)
         self._arrangement.back.connect(
             lambda: self._pages.setCurrentWidget(self._detail)
         )
@@ -354,6 +356,11 @@ class PassagesWindow(QWidget):
         if item:
             song: _SongPassageItem = item.data(Qt.ItemDataRole.UserRole)
             self._show_review(self._song_passage_review(song.song_passage), item.text())
+
+    def _take_recorded(self, take_id: str) -> None:
+        self._refresh_recording_storage()
+        if self._selected is not None:
+            self._show_passage_recording_usage(self._selected)
 
     def _arrange_song(self) -> None:
         item = self._songs.currentItem()

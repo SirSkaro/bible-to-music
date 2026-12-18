@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
     QPushButton,
     QScrollArea,
+    QSpinBox,
     QTreeWidget,
     QWidget,
 )
@@ -452,3 +453,52 @@ class QtPassagesDriver:
 
     def back_to_song_passages(self) -> None:
         self._click("backToSongPassages")
+
+    def use_local_voice(self, recording: bytes) -> None:
+        self._spoken: list[str] = []
+
+        def speak(text: str) -> bytes:
+            self._spoken.append(text)
+            return recording
+
+        self._monkeypatch.setattr(desktop, "speak", speak)
+
+    def allow_attempts_per_song(self, attempts: int) -> None:
+        assert self._window is not None
+        field = self._window.findChild(QSpinBox, "attemptsPerSong")
+        assert field is not None and field.isVisible() and field.isEnabled()
+        field.setValue(attempts)
+
+    def expect_offline_offer(self, *, remaining: int) -> None:
+        assert self._window is not None
+        offer = self._window.findChild(QLabel, "generationOffer")
+        assert offer is not None and offer.isVisible()
+        assert "1 spoken performance" in offer.text()
+        assert "$0.00 maximum" in offer.text()
+        assert "$0.00 available" in offer.text()
+        expected = (
+            "1 attempt remaining"
+            if remaining == 1
+            else f"{remaining} attempts remaining"
+        )
+        assert expected in offer.text(), offer.text()
+        assert self._button("generateTake").isEnabled() == bool(remaining)
+
+    def generate_spoken_take(self) -> str:
+        assert self._window is not None
+        self._click("generateTake")
+        status = self._window.findChild(QLabel, "generationStatus")
+        assert "Generating" in status.text()
+        assert self._wait_until(self._button("previewArrangement").isEnabled)
+        assert status.text().startswith("Saved take "), status.text()
+        return status.text().removeprefix("Saved take ")
+
+    def expect_spoken_words(self, *lines: str) -> None:
+        assert self._spoken == ["\n".join(lines)]
+
+    def expect_generation_refused(self, reason: str) -> None:
+        assert self._window is not None
+        self._click("generateTake")
+        assert self._wait_until(self._button("previewArrangement").isEnabled)
+        assert self._window.findChild(QLabel, "generationStatus").text() == reason
+        assert not self._spoken

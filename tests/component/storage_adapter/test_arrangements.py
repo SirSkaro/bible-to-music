@@ -7,6 +7,7 @@ from sqlite3 import Connection, IntegrityError
 import pytest
 
 from bible_music.app.arranging.errors import ArrangementStorageError
+from bible_music.app.passage_planning.errors import PassageStorageError
 from bible_music.domain.arrangement import (
     Arrangement,
     LyricPlacement,
@@ -21,6 +22,12 @@ from bible_music.domain.creative_direction import (
     Structure,
     Treatment,
 )
+from bible_music.domain.production_run import (
+    Evidence,
+    Generation,
+    RunLimits,
+    Status,
+)
 from bible_music.domain.scripture import (
     PassagePlanRevision,
     ScriptureRange,
@@ -29,6 +36,8 @@ from bible_music.domain.scripture import (
 from bible_music.domain.take import Take
 from bible_music.storage_adapter.arrangements import SqliteArrangementStore
 from bible_music.storage_adapter.passages import SqlitePassageStore
+from bible_music.storage_adapter.production_deletion import SqliteProductionDeletion
+from bible_music.storage_adapter.production_runs import SqliteProductionRuns
 from bible_music.storage_adapter.sqlite import initialize_schema
 from bible_music.storage_adapter.takes import SqliteTakeStore
 from bible_music.storage_adapter.wavpack import WavPackCodec
@@ -274,3 +283,64 @@ def test_invalid_saved_approval_reports_an_unreadable_arrangement(
     connection.execute(damage)
     with pytest.raises(ArrangementStorageError, match="read"):
         store.latest_arrangement(SONG)
+
+
+def test_offline_admission_holds_a_slot_and_protects_the_plan_until_settlement(
+    connection: Connection,
+    store: SqliteArrangementStore,
+    terminal: Arrangement,
+) -> None:
+    store.save_arrangement(terminal)
+    ledger = SqliteProductionRuns(lambda: nullcontext(connection))
+    deletion = SqliteProductionDeletion(lambda: nullcontext(connection))
+    plan = SONG.plan_revision
+    assert ledger.offline_run(plan) is None
+    limits = RunLimits(0, 1, 0)
+    work = Generation(SONG, 1)
+    run, approved = ledger.admit(terminal.revision, limits, "one", 0, work)
+    assert approved == terminal
+    assert ledger.offline_run(plan) == run
+    assert run.limits == limits and run.attempts[SONG].held == 1
+    with pytest.raises(PassageStorageError, match="generation"):
+        deletion.delete_passage_plan(plan)
+    ledger.record(run.run_id, "one", Evidence(Status.SETTLED, charge_cents=0))
+    with pytest.raises(ValueError, match="Insufficient attempts"):
+        ledger.admit(terminal.revision, limits, "two", 0, work)
+    deletion.delete_passage_plan(plan)
+    assert ledger.offline_run(plan) is None
+
+
+def test_refusals_leave_the_plan_free_to_start_its_first_run(
+    connection: Connection, store: SqliteArrangementStore, terminal: Arrangement
+) -> None:
+    ledger = SqliteProductionRuns(lambda: nullcontext(connection))
+    work = Generation(SONG, 1)
+    limits = RunLimits(0, 2, 0)
+    with pytest.raises(ValueError, match="latest approved"):
+        ledger.admit(terminal.revision, limits, "one", 0, work)
+    store.save_arrangement(terminal)
+    with pytest.raises(ValueError, match="latest approved"):
+        ledger.admit(
+            replace(terminal.revision, revision="stale"), limits, "one", 0, work
+        )
+    connection.execute("UPDATE workspace_recording_limit SET limit_bytes = 0")
+    with pytest.raises(ValueError, match="recording limit"):
+        ledger.admit(terminal.revision, limits, "one", 0, work)
+    assert ledger.offline_run(SONG.plan_revision) is None
+
+
+def test_reopening_the_run_cannot_reset_limits_or_resubmit_the_same_operation(
+    connection: Connection, store: SqliteArrangementStore, terminal: Arrangement
+) -> None:
+    store.save_arrangement(terminal)
+    ledger = SqliteProductionRuns(lambda: nullcontext(connection))
+    work = Generation(SONG, 1)
+    limits = RunLimits(0, 2, 0)
+    original, _ = ledger.admit(terminal.revision, limits, "one", 0, work)
+    with pytest.raises(ValueError, match="already recorded"):
+        ledger.admit(terminal.revision, limits, "one", 0, work)
+    with pytest.raises(ValueError, match="limits"):
+        ledger.admit(terminal.revision, RunLimits(0, 3, 0), "two", 0, work)
+    resumed, _ = ledger.admit(terminal.revision, limits, "two", 0, work)
+    assert resumed.run_id == original.run_id
+    assert resumed.attempts[SONG].held == 2

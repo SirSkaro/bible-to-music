@@ -550,3 +550,57 @@ def test_producer_shares_a_refrain_but_fixes_different_prompts_for_two_songs(
         producer.arrange_song_passage(number)
         producer.expect_shared_refrain(scripture, refrain, prompt)
         producer.back_to_song_passages()
+
+
+def test_producer_generates_and_reopens_a_spoken_take_with_a_repeated_chorus(
+    producer_browsing_passages: PassagesScenario, saved_passage_with_keeper: None
+) -> None:
+    producer = producer_browsing_passages
+    recording = REPEATED_WAV.read_bytes()
+    producer.use_local_voice(recording)
+    producer.open_workspace()
+    producer.open_source_passage("Example 1:1–2")
+    producer.arrange_song_passage(2)
+    producer.fix_structure("Repeated Scripture chorus")
+    producer.preview_arrangement()
+    producer.approve_arrangement()
+    producer.allow_attempts_per_song(2)
+    producer.expect_offline_offer(remaining=2)
+    take = producer.generate_spoken_take()
+    producer.expect_spoken_words("Begin", "again today.", "Begin")
+    producer.expect_offline_offer(remaining=1)
+
+    producer.restart()
+    producer.open_source_passage("Example 1:1–2")
+    producer.arrange_song_passage(2)
+    producer.expect_offline_offer(remaining=1)
+    producer.back_to_song_passages()
+    producer.open_song_passage(2)
+    producer.open_registered_take(take)
+    producer.audition_open_take(recording)
+
+
+def test_recording_limit_refuses_speech_without_consuming_the_last_attempt(
+    producer_browsing_passages: PassagesScenario,
+) -> None:
+    producer = producer_browsing_passages
+    recording = TERMINAL_WAV.read_bytes()
+    size = len(WavPackCodec().encode(recording))
+    producer.use_local_voice(recording)
+    producer.open_workspace()
+    producer.set_recording_limit(0)
+    producer.start_passage("Studio edition 2026", "Titus 1:1", "1 Begin again today.")
+    producer.preview_passage()
+    producer.save_passage()
+    producer.arrange_song_passage(1)
+    producer.fix_structure("Verse only")
+    producer.preview_arrangement()
+    producer.approve_arrangement()
+    producer.allow_attempts_per_song(1)
+    producer.expect_generation_refused("Workspace recording limit reached.")
+    producer.expect_offline_offer(remaining=1)
+    producer.set_recording_limit(1)
+    producer.generate_spoken_take()
+    producer.expect_spoken_words("Begin again today.")
+    producer.expect_recording_usage(size, 1, size - 1)
+    producer.expect_offline_offer(remaining=0)

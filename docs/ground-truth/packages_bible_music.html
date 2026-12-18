@@ -46,6 +46,39 @@
           class deletion_impact {
           }
           style deletion_impact fill:#99DDFF
+          class generation {
+          }
+          style generation fill:#99DDFF
+          class commands {
+          }
+          style commands fill:#99DDFF
+          class errors {
+          }
+          style errors fill:#99DDFF
+          class generation {
+          }
+          style generation fill:#99DDFF
+          class mapping {
+          }
+          style mapping fill:#99DDFF
+          class generation {
+          }
+          style generation fill:#99DDFF
+          class ports {
+          }
+          style ports fill:#99DDFF
+          class inbound {
+          }
+          style inbound fill:#99DDFF
+          class outbound {
+          }
+          style outbound fill:#99DDFF
+          class queries {
+          }
+          style queries fill:#99DDFF
+          class views {
+          }
+          style views fill:#99DDFF
           class passage_planning {
           }
           style passage_planning fill:#99DDFF
@@ -337,78 +370,84 @@
           class take_review {
           }
           style take_review fill:#AAAA00
+          class generation_adapter {
+          }
+          style generation_adapter fill:#EEDD88
+          class speech {
+          }
+          style speech fill:#EEDD88
           class listener_adapter {
           }
-          style listener_adapter fill:#EEDD88
+          style listener_adapter fill:#EE8866
           class runtime {
           }
-          style runtime fill:#EEDD88
+          style runtime fill:#EE8866
           class whisper {
           }
-          style whisper fill:#EEDD88
+          style whisper fill:#EE8866
           class main {
           }
-          style main fill:#EE8866
+          style main fill:#FFAABB
           class desktop {
           }
-          style desktop fill:#EE8866
+          style desktop fill:#FFAABB
           class production {
           }
-          style production fill:#EE8866
+          style production fill:#FFAABB
           class scripture_adapter {
           }
-          style scripture_adapter fill:#FFAABB
+          style scripture_adapter fill:#DDDDDD
           class catalog {
           }
-          style catalog fill:#FFAABB
+          style catalog fill:#DDDDDD
           class storage_adapter {
           }
-          style storage_adapter fill:#DDDDDD
+          style storage_adapter fill:#77AADD
           class _song_passage {
           }
-          style _song_passage fill:#DDDDDD
+          style _song_passage fill:#77AADD
           class arrangements {
           }
-          style arrangements fill:#DDDDDD
+          style arrangements fill:#77AADD
           class audio_codec {
           }
-          style audio_codec fill:#DDDDDD
+          style audio_codec fill:#77AADD
           class finalists {
           }
-          style finalists fill:#DDDDDD
+          style finalists fill:#77AADD
           class passages {
           }
-          style passages fill:#DDDDDD
+          style passages fill:#77AADD
           class production_deletion {
           }
-          style production_deletion fill:#DDDDDD
+          style production_deletion fill:#77AADD
           class production_runs {
           }
-          style production_runs fill:#DDDDDD
+          style production_runs fill:#77AADD
           class recording_storage {
           }
-          style recording_storage fill:#DDDDDD
+          style recording_storage fill:#77AADD
           class rubric_reviews {
           }
-          style rubric_reviews fill:#DDDDDD
+          style rubric_reviews fill:#77AADD
           class sqlite {
           }
-          style sqlite fill:#DDDDDD
+          style sqlite fill:#77AADD
           class take_reviews {
           }
-          style take_reviews fill:#DDDDDD
+          style take_reviews fill:#77AADD
           class takes {
           }
-          style takes fill:#DDDDDD
+          style takes fill:#77AADD
           class wav_export {
           }
-          style wav_export fill:#DDDDDD
+          style wav_export fill:#77AADD
           class wav_import {
           }
-          style wav_import fill:#DDDDDD
+          style wav_import fill:#77AADD
           class wavpack {
           }
-          style wavpack fill:#DDDDDD
+          style wavpack fill:#77AADD
           arranging --> commands
           arranging --> arrangement
           arranging --> outbound
@@ -428,6 +467,25 @@
           views --> view_validation
           deletion_impact --> views
           deletion_impact --> production_deletion
+          commands --> arrangement
+          commands --> scripture
+          generation --> commands
+          generation --> errors
+          generation --> generation
+          generation --> outbound
+          generation --> queries
+          generation --> views
+          generation --> production_run
+          generation --> take
+          generation --> production_run
+          generation --> scripture
+          generation --> take
+          outbound --> arrangement
+          outbound --> production_run
+          outbound --> scripture
+          outbound --> take
+          queries --> scripture
+          views --> view_validation
           _scripture --> errors
           _scripture --> outbound
           _scripture --> passage_plan
@@ -606,8 +664,15 @@
           arrangement_gateway --> inbound
           arrangement_gateway --> queries
           arrangement_gateway --> views
+          arrangement_gateway --> commands
+          arrangement_gateway --> errors
+          arrangement_gateway --> inbound
+          arrangement_gateway --> queries
+          arrangement_gateway --> errors
+          arrangement_gateway --> errors
           arrangement_gateway --> arrangement_presenter
           arrangement_gateway --> background
+          arrangement_gateway --> arrangement
           arrangement_gateway --> creative_direction
           arrangement_gateway --> scripture
           arranging --> arrangement_presenter
@@ -694,10 +759,13 @@
           take_review --> lyric_words
           take_review --> overlapping_lyrics
           take_review --> take
+          speech --> errors
+          speech --> arrangement
           runtime --> whisper
           whisper --> lyric_words
           whisper --> take_review
           desktop --> arranging
+          desktop --> generation
           desktop --> delete_passage_plan
           desktop --> list_passages
           desktop --> preview_passage
@@ -733,6 +801,7 @@
           desktop --> offline_artist
           desktop --> scripture
           desktop --> scripture_parsing
+          desktop --> speech
           desktop --> runtime
           desktop --> whisper
           desktop --> catalog
@@ -740,6 +809,7 @@
           desktop --> finalists
           desktop --> passages
           desktop --> production_deletion
+          desktop --> production_runs
           desktop --> recording_storage
           desktop --> rubric_reviews
           desktop --> sqlite
@@ -784,9 +854,12 @@
           production_deletion --> sqlite
           production_deletion --> takes
           production_runs --> errors
+          production_runs --> arrangement
           production_runs --> production_run
+          production_runs --> scripture
           production_runs --> take
           production_runs --> _song_passage
+          production_runs --> arrangements
           production_runs --> recording_storage
           production_runs --> sqlite
           recording_storage --> errors

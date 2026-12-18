@@ -128,7 +128,7 @@
         <mxCell id="take-line" value="" parent="take" vertex="1" style="strokeColor=none;fillColor=#CDDBDA;connectable=0;">
           <mxGeometry as="geometry" x="16" y="205" width="386" height="1" />
         </mxCell>
-        <mxCell id="take-behavior" value="Record repair" parent="take" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#135B57;fontSize=15;fontStyle=1;connectable=0;">
+        <mxCell id="take-behavior" value="Register original performance · Record repair" parent="take" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#135B57;fontSize=15;fontStyle=1;connectable=0;">
           <mxGeometry as="geometry" x="16" y="213" width="386" height="19" />
         </mxCell>
         <mxCell id="take-invariant" value="Preserve the take, arrangement and earlier revisions.&#10;Optional joins lie on the repaired audio timeline." parent="take" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#192E39;fontSize=15;fontStyle=0;connectable=0;">
@@ -155,13 +155,13 @@
         <mxCell id="run-m1" value="«entity»   Paid operation" parent="run" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#192E39;fontSize=15;fontStyle=1;connectable=0;">
           <mxGeometry as="geometry" x="16" y="116" width="386" height="18" />
         </mxCell>
-        <mxCell id="run-d1" value="0..* reservations with provider evidence" parent="run" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#405563;fontSize=14;fontStyle=0;connectable=0;">
+        <mxCell id="run-d1" value="0..* reservations, settlement and provider evidence" parent="run" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#405563;fontSize=14;fontStyle=0;connectable=0;">
           <mxGeometry as="geometry" x="16" y="135" width="386" height="18" />
         </mxCell>
         <mxCell id="run-m2" value="Usage" parent="run" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#192E39;fontSize=15;fontStyle=1;connectable=0;">
           <mxGeometry as="geometry" x="16" y="160" width="386" height="18" />
         </mxCell>
-        <mxCell id="run-d2" value="Settled spend, holds and used slots" parent="run" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#405563;fontSize=14;fontStyle=0;connectable=0;">
+        <mxCell id="run-d2" value="Free performances also consume attempts" parent="run" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#405563;fontSize=14;fontStyle=0;connectable=0;">
           <mxGeometry as="geometry" x="16" y="179" width="386" height="18" />
         </mxCell>
         <mxCell id="run-line" value="" parent="run" vertex="1" style="strokeColor=none;fillColor=#CDDBDA;connectable=0;">

@@ -77,6 +77,7 @@ The producer pastes the numbered text through the end of the final verse. The wo
 | Term | Meaning in this project |
 | --- | --- |
 | **Production run** · aggregate root | One production with a spending cap, attempts per song passage and repairs per take. It grants funds and any required slots together. A run may pay for artist work before the first song passage exists. All generation in a run names one passage plan revision. |
+| **Offline run** | The zero-dollar production run for a saved passage plan revision. Its first admission fixes the attempt allowance per song passage. Later approvals draw on the same allowance. |
 | **Run budget** | The run’s cap, settled spend and outstanding reservations in whole US cents. Available budget equals the cap less spend and reservations. |
 | **Paid operation** · entity within a run | A potentially billable action identified within its run. The same identity survives submission, timeout, restart and settlement. The provider may also assign a job ID. |
 | **Cost reservation** | The maximum total charge held before submission. An unknown maximum prevents admission. A timeout keeps the reservation outstanding. |
@@ -84,7 +85,7 @@ The producer pastes the numbered text through the end of the final verse. The wo
 | **Settlement** | Confirmation of the actual charge for accepted work. Release the unused portion of the reservation. A zero charge still counts the accepted work. |
 | **Rejection** | Confirmation that the provider did no work and charged nothing. Release funds and slots together. |
 | **Reconciliation** | Resolve an outstanding reservation using evidence for the original operation. A repeated settlement cannot spend the money twice. |
-| **Generation attempt** | One requested full performance for a song passage. A request for two full performances needs two slots. An accepted attempt can yield no usable take. |
+| **Generation attempt** | One requested full performance for a song passage. A request for two full performances needs two slots. An accepted attempt can yield no usable take. A free spoken performance also uses one attempt. |
 | **Repair allowance** | A bound on repair iterations for one take across its audio revisions in the run. A region regeneration uses this allowance and any applicable budget. A fresh full performance uses another generation attempt. |
 | **Recording usage** | The total encoded bytes of the workspace's stored audio revisions, including original recordings and repairs. A saved passage plan shows the usage attributable to its exact plan revision. |
 | **Deletion impact** | The records affected by deleting a take or an exact passage plan revision. It identifies arrangements kept for surviving takes and totals the encoded recording bytes to remove. |

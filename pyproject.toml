@@ -99,6 +99,7 @@ max-complexity = 10
 "src/bible_music/domain/arrangement.py" = ["UP007", "UP045"]
 "src/bible_music/domain/creative_direction.py" = ["UP045"]
 "src/bible_music/app/arranging/ports/outbound.py" = ["UP045"]
+"src/bible_music/app/generation/ports/outbound.py" = ["UP045"]
 "src/bible_music/storage_adapter/arrangements.py" = ["UP045"]
 "src/bible_music/domain/take_review.py" = ["UP045"]
 "src/bible_music/app/take_review/ports/outbound.py" = ["UP045"]
@@ -125,13 +126,13 @@ include_external_packages = true
 name = "The composition root wires independent adapters around the application and domain"
 type = "layers"
 containers = ["bible_music"]
-layers = ["main", "artist_adapter | desktop_adapter | listener_adapter | scripture_adapter | storage_adapter", "app", "domain"]
+layers = ["main", "artist_adapter | desktop_adapter | generation_adapter | listener_adapter | scripture_adapter | storage_adapter", "app", "domain"]
 
 [[tool.importlinter.contracts]]
 name = "Qt stays in the desktop driver and composition root"
 type = "forbidden"
 source_modules = [
-    "bible_music.artist_adapter",
+    "bible_music.artist_adapter", "bible_music.generation_adapter",
     "bible_music.app", "bible_music.domain",
     "bible_music.storage_adapter", "bible_music.listener_adapter",
     "bible_music.scripture_adapter",
@@ -142,7 +143,7 @@ forbidden_modules = ["PySide6"]
 name = "The Whisper SDK stays behind the listener adapter"
 type = "forbidden"
 source_modules = [
-    "bible_music.artist_adapter",
+    "bible_music.artist_adapter", "bible_music.generation_adapter",
     "bible_music.app", "bible_music.domain", "bible_music.desktop_adapter",
     "bible_music.storage_adapter", "bible_music.scripture_adapter", "bible_music.main",
 ]
@@ -155,6 +156,7 @@ type = "forbidden"
 source_modules = ["bible_music.desktop_adapter"]
 forbidden_modules = [
     "bible_music.app.arranging.arranging",
+    "bible_music.app.generation.generation",
     "bible_music.app.passage_planning.delete_passage_plan",
     "bible_music.app.passage_planning.list_passages",
     "bible_music.app.passage_planning.preview_passage",
@@ -197,7 +199,7 @@ forbidden_modules = [
 name = "RxPY stays in the desktop adapter"
 type = "forbidden"
 source_modules = [
-    "bible_music.artist_adapter",
+    "bible_music.artist_adapter", "bible_music.generation_adapter",
     "bible_music.app", "bible_music.domain", "bible_music.main",
     "bible_music.listener_adapter", "bible_music.scripture_adapter",
     "bible_music.storage_adapter",

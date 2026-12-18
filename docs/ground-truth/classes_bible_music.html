@@ -4,6 +4,12 @@
       <div class="mermaid">
     
         classDiagram
+          class Allowance {
+          }
+          style Allowance fill:#BBCC33
+          class AllowanceView {
+          }
+          style AllowanceView fill:#99DDFF
           class ApproveArrangement {
           }
           style ApproveArrangement fill:#99DDFF
@@ -75,10 +81,10 @@
           style ArtistRequest fill:#AAAA00
           class AudioCodec {
           }
-          style AudioCodec fill:#DDDDDD
+          style AudioCodec fill:#77AADD
           class AudioCodecError {
           }
-          style AudioCodecError fill:#DDDDDD
+          style AudioCodecError fill:#77AADD
           class AudioLoad {
           }
           style AudioLoad fill:#BBCC33
@@ -325,9 +331,36 @@
           class FixedChoices {
           }
           style FixedChoices fill:#AAAA00
+          class GenerateTake {
+          }
+          style GenerateTake fill:#99DDFF
+          class GenerateTakeCommand {
+          }
+          style GenerateTakeCommand fill:#99DDFF
+          class GenerateTakePort {
+          }
+          style GenerateTakePort fill:#99DDFF
+          class GeneratedTakeView {
+          }
+          style GeneratedTakeView fill:#99DDFF
           class Generation {
           }
           style Generation fill:#AAAA00
+          class GenerationFailed {
+          }
+          style GenerationFailed fill:#99DDFF
+          class GenerationLedger {
+          }
+          style GenerationLedger fill:#99DDFF
+          class GenerationOfferQuery {
+          }
+          style GenerationOfferQuery fill:#99DDFF
+          class GenerationOfferView {
+          }
+          style GenerationOfferView fill:#99DDFF
+          class GenerationRejected {
+          }
+          style GenerationRejected fill:#99DDFF
           class GetAudioRevision {
           }
           style GetAudioRevision fill:#99DDFF
@@ -355,6 +388,12 @@
           class GetFinalistsQuery {
           }
           style GetFinalistsQuery fill:#99DDFF
+          class GetGenerationOffer {
+          }
+          style GetGenerationOffer fill:#99DDFF
+          class GetGenerationOfferPort {
+          }
+          style GetGenerationOfferPort fill:#99DDFF
           class GetKeeperSelection {
           }
           style GetKeeperSelection fill:#99DDFF
@@ -492,19 +531,19 @@
           style ListenerObservation fill:#AAAA00
           class ListenerUnavailable {
           }
-          style ListenerUnavailable fill:#EEDD88
+          style ListenerUnavailable fill:#EE8866
           class Listening {
           }
           style Listening fill:#AAAA00
           class LocalRepairWavReader {
           }
-          style LocalRepairWavReader fill:#DDDDDD
+          style LocalRepairWavReader fill:#77AADD
           class LocalWavExporter {
           }
-          style LocalWavExporter fill:#DDDDDD
+          style LocalWavExporter fill:#77AADD
           class LocalWorkspaceDiskSpace {
           }
-          style LocalWorkspaceDiskSpace fill:#DDDDDD
+          style LocalWorkspaceDiskSpace fill:#77AADD
           class LyricPlacement {
           }
           style LyricPlacement fill:#AAAA00
@@ -517,12 +556,18 @@
           class ObservedWordView {
           }
           style ObservedWordView fill:#99DDFF
+          class Offer {
+          }
+          style Offer fill:#BBCC33
           class OfflineArtist {
           }
           style OfflineArtist fill:#AAAA00
           class OfflineBoundaryArtist {
           }
           style OfflineBoundaryArtist fill:#44BB99
+          class OfflineRunReader {
+          }
+          style OfflineRunReader fill:#99DDFF
           class OpenedReview {
           }
           style OpenedReview fill:#BBCC33
@@ -598,6 +643,9 @@
           class PassagesWindow {
           }
           style PassagesWindow fill:#BBCC33
+          class PerformanceGenerator {
+          }
+          style PerformanceGenerator fill:#99DDFF
           class PerformanceReference {
           }
           style PerformanceReference fill:#BBCC33
@@ -684,7 +732,7 @@
           style ProductionRunView fill:#99DDFF
           class ProductionRuns {
           }
-          style ProductionRuns fill:#EE8866
+          style ProductionRuns fill:#FFAABB
           class ProposeSongBoundaries {
           }
           style ProposeSongBoundaries fill:#99DDFF
@@ -921,7 +969,7 @@
           style ScriptureRangeView fill:#99DDFF
           class ScriptureReferenceIndex {
           }
-          style ScriptureReferenceIndex fill:#FFAABB
+          style ScriptureReferenceIndex fill:#DDDDDD
           class ScriptureText {
           }
           style ScriptureText fill:#AAAA00
@@ -1018,33 +1066,36 @@
           class SourceEndpointView {
           }
           style SourceEndpointView fill:#99DDFF
+          class SpokenPerformance {
+          }
+          style SpokenPerformance fill:#EEDD88
           class SqliteArrangementStore {
           }
-          style SqliteArrangementStore fill:#DDDDDD
+          style SqliteArrangementStore fill:#77AADD
           class SqliteFinalistStore {
           }
-          style SqliteFinalistStore fill:#DDDDDD
+          style SqliteFinalistStore fill:#77AADD
           class SqlitePassageStore {
           }
-          style SqlitePassageStore fill:#DDDDDD
+          style SqlitePassageStore fill:#77AADD
           class SqliteProductionDeletion {
           }
-          style SqliteProductionDeletion fill:#DDDDDD
+          style SqliteProductionDeletion fill:#77AADD
           class SqliteProductionRuns {
           }
-          style SqliteProductionRuns fill:#DDDDDD
+          style SqliteProductionRuns fill:#77AADD
           class SqliteRecordingStorage {
           }
-          style SqliteRecordingStorage fill:#DDDDDD
+          style SqliteRecordingStorage fill:#77AADD
           class SqliteRubricReviewStore {
           }
-          style SqliteRubricReviewStore fill:#DDDDDD
+          style SqliteRubricReviewStore fill:#77AADD
           class SqliteTakeReviewStore {
           }
-          style SqliteTakeReviewStore fill:#DDDDDD
+          style SqliteTakeReviewStore fill:#77AADD
           class SqliteTakeStore {
           }
-          style SqliteTakeStore fill:#DDDDDD
+          style SqliteTakeStore fill:#77AADD
           class StartProductionRun {
           }
           style StartProductionRun fill:#99DDFF
@@ -1081,6 +1132,9 @@
           class TakeLookup {
           }
           style TakeLookup fill:#99DDFF
+          class TakeRegistration {
+          }
+          style TakeRegistration fill:#99DDFF
           class TakeRepairWriter {
           }
           style TakeRepairWriter fill:#99DDFF
@@ -1131,16 +1185,16 @@
           style TimingPrecisionView fill:#99DDFF
           class TranscriptionSegment {
           }
-          style TranscriptionSegment fill:#EEDD88
+          style TranscriptionSegment fill:#EE8866
           class TranscriptionWord {
           }
-          style TranscriptionWord fill:#EEDD88
+          style TranscriptionWord fill:#EE8866
           class Treatment {
           }
           style Treatment fill:#AAAA00
           class UnsupportedSchemaVersion {
           }
-          style UnsupportedSchemaVersion fill:#DDDDDD
+          style UnsupportedSchemaVersion fill:#77AADD
           class Usage {
           }
           style Usage fill:#AAAA00
@@ -1164,13 +1218,13 @@
           style WavExporter fill:#99DDFF
           class WavPackCodec {
           }
-          style WavPackCodec fill:#DDDDDD
+          style WavPackCodec fill:#77AADD
           class WhisperListener {
           }
-          style WhisperListener fill:#EEDD88
+          style WhisperListener fill:#EE8866
           class WhisperModel {
           }
-          style WhisperModel fill:#EEDD88
+          style WhisperModel fill:#EE8866
           class WordEnding {
           }
           style WordEnding fill:#AAAA00
@@ -1233,6 +1287,9 @@
           DirectionView --|> View
           LatestArrangementView --|> View
           PlacementView --|> View
+          AllowanceView --|> View
+          GeneratedTakeView --|> View
+          GenerationOfferView --|> View
           BoundaryConflictView --|> View
           ListPassagesView --|> View
           PassagePlanPreviewView --|> View
@@ -1340,6 +1397,7 @@
           Source --> Ending : ending
           ArrangementPlacement --> PlacementOrigin : origin
           _State --> _ScreenPhase : phase
+          GenerateTakeCommand --> ArrangementRevision : approval
           Arrangement --> ArrangementRevision : revision
           RubricReview --> ArrangementRevision : arrangement_revision
           Take --> ArrangementRevision : arrangement_revision
@@ -1391,6 +1449,8 @@
           ApproveArrangementCommand --> SongPassage : song
           PreviewArrangementCommand --> SongPassage : song
           LatestArrangementQuery --> SongPassage : song
+          GenerateTakeCommand --> SongPassage : song
+          GenerationOfferQuery --> SongPassage : song
           ReserveGenerationCommand --> SongPassage : song
           ChooseKeeperCommand --> SongPassage : song_passage
           CleanUpSongPassageCommand --> SongPassage : song_passage

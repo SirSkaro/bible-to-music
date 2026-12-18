@@ -3,10 +3,10 @@
 from collections.abc import Callable
 from copy import replace
 from dataclasses import dataclass
-from typing import NamedTuple, Optional, Protocol
+from typing import NamedTuple, Optional, Protocol, cast
 
 from reactivex import Observable, operators
-from reactivex.subject import BehaviorSubject
+from reactivex.subject import BehaviorSubject, Subject
 
 
 class Direction(NamedTuple):
@@ -42,7 +42,39 @@ class Arrangement(NamedTuple):
     brief: Brief
 
 
+class Allowance(NamedTuple):
+    limit: int
+    remaining: int
+
+
+class Offer(NamedTuple):
+    performances: int
+    maximum_cents: int
+    available_cents: int
+    allowance: Optional[Allowance]
+
+    def describe(self, remaining: int) -> str:
+        unit = "attempt" if remaining == 1 else "attempts"
+        return (
+            f"{self.performances} spoken performance · ${self.maximum_cents / 100:.2f} maximum"
+            f" · ${self.available_cents / 100:.2f} available · {remaining} {unit} remaining"
+        )
+
+
 class ArrangementGateway[Song](Protocol):
+    def offer(
+        self, song: Song, loaded: Callable[[Offer], None], failed: Callable[[str], None]
+    ) -> None: ...
+
+    def generate(
+        self,
+        song: Song,
+        approval: Arrangement,
+        attempts: int,
+        saved: Callable[[str], None],
+        failed: Callable[[str], None],
+    ) -> None: ...
+
     def latest(
         self,
         song: Song,
@@ -128,6 +160,11 @@ class ArrangementVm:
     prompt_enabled: bool
     busy: bool
     closed: bool
+    offer: str
+    attempts: int
+    attempts_editable: bool
+    generate_enabled: bool
+    generation_status: str
 
 
 class _State[Song](NamedTuple):
@@ -137,11 +174,18 @@ class _State[Song](NamedTuple):
     directions: Directions = Directions()
     proposal_id: str = ""
     closing: bool = False
+    approval: Optional[Arrangement] = None
+    offer: Optional[Offer] = None
+    attempts: int = 3
+    generation_status: str = ""
 
     def working(self) -> "_State[Song]":
         return _State(self.song, busy=True, directions=self.directions)
 
     def view(self) -> ArrangementVm:
+        allowance = self.offer.allowance if self.offer else None
+        limit = allowance.limit if allowance else self.attempts
+        remaining = allowance.remaining if allowance else limit
         return ArrangementVm(
             self.directions,
             self.description,
@@ -152,6 +196,11 @@ class _State[Song](NamedTuple):
             _editable(self.directions.prompt_authority),
             self.busy,
             self.closing and not self.busy,
+            self.offer.describe(remaining) if self.offer else "",
+            limit,
+            bool(self.offer) and allowance is None,
+            bool(self.offer) and not self.busy and bool(remaining),
+            self.generation_status,
         )
 
 
@@ -160,12 +209,17 @@ class ArrangementPresenter[Song]:
 
     def __init__(self, gateway: ArrangementGateway[Song]) -> None:
         self._gateway = gateway
+        self._recorded = Subject[str]()
         self._state = BehaviorSubject(_State[Song]())
         self._vm = self._state.pipe(operators.map(_State.view))
 
     @property
     def vm(self) -> Observable[ArrangementVm]:
         return self._vm
+
+    @property
+    def recorded(self) -> Observable[str]:
+        return self._recorded
 
     def open_song(self, song: Song) -> bool:
         if self._state.value.busy:
@@ -203,12 +257,54 @@ class ArrangementPresenter[Song]:
         self._gateway.approve(state.song, state.proposal_id, self._saved, self._failed)
 
     def _saved(self, approval: Arrangement) -> None:
+        state = replace(
+            self._state.value,
+            approval=approval,
+            description=_describe("Approved", approval),
+        )
+        self._refresh_offer(state)
+
+    def set_attempts(self, attempts: int) -> None:
+        state = self._state.value
+        if state.view().attempts_editable and not state.busy:
+            self._state.on_next(replace(state, attempts=attempts))
+
+    def generate(self) -> None:
+        state = self._state.value
+        view = state.view()
+        if not view.generate_enabled or state.approval is None or state.song is None:
+            return
         self._state.on_next(
-            replace(
-                self._state.value,
-                busy=False,
-                description=_describe("Approved", approval),
-            )
+            replace(state, busy=True, generation_status="Generating spoken take…")
+        )
+        self._gateway.generate(
+            state.song,
+            state.approval,
+            view.attempts,
+            self._generated,
+            self._generation_done,
+        )
+
+    def _generated(self, take_id: str) -> None:
+        self._recorded.on_next(take_id)
+        self._generation_done(f"Saved take {take_id}")
+
+    def _generation_done(self, status: str) -> None:
+        self._refresh_offer(replace(self._state.value, generation_status=status))
+
+    def _refresh_offer(self, state: _State[Song]) -> None:
+        self._state.on_next(state)
+        # Only an approval or a generation result can trigger this lookup.
+        self._gateway.offer(cast(Song, state.song), self._offered, self._offer_failed)
+
+    def _offered(self, offer: Offer) -> None:
+        self._state.on_next(replace(self._state.value, busy=False, offer=offer))
+
+    def _offer_failed(self, reason: str) -> None:
+        state = self._state.value
+        message = f"{state.generation_status} {reason}".strip()
+        self._state.on_next(
+            replace(state, busy=False, offer=None, generation_status=message)
         )
 
     def _proposed(self, proposal: Arrangement) -> None:
@@ -222,14 +318,17 @@ class ArrangementPresenter[Song]:
         )
 
     def _loaded(self, approval: Optional[Arrangement]) -> None:
-        state = replace(self._state.value, busy=False)
         if approval:
-            state = replace(
-                state,
-                directions=Directions.restore(approval),
-                description=_describe("Approved", approval),
+            self._refresh_offer(
+                replace(
+                    self._state.value,
+                    approval=approval,
+                    directions=Directions.restore(approval),
+                    description=_describe("Approved", approval),
+                )
             )
-        self._state.on_next(state)
+        else:
+            self._state.on_next(replace(self._state.value, busy=False))
 
     def _failed(self, message: str) -> None:
         self._state.on_next(replace(self._state.value, busy=False, description=message))

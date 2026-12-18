@@ -6,9 +6,11 @@ import pytest
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
+    QLabel,
     QLineEdit,
     QPlainTextEdit,
     QPushButton,
+    QSpinBox,
 )
 
 from bible_music.app.arranging.commands import (
@@ -22,14 +24,22 @@ from bible_music.app.arranging.views import (
     LatestArrangementView,
     PlacementView,
 )
+from bible_music.app.generation.queries import GenerationOfferQuery
+from bible_music.app.generation.views import (
+    AllowanceView,
+    GeneratedTakeView,
+    GenerationOfferView,
+)
 from bible_music.desktop_adapter.arrangement_gateway import QtArrangementGateway
 from bible_music.desktop_adapter.arrangement_presenter import (
     Arrangement,
     ArrangementGateway,
     ArrangementPresenter,
     ArrangementVm,
+    Offer,
 )
 from bible_music.desktop_adapter.arranging import ArrangementEditor
+from bible_music.domain.arrangement import ArrangementRevision
 from bible_music.domain.creative_direction import (
     Authority,
     Direction,
@@ -74,7 +84,14 @@ def connected_editor(qt_app: QApplication) -> Iterator[tuple[ArrangementEditor, 
     actions.latest.return_value = LatestArrangementView(None)
     actions.preview.return_value = FOLK_CHORUS
     actions.approve.return_value = FOLK_CHORUS
-    gateway = QtArrangementGateway(actions.preview, actions.approve, actions.latest)
+    actions.offer.return_value = GenerationOfferView(1, 0, 0, None)
+    gateway = QtArrangementGateway(
+        actions.preview,
+        actions.approve,
+        actions.latest,
+        actions.offer,
+        actions.generate,
+    )
     editor = ArrangementEditor(ArrangementPresenter(gateway))
     gateway.setParent(editor)
     try:
@@ -227,6 +244,8 @@ class SongEditor:
 
     def __init__(self) -> None:
         self.gateway = Mock(spec_set=ArrangementGateway)
+        self.offer = Offer(1, 0, 0, None)
+        self.gateway.offer.side_effect = lambda song, loaded, failed: loaded(self.offer)
         self.presenter = ArrangementPresenter[SongPassage](self.gateway)
         self.editor = ArrangementEditor(self.presenter)
         self.approve = self.editor.findChild(QPushButton, "approveArrangement")
@@ -390,3 +409,62 @@ def test_another_song_cannot_replace_the_display_while_a_lookup_is_pending(
     source = editor.findChild(QPlainTextEdit, "arrangedSongText")
     assert source.isReadOnly()
     assert source.toPlainText() == "We sing with joy."
+
+
+def test_editor_shows_generation_only_for_an_approval_and_reports_refusal(
+    arrangement_editor: tuple[ArrangementEditor, Mock],
+    qt_wait: Callable[[Callable[[], bool]], bool],
+) -> None:
+    editor, actions = arrangement_editor
+    editor.show()
+    button = editor.findChild(QPushButton, "generateTake")
+    assert not button.isVisible()
+    editor.findChild(QPushButton, "previewArrangement").click()
+    assert qt_wait(editor.isEnabled)
+    assert not button.isVisible()
+    editor.findChild(QPushButton, "approveArrangement").click()
+    assert qt_wait(editor.isEnabled)
+    assert button.isVisible() and button.isEnabled()
+    assert "Start" in button.text()
+    limit = editor.findChild(QSpinBox, "attemptsPerSong")
+    assert limit.minimum() == 1 and limit.value() == 3
+    limit.setValue(7)
+    actions.generate.side_effect = ValueError("Workspace recording limit reached.")
+    button.click()
+    assert not button.isEnabled()
+    assert qt_wait(editor.isEnabled)
+    command = actions.generate.call_args.args[0]
+    assert command.song == SONG and command.attempts_per_song == 7
+    assert command.approval == ArrangementRevision("fifth", "1")
+    assert command.operation_id
+    status = editor.findChild(QLabel, "generationStatus")
+    assert status.isVisible() and status.text() == "Workspace recording limit reached."
+    assert status.heightForWidth(120) > status.fontMetrics().height()
+    assert button.isEnabled()
+
+
+def test_reopening_an_approval_resumes_the_saved_run_and_can_exhaust_it(
+    connected_editor: tuple[ArrangementEditor, Mock],
+    qt_wait: Callable[[Callable[[], bool]], bool],
+) -> None:
+    editor, actions = connected_editor
+    actions.latest.return_value = LatestArrangementView(FOLK_CHORUS)
+    actions.offer.side_effect = [
+        GenerationOfferView(1, 0, 0, AllowanceView(8, 1)),
+        GenerationOfferView(1, 0, 0, AllowanceView(8, 0)),
+    ]
+    actions.generate.return_value = GeneratedTakeView("original")
+    editor.open_song(SONG, "Song passage 2", "We sing with joy.")
+    assert qt_wait(editor.isEnabled)
+    actions.offer.assert_called_once_with(GenerationOfferQuery(SONG))
+    button = editor.findChild(QPushButton, "generateTake")
+    limit = editor.findChild(QSpinBox, "attemptsPerSong")
+    assert not limit.isEnabled() and limit.value() == 8
+    assert button.text() == "Generate take" and button.isEnabled()
+    assert "1 attempt remaining" in editor.findChild(QLabel, "generationOffer").text()
+    button.click()
+    assert qt_wait(editor.isEnabled)
+    assert actions.generate.call_args.args[0].attempts_per_song == 8
+    assert not button.isEnabled()
+    assert "0 attempts remaining" in editor.findChild(QLabel, "generationOffer").text()
+    assert editor.findChild(QLabel, "generationStatus").text() == "Saved take original"

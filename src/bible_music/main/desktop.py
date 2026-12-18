@@ -16,6 +16,7 @@ from bible_music.app.arranging.arranging import (
     LatestArrangement,
     PreviewArrangement,
 )
+from bible_music.app.generation.generation import GenerateTake, GetGenerationOffer
 from bible_music.app.passage_planning.delete_passage_plan import (
     DeletePassagePlan,
     PreviewPassagePlanDeletion,
@@ -81,6 +82,7 @@ from bible_music.desktop_adapter.take_review_presenter import TakeReviewPresente
 from bible_music.domain.offline_artist import OfflineArtist
 from bible_music.domain.scripture import SongPassage
 from bible_music.domain.scripture_parsing import GreedyScriptureParser
+from bible_music.generation_adapter.speech import SpokenPerformance, speak
 from bible_music.listener_adapter.runtime import MODEL_DIRECTORY, load_whisper
 from bible_music.listener_adapter.whisper import WhisperListener
 from bible_music.scripture_adapter.catalog import ScriptureReferenceIndex
@@ -88,6 +90,7 @@ from bible_music.storage_adapter.arrangements import SqliteArrangementStore
 from bible_music.storage_adapter.finalists import SqliteFinalistStore
 from bible_music.storage_adapter.passages import SqlitePassageStore
 from bible_music.storage_adapter.production_deletion import SqliteProductionDeletion
+from bible_music.storage_adapter.production_runs import SqliteProductionRuns
 from bible_music.storage_adapter.recording_storage import (
     LocalWorkspaceDiskSpace,
     SqliteRecordingStorage,
@@ -209,10 +212,17 @@ def create_workspace_window(
     planning.setParent(planner)
     arrangements = SqliteArrangementStore(connection)
     preview = ArrangementPreview()
+    ledger = SqliteProductionRuns(connection)
     gateway = QtArrangementGateway(
         PreviewArrangement(arrangements, OfflineArtist(), preview),
         ApproveArrangement(arrangements, preview),
         LatestArrangement(arrangements),
+        GetGenerationOffer(ledger),
+        GenerateTake(
+            ledger,
+            SpokenPerformance(speak),
+            SqliteTakeStore(connection, WavPackCodec()),
+        ),
     )
     window = PassagesWindow(
         ListPassages(store),

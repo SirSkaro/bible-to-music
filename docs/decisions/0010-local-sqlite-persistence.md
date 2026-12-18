@@ -52,6 +52,12 @@ A single ordered read restores the limits and operations together. Rebuild spend
 
 **Song passage cleanup.** The exact song passage and its current saved keeper selection determine the scope. A cleanup command checks the previewed shortlist identity inside the write transaction. If removing the other takes affects that shortlist, the transaction saves a new one-entry shortlist with the same keeper review and recording before removing the affected data. [Deletion and passage cleanup](../workflows/production.md#deletion-and-passage-cleanup)
 
+### Offline generation
+
+The [generation ledger](../../src/bible_music/storage_adapter/production_runs.py) links one offline run to a saved plan revision in `offline_runs`. The first admission checks the selected song’s latest approval, creates the link and reserves the operation under the same write lock. A refusal rolls back the entire change. A later admission checks the saved limits and uses that run. Separate installations of the desktop opening the same workspace cannot create competing allowances.
+
+The transaction ends before synthesis. Both deletion preview and the deletion transaction check for unfinished generation on that plan. Registration stores the take and original recording together before the free operation settles. Deleting a finished plan removes its link and retains the run ledger. A process interruption can leave the hold in place. [Recovery](../roadmap.md#44-generation-progress-and-billing) still needs durable evidence connecting each request to its results.
+
 ## Verification and change triggers
 
 **Verification.** Storage unit tests substitute SQLite interactions. Storage component tests that exercise SQL use a fresh `:memory:` connection for each test. Initialize the current schema on that connection, keep it open for the operations under test and close it at teardown. Cover fresh initialization, reopening without data loss, failed initialization, incompatible schemas, round trips, duplicate identities and transaction rollback. App tests use storage-port doubles. The offline desktop functional test exercises file durability by reopening a review through a fresh composition. Concurrent file writers also belong at the functional boundary. The offline gate includes the adapter tests in mutation testing. [SQLite in-memory databases](https://sqlite.org/inmemorydb.html) · [ADR 0012](0012-test-scope-and-quadrants.md)

@@ -1,0 +1,12 @@
+from dataclasses import dataclass
+
+from bible_music.domain.arrangement import ArrangementRevision
+from bible_music.domain.scripture import SongPassage
+
+
+@dataclass(frozen=True)
+class GenerateTakeCommand:
+    approval: ArrangementRevision
+    song: SongPassage
+    attempts_per_song: int
+    operation_id: str

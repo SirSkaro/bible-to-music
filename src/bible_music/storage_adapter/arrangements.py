@@ -59,22 +59,28 @@ class SqliteArrangementStore:
     def latest_arrangement(self, song: SongPassage) -> Optional[Arrangement]:
         try:
             with self._connect() as connection:
-                row = connection.execute(
-                    f"""
-                    SELECT arrangement_id, revision
-                    FROM approved_arrangements JOIN arrangement_revisions USING (arrangement_id, revision)
-                    WHERE {SONG_PASSAGE_FILTER}
-                    ORDER BY position DESC LIMIT 1
-                    """,
-                    song_passage_key(song),
-                ).fetchone()
-                if row is None:
-                    return None
-                return load_arrangement(connection, ArrangementRevision(*row))
+                return read_latest_arrangement(connection, song)
         except (Error, KeyError, ValueError, TypeError) as error:
             raise ArrangementStorageError(
                 "Could not read the approved arrangement."
             ) from error
+
+
+def read_latest_arrangement(
+    connection: Connection, song: SongPassage
+) -> Optional[Arrangement]:
+    row = connection.execute(
+        f"""
+        SELECT arrangement_id, revision
+        FROM approved_arrangements JOIN arrangement_revisions USING (arrangement_id, revision)
+        WHERE {SONG_PASSAGE_FILTER}
+        ORDER BY position DESC LIMIT 1
+        """,
+        song_passage_key(song),
+    ).fetchone()
+    if row is None:
+        return None
+    return load_arrangement(connection, ArrangementRevision(*row))
 
 
 def _save_performance(connection: Connection, arrangement: Arrangement) -> None:

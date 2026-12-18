@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QPlainTextEdit,
     QPushButton,
+    QSpinBox,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
@@ -33,6 +34,7 @@ class ArrangementEditor(QWidget):
         self._add_song(layout)
         self._add_directions(layout)
         self._add_preview(layout)
+        self._add_generation(layout)
         self._choices = (
             self._structure_authority,
             self._genre_authority,
@@ -131,6 +133,38 @@ class ArrangementEditor(QWidget):
         self._approve_button.clicked.connect(self._presenter.approve)
         buttons.addWidget(self._approve_button)
 
+    def _add_generation(self, layout: QVBoxLayout) -> None:
+        self._generation = QWidget()
+        layout.addWidget(self._generation)
+        panel = QVBoxLayout(self._generation)
+        panel.addWidget(
+            QLabel(
+                "Offline speech · One voice reads all lines in order. Music, prompt and simultaneous voices are not performed."
+            )
+        )
+        self._offer = QLabel()
+        self._offer.setObjectName("generationOffer")
+        panel.addWidget(self._offer)
+        row = QHBoxLayout()
+        panel.addLayout(row)
+        row.addWidget(QLabel("Attempts per song in this plan"))
+        self._attempts = QSpinBox()
+        self._attempts.setObjectName("attemptsPerSong")
+        self._attempts.setAccessibleName("Attempts per song in this plan")
+        self._attempts.setMinimum(1)
+        self._attempts.valueChanged.connect(self._presenter.set_attempts)
+        row.addWidget(self._attempts)
+        row.addStretch()
+        self._generate = QPushButton()
+        self._generate.setObjectName("generateTake")
+        self._generate.clicked.connect(self._presenter.generate)
+        row.addWidget(self._generate)
+        self._status = QLabel()
+        self._status.setObjectName("generationStatus")
+        self._status.setTextFormat(Qt.TextFormat.PlainText)
+        self._status.setWordWrap(True)
+        layout.addWidget(self._status)
+
     def open_song(self, song: SongPassage, heading: str, text: str) -> None:
         if self._presenter.open_song(song):
             self._heading.setText(heading)
@@ -170,6 +204,17 @@ class ArrangementEditor(QWidget):
         self._description.setPlainText(view.description)
         self._preview.setEnabled(view.preview_enabled)
         self._approve_button.setEnabled(view.approve_enabled)
+        self._generation.setVisible(bool(view.offer))
+        self._offer.setText(view.offer)
+        with QSignalBlocker(self._attempts):
+            self._attempts.setValue(view.attempts)
+        self._attempts.setEnabled(view.attempts_editable)
+        self._generate.setText(
+            "Start run and generate take" if view.attempts_editable else "Generate take"
+        )
+        self._generate.setEnabled(view.generate_enabled)
+        self._status.setText(view.generation_status)
+        self._status.setVisible(bool(view.generation_status))
 
     def _restore(self, fields: Directions) -> None:
         with ExitStack() as blockers:

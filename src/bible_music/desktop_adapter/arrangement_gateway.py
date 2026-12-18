@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from typing import Optional
+from uuid import uuid4
 
 from bible_music.app.arranging.commands import (
     ApproveArrangementCommand,
@@ -15,6 +16,16 @@ from bible_music.app.arranging.ports.inbound import (
 )
 from bible_music.app.arranging.queries import LatestArrangementQuery
 from bible_music.app.arranging.views import ArrangementView, DirectionView
+from bible_music.app.generation.commands import GenerateTakeCommand
+from bible_music.app.generation.errors import GenerationFailed, GenerationRejected
+from bible_music.app.generation.ports.inbound import (
+    GenerateTakePort,
+    GetGenerationOfferPort,
+)
+from bible_music.app.generation.queries import GenerationOfferQuery
+from bible_music.app.production_runs.errors import ProductionRunStorageError
+from bible_music.app.take_review.errors import TakeReviewStorageError
+from bible_music.domain.arrangement import ArrangementRevision
 from bible_music.domain.creative_direction import (
     Authority,
     Direction,
@@ -23,7 +34,7 @@ from bible_music.domain.creative_direction import (
 )
 from bible_music.domain.scripture import SongPassage
 
-from .arrangement_presenter import Arrangement, Brief, Placement
+from .arrangement_presenter import Allowance, Arrangement, Brief, Offer, Placement
 from .arrangement_presenter import Direction as PresentedDirection
 from .background import BackgroundGateway
 
@@ -34,14 +45,55 @@ class QtArrangementGateway(BackgroundGateway):
         preview: PreviewArrangementPort,
         approve: ApproveArrangementPort,
         latest: LatestArrangementPort,
+        offer: GetGenerationOfferPort,
+        generate: GenerateTakePort,
     ) -> None:
         super().__init__(
-            (ValueError, ArrangementStorageError),
+            (
+                ValueError,
+                ArrangementStorageError,
+                ProductionRunStorageError,
+                TakeReviewStorageError,
+                GenerationRejected,
+                GenerationFailed,
+            ),
             "The arrangement operation failed. See the log for details.",
         )
         self._preview = preview
         self._approve = approve
         self._latest = latest
+        self._offer = offer
+        self._generate = generate
+
+    def offer(
+        self,
+        song: SongPassage,
+        loaded: Callable[[Offer], None],
+        failed: Callable[[str], None],
+    ) -> None:
+        def read() -> Offer:
+            view = self._offer(GenerationOfferQuery(song))
+            saved = view.allowance
+            return Offer(
+                view.performances,
+                view.maximum_cents,
+                view.available_cents,
+                Allowance(saved.attempts_per_song, saved.remaining) if saved else None,
+            )
+
+        self._perform(read, loaded, failed)
+
+    def generate(
+        self,
+        song: SongPassage,
+        approval: Arrangement,
+        attempts: int,
+        saved: Callable[[str], None],
+        failed: Callable[[str], None],
+    ) -> None:
+        revision = ArrangementRevision(approval.arrangement_id, approval.revision)
+        command = GenerateTakeCommand(revision, song, attempts, uuid4().hex)
+        self._perform(lambda: self._generate(command).take_id, saved, failed)
 
     def latest(
         self,

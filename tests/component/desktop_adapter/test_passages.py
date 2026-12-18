@@ -35,6 +35,7 @@ from bible_music.app.views import DeletionImpactView
 from bible_music.desktop_adapter.arrangement_presenter import (
     ArrangementGateway,
     ArrangementPresenter,
+    Offer,
 )
 from bible_music.desktop_adapter.passage_planner import PassagePlanner
 from bible_music.desktop_adapter.passage_presenter import (
@@ -54,6 +55,7 @@ from bible_music.domain.scripture import (
     ScriptureRange,
     SongPassage,
 )
+from tests.fixtures.arrangement_presentations import JAZZ_CHORUS
 
 pytestmark = [pytest.mark.component, pytest.mark.q2]
 
@@ -507,3 +509,23 @@ def test_workspace_waits_for_a_pending_boundary_proposal_before_closing(
     _, _, failed = workspace.planning.propose.call_args.args
     failed("Artist unavailable.")
     assert not screen.isVisible()
+
+
+def test_generating_refreshes_both_workspace_and_song_plan_recording_totals(
+    workspace_screen: tuple[PassagesWindow, Workspace],
+) -> None:
+    screen, workspace = workspace_screen
+    screen.findChild(QPushButton, "openSourcePassage").click()
+    screen.findChild(QPushButton, "arrangeSongPassage").click()
+    workspace.arranging.offer.side_effect = lambda song, loaded, failed: loaded(
+        Offer(1, 0, 0, None)
+    )
+    workspace.arranging.latest.call_args.args[1](JAZZ_CHORUS)
+    screen.findChild(QPushButton, "generateTake").click()
+    workspace.recording_storage.return_value = RecordingStorageView(
+        220, 200, 0, 20, 5000, (PassageRecordingUsageView("plan", "1", 144),)
+    )
+    workspace.arranging.generate.call_args.args[3]("original")
+    assert "20 bytes over" in screen.findChild(QLabel, "workspaceRecordingUsage").text()
+    screen.findChild(QPushButton, "backToSongPassages").click()
+    assert "144 bytes used" in screen.findChild(QLabel, "passageRecordingUsage").text()

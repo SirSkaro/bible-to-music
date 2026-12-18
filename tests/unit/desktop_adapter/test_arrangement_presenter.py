@@ -4,12 +4,14 @@ from unittest.mock import Mock
 import pytest
 
 from bible_music.desktop_adapter.arrangement_presenter import (
+    Allowance,
     Arrangement,
     ArrangementGateway,
     ArrangementPresenter,
     ArrangementVm,
     Brief,
     Direction,
+    Offer,
     Placement,
 )
 from tests.fixtures.arrangement_presentations import (
@@ -26,6 +28,8 @@ SONG = "Song passage 2"
 class Editor:
     def __init__(self) -> None:
         self.gateway = Mock(spec_set=ArrangementGateway)
+        self.offer = Offer(1, 0, 0, None)
+        self.gateway.offer.side_effect = lambda song, loaded, failed: loaded(self.offer)
         self.presenter = ArrangementPresenter[str](self.gateway)
         self.views: list[ArrangementVm] = []
         self.presenter.vm.subscribe(self.views.append)
@@ -338,3 +342,60 @@ def test_requesting_close_during_a_save_waits_for_its_result(
     saved(replace(JAZZ_CHORUS, arrangement_id=proposal_id))
     assert editor.view.closed
     assert editor.presenter.request_close()
+
+
+def test_generation_uses_the_displayed_approval_and_refreshes_the_allowance(
+    editor: Editor,
+) -> None:
+    editor.open(JAZZ_CHORUS)
+    editor.presenter.set_attempts(5)
+    assert "5 attempts remaining" in editor.view.offer
+    assert editor.view.attempts_editable
+    editor.presenter.generate()
+    assert editor.view.busy and not editor.view.generate_enabled
+    assert "Generating" in editor.view.generation_status
+    editor.presenter.generate()
+    editor.gateway.generate.assert_called_once()
+    song, approval, limit, saved, _ = editor.gateway.generate.call_args.args
+    assert (song, approval, limit) == (SONG, JAZZ_CHORUS, 5)
+    editor.offer = Offer(1, 0, 0, Allowance(5, 4))
+    saved("spoken")
+    assert editor.view.generation_status == "Saved take spoken"
+    assert editor.view.generate_enabled and not editor.view.attempts_editable
+    assert "4 attempts remaining" in editor.view.offer
+    editor.presenter.edit(editor.view.directions)
+    assert not editor.view.offer
+    assert not editor.view.generate_enabled
+    editor.presenter.generate()
+    editor.gateway.generate.assert_called_once()
+
+
+def test_exhaustion_explains_why_another_take_is_unavailable(editor: Editor) -> None:
+    editor.offer = Offer(1, 125, 175, Allowance(2, 0))
+    editor.open(JAZZ_CHORUS)
+    editor.presenter.set_attempts(9)
+    assert editor.view.attempts == 2
+    assert (
+        editor.view.offer
+        == "1 spoken performance · $1.25 maximum · $1.75 available · 0 attempts remaining"
+    )
+    assert not editor.view.generate_enabled
+    editor.presenter.generate()
+    editor.gateway.generate.assert_not_called()
+
+
+def test_failed_allowance_refresh_keeps_the_result_and_blocks_another_request(
+    editor: Editor,
+) -> None:
+    editor.open(JAZZ_CHORUS)
+    editor.presenter.generate()
+    editor.presenter.set_attempts(8)
+    assert editor.view.attempts == 3
+    editor.gateway.offer.side_effect = lambda song, loaded, failed: failed(
+        "Run unavailable."
+    )
+    editor.gateway.generate.call_args.args[3]("song")
+    assert editor.view.generation_status == "Saved take song Run unavailable."
+    assert not editor.view.offer
+    assert not editor.view.generate_enabled
+    assert editor.view.preview_enabled

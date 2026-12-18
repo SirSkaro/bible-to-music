@@ -5,6 +5,7 @@ from contextlib import AbstractContextManager, contextmanager
 from sqlite3 import Connection, Error, Row
 
 from bible_music.app.production_runs.errors import ProductionRunStorageError
+from bible_music.domain.arrangement import Arrangement, ArrangementRevision
 from bible_music.domain.production_run import (
     ArtistRequest,
     BillableWork,
@@ -18,9 +19,11 @@ from bible_music.domain.production_run import (
     RunLimits,
     Status,
 )
+from bible_music.domain.scripture import PassagePlanRevision
 from bible_music.domain.take import AudioRevisionRef
 
 from ._song_passage import song_passage_from_row, song_passage_key
+from .arrangements import read_latest_arrangement
 from .recording_storage import read_recording_storage
 from .sqlite import write_transaction
 
@@ -45,17 +48,41 @@ class SqliteProductionRuns:
         if run.operations:
             raise ValueError("Start a run with an empty ledger.")
         with self._workspace() as connection, write_transaction(connection):
-            connection.execute(
-                """INSERT INTO production_runs
-                   (run_id, budget_cents, attempts_per_song, repairs_per_take)
-                   VALUES (?, ?, ?, ?)""",
-                (
-                    run.run_id,
-                    run.limits.budget_cents,
-                    run.limits.attempts_per_song,
-                    run.limits.repairs_per_take,
-                ),
-            )
+            _add(connection, run)
+
+    def offline_run(self, plan: PassagePlanRevision) -> ProductionRun | None:
+        with self._workspace() as connection:
+            return _offline_run(connection, plan)
+
+    def admit(
+        self,
+        approval: ArrangementRevision,
+        limits: RunLimits,
+        operation_id: str,
+        maximum_cents: int,
+        work: Generation,
+    ) -> tuple[ProductionRun, Arrangement]:
+        reservation = Reservation(operation_id, maximum_cents, work)
+        with self._workspace() as connection, write_transaction(connection):
+            arrangement = read_latest_arrangement(connection, work.song)
+            if arrangement is None or arrangement.revision != approval:
+                raise ValueError(
+                    "Reopen the latest approved arrangement before generating."
+                )
+            plan = work.song.plan_revision
+            run = _offline_run(connection, plan)
+            if run is None:
+                run = ProductionRun.create(limits)
+                _add(connection, run)
+                connection.execute(
+                    "INSERT INTO offline_runs (plan_id, plan_revision, run_id) VALUES (?, ?, ?)",
+                    (plan.plan_id, plan.revision, run.run_id),
+                )
+            elif run.limits != limits:
+                raise ValueError(
+                    "The run limits have changed. Reopen the song passage."
+                )
+            return _reserve(connection, run, reservation), arrangement
 
     def get(self, run_id: str) -> ProductionRun:
         with self._workspace() as connection:
@@ -64,9 +91,7 @@ class SqliteProductionRuns:
     def reserve(self, run_id: str, reservation: Reservation) -> ProductionRun:
         with self._workspace() as connection, write_transaction(connection):
             run = _read_run(connection, run_id)
-            updated = run.reserve(reservation, read_recording_storage(connection))
-            _insert_reservation(connection, run_id, reservation)
-            return updated
+            return _reserve(connection, run, reservation)
 
     def record(
         self, run_id: str, operation_id: str, evidence: Evidence
@@ -86,6 +111,38 @@ class SqliteProductionRuns:
                 ),
             )
             return updated
+
+
+def _add(connection: Connection, run: ProductionRun) -> None:
+    connection.execute(
+        """INSERT INTO production_runs
+           (run_id, budget_cents, attempts_per_song, repairs_per_take)
+           VALUES (?, ?, ?, ?)""",
+        (
+            run.run_id,
+            run.limits.budget_cents,
+            run.limits.attempts_per_song,
+            run.limits.repairs_per_take,
+        ),
+    )
+
+
+def _reserve(
+    connection: Connection, run: ProductionRun, reservation: Reservation
+) -> ProductionRun:
+    updated = run.reserve(reservation, read_recording_storage(connection))
+    _insert_reservation(connection, run.run_id, reservation)
+    return updated
+
+
+def _offline_run(
+    connection: Connection, plan: PassagePlanRevision
+) -> ProductionRun | None:
+    row = connection.execute(
+        "SELECT run_id FROM offline_runs WHERE plan_id = ? AND plan_revision = ?",
+        (plan.plan_id, plan.revision),
+    ).fetchone()
+    return _read_run(connection, row["run_id"]) if row else None
 
 
 def _read_run(connection: Connection, run_id: str) -> ProductionRun:

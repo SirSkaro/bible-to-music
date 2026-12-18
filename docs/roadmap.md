@@ -2,7 +2,7 @@
 
 The [offline workbench futures round](futures.md) is complete. The [creative principles](creative-principles.md) guide the six cycles below. See [longer-term production opportunities](production-opportunities.md) for ideas still open for exploration.
 
-**Next feature — [Generate and register takes](#4-generate-and-register-takes).** Start in the desktop with one approved arrangement. Generate a spoken performance of its arranged words offline, reopen the workspace and audition the original recording.
+**Next — [4.2 Preserve the approved performance](#42-the-approved-performance).** The desktop can now generate and audition a spoken take. Next, prove that approving another arrangement while a performance is pending cannot change the request or its eventual review.
 
 ## At a glance
 
@@ -24,7 +24,9 @@ The [offline workbench futures round](futures.md) is complete. The [creative pri
 | Direct the artist and approve an arrangement offline | [Available · 1](#1-creative-direction-and-arrangement) |
 | Delegate some or all song boundaries | [Available · 2](#2-artist-proposed-song-boundaries) |
 | Enforce production budgets, attempts and recording limits | [Available offline · 3](#3-production-runs-and-limits) |
-| Generate and register new takes | [Next · 4](#4-generate-and-register-takes) |
+| Generate, register and audition a spoken take on macOS | [Available offline · 4.1](#41-one-offline-performance-in-the-desktop) |
+| Preserve the submitted performance across changes of direction | [Next · 4.2](#42-the-approved-performance) |
+| Generate multiple takes, recover interrupted work and connect a live generator | [Planned · 4.3–4.7](#4-generate-and-register-takes) |
 | Coordinate generation, review, repair and ranking across restarts | [Planned · 5](#5-automated-production-and-review) |
 | Monitor a production run in the desktop workspace | [Planned · 6](#6-production-workspace-and-monitoring) |
 | Evaluate pronunciation and other rubric criteria with a targeted listener | [Needs labeled examples](#targeted-listening) |
@@ -186,12 +188,12 @@ The ledger records the accounting target. Cycle 4 must bind the exact approved a
 
 ### 4. Generate and register takes
 
-**Planned.** Deliver through the desktop from the first example. The producer needs to see which arrangement will be performed, what the run can afford and what happened to the request. Let those interactions shape the use cases. [Cycle 6](#6-production-workspace-and-monitoring) brings monitoring together across the whole run.
+**In progress.** Each slice includes the desktop interaction that exercises it. The producer needs to see which arrangement will be performed, what the run can afford and what happened to the request. Let those interactions shape the use cases. [Cycle 6](#6-production-workspace-and-monitoring) brings monitoring together across the whole run.
 
 | Slice | Demonstration | Estimated effort |
 | --- | --- | --- |
-| 4.1 | [Generate and audition one take offline](#41-one-offline-performance-in-the-desktop) | Small–moderate |
-| 4.2 | [Preserve the approved performance](#42-the-approved-performance) across a change of direction | Small–moderate |
+| 4.1 · Done | [Generate and audition one take offline](#41-one-offline-performance-in-the-desktop) | Small–moderate |
+| 4.2 · Next | [Preserve the approved performance](#42-the-approved-performance) across a change of direction | Small–moderate |
 | 4.3 | [Register several performances](#43-several-performances-from-one-request) from one request | Small |
 | 4.4 | [Recover interrupted work](#44-generation-progress-and-billing) without paying twice | Moderate–substantial |
 | 4.5 | [Protect work in progress](#45-when-an-action-is-allowed) during deletion and storage pressure | Small–moderate |
@@ -200,11 +202,13 @@ The ledger records the accounting target. Cycle 4 must bind the exact approved a
 
 #### 4.1 One offline performance in the desktop
 
-**First [acceptance example](decisions/0014-acceptance-test-driven-development.md).** From a saved song passage, approve an arrangement with a repeated chorus. Generate one take. Close and reopen the workspace, browse the song’s takes and play the original audio. Verify that the arranged words reached the speech engine with the chorus in both places and that playback receives the exact recording it returned.
+**Available offline.** The [desktop examples](../tests/acceptance/main/test_passages_home.py) approve a repeated chorus, generate one spoken take and play the exact original after a restart. A second example refuses generation at the recording limit, admits a request with a single byte free, saves the whole recording and shows the overage. [Try it and check the speech](workflows/production.md#generate-a-spoken-take)
 
-Start with a minimal interaction on the approved arrangement. Show the performance count, maximum charge, available funds and attempts before submission. Make progress, a refusal with its reason, or the resulting take visible. Work out how the producer starts or resumes a bounded run here. Reopening the screen must never reset the limits. Even a free offline performance consumes an accepted attempt.
+**Run lifetime.** Choose attempts per song on the approved arrangement. The first admission starts a zero-dollar run for the saved plan revision. Subsequent songs have independent allowances under that same limit. A changed arrangement never resets the count. The [SQLite transaction](decisions/0010-local-sqlite-persistence.md#offline-generation) checks the displayed approval, locks in the limits and reserves one slot together. A concurrent change to the approval or limits requires reopening the song. The [presenter](../src/bible_music/desktop_adapter/arrangement_presenter.py) refreshes the offer after success or failure. Reopening an exhausted run leaves generation disabled.
 
-Use simple local speech synthesis for the offline generator. Render the arranged words in performance order. Make the limits of spoken delivery clear, particularly for musical direction and simultaneous voices. Choose the engine during implementation. In a separate listening check, change the words and hear the difference without a provider account.
+**What the generator knows.** [GenerateTake](../src/bible_music/app/generation/generation.py) passes the approved arrangement to a [PerformanceGenerator](../src/bible_music/app/generation/ports/outbound.py). [SpokenPerformance](../src/bible_music/generation_adapter/speech.py) reads each placement in order through macOS speech. It preserves repeated wording, treats simultaneous parts sequentially and ignores musical directions. The artist and generator remain independently replaceable. The existing treatment still carries the approved prompt. A successful system command can return an empty WAV, so check for audio frames before registration.
+
+**Handoff.** The offline operation ID comes from the desktop once per deliberate submission. Only a fresh reservation starts speech. A confirmed failure to start releases the slot. A completed or failed synthesis consumes one attempt at zero cost, even if registration fails. Registration and settlement are separate writes. Pending work protects the plan from deletion, but a crash can strand a reservation. The current ledger identifies the song, while the take identifies the performed arrangement. It does not yet persist the link from operation to submitted arrangement or delivered result. Add those links in 4.2–4.3. Keep reconciliation in 4.4 and extend the deletion guard to unsettled retrieval obligations in 4.5. Do not infer a paid provider's outcome from a local process error.
 
 **Test boundary.** Replay means supplying known responses, audio and failures in tests. Use it to reproduce timeouts, partial deliveries and duplicate results cheaply. Exercise the real desktop, application, SQLite and adapter translations with controlled inputs at the external boundaries. A lightweight in-process library can run in focused tests. Keep speech models, system voices, live services and charges outside the automated suite and mutation runs. [Evaluation policy](decisions/0003-replay-and-live-evaluation.md)
 
@@ -266,7 +270,7 @@ Plan a supplied passage, approve an arrangement with a fixed prompt and request 
 
 Coordinate the preceding steps with the existing review and selection use cases. Review each exact audio revision using the active rubric and the producer’s eligibility rules. Decide whether to keep a candidate in contention, repair it, request another performance, revisit a delegated choice or stop. Preserve fixed directions and caps across retries.
 
-A local SoundCraft edit or a regenerated region creates a child audio revision of the same take. Review the whole new mix and audition the repaired phrase and both joins where applicable before ranking. Keep the parent available.
+A local SoundCraft edit or a regenerated region creates a child audio revision of the same take. Review the whole new mix and audition the repaired phrase and both joins where applicable before ranking. Keep the parent available. Investigate local stem separation in SoundCraft before paying a provider to generate stems. Check whether the separated tracks preserve the full mix at the repair joins. [Surgical repair workflow](production-opportunities.md#recording-quality-and-surgical-repair)
 
 **Offline example.** Interrupt a run after submission, reopen it and reconcile the outstanding operation. Replay recorded listener observations. When a limit stops production, explain why and return the strongest eligible finalists so far, even if the list is short or empty. Pool arrangements and genres for the same song passage under one rubric revision. Return the requested number, default three, with at most one revision per take. All three may share a genre.
 
@@ -292,7 +296,7 @@ The [current architecture](architecture.drawio) keeps policy in the domain and u
 | --- | --- |
 | Artist proposals · 1–2 | [Use replaceable artist strategies](decisions/0021-replaceable-artist-strategies.md). `artist_adapter` supplies the offline song boundary artist. Arrangement has its own contract. Keep those roles separate even if a provider can handle both. |
 | Billable work · 3 | The [run ledger](#3-production-runs-and-limits) owns caps and atomic reservations. `storage_adapter` persists them in SQLite. Provider adapters translate price and job evidence. Add a separate billing adapter if an independent pricing or reconciliation service becomes necessary. |
-| Generation · 4 | `app/generation` coordinates approved performances, admission, recovery and registration through application-owned ports. `generation_adapter` supplies offline speech and Mureka independently of the artist. Keep submission syntax, job lookup, result retrieval and provider errors there. If provider-specific state needs persistence, isolate it behind a narrow internal contract and keep workspace schema ownership in `storage_adapter`. |
+| Generation · 4 | `app/generation` coordinates approved performances, admission, recovery and registration through application-owned ports. `generation_adapter` supplies offline speech independently of the artist. Add Mureka here in 4.6. Keep submission syntax, job lookup, result retrieval and provider errors there. If provider-specific state needs persistence, isolate it behind a narrow internal contract and keep workspace schema ownership in `storage_adapter`. |
 | Credentials · first live integration | Resolve secret references through a credential adapter backed by the OS store or environment. Keep secret values out of saved briefs, run history and checkpoints. |
 | Durable orchestration · 5 | Start with ordinary Python calls. Evaluate a LangGraph adapter once a real paid or paused run has crash, restart and replay examples. The application chooses the next action. Checkpoints can resume progress, and the run ledger remains authoritative for spending. |
 | Repair · 5 | Keep local rendering behind a SoundCraft adapter. Give region regeneration a dedicated operation even if it shares the Mureka client. Both return work for an existing take. |

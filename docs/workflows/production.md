@@ -36,7 +36,17 @@ The offline artist uses repeatable rules. With all choices delegated, **Narrow**
 
 A fixed prompt stays verbatim. A separate line such as `Genre: Jazz` or `Structure: Verse only` in a fixed prompt also fixes that decision. If the genre field fixes acoustic folk, the former line raises a conflict before preview. Resolve it by correcting the field or the prompt. Only explicitly labeled lines participate in these checks. The producer judges compatibility with other prose.
 
-Approval records an expected performance. Generation remains a [later milestone](../roadmap.md#4-generate-and-register-takes). [Desktop examples](../../tests/acceptance/main/test_passages_home.py)
+Approval records an expected performance. Editing the directions removes the generation controls until you approve a proposal or reopen the saved approval. [Desktop examples](../../tests/acceptance/main/test_passages_home.py)
+
+## Generate a spoken take
+
+On macOS, approve an arrangement. The offer shows one spoken performance, a maximum charge of $0.00, $0.00 available and the attempts remaining for this song. Set **Attempts per song in this plan** before choosing **Start run and generate take**. The control starts at three and accepts 1–99 attempts. Each song passage gets its own allowance of that size. The first admission starts one run for this plan revision. The run has no paid budget or region repair allowance. Reopening the workspace, approving a new arrangement and deleting a take all preserve the count.
+
+**Generate take** requests another performance. The desktop waits for the result before allowing navigation or close. An admission refusal explains the reason and leaves the allowance unchanged. A missing speech executable releases the slot. Once synthesis runs, the attempt counts even if the voice returns no usable audio or registration fails. A successful result names the new take. The original recording and the exact approved arrangement remain available through **Open song passage** after restart.
+
+The [speech adapter](../../src/bible_music/generation_adapter/speech.py) sends one line per lyric placement to macOS `say` through standard input. It uses the local default voice, reads simultaneous parts sequentially and ignores genre and musical prompts. The temporary WAV is removed after reading. SQLite holds the verified lossless recording. [Run admission](../decisions/0010-local-sqlite-persistence.md#offline-generation)
+
+**Listening check outside the test suite.** Try the synthetic line “Sing together! We remember these words.” with **Repeated Scripture chorus**. Generate and play the take. You should hear “Sing together!” at both ends. In a second example change just those first two words to “Listen closely!” and check both occurrences again. This checks the words reaching a real voice. Musical quality remains a separate judgment.
 
 ## Produce, review, and choose
 
@@ -140,7 +150,7 @@ The offline acceptance example sets the limit one byte below current usage, reop
 
 Open a take and choose **Delete take…**, or open a saved source passage and choose **Delete passage plan…**. The preview shows the affected takes, audio revisions, reviews, arrangements and saved finalist lists. It uses the encoded recordings' size to estimate reusable workspace storage. Confirm to remove the selected data in one transaction. A retained take keeps its arrangement and complete audio revision history. [Offline deletion examples](../../tests/acceptance/main/test_passages_home.py)
 
-Deletion removes any saved finalist list that includes a deleted take. A keeper's take can be deleted through the same action. The workbench shows the most recent surviving saved choice. Take review keeps the passage-plan action unavailable while a repair is being saved. Apply the same rule to the affected passage when generation is added.
+Deletion removes any saved finalist list that includes a deleted take. A keeper's take can be deleted through the same action. The workbench shows the most recent surviving saved choice. Take review keeps the passage-plan action unavailable while a repair is being saved. An outstanding offline generation reservation blocks both deletion preview and deletion of its plan, even from another window.
 
 Open **Keeper selection** for a take from the song passage and choose **Clean up song passage…**. Choose **Keep the keeper’s take** or **Keep the saved finalists’ takes**. The saved selection determines the retained takes even when a newer comparison ranks other recordings higher. The preview lists the takes, audio revisions, arrangements, reviews and saved finalist lists affected and estimates the recording space SQLite can reuse. Confirm to remove those takes from the exact song passage. Each retained take keeps all its audio revisions and reviews.
 

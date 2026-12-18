@@ -17,6 +17,7 @@ from typing import (
 import pytest
 
 from bible_music.app import arranging as arranging_app
+from bible_music.app import generation as generation_app
 from bible_music.app import passage_planning as passage_planning_app
 from bible_music.app import production_runs as production_runs_app
 from bible_music.app import take_review as take_review_app
@@ -24,7 +25,7 @@ from bible_music.app import views as shared_views
 from bible_music.app.take_review.get_take import GetTake
 from bible_music.app.take_review.queries import GetTakeQuery
 from bible_music.app.take_review.views import TakeReviewView
-from bible_music.domain.arrangement import Arrangement
+from bible_music.domain.arrangement import Arrangement, ArrangementRevision
 from bible_music.domain.creative_direction import (
     Authority,
     Direction,
@@ -42,6 +43,7 @@ from bible_music.domain.take import AudioRevisionRef, Take
 
 APPLICATIONS = (
     arranging_app,
+    generation_app,
     passage_planning_app,
     production_runs_app,
     take_review_app,
@@ -53,6 +55,7 @@ VALUE_CONTAINERS = (tuple, frozenset, *UNION_TYPES)
 OUTBOUND_SCALARS = (*VIEW_SCALARS, float, complex)
 REQUEST_DOMAIN_VALUES = frozenset(
     {
+        ArrangementRevision,
         AudioRevisionRef,
         Authority,
         Direction,

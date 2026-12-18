@@ -235,6 +235,16 @@ def _passage_plan_contents(
         is None
     ):
         raise PassagePlanNotFound("The selected passage plan is unavailable.")
+    pending = connection.execute(
+        """SELECT 1 FROM offline_runs AS r JOIN paid_operations AS op USING (run_id)
+           WHERE r.plan_id = ? AND r.plan_revision = ? AND op.kind = 'generation'
+           AND op.status NOT IN ('SETTLED', 'REJECTED')""",
+        key,
+    ).fetchone()
+    if pending is not None:
+        raise PassageStorageError(
+            "This passage plan is needed for outstanding generation."
+        )
     takes = connection.execute(
         """
         SELECT take_id FROM registered_takes AS take

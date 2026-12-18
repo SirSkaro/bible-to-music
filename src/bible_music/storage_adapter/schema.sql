@@ -421,3 +421,13 @@ CREATE TABLE paid_operations (
     CHECK ((status = 'SETTLED') = (charge_cents IS NOT NULL)),
     UNIQUE (run_id, operation_id)
 ) STRICT;
+
+-- A plan resumes the same offline allowance across songs and approvals.
+CREATE TABLE offline_runs (
+    plan_id TEXT NOT NULL,
+    plan_revision TEXT NOT NULL,
+    run_id TEXT NOT NULL UNIQUE REFERENCES production_runs (run_id),
+    PRIMARY KEY (plan_id, plan_revision),
+    FOREIGN KEY (plan_id, plan_revision)
+        REFERENCES passage_plans (plan_id, plan_revision) ON DELETE CASCADE
+) STRICT;
