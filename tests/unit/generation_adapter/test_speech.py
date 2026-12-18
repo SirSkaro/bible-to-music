@@ -6,6 +6,7 @@ import pytest
 
 from bible_music.app.generation.errors import GenerationFailed, GenerationRejected
 from bible_music.domain.arrangement import Arrangement, LyricPlacement, ScriptureUse
+from bible_music.domain.generation_request import GenerationRequest
 from bible_music.domain.scripture import (
     PassagePlanRevision,
     ScriptureRange,
@@ -35,7 +36,17 @@ def test_voice_receives_only_the_arranged_lines_including_the_repeated_chorus() 
         REPEATED_CHORUS,
     )
     voice = Mock(return_value=b"recording")
-    assert SpokenPerformance(voice).generate(approval) == b"recording"
+    generator = SpokenPerformance(voice)
+    request = generator.prepare(approval)
+    voice.assert_not_called()
+    assert request == GenerationRequest(
+        approval.revision,
+        "macOS speech",
+        "Hear me!\nSing again.\nHear me!",
+        None,
+        "System default voice · sequential lines · WAVE · LEI16@22050",
+    )
+    assert generator.generate(request) == b"recording"
     voice.assert_called_once_with("Hear me!\nSing again.\nHear me!")
 
 
@@ -105,6 +116,7 @@ def test_real_voice_boundary_returns_the_complete_wav_and_removes_the_temporary_
 
     def render(command: list[str], *, input: bytes, check: bool, timeout: int) -> None:
         assert command[0] == "/usr/bin/say"
+        assert command[3:5] == ["--file-format=WAVE", "--data-format=LEI16@22050"]
         assert command[-2:] == ["-f", "-"]
         assert input == "Sing — again!".encode()
         target = Path(command[command.index("-o") + 1])

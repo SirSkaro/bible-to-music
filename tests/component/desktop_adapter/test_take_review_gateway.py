@@ -24,6 +24,7 @@ from bible_music.app.take_review.views import (
     EvidenceSourceView,
     ExpectedWordView,
     FindingView,
+    GenerationView,
     ObservedWordView,
     ReviewOutcomeView,
     SongPassageView,
@@ -37,6 +38,7 @@ from bible_music.desktop_adapter.take_review_gateway_contract import (
     AuditionAudio,
     AuditionWindow,
     Finding,
+    Generation,
     OpenedReview,
     OpenedTake,
     SavedReview,
@@ -168,6 +170,9 @@ def test_repair_gateway_opens_the_verified_child_revision(
             ArrangementView(()),
             SongPassageView("plan", "v1", "studio", 0, 3),
             (original, repair),
+            GenerationView(
+                "album", "job", "Speech", "Hear me", "Solo", "Sing gently", None
+            ),
         ),
     )
     get_audio = Mock(
@@ -203,6 +208,9 @@ def test_repair_gateway_opens_the_verified_child_revision(
         GetAuditionAudioQuery(AudioRevisionRef("take-id", "repair"))
     )
     (result,) = opened
+    assert result.take.generation == Generation(
+        "album", "job", "Speech", "Hear me", "Solo", "Sing gently", None
+    )
     assert result.take.audio_revision == "repair"
     assert result.take.audio_revisions[-1] == AudioRevision(
         "repair", "original", (800, 2200), 3000

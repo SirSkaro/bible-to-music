@@ -1,4 +1,4 @@
-from dataclasses import FrozenInstanceError
+from dataclasses import FrozenInstanceError, replace
 from hashlib import sha256
 from unittest.mock import Mock
 
@@ -14,6 +14,8 @@ from bible_music.app.generation.views import (
     GenerationOfferView,
 )
 from bible_music.domain.arrangement import Arrangement, LyricPlacement
+from bible_music.domain.creative_direction import Authority, Direction
+from bible_music.domain.generation_request import GenerationRequest
 from bible_music.domain.production_run import (
     Evidence,
     Generation,
@@ -36,14 +38,22 @@ from tests.fixtures.treatments import VERSE_ONLY
 pytestmark = [pytest.mark.unit, pytest.mark.q2]
 
 SONG = SongPassage(PassagePlanRevision("plan", "2"), ScriptureRange("edition", 7, 10))
+PROMPT = "  Tango — très doux.\nPiano\u00a0solo.  "
 APPROVAL = Arrangement.create(
     "3",
     SONG,
     ("Begin", "again", "today."),
     (LyricPlacement("Verse", "Lead", SONG.scripture),),
-    VERSE_ONLY,
+    replace(
+        VERSE_ONLY,
+        brief=replace(VERSE_ONLY.brief, prompt=Direction(Authority.FIXED, PROMPT)),
+        prompt=PROMPT,
+    ),
 )
-COMMAND = GenerateTakeCommand(APPROVAL.revision, SONG, 4, "request")
+REQUEST = GenerationRequest(
+    APPROVAL.revision, "Studio", "[Verse]\nBegin again today.", PROMPT, "Solo"
+)
+COMMAND = GenerateTakeCommand(replace(APPROVAL.revision), SONG, 4, "request")
 LIMITS = RunLimits(0, 4, 0)
 
 
@@ -55,21 +65,28 @@ def test_admit_register_and_settle_one_performance_in_the_same_run() -> None:
     held = ProductionRun.create(LIMITS).reserve(
         reservation, WorkspaceRecordingStorage(RecordingLimit(None), 0, ())
     )
-    ledger.admit.return_value = held, APPROVAL
+    ledger.admit.return_value = held
+    approvals = Mock()
+    approvals.latest_arrangement.return_value = APPROVAL
+    generator.prepare.return_value = REQUEST
 
-    def perform(approval: Arrangement) -> bytes:
+    def perform(request: GenerationRequest) -> bytes:
         ledger.admit.assert_called_once_with(
-            APPROVAL.revision, LIMITS, "request", 0, Generation(SONG, 1)
+            REQUEST, LIMITS, "request", 0, Generation(SONG, 1)
         )
-        assert approval == APPROVAL
+        generator.prepare.assert_called_once_with(APPROVAL)
+        approvals.latest_arrangement.assert_called_once_with(SONG)
+        assert request == REQUEST
+        assert request.prompt == "  Tango — très doux.\nPiano\u00a0solo.  "
         return b"the arranged words"
 
     generator.generate.side_effect = perform
-    result = GenerateTake(ledger, generator, takes)(COMMAND)
+    result = GenerateTake(approvals, ledger, generator, takes)(COMMAND)
     ledger.record.assert_called_once_with(
         held.run_id, "request", Evidence(Status.SETTLED, charge_cents=0)
     )
-    take, recording = takes.register_take.call_args.args
+    run_id, operation, take, recording = takes.register_generated_take.call_args.args
+    assert (run_id, operation) == (held.run_id, "request")
     assert take.arrangement_revision == APPROVAL.revision
     assert recording == b"the arranged words"
     assert take.original_audio.sha256 == sha256(recording).hexdigest()
@@ -87,13 +104,16 @@ def test_only_a_confirmed_refusal_releases_the_attempt(
     failure: Exception, outcome: Evidence
 ) -> None:
     ledger, generator, takes = Mock(), Mock(), Mock()
+    approvals = Mock()
+    approvals.latest_arrangement.return_value = APPROVAL
+    generator.prepare.return_value = REQUEST
     run = ProductionRun.create(LIMITS)
-    ledger.admit.return_value = run, APPROVAL
+    ledger.admit.return_value = run
     generator.generate.side_effect = failure
     with pytest.raises(type(failure), match=str(failure)):
-        GenerateTake(ledger, generator, takes)(COMMAND)
+        GenerateTake(approvals, ledger, generator, takes)(COMMAND)
     ledger.record.assert_called_once_with(run.run_id, "request", outcome)
-    takes.register_take.assert_not_called()
+    takes.register_generated_take.assert_not_called()
 
 
 def test_offer_distinguishes_a_new_plan_from_the_next_song_and_a_used_attempt() -> None:
@@ -133,22 +153,65 @@ def test_generation_contracts_are_immutable(value: object, field: str) -> None:
 
 def test_refused_admission_never_reaches_the_generator() -> None:
     ledger, generator, takes = Mock(), Mock(), Mock()
+    approvals = Mock()
+    approvals.latest_arrangement.return_value = APPROVAL
+    generator.prepare.return_value = REQUEST
     ledger.admit.side_effect = ValueError("Insufficient attempts")
     with pytest.raises(ValueError, match="Insufficient attempts"):
-        GenerateTake(ledger, generator, takes)(COMMAND)
+        GenerateTake(approvals, ledger, generator, takes)(COMMAND)
     generator.generate.assert_not_called()
-    takes.register_take.assert_not_called()
+    takes.register_generated_take.assert_not_called()
     ledger.record.assert_not_called()
 
 
 def test_a_failed_save_still_counts_the_attempt() -> None:
     ledger, generator, takes = Mock(), Mock(), Mock()
+    approvals = Mock()
+    approvals.latest_arrangement.return_value = APPROVAL
+    generator.prepare.return_value = REQUEST
     run = ProductionRun.create(LIMITS)
-    ledger.admit.return_value = run, APPROVAL
+    ledger.admit.return_value = run
     generator.generate.return_value = b"performance"
-    takes.register_take.side_effect = OSError("Disk full")
+    takes.register_generated_take.side_effect = OSError("Disk full")
     with pytest.raises(OSError, match="Disk full"):
-        GenerateTake(ledger, generator, takes)(COMMAND)
+        GenerateTake(approvals, ledger, generator, takes)(COMMAND)
     ledger.record.assert_called_once_with(
         run.run_id, "request", Evidence(Status.SETTLED, charge_cents=0)
     )
+
+
+@pytest.mark.parametrize(
+    "latest",
+    [None, replace(APPROVAL, revision=replace(APPROVAL.revision, revision="4"))],
+)
+def test_stale_approval_is_refused_before_preparing_any_input(
+    latest: Arrangement | None,
+) -> None:
+    approvals, ledger, generator = Mock(), Mock(), Mock()
+    approvals.latest_arrangement.return_value = latest
+    with pytest.raises(ValueError, match="latest approved"):
+        GenerateTake(approvals, ledger, generator, Mock())(COMMAND)
+    generator.prepare.assert_not_called()
+    ledger.admit.assert_not_called()
+
+
+def test_a_generator_cannot_rewrite_the_approved_prompt_before_admission() -> None:
+    approvals, ledger, generator = Mock(), Mock(), Mock()
+    approvals.latest_arrangement.return_value = APPROVAL
+    generator.prepare.return_value = replace(REQUEST, prompt=PROMPT.strip())
+    with pytest.raises(ValueError, match="verbatim"):
+        GenerateTake(approvals, ledger, generator, Mock())(COMMAND)
+    ledger.admit.assert_not_called()
+    generator.generate.assert_not_called()
+
+
+def test_unsupported_direction_never_spends_an_attempt() -> None:
+    approvals, ledger, generator = Mock(), Mock(), Mock()
+    approvals.latest_arrangement.return_value = APPROVAL
+    generator.prepare.side_effect = GenerationRejected(
+        "Prompt exceeds the generator limit."
+    )
+    with pytest.raises(GenerationRejected, match="limit"):
+        GenerateTake(approvals, ledger, generator, Mock())(COMMAND)
+    ledger.admit.assert_not_called()
+    generator.generate.assert_not_called()

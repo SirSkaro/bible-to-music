@@ -8,18 +8,31 @@ from tempfile import TemporaryDirectory
 
 from bible_music.app.generation.errors import GenerationFailed, GenerationRejected
 from bible_music.domain.arrangement import Arrangement
+from bible_music.domain.generation_request import GenerationRequest
+
+_FILE_FORMAT = "WAVE"
+_DATA_FORMAT = "LEI16@22050"
 
 
 class SpokenPerformance:
     def __init__(self, speak: Callable[[str], bytes]) -> None:
         self._speak = speak
 
-    def generate(self, approval: Arrangement) -> bytes:
+    def prepare(self, approval: Arrangement) -> GenerationRequest:
         lines = (
             " ".join(approval.placement_words(index))
             for index in range(len(approval.placements))
         )
-        return self._speak("\n".join(lines))
+        return GenerationRequest(
+            approval.revision,
+            "macOS speech",
+            "\n".join(lines),
+            None,
+            f"System default voice · sequential lines · {_FILE_FORMAT} · {_DATA_FORMAT}",
+        )
+
+    def generate(self, request: GenerationRequest) -> bytes:
+        return self._speak(request.lyrics)
 
 
 def speak(text: str) -> bytes:
@@ -38,8 +51,8 @@ def speak(text: str) -> bytes:
                     "/usr/bin/say",
                     "-o",
                     str(wav),
-                    "--file-format=WAVE",
-                    "--data-format=LEI16@22050",
+                    f"--file-format={_FILE_FORMAT}",
+                    f"--data-format={_DATA_FORMAT}",
                     "-f",
                     "-",
                 ],

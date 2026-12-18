@@ -19,6 +19,9 @@
           class ApproveArrangementPort {
           }
           style ApproveArrangementPort fill:#99DDFF
+          class ApprovedArrangementReader {
+          }
+          style ApprovedArrangementReader fill:#99DDFF
           class Arrangement {
           }
           style Arrangement fill:#BBCC33
@@ -97,6 +100,9 @@
           class AudioRevision {
           }
           style AudioRevision fill:#AAAA00
+          class AudioRevisionLookup {
+          }
+          style AudioRevisionLookup fill:#99DDFF
           class AudioRevisionRef {
           }
           style AudioRevisionRef fill:#AAAA00
@@ -345,6 +351,9 @@
           style GeneratedTakeView fill:#99DDFF
           class Generation {
           }
+          style Generation fill:#BBCC33
+          class Generation {
+          }
           style Generation fill:#AAAA00
           class GenerationFailed {
           }
@@ -361,6 +370,12 @@
           class GenerationRejected {
           }
           style GenerationRejected fill:#99DDFF
+          class GenerationRequest {
+          }
+          style GenerationRequest fill:#AAAA00
+          class GenerationView {
+          }
+          style GenerationView fill:#99DDFF
           class GetAudioRevision {
           }
           style GetAudioRevision fill:#99DDFF
@@ -1129,6 +1144,9 @@
           class TakeDeletionWriter {
           }
           style TakeDeletionWriter fill:#99DDFF
+          class TakeGeneration {
+          }
+          style TakeGeneration fill:#99DDFF
           class TakeLookup {
           }
           style TakeLookup fill:#99DDFF
@@ -1312,6 +1330,9 @@
           ProductionRunView --|> View
           SongAttemptsView --|> View
           TakeRepairsView --|> View
+          AudioRevisionLookup --|> TakeGeneration
+          AudioRevisionLookup --|> TakeReviewLookup
+          TakeLookup --|> TakeGeneration
           TakeReviewStore --|> SavedTakeReviewLookup
           ArrangementPlacementView --|> View
           ArrangementView --|> View
@@ -1324,6 +1345,7 @@
           FinalistListView --|> View
           FinalistView --|> View
           FindingView --|> View
+          GenerationView --|> View
           KeeperSelectionView --|> View
           ObservedWordView --|> View
           PassageRecordingUsageView --|> View
@@ -1399,6 +1421,7 @@
           _State --> _ScreenPhase : phase
           GenerateTakeCommand --> ArrangementRevision : approval
           Arrangement --> ArrangementRevision : revision
+          GenerationRequest --> ArrangementRevision : approval
           RubricReview --> ArrangementRevision : arrangement_revision
           Take --> ArrangementRevision : arrangement_revision
           TakeReview --> ArrangementRevision : arrangement_revision

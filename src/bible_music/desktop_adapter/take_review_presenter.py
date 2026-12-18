@@ -700,6 +700,26 @@ def _arrangement_text(take: RegisteredTake) -> str:
             f"{placement.section} · {placement.voice}{origin}{overlap}: "
             f"{' '.join(placement.words)}"
         )
+    if request := take.generation:
+        lines.extend(
+            (
+                "",
+                "Original performance",
+                f"{request.generator} · {request.settings}",
+                "",
+                "Approved prompt",
+                request.approved_prompt,
+                "Prompt not sent"
+                if request.sent_prompt is None
+                else "Prompt sent verbatim",
+                "",
+                "Lyrics sent",
+                request.lyrics,
+                "",
+                f"Run · {request.run_id}",
+                f"Operation · {request.operation_id}",
+            )
+        )
     return "\n".join(lines)
 
 

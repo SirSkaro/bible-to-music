@@ -449,5 +449,6 @@ def _set_input_text(widget: QLineEdit, text: str) -> None:
 
 
 def _set_editor_text(widget: QPlainTextEdit, text: str) -> None:
-    if widget.toPlainText() != text:
+    # Qt's toPlainText normalizes nonbreaking spaces in the approved prompt.
+    if widget.document().toRawText().replace("\u2029", "\n") != text:
         widget.setPlainText(text)

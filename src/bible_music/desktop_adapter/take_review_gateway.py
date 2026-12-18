@@ -88,6 +88,7 @@ from .take_review_gateway_contract import (
     FinalistComparison,
     Finalists,
     Finding,
+    Generation,
     KeeperSelection,
     OpenedReview,
     OpenedTake,
@@ -565,6 +566,7 @@ def _song_passage_reference(passage: SongPassageView) -> SongPassageReference:
 
 
 def _registered_take(take: TakeView) -> RegisteredTake:
+    request = take.generation
     return RegisteredTake(
         take.take_id,
         take.audio_revision,
@@ -588,6 +590,17 @@ def _registered_take(take: TakeView) -> RegisteredTake:
             )
             for item in take.audio_revisions
         ),
+        Generation(
+            request.run_id,
+            request.operation_id,
+            request.generator,
+            request.lyrics,
+            request.settings,
+            request.approved_prompt,
+            request.sent_prompt,
+        )
+        if request
+        else None,
     )
 
 

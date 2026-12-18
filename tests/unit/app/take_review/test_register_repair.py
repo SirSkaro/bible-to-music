@@ -6,11 +6,13 @@ import pytest
 from bible_music.app.take_review.commands import RegisterRepairCommand
 from bible_music.app.take_review.errors import TakeReviewInputNotFound
 from bible_music.app.take_review.ports.outbound import (
+    AudioRevisionLookup,
     RepairWavReader,
     TakeRepairWriter,
     TakeReviewLookup,
 )
 from bible_music.app.take_review.register_repair import RegisterRepair
+from bible_music.domain.generation_request import GenerationRequest
 from bible_music.domain.take import AudioRevisionRef, Repair
 from bible_music.domain.take_review import ListenerObservation
 
@@ -20,12 +22,19 @@ pytestmark = [pytest.mark.unit, pytest.mark.q2]
 def test_registering_a_repair_opens_the_new_revision_of_the_same_performance(
     registered_take: tuple[TakeReviewLookup, ListenerObservation],
 ) -> None:
-    lookup, observation = registered_take
+    originals, observation = registered_take
+    lookup = create_autospec(AudioRevisionLookup, instance=True)
+    lookup.load.side_effect = originals.load
     writer = create_autospec(TakeRepairWriter, instance=True)
     wavs = create_autospec(RepairWavReader, instance=True)
     wav = b"repaired recording"
     wavs.read.return_value = (wav, 3000)
     parent = observation.audio_revision
+    _, arrangement = originals.load(parent)
+    request = GenerationRequest(
+        arrangement.revision, "Local voice", "We sing", None, "Default"
+    )
+    lookup.generation_for_take.return_value = ("album", "original", request)
 
     opened = RegisterRepair(lookup, writer, wavs)(
         RegisterRepairCommand(parent, "rendered.wav", (800, 2200))
@@ -36,6 +45,9 @@ def test_registering_a_repair_opens_the_new_revision_of_the_same_performance(
     writer.record_repair.assert_called_once_with(revision, wav)
     assert revision.repair == Repair(parent, 3000, (800, 2200))
     assert revision.sha256 == sha256(wav).hexdigest()
+    lookup.generation_for_take.assert_called_once_with("registered-take")
+    assert opened.generation is not None
+    assert opened.generation.operation_id == "original"
     assert opened.take_id == "registered-take"
     assert opened.arrangement_revision == "1"
     original, repair = opened.audio_revisions
@@ -49,7 +61,9 @@ def test_registering_a_repair_opens_the_new_revision_of_the_same_performance(
 def test_unknown_parent_cannot_be_repaired(
     registered_take: tuple[TakeReviewLookup, ListenerObservation],
 ) -> None:
-    lookup, _ = registered_take
+    originals, _ = registered_take
+    lookup = create_autospec(AudioRevisionLookup, instance=True)
+    lookup.load.side_effect = originals.load
     writer = create_autospec(TakeRepairWriter, instance=True)
     wavs = create_autospec(RepairWavReader, instance=True)
 
@@ -73,7 +87,8 @@ def test_registering_another_repair_selects_the_new_child_of_its_chosen_parent(
     take, arrangement = originals.load(observation.audio_revision)
     repaired = take.record_repair(observation.audio_revision, "a" * 64, 3000, ())
     first_child = repaired.revisions[-1].ref
-    lookup = create_autospec(TakeReviewLookup, instance=True)
+    lookup = create_autospec(AudioRevisionLookup, instance=True)
+    lookup.generation_for_take.return_value = None
     lookup.load.return_value = (repaired, arrangement)
     writer = create_autospec(TakeRepairWriter, instance=True)
     wavs = create_autospec(RepairWavReader, instance=True)
@@ -97,7 +112,9 @@ def test_registering_another_repair_selects_the_new_child_of_its_chosen_parent(
 def test_a_join_outside_the_repaired_wav_cannot_be_saved(
     registered_take: tuple[TakeReviewLookup, ListenerObservation],
 ) -> None:
-    lookup, observation = registered_take
+    originals, observation = registered_take
+    lookup = create_autospec(AudioRevisionLookup, instance=True)
+    lookup.load.side_effect = originals.load
     writer = create_autospec(TakeRepairWriter, instance=True)
     wavs = create_autospec(RepairWavReader, instance=True)
     wavs.read.return_value = (b"repaired recording", 1500)

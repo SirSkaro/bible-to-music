@@ -334,6 +334,9 @@
           class finalist_list {
           }
           style finalist_list fill:#AAAA00
+          class generation_request {
+          }
+          style generation_request fill:#AAAA00
           class lyric_words {
           }
           style lyric_words fill:#AAAA00
@@ -481,6 +484,7 @@
           generation --> scripture
           generation --> take
           outbound --> arrangement
+          outbound --> generation_request
           outbound --> production_run
           outbound --> scripture
           outbound --> take
@@ -624,10 +628,12 @@
           take_review_view --> take_review
           take_view --> song_passage_view
           take_view --> arrangement
+          take_view --> generation_request
           take_view --> take
           inbound --> views
           outbound --> arrangement
           outbound --> finalist_list
+          outbound --> generation_request
           outbound --> production_deletion
           outbound --> recording_storage
           outbound --> rubric_review
@@ -736,6 +742,7 @@
           finalist_list --> rubric_review
           finalist_list --> scripture
           finalist_list --> take
+          generation_request --> arrangement
           offline_artist --> arrangement
           offline_artist --> artist_proposal
           offline_artist --> creative_direction
@@ -761,6 +768,7 @@
           take_review --> take
           speech --> errors
           speech --> arrangement
+          speech --> generation_request
           runtime --> whisper
           whisper --> lyric_words
           whisper --> take_review
@@ -854,7 +862,7 @@
           production_deletion --> sqlite
           production_deletion --> takes
           production_runs --> errors
-          production_runs --> arrangement
+          production_runs --> generation_request
           production_runs --> production_run
           production_runs --> scripture
           production_runs --> take
@@ -880,6 +888,7 @@
           take_reviews --> sqlite
           takes --> errors
           takes --> arrangement
+          takes --> generation_request
           takes --> scripture
           takes --> take
           takes --> _song_passage

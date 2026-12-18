@@ -16,4 +16,9 @@ class GetTake:
             raise TakeReviewInputNotFound(
                 f"Take {query.take_id!r} was not found."
             ) from None
-        return to_take_view(take, arrangement, take.original_audio)
+        return to_take_view(
+            take,
+            arrangement,
+            take.original_audio,
+            self._lookup.generation_for_take(query.take_id),
+        )

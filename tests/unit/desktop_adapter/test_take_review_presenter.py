@@ -713,3 +713,24 @@ def _saved_review(findings: tuple[Finding, ...] = ()) -> SavedReview:
         findings,
         ("with",),
     )
+
+
+@pytest.mark.parametrize("sent", [None, "  Délicat.\n Soft.  "])
+def test_open_take_distinguishes_approved_direction_from_generated_input(
+    original_take: RegisteredTake, sent: str | None
+) -> None:
+    from bible_music.desktop_adapter.take_review_gateway_contract import Generation
+
+    prompt = "  Délicat.\n Soft.  "
+    request = Generation(
+        "run-1", "operation-2", "Studio", "Sing\nagain.", "Solo", prompt, sent
+    )
+    session = Audition()
+    session.open(replace(original_take, generation=request))
+    shown = session.view.arrangement
+    assert f"Approved prompt\n{prompt}\n" in shown
+    assert ("Prompt not sent" if sent is None else "Prompt sent verbatim") in shown
+    assert "Studio · Solo" in shown
+    assert "Lyrics sent\nSing\nagain." in shown
+    assert "Run · run-1" in shown
+    assert "Operation · operation-2" in shown

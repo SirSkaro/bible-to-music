@@ -431,3 +431,28 @@ CREATE TABLE offline_runs (
     FOREIGN KEY (plan_id, plan_revision)
         REFERENCES passage_plans (plan_id, plan_revision) ON DELETE CASCADE
 ) STRICT;
+
+-- The operation names the song. Its input survives later arrangement approvals.
+CREATE TABLE generation_requests (
+    run_id TEXT NOT NULL,
+    operation_id TEXT NOT NULL,
+    arrangement_id TEXT NOT NULL,
+    arrangement_revision TEXT NOT NULL,
+    generator TEXT NOT NULL,
+    lyrics TEXT NOT NULL,
+    prompt TEXT,
+    settings TEXT NOT NULL,
+    PRIMARY KEY (run_id, operation_id),
+    FOREIGN KEY (run_id, operation_id) REFERENCES paid_operations (run_id, operation_id),
+    FOREIGN KEY (arrangement_id, arrangement_revision)
+        REFERENCES approved_arrangements (arrangement_id, revision) ON DELETE CASCADE
+) STRICT;
+
+-- One offline performance per request. Removing a take preserves the attempt.
+CREATE TABLE generated_takes (
+    take_id TEXT PRIMARY KEY REFERENCES registered_takes (take_id) ON DELETE CASCADE,
+    run_id TEXT NOT NULL,
+    operation_id TEXT NOT NULL,
+    UNIQUE (run_id, operation_id),
+    FOREIGN KEY (run_id, operation_id) REFERENCES generation_requests (run_id, operation_id)
+) STRICT;

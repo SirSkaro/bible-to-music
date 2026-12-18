@@ -604,3 +604,40 @@ def test_recording_limit_refuses_speech_without_consuming_the_last_attempt(
     producer.expect_spoken_words("Begin again today.")
     producer.expect_recording_usage(size, 1, size - 1)
     producer.expect_offline_offer(remaining=0)
+
+
+def test_a_later_approval_cannot_change_a_performance_already_requested(
+    producer_browsing_passages: PassagesScenario, saved_passage_with_keeper: None
+) -> None:
+    producer = producer_browsing_passages
+    prompt = "  Doucement — très calme.\nKeep\u00a0the pulse.  "
+    producer.use_local_voice(REPEATED_WAV.read_bytes())
+    producer.listener_hears("Begin again today Begin")
+    producer.open_workspace()
+    producer.open_source_passage("Example 1:1–2")
+    producer.arrange_song_passage(2)
+    producer.fix_structure("Repeated Scripture chorus")
+    producer.fix_prompt(prompt)
+    producer.preview_arrangement()
+    producer.approve_arrangement()
+
+    with producer.while_generating_spoken_take() as editor:
+        editor.open_source_passage("Example 1:1–2")
+        editor.arrange_song_passage(2)
+        editor.fix_structure("Single terminal chorus")
+        editor.fix_genre("Folk")
+        editor.fix_prompt("Change the tempo.")
+        editor.preview_arrangement()
+        editor.approve_arrangement()
+
+    take = producer.wait_for_spoken_take()
+    producer.expect_spoken_words("Begin", "again today.", "Begin")
+    producer.restart()
+    producer.open_source_passage("Example 1:1–2")
+    producer.arrange_song_passage(2)
+    producer.expect_terminal_chorus("Folk", "Begin again", "today.")
+    producer.back_to_song_passages()
+    producer.open_song_passage(2)
+    producer.open_registered_take(take)
+    producer.expect_spoken_request(prompt, "Begin\nagain today.\nBegin")
+    producer.review_and_expect_match()

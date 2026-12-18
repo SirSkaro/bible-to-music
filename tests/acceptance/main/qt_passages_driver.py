@@ -1,5 +1,7 @@
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
+from threading import Event
 
 from PySide6.QtCore import QBuffer, QCoreApplication, QEvent, Qt
 from PySide6.QtMultimedia import QMediaPlayer
@@ -22,7 +24,10 @@ from PySide6.QtWidgets import (
 )
 from pytest import MonkeyPatch
 
+from bible_music.domain.take_review import ObservedWord
 from bible_music.main import desktop
+
+from .conftest import RecordedListener
 
 
 class QtPassagesDriver:
@@ -36,9 +41,13 @@ class QtPassagesDriver:
         self._wait_until = wait_until
         self._monkeypatch = monkeypatch
         self._window: QWidget | None = None
+        self._listener: RecordedListener | None = None
+        self._release = Event()
+        self._release.set()
+        self._started = Event()
 
     def open_workspace(self) -> None:
-        self._window = desktop.create_workspace_window(self._database)
+        self._window = desktop.create_workspace_window(self._database, self._listener)
         self._window.show()
 
     def close(self) -> None:
@@ -459,6 +468,8 @@ class QtPassagesDriver:
 
         def speak(text: str) -> bytes:
             self._spoken.append(text)
+            self._started.set()
+            assert self._release.wait(15)
             return recording
 
         self._monkeypatch.setattr(desktop, "speak", speak)
@@ -489,6 +500,11 @@ class QtPassagesDriver:
         self._click("generateTake")
         status = self._window.findChild(QLabel, "generationStatus")
         assert "Generating" in status.text()
+        return self.wait_for_spoken_take()
+
+    def wait_for_spoken_take(self) -> str:
+        assert self._window is not None
+        status = self._window.findChild(QLabel, "generationStatus")
         assert self._wait_until(self._button("previewArrangement").isEnabled)
         assert status.text().startswith("Saved take "), status.text()
         return status.text().removeprefix("Saved take ")
@@ -502,3 +518,39 @@ class QtPassagesDriver:
         assert self._wait_until(self._button("previewArrangement").isEnabled)
         assert self._window.findChild(QLabel, "generationStatus").text() == reason
         assert not self._spoken
+
+    def listener_hears(self, words: str) -> None:
+        self._listener = RecordedListener(
+            tuple(ObservedWord(word) for word in words.split())
+        )
+
+    @contextmanager
+    def while_generating_spoken_take(self) -> Iterator["QtPassagesDriver"]:
+        editor = QtPassagesDriver(self._database, self._wait_until, self._monkeypatch)
+        self._release.clear()
+        try:
+            self._click("generateTake")
+            assert self._wait_until(self._started.is_set)
+            editor.open_workspace()
+            yield editor
+        finally:
+            self._release.set()
+            editor.close()
+
+    def expect_spoken_request(self, approved_prompt: str, lyrics: str) -> None:
+        assert self._window is not None
+        arrangement = self._window.findChild(QPlainTextEdit, "takeArrangement")
+        text = arrangement.document().toRawText().replace("\u2029", "\n")
+        assert f"Approved prompt\n{approved_prompt}\n" in text, text
+        assert "Prompt not sent" in text
+        assert "macOS speech" in text and "22050" in text
+        assert f"Lyrics sent\n{lyrics}" in text
+
+    def review_and_expect_match(self) -> None:
+        assert self._window is not None
+        self._click("reviewSelectedTake")
+        self._expect_review_status("Review saved.")
+        evidence = self._window.findChild(
+            QPlainTextEdit, "reviewEvidence"
+        ).toPlainText()
+        assert "Outcome: Matches arrangement" in evidence, evidence

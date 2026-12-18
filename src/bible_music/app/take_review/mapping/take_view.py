@@ -5,25 +5,42 @@ from bible_music.domain.arrangement import (
     RefrainPlacement,
     ScriptureEcho,
 )
+from bible_music.domain.generation_request import GenerationRequest
 from bible_music.domain.take import AudioRevision, Take
 
 from ..views import (
     ArrangementPlacementView,
     ArrangementView,
     AudioRevisionView,
+    GenerationView,
     PlacementOriginView,
     TakeView,
 )
 
 
 def to_take_view(
-    take: Take, arrangement: Arrangement, selected: AudioRevision
+    take: Take,
+    arrangement: Arrangement,
+    selected: AudioRevision,
+    generation: tuple[str, str, GenerationRequest] | None,
 ) -> TakeView:
     passage = arrangement.song_passage
     placements = tuple(
         _placement_view(placement, arrangement.placement_words(index))
         for index, placement in enumerate(arrangement.placements)
     )
+    details = None
+    if generation is not None:
+        run_id, operation_id, request = generation
+        details = GenerationView(
+            run_id,
+            operation_id,
+            request.generator,
+            request.lyrics,
+            request.settings,
+            arrangement.treatment.prompt,
+            request.prompt,
+        )
     return TakeView(
         selected.ref.take_id,
         selected.ref.revision,
@@ -32,6 +49,7 @@ def to_take_view(
         ArrangementView(placements),
         to_song_passage_view(passage),
         tuple(_audio_revision_view(item) for item in take.revisions),
+        details,
     )
 
 

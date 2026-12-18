@@ -219,6 +219,7 @@ def create_workspace_window(
         LatestArrangement(arrangements),
         GetGenerationOffer(ledger),
         GenerateTake(
+            arrangements,
             ledger,
             SpokenPerformance(speak),
             SqliteTakeStore(connection, WavPackCodec()),

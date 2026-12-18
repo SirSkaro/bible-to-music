@@ -79,6 +79,17 @@ class AudioRevisionView(View):
 
 
 @dataclass(frozen=True)
+class GenerationView(View):
+    run_id: str
+    operation_id: str
+    generator: str
+    lyrics: str
+    settings: str
+    approved_prompt: str
+    sent_prompt: str | None
+
+
+@dataclass(frozen=True)
 class TakeView(View):
     take_id: str
     audio_revision: str
@@ -87,6 +98,7 @@ class TakeView(View):
     arrangement: ArrangementView
     song_passage: SongPassageView
     audio_revisions: tuple[AudioRevisionView, ...] = ()
+    generation: GenerationView | None = None
 
 
 @dataclass(frozen=True)

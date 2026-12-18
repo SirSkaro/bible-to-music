@@ -1,3 +1,4 @@
+from dataclasses import FrozenInstanceError
 from hashlib import sha256
 
 import pytest
@@ -14,6 +15,7 @@ from bible_music.domain.arrangement import (
     LyricPlacement,
     ScriptureUse,
 )
+from bible_music.domain.generation_request import GenerationRequest
 from bible_music.domain.scripture import (
     PassagePlanRevision,
     ScriptureRange,
@@ -46,7 +48,24 @@ def test_arrangement_lyrics_resolve_word_offsets_relative_to_the_song_passage() 
         AudioRevision(AudioRevisionRef("take", "original"), sha256(b"WAV").hexdigest()),
     )
 
-    view = to_take_view(take, arrangement, take.original_audio)
+    request = GenerationRequest(
+        revision,
+        "Voice",
+        "we sing\nwith joy and thanks\nwith joy and thanks",
+        None,
+        "One voice",
+    )
+    view = to_take_view(take, arrangement, take.original_audio, ("run", "job", request))
+    generation = view.generation
+    assert generation is not None
+    assert (generation.run_id, generation.operation_id) == ("run", "job")
+    assert generation.generator == "Voice"
+    assert generation.settings == "One voice"
+    assert generation.lyrics == "we sing\nwith joy and thanks\nwith joy and thanks"
+    assert generation.approved_prompt == "Repeat the chorus in harmony."
+    assert generation.sent_prompt is None
+    with pytest.raises(FrozenInstanceError):
+        generation.generator = "Other"
 
     assert view.arrangement == ArrangementView(
         (
@@ -96,7 +115,8 @@ def test_a_custom_refrain_keeps_its_origin_when_opening_a_take() -> None:
         arrangement.revision,
         AudioRevision(AudioRevisionRef("take", "original"), sha256(b"WAV").hexdigest()),
     )
-    view = to_take_view(take, arrangement, take.original_audio)
+    view = to_take_view(take, arrangement, take.original_audio, None)
+    assert view.generation is None
     assert view.arrangement.placements[-1] == ArrangementPlacementView(
         "Refrain", "Choir", ("Oh", "joy!"), PlacementOriginView.REFRAIN
     )

@@ -46,6 +46,10 @@ On macOS, approve an arrangement. The offer shows one spoken performance, a maxi
 
 The [speech adapter](../../src/bible_music/generation_adapter/speech.py) sends one line per lyric placement to macOS `say` through standard input. It uses the local default voice, reads simultaneous parts sequentially and ignores genre and musical prompts. The temporary WAV is removed after reading. SQLite holds the verified lossless recording. [Run admission](../decisions/0010-local-sqlite-persistence.md#offline-generation)
 
+**Inspect the original performance.** Open the take and scroll down in **Arrangement**. The request shows the approved prompt, the lyrics sent in performance order, generator settings, run and operation. **Prompt not sent** means the voice received lyrics alone. The system default voice is a setting. It can resolve to a different voice on another machine. Play the saved recording to hear this performance.
+
+For example, approve a repeated Scripture chorus and start speech. If another window approves a single terminal chorus while speech is in progress, opening the editor shows the terminal chorus. Opening the take still shows the repeated chorus. **Review selected take** compares against that earlier arrangement. On a repaired revision the request still describes the original generation. The listener receives only the selected audio and a neutral identifier.
+
 **Listening check outside the test suite.** Try the synthetic line “Sing together! We remember these words.” with **Repeated Scripture chorus**. Generate and play the take. You should hear “Sing together!” at both ends. In a second example change just those first two words to “Listen closely!” and check both occurrences again. This checks the words reaching a real voice. Musical quality remains a separate judgment.
 
 ## Produce, review, and choose

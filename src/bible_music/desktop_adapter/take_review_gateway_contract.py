@@ -68,6 +68,16 @@ class PerformanceReference(NamedTuple):
     arrangement: ArrangementRevisionReference
 
 
+class Generation(NamedTuple):
+    run_id: str
+    operation_id: str
+    generator: str
+    lyrics: str
+    settings: str
+    approved_prompt: str
+    sent_prompt: Optional[str]
+
+
 class RegisteredTake(NamedTuple):
     take_id: str
     audio_revision: str
@@ -76,6 +86,7 @@ class RegisteredTake(NamedTuple):
     placements: tuple[ArrangementPlacement, ...]
     song_passage: SongPassageReference
     audio_revisions: tuple[AudioRevision, ...] = ()
+    generation: Optional[Generation] = None
 
     @property
     def performance(self) -> PerformanceReference:

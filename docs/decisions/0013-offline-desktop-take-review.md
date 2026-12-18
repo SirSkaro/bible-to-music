@@ -10,6 +10,8 @@ The **Passages** screen lists saved source passages by last production activity.
 
 Opening a take from the browser or by ID shows its original recording and exact arrangement revision with the ordered lyrics, sections, voices, and markers for repeats, echoes, and overlaps. The audio revision picker opens any registered recording of the take. The history query reads summaries for the selected take ID and audio revision. History shows each review's UTC creation time, newest first. Review IDs break ties. Browsing takes and reopening saved reviews work with the listener disabled.
 
+When a take has a [generation request](0010-local-sqlite-persistence.md#offline-generation), **Arrangement** also shows the approved prompt, whether it was sent, rendered lyrics, settings and operation identity. Opening a repair preserves those original instructions. Registrations supplied by review fixtures have no submission history. Only the producer sees this information.
+
 **Review selected take** asks `ListenToTake` to load that take and its arrangement for the exact audio revision. The use case checks the revision references and passes the verified WAV bytes and a neutral ID through the blind-listener port. The optional local Whisper adapter reports ordered words, estimated word times, and listener provenance. [Listener setup](../../README.md#listen-to-one-original-wav)
 
 ### Lyric comparison

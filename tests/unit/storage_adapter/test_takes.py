@@ -22,6 +22,7 @@ pytestmark = [pytest.mark.unit, pytest.mark.q1]
     ("operation", "arguments", "message"),
     [
         ("find_take_with_arrangement", ("take",), "Could not read take 'take'"),
+        ("generation_for_take", ("take",), "Could not read the generation request"),
         ("list_registered_takes", (), "Could not list registered takes"),
         (
             "list_take_ids_for_song_passage",

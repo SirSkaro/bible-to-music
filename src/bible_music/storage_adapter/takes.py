@@ -14,6 +14,7 @@ from bible_music.domain.arrangement import (
     Arrangement,
     ArrangementRevision,
 )
+from bible_music.domain.generation_request import GenerationRequest
 from bible_music.domain.scripture import SongPassage
 from bible_music.domain.take import AudioRevision, AudioRevisionRef, Repair, Take
 
@@ -52,6 +53,16 @@ class SqliteTakeStore:
 
     def register_take(self, take: Take, wav: bytes) -> None:
         """Store a take and its original WAV against an existing arrangement."""
+        self._register(take, wav, None)
+
+    def register_generated_take(
+        self, run_id: str, operation_id: str, take: Take, wav: bytes
+    ) -> None:
+        self._register(take, wav, (run_id, operation_id))
+
+    def _register(
+        self, take: Take, wav: bytes, operation: tuple[str, str] | None
+    ) -> None:
         original = take.original_audio
         reference = original.ref
         payload = self._verified_payload(original, wav)
@@ -72,9 +83,55 @@ class SqliteTakeStore:
                     ),
                 )
                 _insert_recording(connection, original, payload)
+                if operation is not None:
+                    linked = connection.execute(
+                        """INSERT INTO generated_takes (take_id, run_id, operation_id)
+                           SELECT ?, run_id, operation_id FROM generation_requests
+                           WHERE run_id = ? AND operation_id = ?
+                             AND arrangement_id = ? AND arrangement_revision = ?""",
+                        (
+                            reference.take_id,
+                            *operation,
+                            arrangement.arrangement_id,
+                            arrangement.revision,
+                        ),
+                    )
+                    if not linked.rowcount:
+                        raise TakeReviewStorageError(
+                            "The take does not match its generation request."
+                        )
         except Error as error:
             raise TakeReviewStorageError(
                 f"Could not register take {reference.take_id!r}."
+            ) from error
+
+    def generation_for_take(
+        self, take_id: str
+    ) -> tuple[str, str, GenerationRequest] | None:
+        try:
+            with self._connect() as connection:
+                row = connection.execute(
+                    """SELECT request.* FROM generated_takes
+                       JOIN generation_requests AS request USING (run_id, operation_id)
+                       WHERE take_id = ?""",
+                    (take_id,),
+                ).fetchone()
+                if row is None:
+                    return None
+                approval = ArrangementRevision(
+                    row["arrangement_id"], row["arrangement_revision"]
+                )
+                request = GenerationRequest(
+                    approval,
+                    row["generator"],
+                    row["lyrics"],
+                    row["prompt"],
+                    row["settings"],
+                )
+                return row["run_id"], row["operation_id"], request
+        except (Error, ValueError) as error:
+            raise TakeReviewStorageError(
+                "Could not read the generation request."
             ) from error
 
     def record_repair(self, revision: AudioRevision, wav: bytes) -> None:

@@ -5,7 +5,7 @@ from contextlib import AbstractContextManager, contextmanager
 from sqlite3 import Connection, Error, Row
 
 from bible_music.app.production_runs.errors import ProductionRunStorageError
-from bible_music.domain.arrangement import Arrangement, ArrangementRevision
+from bible_music.domain.generation_request import GenerationRequest
 from bible_music.domain.production_run import (
     ArtistRequest,
     BillableWork,
@@ -23,7 +23,7 @@ from bible_music.domain.scripture import PassagePlanRevision
 from bible_music.domain.take import AudioRevisionRef
 
 from ._song_passage import song_passage_from_row, song_passage_key
-from .arrangements import read_latest_arrangement
+from .arrangements import latest_approval
 from .recording_storage import read_recording_storage
 from .sqlite import write_transaction
 
@@ -56,16 +56,15 @@ class SqliteProductionRuns:
 
     def admit(
         self,
-        approval: ArrangementRevision,
+        request: GenerationRequest,
         limits: RunLimits,
         operation_id: str,
         maximum_cents: int,
         work: Generation,
-    ) -> tuple[ProductionRun, Arrangement]:
+    ) -> ProductionRun:
         reservation = Reservation(operation_id, maximum_cents, work)
         with self._workspace() as connection, write_transaction(connection):
-            arrangement = read_latest_arrangement(connection, work.song)
-            if arrangement is None or arrangement.revision != approval:
+            if latest_approval(connection, work.song) != request.approval:
                 raise ValueError(
                     "Reopen the latest approved arrangement before generating."
                 )
@@ -82,7 +81,24 @@ class SqliteProductionRuns:
                 raise ValueError(
                     "The run limits have changed. Reopen the song passage."
                 )
-            return _reserve(connection, run, reservation), arrangement
+            updated = _reserve(connection, run, reservation)
+            connection.execute(
+                """INSERT INTO generation_requests
+                   (run_id, operation_id, arrangement_id, arrangement_revision,
+                    generator, lyrics, prompt, settings)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                (
+                    run.run_id,
+                    operation_id,
+                    request.approval.arrangement_id,
+                    request.approval.revision,
+                    request.generator,
+                    request.lyrics,
+                    request.prompt,
+                    request.settings,
+                ),
+            )
+            return updated
 
     def get(self, run_id: str) -> ProductionRun:
         with self._workspace() as connection:

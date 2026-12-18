@@ -919,12 +919,19 @@ def test_window_shows_revision_choices_and_only_the_selected_revisions_joins(
 def test_window_keeps_text_selections_when_only_the_status_changes(
     qt_app: QApplication,
 ) -> None:
-    initial = replace(_initial_view(), take_id="selected-take", evidence="Omitted word")
+    initial = replace(
+        _initial_view(),
+        take_id="selected-take",
+        evidence="Omitted word",
+        arrangement="Approved prompt\nKeep\u00a0the pulse.",
+    )
     views = BehaviorSubject(initial)
     window = TakeReviewWindow(_window_presenter(views))
     take_id = window.findChild(QLineEdit, "takeId")
     evidence = window.findChild(QPlainTextEdit, "reviewEvidence")
     try:
+        arrangement = window.findChild(QPlainTextEdit, "takeArrangement")
+        arrangement.selectAll()
         take_id.setSelection(0, 8)
         cursor = evidence.textCursor()
         cursor.setPosition(7, QTextCursor.MoveMode.KeepAnchor)
@@ -932,6 +939,7 @@ def test_window_keeps_text_selections_when_only_the_status_changes(
 
         views.on_next(replace(initial, status="Playing take."))
 
+        assert arrangement.textCursor().hasSelection()
         assert take_id.selectedText() == "selected"
         assert evidence.textCursor().selectedText() == "Omitted"
     finally:

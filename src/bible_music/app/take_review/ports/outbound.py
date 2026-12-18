@@ -2,6 +2,7 @@ from typing import Optional, Protocol
 
 from bible_music.domain.arrangement import Arrangement
 from bible_music.domain.finalist_list import KeeperSelection
+from bible_music.domain.generation_request import GenerationRequest
 from bible_music.domain.production_deletion import (
     DeletionImpact,
     SongPassageCleanupImpact,
@@ -34,7 +35,15 @@ class SongPassageTakeCatalog(Protocol):
         ...
 
 
-class TakeLookup(Protocol):
+class TakeGeneration(Protocol):
+    def generation_for_take(
+        self, take_id: str
+    ) -> tuple[str, str, GenerationRequest] | None:
+        """Return run, operation and input for a generated take."""
+        ...
+
+
+class TakeLookup(TakeGeneration, Protocol):
     def find_take_with_arrangement(self, take_id: str) -> tuple[Take, Arrangement]:
         """Read a registered take and its exact arrangement or raise KeyError."""
         ...
@@ -117,6 +126,10 @@ class TakeReviewLookup(Protocol):
     def load(self, audio_revision: AudioRevisionRef) -> tuple[Take, Arrangement]:
         """Read the exact take and arrangement or raise KeyError."""
         ...
+
+
+class AudioRevisionLookup(TakeReviewLookup, TakeGeneration, Protocol):
+    """Open a recording with the original performance request."""
 
 
 class SavedTakeReviewLookup(Protocol):

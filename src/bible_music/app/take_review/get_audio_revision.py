@@ -1,12 +1,12 @@
 from .errors import TakeReviewInputNotFound
 from .mapping.take_view import to_take_view
-from .ports.outbound import TakeReviewLookup
+from .ports.outbound import AudioRevisionLookup
 from .queries import GetAudioRevisionQuery
 from .views import TakeView
 
 
 class GetAudioRevision:
-    def __init__(self, lookup: TakeReviewLookup) -> None:
+    def __init__(self, lookup: AudioRevisionLookup) -> None:
         self._lookup = lookup
 
     def __call__(self, query: GetAudioRevisionQuery) -> TakeView:
@@ -17,4 +17,9 @@ class GetAudioRevision:
             raise TakeReviewInputNotFound(
                 f"Audio revision {reference.revision!r} was not found for take {reference.take_id!r}."
             ) from None
-        return to_take_view(take, arrangement, take.audio_revision(reference))
+        return to_take_view(
+            take,
+            arrangement,
+            take.audio_revision(reference),
+            self._lookup.generation_for_take(reference.take_id),
+        )
