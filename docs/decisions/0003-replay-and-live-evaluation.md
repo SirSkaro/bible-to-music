@@ -14,6 +14,23 @@ Mutation runs use local confirmed-kill history by default. Set `BIBLE_MUSIC_MUTA
 
 A passing gate saves the cache atomically. Every session checks the clean baseline, generates the current inventory, runs remaining mutants with the ordinary package suite, and applies the same per-file thresholds. The default invocation executes all mutants.
 
+## Controlled provider traffic
+
+Use two test boundaries for [Mureka generation](../roadmap.md#46-mureka). Keep both offline, including during mutation testing.
+
+| Question | Evidence |
+| --- | --- |
+| Does application policy protect the producer’s approval, reservations and recordings? | Exercise the use case through its generation ports with small doubles that supply job, billing and recording evidence. |
+| Does the adapter send the approved request and interpret the provider’s replies correctly? | Run the production adapter and HTTP client against an injected transport. Script expected exchanges and inspect the serialized requests. |
+
+Match the method, destination, relevant headers with a synthetic key, and body. Return small JSON or audio responses, or interrupt the exchange at a chosen point. Fail unexpected traffic and verify that every expected exchange occurred. A lost reply followed by recovery should consume exactly one submission expectation. Keep scenario scripts small. They need no general model of provider state, pricing or job scheduling.
+
+Use focused adapter examples for response variants. Carry a few high-value scenarios through the desktop and SQLite with the same transport and a credential double. Automated checks never contact the provider or the producer’s credential store. Attribute fixtures to documentation, synthetic cases or sanitized observations. Strip secrets, signed URLs and account details before retaining any live example.
+
+Synthetic WAVs suffice for retrieval, identity and restart checks. The producer has offered a real WAV and its song structure if a specific fidelity or arrangement question calls for them. Keep any such example in test setup. It introduces no workflow for importing a take.
+
+Record [live verification](../roadmap.md#466-live-verification) separately. A scripted response can establish how the application handles a charge or an expired link. Only provider evidence can establish the actual charge or retention policy.
+
 ## Acceptance examples to implement
 
 | Given and when | Expected producer-visible outcome |

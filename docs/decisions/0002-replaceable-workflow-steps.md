@@ -20,6 +20,8 @@ The caller supplies a stable operation ID within the run. Reusing that ID cannot
 
 ## Generation recovery
 
+The [Settings decision](0022-provider-settings-and-credentials.md#recovering-work-after-a-settings-change) separates the workspace’s current generator preference from the provider and account responsible for an outstanding operation. Replacing a global credential cannot transfer an operation or release a reservation.
+
 The [generation use cases](../../src/bible_music/app/generation/generation.py) separate **Generate** from **Resume**. Only a fresh admission gives the generator a run ID, operation ID and prepared request for submission. The recovery use case receives a [narrower port](../../src/bible_music/app/generation/ports/outbound.py). It can check the original identity and retrieve an identified recording. Its storage port can read progress and preserve evidence. Neither port can authorize another performance. This applies interface segregation to the point where a retry could otherwise spend money.
 
 A [generation report](../../src/bible_music/domain/generation_progress.py) can supply accounting evidence, the final set of result identities, or both. A known job belongs to the paid operation. Poll it on subsequent checks. If no job ID was saved, reconcile the original request only when the adapter has a safe way to do so. Otherwise report the uncertainty. Keep the reservation, even after an interruption before the first reply. A lack of new evidence leaves prior evidence intact.

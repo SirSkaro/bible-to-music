@@ -2,7 +2,7 @@
 
 The [offline workbench futures round](futures.md) is complete. The [creative principles](creative-principles.md) guide the six cycles below. See [longer-term production opportunities](production-opportunities.md) for ideas still open for exploration.
 
-**Next — [4.6 Mureka](#46-mureka).** The offline path now protects outstanding work, checks plan deletion against the producer’s preview and recovers a recording after a failed write. Establish the provider’s pricing and recovery guarantees before enabling paid submission.
+**Next — [4.6.1 Provider contract research](#461-provider-contract-research).** Document what the official API guarantees and where evidence is missing. Then build [Settings](decisions/0022-provider-settings-and-credentials.md) before integrating Mureka. Plan for **$0 in provider charges through 4.6.5**.
 
 ## At a glance
 
@@ -29,7 +29,10 @@ The [offline workbench futures round](futures.md) is complete. The [creative pri
 | Register several performances from one request | [Verified with a controlled pair · 4.3](#43-several-performances-from-one-request) |
 | Recover interrupted generation and reconcile charges | [Verified offline · 4.4](#44-generation-progress-and-billing) |
 | Protect outstanding work during deletion and storage pressure | [Verified offline · 4.5](#45-when-an-action-is-allowed) |
-| Connect a live generator and prove the complete workflow | [Next · 4.6–4.7](#46-mureka) |
+| Establish the official Mureka contract | [Next · 4.6.1](#461-provider-contract-research) |
+| Select a generator per workspace and share a credential across workspaces | [Planned · 4.6.2](#462-settings-and-credentials) |
+| Verify paid generation and recovery against controlled HTTP | [Planned · 4.6.3–4.6.5](#463-prepare-a-mureka-request) |
+| Verify Mureka live and prove the complete workflow | [Separate authorization for paid work · 4.6.6–4.7](#466-live-verification) |
 | Coordinate generation, review, repair and ranking across restarts | [Planned · 5](#5-automated-production-and-review) |
 | Monitor a production run in the desktop workspace | [Planned · 6](#6-production-workspace-and-monitoring) |
 | Evaluate pronunciation and other rubric criteria with a targeted listener | [Needs labeled examples](#targeted-listening) |
@@ -191,7 +194,7 @@ The ledger records the accounting target. Offline generation binds the approved 
 
 ### 4. Generate and register takes
 
-**In progress.** Each slice includes the desktop interaction that exercises it. The producer needs to see which arrangement will be performed, what the run can afford and what happened to the request. Let those interactions shape the use cases. [Cycle 6](#6-production-workspace-and-monitoring) brings monitoring together across the whole run.
+**In progress.** Each implementation slice includes the desktop interaction that exercises it. The producer needs to see which arrangement will be performed, what the run can afford and what happened to the request. Let those interactions shape the use cases. [Cycle 6](#6-production-workspace-and-monitoring) brings monitoring together across the whole run.
 
 | Slice | Demonstration | Estimated effort | Recommended reasoning |
 | --- | --- | --- | --- |
@@ -200,7 +203,7 @@ The ledger records the accounting target. Offline generation binds the approved 
 | 4.3 · Done | [Register several performances](#43-several-performances-from-one-request) from one request | Small | High |
 | 4.4 · Done | [Recover interrupted work](#44-generation-progress-and-billing) without paying twice | Moderate–substantial | Extra High |
 | 4.5 · Done | [Protect work in progress](#45-when-an-action-is-allowed) during deletion and storage pressure | Small–moderate | High |
-| 4.6 · Next | [Integrate Mureka](#46-mureka) behind the same contract | Moderate–substantial, highest uncertainty | Extra High |
+| 4.6 · Next | [Integrate Mureka](#46-mureka) in six steps | See estimates below | High to Extra High |
 | 4.7 | [Prove the complete path](#47-from-scripture-to-two-reviewable-takes) through restart and review | Small–moderate | Extra High |
 
 Use **High** for changes with established contracts and local invariants. Budget **Extra High** for independent lifecycles in 4.4, provider uncertainty in 4.6 and the interrupted end-to-end path in 4.7. These are planning recommendations. Revisit them as the open questions become clearer.
@@ -278,12 +281,31 @@ The [conditional authority reference](domain/conditional-authority.md) covers th
 
 #### 4.6 Mureka
 
+Keep offline speech available throughout. Develop and verify 4.6.1–4.6.5 without an account, a real key, a top-up or requests to the live API. Even free endpoints stay outside the verification and mutation suites. Record live interoperability separately.
+
+| Step | Demonstration | Estimated effort | Recommended reasoning |
+| --- | --- | --- | --- |
+| 4.6.1 · Next | [Document the provider contract](#461-provider-contract-research) and representative exchanges | Small–moderate | High |
+| 4.6.2 | [Manage Settings](#462-settings-and-credentials) across two workspaces | Moderate | High |
+| 4.6.3 | [Inspect a prepared request](#463-prepare-a-mureka-request) or explain a conflict before spending | Moderate | High |
+| 4.6.4 | [Authorize paid generation](#464-paid-generation-authority) within the producer’s limits | Moderate–substantial | Extra High |
+| 4.6.5 | [Submit and recover](#465-submission-and-recovery) through controlled HTTP | Substantial | Extra High |
+| 4.6.6 | [Verify interoperability](#466-live-verification) with a separately authorized live trial | Small–moderate, uncertain | Extra High |
+
 **From 4.4.** A generator gets the original run ID, operation ID and prepared request at submission. Reconciliation gets the saved progress, including any known job ID. Retrieval gets the progress and a stable result ID. Provider-specific URLs, credentials and job lookup details stay in the adapter. Supply a final result set only when it is stable. Check whether results can expire before that point. Revisit the contract if the provider requires incremental retrieval. The current offer and admission are explicitly free. Wire the price bound and producer budget before enabling paid work.
+
+##### 4.6.1 Provider contract research
+
+**Documentation and investigation only.** Produce a dated contract note with primary sources, small sanitized request and response examples suitable for later fixtures, and a list of open questions. For each consequential claim distinguish a published guarantee, an illustrative example, a local assumption and a live observation. Record which unknowns block spending, which limit recovery and what evidence could resolve them. Leave unanswered questions explicit so Settings can proceed independently.
+
+Use the [official quickstart](https://platform.mureka.ai/docs/en/quickstart.html) for bearer authentication and example success and error responses. The [API account](https://platform.mureka.ai/docs/en/faq.html) has separate billing from the consumer website. [useapi/mureka-api](https://github.com/useapi/mureka-api) illustrates a third-party service using a website subscription. Its payloads, identifiers and prices cannot establish the official API contract.
 
 Start with **O2**, let the artist choose vocal gender and request the smallest supported number of performances explicitly. The producer found O2 better at exploring genres with Scripture lyrics. Prior experience was with the web application. Verify the API independently. The [song endpoint](https://platform.mureka.ai/docs/api/operations/post-v1-song-generate.html) documents a default of two and a maximum of three. Confirm the minimum for O2 before reserving slots. Defer [vendor controls](production-opportunities.md#generation-controls).
 
 | Establish before relying on it | Why it matters |
 | --- | --- |
+| Is there a sandbox or an explicitly free way to check credentials? What do [account billing](https://platform.mureka.ai/docs/api/operations/get-v1-account-billing.html) and [task lookup](https://platform.mureka.ai/docs/api/operations/get-v1-song-query-%7Btask_id%7D.html) cost? | A read-only endpoint is a candidate for manual verification. Confirm its terms before offering a connection check. |
+| Can we identify the provider account independently of the key? | Distinguish key rotation from an account change when reopening outstanding work in another workspace. |
 | Can O2 express the chosen vocal direction, lyric length, sections, repetitions and voices? | Identify incompatible requests before spending. Preserve the approved prompt verbatim. |
 | Can a caller supply an idempotency key or look up a job after losing the submission response? Which errors prove zero work and zero charge? | Determine which operations can safely resume automatically and which need reconciliation. |
 | What bounds the total charge? What evidence settles one operation after partial results, failure or a refund? | Reserve conservatively. Avoid inferring a charge from the number of recordings retrieved. |
@@ -292,7 +314,31 @@ Start with **O2**, let the artist choose vocal gender and request the smallest s
 
 The [API FAQ](https://platform.mureka.ai/docs/en/faq.html) describes free song downloads and separate charges for stems. The [changelog](https://platform.mureka.ai/docs/en/changelog.html) records a `wav_url` field. Verify actual O2 availability and terms before introducing a preview concept or requesting extra paid work. Preserve the exact recording auditioned. Never silently replace it with a later download or describe transcoded lossy audio as a lossless original. [The producer’s repair workflow](production-opportunities.md#recording-quality-and-surgical-repair)
 
-Test the adapter against controlled HTTP responses, including the outgoing request. Keep credentials behind secret references. Any paid live demonstration needs an agreed budget and separate authorization.
+##### 4.6.2 Settings and credentials
+
+Start with a desktop example using two workspaces. Choose speech in one and Mureka in the other. Configure a key once, reopen both, then select Mureka in the first workspace. The same credential is available. Replacing or removing it affects every workspace for this OS user. State that scope in Settings. Show local credential status separately from any live verification. Opening, saving and switching providers must generate no provider traffic.
+
+Follow [ADR 0022](decisions/0022-provider-settings-and-credentials.md) for the application ports, secure store and recovery implications. Use a shared credential double for automated tests. Check cancellation, unavailable storage and continued speech generation without a key. Update [conditional authority](domain/conditional-authority.md) as each new action lands.
+
+##### 4.6.3 Prepare a Mureka request
+
+Let the producer inspect the proposed lyrics, prompt, model, vocal direction and performance count for the exact approved revision. Preserve a fixed prompt verbatim. Explain unsupported direction before reserving anything. Keep provider syntax and limits in `generation_adapter`. Demonstrate preparation without authentication, submission or a change to the run.
+
+##### 4.6.4 Paid generation authority
+
+Show the producer the run cap, settled spend, outstanding reservations, remaining attempts and the maximum cost and slots for this request. Use a controlled quote to exercise admission offline. A missing price bound blocks paid submission. Distinguish the provider’s available funds from the producer’s authority to spend. Recheck the current approval and recording limit when the [run ledger](decisions/0002-replaceable-workflow-steps.md#offline-accounting-contract) atomically reserves the maximum cost and all requested attempts.
+
+##### 4.6.5 Submission and recovery
+
+Drive the desktop through the real application, SQLite and Mureka adapter with [scripted HTTP exchanges](decisions/0003-replay-and-live-evaluation.md#controlled-provider-traffic). Inspect the outgoing request. Exercise authentication failure, rate limiting, a lost submission reply, repeated polling, partial retrieval, expired links and settlement arriving before or after audio. Only confirmed rejection before work can release the full reservation as unused.
+
+**Restart example.** Interrupt after the transport receives the submission and before the reply reaches the adapter. Reopen after a change of generator or key. Resume only the original operation under the original account. Preserve the hold if the provider cannot establish what happened. Assert exactly one submission across the entire example. In a known-job case, recover the missing recording and audition it from SQLite with the provider unavailable.
+
+##### 4.6.6 Live verification
+
+First review the open questions from 4.6.1. Try a confirmed free credential check separately if available. Any paid demonstration requires explicit producer authorization for a bounded request and an agreed maximum spend. Keep live submission disabled while the price bound or admission rules are unresolved. Do not use a real generation as a connection check.
+
+Use the first authorized submission to compare the intended O2 settings, performance count, actual charge, job states, result identities, retention and WAV fidelity with the contract note. Reopen and retrieve the same results where supported. Record which claims remain unverified. Turn useful differences into sanitized regression examples. A passing offline suite alone establishes no live interoperability.
 
 #### 4.7 From Scripture to two reviewable takes
 
@@ -329,7 +375,7 @@ The [current architecture](architecture.drawio) keeps policy in the domain and u
 | Artist proposals · 1–2 | [Use replaceable artist strategies](decisions/0021-replaceable-artist-strategies.md). `artist_adapter` supplies the offline song boundary artist. Arrangement has its own contract. Keep those roles separate even if a provider can handle both. |
 | Billable work · 3 | The [run ledger](#3-production-runs-and-limits) owns caps and atomic reservations. `storage_adapter` persists them in SQLite. Provider adapters translate price and job evidence. Add a separate billing adapter if an independent pricing or reconciliation service becomes necessary. |
 | Generation · 4 | `app/generation` coordinates approved performances, admission, recovery and registration through application-owned ports. `generation_adapter` supplies offline speech independently of the artist. Add Mureka here in 4.6. Keep submission syntax, job lookup, result retrieval and provider errors there. If provider-specific state needs persistence, isolate it behind a narrow internal contract and keep workspace schema ownership in `storage_adapter`. |
-| Credentials · first live integration | Resolve secret references through a credential adapter backed by the OS store or environment. Keep secret values out of saved briefs, run history and checkpoints. |
+| [Settings and credentials](decisions/0022-provider-settings-and-credentials.md) · 4.6.2 | `app/settings` owns workspace preferences and access to one global credential per provider for the current OS user. Give the desktop management actions and the generator a narrow credential lookup. Keep spending authority in the run. |
 | Durable orchestration · 5 | Start with ordinary Python calls. Evaluate a LangGraph adapter once a real paid or paused run has crash, restart and replay examples. The application chooses the next action. Checkpoints can resume progress, and the run ledger remains authoritative for spending. |
 | Repair · 5 | Keep local rendering behind a SoundCraft adapter. Give region regeneration a dedicated operation even if it shares the Mureka client. Both return work for an existing take. |
 | Targeted listening · parallel | Define a dedicated targeted listener port so blind requests stay blind. Start in `listener_adapter` if dependencies fit. Split the implementation if it needs independent SDKs or runtime isolation. |
