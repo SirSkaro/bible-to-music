@@ -29,6 +29,20 @@ Introduce controls when the producer has a decision to make. Which choices shoul
 
 The current treatment includes approved text. A generator might work from lyrics alone, or accept an audio reference. Before changing the treatment, establish what the producer approves, what the artist may change, how to preserve the reference across restart and how to handle a generator that cannot honor it.
 
+## Provider identity and production history
+
+[Cycle 4.6.2](roadmap.md#462-settings-and-credentials) starts with a generator identity on the saved request, a workspace preference and a shared credential per provider. Use the following examples to revisit [ADR 0022](decisions/0022-provider-settings-and-credentials.md) and the [domain model](domain/domain-model.drawio) as the producer’s needs and the available evidence change.
+
+| When this happens | Decision to revisit |
+| --- | --- |
+| An operation or charge depends on which account performed the work | Can we establish [account identity](mureka-api-contract.md#settings-and-account-identity) across key rotation? Consider a provider-scoped account identity in the domain before authenticated recovery. Revisit multiple accounts or workspace-specific access when a producer actually needs different accounts. |
+| The producer needs to discover or compare capabilities across installed generators | Consider a provider catalog. Keep installation details in application wiring. Identify any production rules that depend on the catalog before moving those concepts into the domain. |
+| Enrolling, suspending or retiring a provider becomes a business decision with rules that must change together | Consider a provider aggregate. First identify the decision it owns and how historical references survive retirement. |
+| An artist and listener use the same provider, or the same model is offered by different services | Compare how each role identifies its work. Share identity values where equality means the same thing. Preserve separate artist, generator and listener contracts. |
+| A producer needs to control a model, batch size or other provider-specific choice | Revisit [generation controls](#generation-controls) and capture the effective choice on the request. Distinguish what was requested from what the service can confirm. |
+| A producer wants to trace a keeper through generation and repairs | Try the existing **Arrangement** view first. Consider a dedicated history view if it cannot explain the original performance, subsequent edits and supporting reviews. |
+| Enough comparable work exists to ask which generator yields more keepers | Compare cost, attempts and keeper rates by provider and model on comparable passages and briefs. Separate generation quality from differences in listener, rubric and selection. |
+
 ## Conversational production and reactive updates
 
 Try an assistant inside the desktop workspace. Start with a question that would otherwise require inspecting several songs, such as “Which songs have no attempts left and fewer than three eligible finalists?” Then consider “Try two quieter performances of this song for at most $5.” Clarify which creative decisions can change and what the producer has authorized before spending anything.

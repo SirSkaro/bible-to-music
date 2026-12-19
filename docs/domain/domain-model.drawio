@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <mxfile host="app.diagrams.net" type="device" version="26.0.0" compressed="false">
   <diagram id="scripture-music-production" name="Scripture music production">
-    <mxGraphModel dx="1570" dy="905" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1560" pageHeight="943" math="0" shadow="0" background="#FFFFFF">
+    <mxGraphModel dx="1570" dy="905" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1560" pageHeight="1035" math="0" shadow="0" background="#FFFFFF">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
@@ -167,7 +167,7 @@
         <mxCell id="run-m2" value="«value objects»   Generation request and progress" parent="run" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#192E39;fontSize=15;fontStyle=1;connectable=0;">
           <mxGeometry as="geometry" x="16" y="160" width="386" height="18" />
         </mxCell>
-        <mxCell id="run-d2" value="Approved input and results awaiting retrieval" parent="run" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#405563;fontSize=14;fontStyle=0;connectable=0;">
+        <mxCell id="run-d2" value="Generator identity, approved input and results" parent="run" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#405563;fontSize=14;fontStyle=0;connectable=0;">
           <mxGeometry as="geometry" x="16" y="179" width="386" height="18" />
         </mxCell>
         <mxCell id="run-line" value="" parent="run" vertex="1" style="strokeColor=none;fillColor=#CDDBDA;connectable=0;">
@@ -310,8 +310,26 @@
         <mxCell id="run-take-label" value="0..* audio revision references for listening and region repair" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=#FFFFFF;align=center;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;fontFamily=Helvetica;fontColor=#345761;fontSize=13;fontStyle=0;connectable=0;">
           <mxGeometry as="geometry" x="630" y="854" width="390" height="30" />
         </mxCell>
+        <mxCell id="identity-title" value="Generator identity" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#135B57;fontSize=16;fontStyle=1;connectable=0;">
+          <mxGeometry as="geometry" x="40" y="900" width="418" height="21" />
+        </mxCell>
+        <mxCell id="identity-rule" value="Identify the provider and chosen model or engine.&#10;A display name can change independently." parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#405563;fontSize=15;fontStyle=0;connectable=0;">
+          <mxGeometry as="geometry" x="40" y="923" width="418" height="42" />
+        </mxCell>
+        <mxCell id="provenance-title" value="Generation provenance" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#135B57;fontSize=16;fontStyle=1;connectable=0;">
+          <mxGeometry as="geometry" x="571" y="900" width="418" height="21" />
+        </mxCell>
+        <mxCell id="provenance-rule" value="Trace a generated take through its result to the&#10;original operation and saved request." parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#405563;fontSize=15;fontStyle=0;connectable=0;">
+          <mxGeometry as="geometry" x="571" y="923" width="418" height="42" />
+        </mxCell>
+        <mxCell id="recovery-title" value="Recovery after a preference change" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#135B57;fontSize=16;fontStyle=1;connectable=0;">
+          <mxGeometry as="geometry" x="1102" y="900" width="418" height="21" />
+        </mxCell>
+        <mxCell id="recovery-rule" value="Resume with the original generator.&#10;A new preference applies to future work." parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#405563;fontSize=15;fontStyle=0;connectable=0;">
+          <mxGeometry as="geometry" x="1102" y="923" width="418" height="42" />
+        </mxCell>
         <mxCell id="legend" value="Each box is an aggregate. Its root enforces the stated rule. Arrows reference other roots by identity. A count describes the targets of one source." parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#405563;fontSize=15;fontStyle=0;connectable=0;">
-          <mxGeometry as="geometry" x="40" y="897" width="1480" height="23" />
+          <mxGeometry as="geometry" x="40" y="987" width="1480" height="23" />
         </mxCell>
       </root>
     </mxGraphModel>

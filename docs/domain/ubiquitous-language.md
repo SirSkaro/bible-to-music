@@ -74,6 +74,20 @@ The producer pastes the numbered text through the end of the final verse. The wo
 
 **In conversation.** “The first three eligible takes were all in the same genre. I chose the second because I could hear every word. Its repair now ranks first. I can still export the original performance I chose.”
 
+## Who made a performance
+
+| Term | Meaning in this project |
+| --- | --- |
+| **Provider** | Who supplies a production capability. Mureka supplies generation. One provider might also supply an artist or a listener. Each role has its own responsibilities. |
+| **Generator** | What performs an approved arrangement to produce full performances. A generator can run locally, as macOS speech does, or through a service. The artist proposes the arrangement. The generator performs it. |
+| **Model** | The particular model requested for a task, such as O2 for generation through Mureka. A provider can offer several models. A model name alone cannot identify the provider. A speech engine can identify itself without claiming a model. |
+| **Generator identity** · value object | A stable way to distinguish the generator used for a request, including its provider and the chosen model or local implementation as applicable. Renaming a menu item or rotating a key leaves this identity unchanged. |
+| **Generation provenance** | How a generated take came into existence. Trace its original result to the run, operation and saved request, including the generator identity and approved arrangement revision. A repair adds to the recording history without changing who made the original. |
+| **Preferred generator** | The producer’s current workspace choice for new work. Once admitted, a request keeps its own generator for recovery. |
+| **Provider account** | The account under which a service recognizes work or charges. A credential is used to request access. Two different keys might access the same account. [When to model account identity](../decisions/0022-provider-settings-and-credentials.md#provider-account-identity) remains open. |
+
+**In conversation.** “I use Mureka now. This take came from macOS speech. If I resume the interrupted speech request, check the original operation.” [Cycle 4.6.2](../roadmap.md#462-settings-and-credentials) introduces workspace choice and makes the identity explicit. Today the request records a generator name.
+
 ## Running production
 
 | Term | Meaning in this project |
@@ -87,7 +101,7 @@ The producer pastes the numbered text through the end of the final verse. The wo
 | **Settlement** | Confirmation of the actual charge for accepted work. Release the unused portion of the reservation. A zero charge still counts the accepted work. |
 | **Rejection** | Confirmation that the provider did no work and charged nothing. Release funds and slots together. |
 | **Reconciliation** | Resolve an outstanding reservation using evidence for the original operation. A repeated settlement cannot spend the money twice. |
-| **Generation request** · value object | The exact input prepared for one approved arrangement revision. It records the generator, rendered lyrics, settings and any prompt sent. The run and operation identify the submission and its song passage. The approved treatment retains its prompt even when the generator takes lyrics alone. Preparation and reservation provide no evidence of provider acceptance. |
+| **Generation request** · value object | The exact input prepared for one approved arrangement revision. It records the generator identity, rendered lyrics, effective generation settings and any prompt sent. The run and operation identify the submission and its song passage. The approved treatment retains its prompt even when the generator takes lyrics alone. Preparation and reservation provide no evidence of provider acceptance. |
 | **Generation report** · value object | What the generator has established about the original operation. It may supply evidence about acceptance or the charge, a final set of result identities, or both. An empty final set confirms that the job produced no usable results. An absent set leaves the outcome open. |
 | **Generation progress** · value object | The saved request, its operation and the status of each identified recording. Work is outstanding while the operation needs reconciliation, the final results are unknown for accepted work, or any recording still needs retrieval. |
 | **Retrieval** | Obtain one identified result and register its original recording. A temporary interruption leaves that result pending. A permanently unavailable recording has an explanation. Deleting a take retires its result so recovery cannot restore it. |

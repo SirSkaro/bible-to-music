@@ -2,7 +2,7 @@
 
 The [offline workbench futures round](futures.md) is complete. The [creative principles](creative-principles.md) guide the six cycles below. See [longer-term production opportunities](production-opportunities.md) for ideas still open for exploration.
 
-**Next — [4.6.2 Settings and credentials](#462-settings-and-credentials).** Choose a generator per workspace and manage one global key per provider. The [Mureka contract review](mureka-api-contract.md) leaves paid submission blocked while offline work proceeds. Plan for **$0 in provider charges through 4.6.5**.
+**Next — [4.6.2 Settings and credentials](#462-settings-and-credentials).** Choose a generator per workspace, preserve the origin of existing takes and manage one global key per provider. The [Mureka contract review](mureka-api-contract.md) leaves paid submission blocked while offline work proceeds. Plan for **$0 in provider charges through 4.6.5**.
 
 ## At a glance
 
@@ -30,7 +30,7 @@ The [offline workbench futures round](futures.md) is complete. The [creative pri
 | Recover interrupted generation and reconcile charges | [Verified offline · 4.4](#44-generation-progress-and-billing) |
 | Protect outstanding work during deletion and storage pressure | [Verified offline · 4.5](#45-when-an-action-is-allowed) |
 | Review the official Mureka contract | [Documented · 4.6.1](mureka-api-contract.md) · [Live questions open](mureka-api-contract.md#what-remains-open) |
-| Select a generator per workspace and share a credential across workspaces | [Next · 4.6.2](#462-settings-and-credentials) |
+| Choose a generator per workspace, preserve each take’s origin and share a credential across workspaces | [Next · 4.6.2](#462-settings-and-credentials) |
 | Verify paid generation and recovery against controlled HTTP | [Planned · 4.6.3–4.6.5](#463-prepare-a-mureka-request) |
 | Verify Mureka live and prove the complete workflow | [Separate authorization for paid work · 4.6.6–4.7](#466-live-verification) |
 | Coordinate generation, review, repair and ranking across restarts | [Planned · 5](#5-automated-production-and-review) |
@@ -286,7 +286,7 @@ Keep offline speech available throughout. Develop and verify 4.6.1–4.6.5 witho
 | Step | Demonstration | Estimated effort | Recommended reasoning |
 | --- | --- | --- | --- |
 | 4.6.1 · Done | [Document the provider contract](#461-provider-contract-research) and representative exchanges | Small–moderate | High |
-| 4.6.2 · Next | [Manage Settings](#462-settings-and-credentials) across two workspaces | Moderate | High |
+| 4.6.2 · Next | [Manage Settings](#462-settings-and-credentials) across two workspaces while preserving generation history | Moderate | High |
 | 4.6.3 | [Inspect a prepared request](#463-prepare-a-mureka-request) or explain a conflict before spending | Moderate | High |
 | 4.6.4 | [Authorize paid generation](#464-paid-generation-authority) within the producer’s limits | Moderate–substantial | Extra High |
 | 4.6.5 | [Submit and recover](#465-submission-and-recovery) through controlled HTTP | Substantial | Extra High |
@@ -302,11 +302,24 @@ The main constraint is accounting. The published O2 rate includes half a cent pe
 
 ##### 4.6.2 Settings and credentials
 
-Start with a desktop example using two workspaces. Choose speech in one and Mureka in the other. Configure a key once, reopen both, then select Mureka in the first workspace. The same credential is available. Replacing or removing it affects every workspace for this OS user. State that scope in Settings. Show local credential status separately from any live verification. Opening, saving and switching providers must generate no provider traffic.
+**One vertical slice · High reasoning.** Start with a failing [desktop acceptance example](decisions/0014-acceptance-test-driven-development.md). Work through the following steps against that example. The letters are implementation checkpoints within the same feature.
+
+| Step | Demonstrate | Effort |
+| --- | --- | --- |
+| 4.6.2a | Distinguish [provider, generator and model](domain/ubiquitous-language.md#who-made-a-performance). Give a generator stable identity independent of its label. A local engine needs no invented model. | Small–moderate |
+| 4.6.2b | Preserve that identity on the generation request through admission, SQLite and restart. Require the original generator for recovery. Reject a mismatch before contacting either provider. | Small–moderate |
+| 4.6.2c | Save the preferred generator per workspace through `app/settings`. Use it for new work. Keep speech usable without a credential store. | Small |
+| 4.6.2d | Manage one credential per provider for the current OS user. Isolate the OS store behind `credential_adapter`. Give a generator access only to its own credential. | Moderate |
+| 4.6.2e | Deliver desktop Settings. Explain which choices apply to this workspace and which affect every workspace. Distinguish a configured key, a missing key and an inaccessible store. | Moderate |
+| 4.6.2f | Reopen after a change. Verify the original performance, recovery route, remaining attempts and reservations through the existing production views and contracts. | Small–moderate |
+
+**Two workspaces, one credential.** Choose speech in one and Mureka in the other. Configure a key once, reopen both, then select Mureka in the first workspace. The same credential is available. Cancel a change, then replace and remove the key. Check the effect across both workspaces, including one closed during the change. Simulate a locked or unavailable store. Use a shared double and keep secrets out of workspace data, views and diagnostics.
+
+**Changing preference preserves the original performance.** Generate a speech take and interrupt a separate speech request. Select Mureka and reopen. Inspect the saved take in **Arrangement** and audition it locally. **Resume** still checks the original speech operation. With no evidence of its outcome, keep the hold and start no new performance. Mureka remains selectable for future work. Explain why new generation is unavailable until it is implemented and authorized. Never silently run speech in its place.
 
 The [billing schema](mureka-api-contract.md#settings-and-account-identity) offers an `account_id` to investigate for later recovery. The cost of checking it and its stability across key changes remain open. Keep 4.6.2 local. Do not add a connection check or store an assumed account identity.
 
-Follow [ADR 0022](decisions/0022-provider-settings-and-credentials.md) for the application ports, secure store and recovery implications. Use a shared credential double for automated tests. Check cancellation, unavailable storage and continued speech generation without a key. Update [conditional authority](domain/conditional-authority.md) as each new action lands.
+Follow [ADR 0022](decisions/0022-provider-settings-and-credentials.md) and the planned **Settings and provenance** page of the [architecture diagram](architecture.drawio). No provider traffic on open, save, switch or resume in this slice. Replace the [planned authority rows](domain/conditional-authority.md#settings-and-generation-history) with actual enforcement links as actions land. Update the source diagram against imports. Revisit [deferred decisions](production-opportunities.md#provider-identity-and-production-history) when their examples arise.
 
 ##### 4.6.3 Prepare a Mureka request
 
@@ -320,7 +333,7 @@ Show the producer the run cap, settled spend, outstanding reservations, remainin
 
 Drive the desktop through the real application, SQLite and Mureka adapter with [scripted HTTP exchanges](decisions/0003-replay-and-live-evaluation.md#controlled-provider-traffic). Start with the [documented response shapes](mureka-api-contract.md#representative-offline-exchanges). Keep controlled settlement evidence separate from provider JSON. Inspect the outgoing request. Exercise authentication failure, rate limiting, a lost submission reply, repeated polling, partial retrieval, expired links and settlement arriving before or after audio. Only confirmed rejection before work can release the full reservation as unused.
 
-**Restart example.** Interrupt after the transport receives the submission and before the reply reaches the adapter. Reopen after a change of generator or key. Resume only the original operation under the original account. Preserve the hold if the provider cannot establish what happened. Assert exactly one submission across the entire example. In a known-job case, recover the missing recording and audition it from SQLite with the provider unavailable.
+**Restart example.** Interrupt after the transport receives the submission and before the reply reaches the adapter. Reopen after a change of generator or key. Exercise [same-account key rotation, a different account and uncertain identity](decisions/0022-provider-settings-and-credentials.md#provider-account-identity) separately with controlled evidence. Resume only the original operation under the original account. Preserve the hold if the provider cannot establish what happened. Assert exactly one submission across the entire example. In a known-job case, recover the missing recording and audition it from SQLite with the provider unavailable.
 
 ##### 4.6.6 Live verification
 
@@ -363,7 +376,7 @@ The [current architecture](architecture.drawio) keeps policy in the domain and u
 | Artist proposals · 1–2 | [Use replaceable artist strategies](decisions/0021-replaceable-artist-strategies.md). `artist_adapter` supplies the offline song boundary artist. Arrangement has its own contract. Keep those roles separate even if a provider can handle both. |
 | Billable work · 3 | The [run ledger](#3-production-runs-and-limits) owns caps and atomic reservations. `storage_adapter` persists them in SQLite. Provider adapters translate price and job evidence. Add a separate billing adapter if an independent pricing or reconciliation service becomes necessary. |
 | Generation · 4 | `app/generation` coordinates approved performances, admission, recovery and registration through application-owned ports. `generation_adapter` supplies offline speech independently of the artist. Add Mureka here in 4.6. Keep submission syntax, job lookup, result retrieval and provider errors there. If provider-specific state needs persistence, isolate it behind a narrow internal contract and keep workspace schema ownership in `storage_adapter`. |
-| [Settings and credentials](decisions/0022-provider-settings-and-credentials.md) · 4.6.2 | `app/settings` owns workspace preferences and access to one global credential per provider for the current OS user. Give the desktop management actions and the generator a narrow credential lookup. Keep spending authority in the run. |
+| [Settings and credentials](decisions/0022-provider-settings-and-credentials.md) · 4.6.2 | `app/settings` owns workspace preferences and access to one global credential per provider for the current OS user. Give the desktop management actions and the generator a narrow credential lookup. The domain preserves generator identity on the original request and spending authority in the run. |
 | Durable orchestration · 5 | Start with ordinary Python calls. Evaluate a LangGraph adapter once a real paid or paused run has crash, restart and replay examples. The application chooses the next action. Checkpoints can resume progress, and the run ledger remains authoritative for spending. |
 | Repair · 5 | Keep local rendering behind a SoundCraft adapter. Give region regeneration a dedicated operation even if it shares the Mureka client. Both return work for an existing take. |
 | Targeted listening · parallel | Define a dedicated targeted listener port so blind requests stay blind. Start in `listener_adapter` if dependencies fit. Split the implementation if it needs independent SDKs or runtime isolation. |

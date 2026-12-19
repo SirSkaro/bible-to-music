@@ -33,7 +33,7 @@ The diagram and the glossary use the same words as a producer auditioning a reco
 
 ## Architecture
 
-Open the [architecture diagram](docs/architecture.drawio) in diagrams.net or PyCharm’s diagrams.net integration. **Source dependencies** shows the concentric package boundaries and how adapters satisfy protocols owned by `app`. **Offline take review (runtime)** shows how the desktop loads registered takes, records reviews, and auditions exact audio revisions.
+Open the [architecture diagram](docs/architecture.drawio) in diagrams.net or PyCharm’s diagrams.net integration. **Source dependencies** shows the concentric package boundaries and how adapters satisfy protocols owned by `app`. **Offline take review (runtime)** shows how the desktop loads registered takes, records reviews, and auditions exact audio revisions. **Settings and provenance** shows the [planned design](docs/decisions/0022-provider-settings-and-credentials.md) for choosing a generator, preserving a take’s origin and recovering outstanding work.
 
 Open the [generated module dependency matrix](docs/ground-truth/module-map.html) in a browser to inspect the current Python imports during a futures round. The [Pyreverse package diagram](docs/ground-truth/packages_bible_music.html) and [class diagram](docs/ground-truth/classes_bible_music.html) provide UML views. See [ADR 0015](docs/decisions/0015-observed-module-dependencies-for-futures-reviews.md) for the Codex hook and manual refresh command.
 
