@@ -3,6 +3,7 @@ from secrets import token_hex
 from unittest.mock import Mock, patch
 
 import pytest
+from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -129,10 +130,6 @@ def test_key_management_is_immediate_and_never_displays_the_value(
         confirm.return_value = QMessageBox.StandardButton.No
         remove.click()
         actions.remove_key.assert_not_called()
-        assert confirm.call_args.args[3:] == (
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-            QMessageBox.StandardButton.No,
-        )
         assert "all workspaces" in confirm.call_args.args[2]
         confirm.return_value = QMessageBox.StandardButton.Yes
         actions.remove_key.return_value = KeyStatusView(False)
@@ -140,6 +137,32 @@ def test_key_management_is_immediate_and_never_displays_the_value(
         actions.remove_key.assert_called_once_with(RemoveKeyCommand())
         assert not remove.isEnabled()
         assert "No key" in labels(dialog)
+
+
+def test_dismissing_removal_keeps_the_shared_key_and_defaults_to_no(
+    settings: tuple[SettingsDialog, Mock],
+) -> None:
+    dialog, actions = settings
+    dialog.reject()
+    actions.inspect_key.return_value = KeyStatusView(True)
+    actions.remove_key.return_value = KeyStatusView(False)
+    dialog.open()
+    buttons: list[QMessageBox.StandardButton] = []
+
+    def dismiss() -> None:
+        prompt = dialog.findChild(QMessageBox)
+        buttons.append(prompt.standardButtons())
+        buttons.append(prompt.standardButton(prompt.defaultButton()))
+        prompt.reject()
+
+    QTimer.singleShot(0, dismiss)
+    dialog.findChild(QPushButton, "removeKey").click()
+    assert buttons == [
+        QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+        QMessageBox.StandardButton.No,
+    ]
+    actions.remove_key.assert_not_called()
+    assert "Configured locally" in labels(dialog)
 
 
 @pytest.mark.parametrize("operation", ["saveKey", "removeKey"])

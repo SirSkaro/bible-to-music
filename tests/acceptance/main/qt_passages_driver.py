@@ -816,7 +816,7 @@ class QtPassagesDriver:
         self._preference()
 
         def answer(
-            parent: QWidget, title: str, prompt: str, *args: object
+            parent: QWidget, title: str, prompt: str, **options: object
         ) -> QMessageBox.StandardButton:
             assert "all workspaces" in prompt and "closed" in prompt
             return (

@@ -174,8 +174,7 @@ class SettingsDialog(QDialog):
             self,
             "Remove Mureka API key",
             "Remove the key for all workspaces, including closed ones?",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-            QMessageBox.StandardButton.No,
+            defaultButton=QMessageBox.StandardButton.No,
         )
         if answer == QMessageBox.StandardButton.Yes:
             try:
