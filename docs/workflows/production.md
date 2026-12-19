@@ -4,6 +4,8 @@ The producer can enter at planning with a source passage or at review with a tak
 
 The desktop browses registered takes by song passage or opens a take by ID. It shows the arrangement and saved reviews for the selected audio revision. A producer can import a completed repair under any existing revision of that take, audition the supplied joins, and review the full repaired mix. Each assessment stays with the exact recording the listener heard. [Review a registered take](../decisions/0013-offline-desktop-take-review.md#review-a-registered-take) · [Record a repair](../decisions/0013-offline-desktop-take-review.md#record-a-repair)
 
+If an action is unavailable, check [Conditional authority](../domain/conditional-authority.md) for its prerequisites and recovery options.
+
 ## Supply and plan the source passage
 
 In **New passage**, the producer types a translation label such as `NASB 1995`, enters a Scripture reference, and pastes the numbered text through the end of the final verse. The producer obtains any permissions needed for their intended use. Include verse numbers and remove footnotes and headings before pasting. [Paste formats](../scripture-editions.md#paste-format)

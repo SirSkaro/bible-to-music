@@ -258,6 +258,8 @@ Use **High** for changes with established contracts and local invariants. Budget
 
 #### 4.5 When an action is allowed
 
+The [conditional authority reference](domain/conditional-authority.md) covers the full workflow, including [which decisions survive a new comparison](domain/conditional-authority.md#judge-compare-and-choose) and [what each deletion checks](domain/conditional-authority.md#delete-and-clean-up).
+
 | Producer action | Decision |
 | --- | --- |
 | Start generation | Check approval, run and operation identity, price bound, available budget, slots and recording capacity together at admission. |

@@ -23,6 +23,8 @@ One main run workspace should show the current passage, artist controls, selecte
 
 ![Bible Music aggregates, their contents and the rules each root protects](docs/domain/domain-model.png)
 
+See [Conditional authority](docs/domain/conditional-authority.md) for when each production action is available, who enforces the decision and how to continue if it is blocked.
+
 The model treats Scripture music production as one bounded context. Each outlined group has a root responsible for a consistency rule. A **take** keeps its identity when repaired. An **audio revision** has its own identity within that take and a checksum for verifying the exact recording. An **audition window** is a value whose meaning comes from its endpoints and timing precision. A review names the exact revision it assessed. That distinction prevents a corrected recording from inheriting an obsolete verdict.
 
 The diagram and the glossary use the same words as a producer auditioning a recording. A change to what *take* means belongs in that conversation, in the model and in the acceptance examples. Open the single-canvas model in diagrams.net or a compatible diagrams.net integration in PyCharm. [Editable domain model](docs/domain/domain-model.drawio) · [Ubiquitous language](docs/domain/ubiquitous-language.md) · [PyCharm diagram plugin](https://plugins.jetbrains.com/plugin/15635-diagrams-net-integration) · [Eric Evans, Domain-Driven Design Reference, mirrored copy](https://studylib.net/doc/26315235/ddd-reference-2015-03)
