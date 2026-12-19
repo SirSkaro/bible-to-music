@@ -25,6 +25,8 @@ Give generator identity value semantics in the domain. Compare stable identifier
 
 [GeneratorIdentity](../../src/bible_music/domain/generation_request.py) compares the provider, engine and optional requested model. The [desktop composition](../../src/bible_music/main/desktop.py) offers `apple` / `macOS speech` and `mureka` / `song` / `mureka-o2`. A label is independent of that tuple. Only speech can submit. [GenerateTakes](../../src/bible_music/app/generation/generation.py) resolves the preference again at execution and checks the prepared identity before admission. Resume looks up the recovery port by saved identity and checks the implementation against the request before reconciliation or retrieval.
 
+[Offline inspection](../roadmap.md#463-prepare-a-mureka-request) uses the same workspace preference through a narrower [RequestPreparation](../../src/bible_music/app/generation/ports/outbound.py) contract. The offer can show two proposed performances while offering zero for submission. The Mureka renderer receives the [vocal artist](0021-replaceable-artist-strategies.md#vocal-preference-during-request-preparation) and has no credential, ledger or transport. A conflict with the latest approval leaves the saved recovery route intact.
+
 At admission, save the exact prepared request with the reservation. Use the existing [result and request relationship](0010-local-sqlite-persistence.md#offline-generation) to answer who generated a take. A duplicate copy on the take could disagree. Distinguish requested settings from confirmed execution details. “System default voice” records the choice made at preparation. It cannot establish which voice the system resolved or guarantee the same sound on another machine.
 
 ## Who calls Settings

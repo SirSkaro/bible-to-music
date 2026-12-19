@@ -27,6 +27,19 @@ class GenerationProgressView(View):
 
 
 @dataclass(frozen=True)
+class RequestPreviewView(View):
+    arrangement_id: str
+    revision: str
+    provider: str
+    engine: str
+    model: str | None
+    performances: int
+    settings: str
+    prompt: str | None
+    lyrics: str
+
+
+@dataclass(frozen=True)
 class GenerationOfferView(View):
     performances: int
     maximum_cents: int
@@ -34,3 +47,4 @@ class GenerationOfferView(View):
     allowance: AllowanceView | None
     operations: tuple[GenerationProgressView, ...] = ()
     unavailable: str = ""
+    preview: RequestPreviewView | None = None

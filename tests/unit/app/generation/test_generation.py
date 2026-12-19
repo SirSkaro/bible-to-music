@@ -15,10 +15,12 @@ from bible_music.app.generation.generation import (
     GeneratorSelection,
     GetGenerationOffer,
 )
+from bible_music.app.generation.mapping.generation import request_preview
 from bible_music.app.generation.queries import GenerationOfferQuery
 from bible_music.app.generation.views import (
     AllowanceView,
     GenerationOfferView,
+    RequestPreviewView,
 )
 from bible_music.domain.arrangement import Arrangement, LyricPlacement
 from bible_music.domain.creative_direction import Authority, Direction
@@ -184,8 +186,8 @@ def test_offer_distinguishes_a_new_plan_from_the_next_song_and_a_used_attempt() 
     reader = Mock()
     generator = Mock()
     generator.performance_count.return_value = 1
-    offer = GetGenerationOffer(reader, selected(generator))
-    query = GenerationOfferQuery(SONG)
+    offer = GetGenerationOffer(reader, selected(generator), Mock())
+    query = GenerationOfferQuery(SONG, APPROVAL.revision)
     reader.generations.return_value = ()
     reader.offline_run.return_value = None
     assert offer(query) == GenerationOfferView(1, 0, 0, None)
@@ -197,7 +199,7 @@ def test_offer_distinguishes_a_new_plan_from_the_next_song_and_a_used_attempt() 
     reader.offline_run.return_value = run
     assert offer(query) == GenerationOfferView(1, 0, 0, AllowanceView(4, 3))
     other = SongPassage(SONG.plan_revision, ScriptureRange("edition", 10, 13))
-    assert offer(GenerationOfferQuery(other)) == GenerationOfferView(
+    assert offer(GenerationOfferQuery(other, APPROVAL.revision)) == GenerationOfferView(
         1, 0, 0, AllowanceView(4, 4)
     )
 
@@ -206,7 +208,7 @@ def test_offer_distinguishes_a_new_plan_from_the_next_song_and_a_used_attempt() 
     ("value", "field"),
     [
         (COMMAND, "approval"),
-        (GenerationOfferQuery(SONG), "song"),
+        (GenerationOfferQuery(SONG, APPROVAL.revision), "song"),
         (GenerationOfferView(1, 0, 0, None), "performances"),
         (AllowanceView(4, 2), "remaining"),
     ],
@@ -357,7 +359,9 @@ def test_an_unconfirmed_submission_remains_held_and_visible_on_reopening() -> No
     assert result.status == "UNCERTAIN" and result.outstanding
     ledger.offline_run.return_value = run
     ledger.generations.return_value = (uncertain,)
-    offer = GetGenerationOffer(ledger, selected(generator))(GenerationOfferQuery(SONG))
+    offer = GetGenerationOffer(ledger, selected(generator), approvals)(
+        GenerationOfferQuery(SONG, APPROVAL.revision)
+    )
     ledger.generations.assert_called_once_with(SONG)
     assert offer.operations == (result,)
     assert offer.allowance == AllowanceView(4, 2)
@@ -373,14 +377,14 @@ def test_a_preference_change_after_the_offer_cannot_silently_generate_speech() -
     generator.identity.return_value = REQUEST.generator
     preferences.current.return_value = REQUEST.generator
     selection = GeneratorSelection(preferences, (generator,))
-    offer = GetGenerationOffer(ledger, selection)
+    offer = GetGenerationOffer(ledger, selection, approvals)
     ledger.offline_run.return_value = None
     ledger.generations.return_value = ()
-    assert offer(GenerationOfferQuery(SONG)).performances == 1
+    assert offer(GenerationOfferQuery(SONG, APPROVAL.revision)).performances == 1
     other = GeneratorIdentity("mureka", "song", "mureka-o2")
     preferences.current.return_value = other
     preferences.label.return_value = "Mureka · O2"
-    blocked = offer(GenerationOfferQuery(SONG))
+    blocked = offer(GenerationOfferQuery(SONG, APPROVAL.revision))
     assert blocked.performances == 0
     assert "Mureka · O2" in blocked.unavailable
     preferences.label.assert_called_once_with(other)
@@ -399,4 +403,85 @@ def test_an_adapter_cannot_prepare_work_for_another_generator() -> None:
     )
     with pytest.raises(ValueError, match="original generator"):
         GenerateTakes(approvals, ledger, selected(generator), Mock())(COMMAND)
+    ledger.admit.assert_not_called()
+
+
+def test_a_preview_preserves_the_absence_of_a_model_and_prompt() -> None:
+    local = replace(REQUEST, prompt=None)
+    view = request_preview(local, 1)
+    assert view.model is None
+    assert view.prompt is None
+    assert view.engine == "Studio"
+
+
+def test_inspection_does_not_offer_free_submission_or_reserve_the_preview_count() -> (
+    None
+):
+    ledger, approvals, preference, preparation = Mock(), Mock(), Mock(), Mock()
+    ledger.offline_run.return_value = None
+    ledger.generations.return_value = ()
+    approvals.latest_arrangement.return_value = APPROVAL
+    identity = GeneratorIdentity("studio", "song", "quartet")
+    preference.current.return_value = identity
+    preference.label.return_value = "Quartet"
+    preparation.identity.return_value = identity
+    preparation.prepare.return_value = replace(REQUEST, generator=identity)
+    preparation.performance_count.return_value = 2
+    selection = GeneratorSelection(preference, ())
+    inspect = GetGenerationOffer(ledger, selection, approvals, (preparation,))
+    query = GenerationOfferQuery(SONG, APPROVAL.revision)
+    offer = inspect(query)
+    preference.current.assert_called_once_with()
+    approvals.latest_arrangement.assert_called_once_with(SONG)
+    preparation.prepare.assert_called_once_with(APPROVAL)
+    assert offer.preview == RequestPreviewView(
+        APPROVAL.revision.arrangement_id,
+        "3",
+        "studio",
+        "song",
+        "quartet",
+        2,
+        "Solo",
+        PROMPT,
+        "[Verse]\nBegin again today.",
+    )
+    assert offer.performances == 0 and "Quartet" in offer.unavailable
+    assert offer.allowance is None
+    with pytest.raises(GenerationRejected, match="Quartet"):
+        GenerateTakes(approvals, ledger, selection, Mock())(COMMAND)
+    ledger.admit.assert_not_called()
+    preparation.submit.assert_not_called()
+
+
+def test_a_stale_or_incompatible_preview_preserves_the_outstanding_request() -> None:
+    ledger, approvals, preference, preparation = Mock(), Mock(), Mock(), Mock()
+    preference.current.return_value = preparation.identity.return_value = (
+        REQUEST.generator
+    )
+    run = ProductionRun.create(LIMITS).reserve(
+        Reservation("earlier", 0, Generation(SONG, 3)),
+        WorkspaceRecordingStorage(RecordingLimit(None), 0, ()),
+    )
+    ledger.offline_run.return_value = run
+    ledger.generations.return_value = (
+        GenerationProgress(run.run_id, REQUEST, run.operation("earlier")),
+    )
+    inspect = GetGenerationOffer(
+        ledger, GeneratorSelection(preference, ()), approvals, (preparation,)
+    )
+    approvals.latest_arrangement.return_value = APPROVAL
+    stale = replace(APPROVAL.revision, arrangement_id="earlier")
+    blocked = inspect(GenerationOfferQuery(SONG, stale))
+    assert "latest approved" in blocked.unavailable
+    preparation.prepare.assert_not_called()
+    preparation.prepare.side_effect = GenerationRejected(
+        "Cannot sing simultaneous lines."
+    )
+    conflict = inspect(GenerationOfferQuery(SONG, APPROVAL.revision))
+    assert conflict.unavailable == "Cannot sing simultaneous lines."
+    for offer in (blocked, conflict):
+        assert offer.preview is None and offer.performances == 0
+        assert offer.allowance == AllowanceView(4, 1)
+        (operation,) = offer.operations
+        assert operation.operation_id == "earlier" and operation.outstanding
     ledger.admit.assert_not_called()

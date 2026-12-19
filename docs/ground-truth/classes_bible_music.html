@@ -631,6 +631,9 @@
           class LyricSequence {
           }
           style LyricSequence fill:#EEDD88
+          class MurekaPreparation {
+          }
+          style MurekaPreparation fill:#EE8866
           class ObservedWord {
           }
           style ObservedWord fill:#EEDD88
@@ -649,6 +652,9 @@
           class OfflineRunReader {
           }
           style OfflineRunReader fill:#99DDFF
+          class OfflineVocalArtist {
+          }
+          style OfflineVocalArtist fill:#44BB99
           class OpenedReview {
           }
           style OpenedReview fill:#AAAA00
@@ -928,6 +934,12 @@
           class ReportTimeoutPort {
           }
           style ReportTimeoutPort fill:#99DDFF
+          class RequestPreparation {
+          }
+          style RequestPreparation fill:#99DDFF
+          class RequestPreviewView {
+          }
+          style RequestPreviewView fill:#99DDFF
           class Reservation {
           }
           style Reservation fill:#EEDD88
@@ -1381,6 +1393,9 @@
           class VocalAlignment {
           }
           style VocalAlignment fill:#EEDD88
+          class VocalArtist {
+          }
+          style VocalArtist fill:#99DDFF
           class WavExporter {
           }
           style WavExporter fill:#99DDFF
@@ -1461,9 +1476,11 @@
           GenerationLedger --|> GenerationRecords
           GenerationRecovery --|> RecordingRetrieval
           PerformanceGenerator --|> RecordingRetrieval
+          PerformanceGenerator --|> RequestPreparation
           AllowanceView --|> View
           GenerationOfferView --|> View
           GenerationProgressView --|> View
+          RequestPreviewView --|> View
           OutstandingGeneration --|> PassageStorageError
           BoundaryConflictView --|> View
           ListPassagesView --|> View
@@ -1587,6 +1604,7 @@
           ArrangementPlacement --> PlacementOrigin : origin
           _State --> _ScreenPhase : phase
           GenerateTakesCommand --> ArrangementRevision : approval
+          GenerationOfferQuery --> ArrangementRevision : approval
           Arrangement --> ArrangementRevision : revision
           GenerationRequest --> ArrangementRevision : approval
           RubricReview --> ArrangementRevision : arrangement_revision

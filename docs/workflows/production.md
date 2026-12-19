@@ -44,6 +44,8 @@ Approval records an expected performance. Editing the directions removes the gen
 
 Open **Settings…** on Passages. **Save preference** chooses the generator for new work in this workspace. **Close** leaves the previous choice in effect. Speech is the default. Mureka · O2 can be selected, but new generation is unavailable until paid work is supported. Choosing speech again leaves the original attempt limit and usage intact.
 
+With **Mureka · O2** selected, approve or reopen an arrangement and select **Request preview**. Check the revision, model, two proposed performances, vocal preference, prompt and rendered lyrics. Repeated choruses appear in full. The [offline renderer](../mureka-api-contract.md#preparing-the-approved-arrangement) explains unsupported voices, overlaps, echoes and excessive length. Edit and approve a new arrangement to change the input. Inspection works with the key store locked and even when attempts are exhausted. It leaves existing operations and reservations alone.
+
 The global key controls apply immediately across all the current OS user’s workspaces. Cancel the password prompt or decline removal to leave the key alone. A missing key and an inaccessible store have separate messages. Neither prevents selecting speech or playing a saved take. No provider call, connection check or spending authorization follows a settings change. [Settings authority](../domain/conditional-authority.md#settings-and-generation-history)
 
 ## Generate a spoken take

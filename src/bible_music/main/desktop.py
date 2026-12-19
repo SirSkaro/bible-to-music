@@ -73,6 +73,7 @@ from bible_music.app.take_review.recording_storage import (
 from bible_music.app.take_review.register_repair import RegisterRepair
 from bible_music.app.take_review.views import BrowseTakesView
 from bible_music.artist_adapter.boundaries import OfflineBoundaryArtist
+from bible_music.artist_adapter.vocals import OfflineVocalArtist
 from bible_music.credential_adapter.credentials import SystemCredentials, system_keyring
 from bible_music.desktop_adapter.arrangement_gateway import QtArrangementGateway
 from bible_music.desktop_adapter.arrangement_presenter import ArrangementPresenter
@@ -92,10 +93,10 @@ from bible_music.desktop_adapter.take_review_gateway import (
     TakeDeletionActions,
 )
 from bible_music.desktop_adapter.take_review_presenter import TakeReviewPresenter
-from bible_music.domain.generation_request import GeneratorIdentity
 from bible_music.domain.offline_artist import OfflineArtist
 from bible_music.domain.scripture import SongPassage
 from bible_music.domain.scripture_parsing import GreedyScriptureParser
+from bible_music.generation_adapter.mureka import MurekaPreparation
 from bible_music.generation_adapter.speech import SpokenPerformance, speak
 from bible_music.listener_adapter.runtime import MODEL_DIRECTORY, load_whisper
 from bible_music.listener_adapter.whisper import WhisperListener
@@ -229,7 +230,8 @@ def create_workspace_window(
     preview = ArrangementPreview()
     ledger = SqliteProductionRuns(connection)
     generator = SpokenPerformance(speak)
-    mureka = GeneratorIdentity("mureka", "song", "mureka-o2")
+    preparation = MurekaPreparation(OfflineVocalArtist())
+    mureka = preparation.identity()
     preferences = GeneratorPreferences(
         SqlitePreferences(connection),
         {generator.identity(): "macOS speech", mureka: "Mureka · O2"},
@@ -242,7 +244,7 @@ def create_workspace_window(
         PreviewArrangement(arrangements, OfflineArtist(), preview),
         ApproveArrangement(arrangements, preview),
         LatestArrangement(arrangements),
-        GetGenerationOffer(ledger, selection),
+        GetGenerationOffer(ledger, selection, arrangements, (preparation,)),
         GenerateTakes(arrangements, ledger, selection, generated_takes),
         ResumeGeneration(ledger, {generator.identity(): generator}, generated_takes),
     )

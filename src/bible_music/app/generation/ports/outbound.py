@@ -67,7 +67,13 @@ class GenerationLedger(GenerationRecords, Protocol):
         ...
 
 
-class PerformanceGenerator(RecordingRetrieval, Protocol):
+class VocalArtist(Protocol):
+    def lead_vocal(self, approval: Arrangement) -> str: ...
+
+
+class RequestPreparation(Protocol):
+    def identity(self) -> GeneratorIdentity: ...
+
     def performance_count(self) -> int:
         """Number of full performances requested together by this configuration."""
         ...
@@ -76,6 +82,8 @@ class PerformanceGenerator(RecordingRetrieval, Protocol):
         """Render the exact input or explain unsupported direction without submitting."""
         ...
 
+
+class PerformanceGenerator(RequestPreparation, RecordingRetrieval, Protocol):
     def submit(
         self, run_id: str, operation_id: str, request: GenerationRequest
     ) -> tuple[GenerationReport, tuple[GeneratedPerformance, ...]]:

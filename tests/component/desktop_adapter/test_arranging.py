@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
     QPushButton,
     QSpinBox,
+    QTabWidget,
 )
 
 from bible_music.app.arranging.commands import (
@@ -30,6 +31,7 @@ from bible_music.app.generation.views import (
     AllowanceView,
     GenerationOfferView,
     GenerationProgressView,
+    RequestPreviewView,
 )
 from bible_music.desktop_adapter.arrangement_gateway import QtArrangementGateway
 from bible_music.desktop_adapter.arrangement_presenter import (
@@ -247,7 +249,9 @@ class SongEditor:
     def __init__(self) -> None:
         self.gateway = Mock(spec_set=ArrangementGateway)
         self.offer = Offer(1, 0, 0, None)
-        self.gateway.offer.side_effect = lambda song, loaded, failed: loaded(self.offer)
+        self.gateway.offer.side_effect = lambda song, approval, loaded, failed: loaded(
+            self.offer
+        )
         self.presenter = ArrangementPresenter[SongPassage](self.gateway)
         self.editor = ArrangementEditor(self.presenter)
         self.approve = self.editor.findChild(QPushButton, "approveArrangement")
@@ -483,7 +487,9 @@ def test_reopening_an_approval_resumes_the_saved_run_and_can_exhaust_it(
     selector = editor.findChild(QComboBox, "generationOperation")
     assert selector.currentText() == "Finished · Request earlier-6"
     selector.setCurrentIndex(2)
-    actions.offer.assert_called_once_with(GenerationOfferQuery(SONG))
+    actions.offer.assert_called_once_with(
+        GenerationOfferQuery(SONG, ArrangementRevision("fifth", "1"))
+    )
     button = editor.findChild(QPushButton, "generateTake")
     limit = editor.findChild(QSpinBox, "attemptsPerSong")
     assert not limit.isEnabled() and limit.value() == 8
@@ -641,3 +647,81 @@ def test_resume_keeps_the_selected_request_when_other_jobs_are_still_pending(
     selector.setCurrentIndex(1)
     assert selector.currentText() == "Outstanding · Request second"
     assert editor.findChild(QPushButton, "resumeGeneration").isVisible()
+
+
+def test_approved_input_is_read_only_and_disappears_on_edit_or_conflict(
+    connected_editor: tuple[ArrangementEditor, Mock],
+    qt_wait: Callable[[Callable[[], bool]], bool],
+) -> None:
+    editor, actions = connected_editor
+    actions.latest.return_value = LatestArrangementView(FOLK_CHORUS)
+    preview = RequestPreviewView(
+        "fifth",
+        "1",
+        "studio",
+        "song",
+        "quartet",
+        2,
+        "Solo",
+        "  Piano\nonly.  ",
+        "[Verse]\nWe sing",
+    )
+    offer = GenerationOfferView(
+        0, 0, 0, None, unavailable="Preview only", preview=preview
+    )
+    actions.offer.return_value = offer
+    editor.show()
+    editor.open_song(SONG, "Song passage 2", "We sing with joy.")
+    assert qt_wait(editor.isEnabled)
+    tabs = editor.findChild(QTabWidget, "arrangementDetails")
+    assert tabs.isTabVisible(1)
+    tabs.setCurrentIndex(1)
+    request = editor.findChild(QPlainTextEdit, "requestPreview")
+    assert request.isVisible() and request.isReadOnly()
+    assert request.toPlainText() == (
+        "Approved arrangement · fifth · revision 1\n"
+        "studio · song · quartet · 2 performances\nSolo\n"
+        "Offline preview only. Nothing submitted or reserved.\n\n"
+        "Prompt\n  Piano\nonly.  \n\nLyrics\n[Verse]\nWe sing"
+    )
+    assert not editor.findChild(QPushButton, "generateTake").isEnabled()
+    assert not any(
+        label.isVisible() and "Offline speech" in label.text()
+        for label in editor.findChildren(QLabel)
+    )
+    editor.findChild(QPlainTextEdit, "promptDirection").setPlainText("New direction")
+    assert not tabs.isTabVisible(1) and not request.toPlainText()
+    actions.offer.return_value = replace(
+        offer, preview=None, unavailable="Unsupported <voice>"
+    )
+    editor.open_song(SONG, "Song passage 2", "We sing with joy.")
+    assert qt_wait(editor.isEnabled)
+    assert not tabs.isTabVisible(1)
+    message = editor.findChild(QLabel, "generationOffer")
+    assert message.isVisible() and "Unsupported <voice>" in message.text()
+    assert message.wordWrap()
+
+
+def test_a_single_performance_preview_can_omit_model_and_prompt(
+    connected_editor: tuple[ArrangementEditor, Mock],
+    qt_wait: Callable[[Callable[[], bool]], bool],
+) -> None:
+    editor, actions = connected_editor
+    actions.latest.return_value = LatestArrangementView(FOLK_CHORUS)
+    actions.offer.return_value = GenerationOfferView(
+        0,
+        0,
+        0,
+        AllowanceView(2, 0),
+        unavailable="Preview only",
+        preview=RequestPreviewView(
+            "fifth", "1", "studio", "voice", None, 1, "Solo", None, "We sing"
+        ),
+    )
+    editor.open_song(SONG, "Song passage 2", "We sing with joy.")
+    assert qt_wait(editor.isEnabled)
+    text = editor.findChild(QPlainTextEdit, "requestPreview").toPlainText()
+    assert "studio · voice · 1 performance\nSolo" in text
+    assert "None" not in text and "Prompt" not in text
+    assert text.endswith("Lyrics\nWe sing")
+    assert not editor.findChild(QPushButton, "generateTake").isEnabled()

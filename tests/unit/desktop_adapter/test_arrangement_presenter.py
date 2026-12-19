@@ -30,7 +30,9 @@ class Editor:
     def __init__(self) -> None:
         self.gateway = Mock(spec_set=ArrangementGateway)
         self.offer = Offer(1, 0, 0, None)
-        self.gateway.offer.side_effect = lambda song, loaded, failed: loaded(self.offer)
+        self.gateway.offer.side_effect = lambda song, approval, loaded, failed: loaded(
+            self.offer
+        )
         self.presenter = ArrangementPresenter[str](self.gateway)
         self.views: list[ArrangementVm] = []
         self.presenter.vm.subscribe(self.views.append)
@@ -396,7 +398,7 @@ def test_failed_allowance_refresh_keeps_the_result_and_blocks_another_request(
     editor.presenter.generate()
     editor.presenter.set_attempts(8)
     assert editor.view.attempts == 3
-    editor.gateway.offer.side_effect = lambda song, loaded, failed: failed(
+    editor.gateway.offer.side_effect = lambda song, approval, loaded, failed: failed(
         "Run unavailable."
     )
     editor.gateway.generate.call_args.args[3](completed_generation(("song",)))

@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QScrollArea,
     QSpinBox,
+    QTabWidget,
     QTreeWidget,
     QWidget,
 )
@@ -778,6 +779,37 @@ class QtPassagesDriver:
                 return super().submit(run_id, operation_id, request)
 
         self._monkeypatch.setattr(desktop, "SpokenPerformance", Interrupted)
+
+    def expect_prepared_request(
+        self, lyrics: str, prompt: str, vocal: str, performances: int
+    ) -> None:
+        assert self._window is not None
+        tabs = self._window.findChild(QTabWidget, "arrangementDetails")
+        assert tabs is not None and tabs.count() == 2
+        assert tabs.tabText(1) == "Request preview"
+        approved = self._window.findChild(QPlainTextEdit, "arrangementPreview")
+        revision = approved.toPlainText().splitlines()[0]
+        tabs.setCurrentIndex(1)
+        preview = self._window.findChild(QPlainTextEdit, "requestPreview")
+        assert preview.isVisible() and preview.isReadOnly()
+        text = preview.document().toRawText().replace("\u2029", "\n")
+        assert revision in text
+        assert f"mureka-o2 · {performances} performances" in text
+        assert f"Vocal preference · {vocal}" in text
+        assert text.endswith(f"Prompt\n{prompt}\n\nLyrics\n{lyrics}")
+        assert not self._button("generateTake").isEnabled()
+        assert self._window.findChild(QSpinBox, "attemptsPerSong").isEnabled()
+
+    def expect_request_conflict(self, *details: str) -> None:
+        assert self._window is not None
+        offer = self._window.findChild(QLabel, "generationOffer")
+        assert offer.isVisible()
+        for detail in details:
+            assert detail in offer.text(), offer.text()
+        tabs = self._window.findChild(QTabWidget, "arrangementDetails")
+        assert not tabs.isTabVisible(1)
+        assert not self._button("generateTake").isEnabled()
+        assert self._window.findChild(QSpinBox, "attemptsPerSong").isEnabled()
 
     def expect_mureka_blocked(self, remaining: int) -> None:
         assert self._window is not None

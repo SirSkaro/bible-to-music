@@ -561,8 +561,8 @@ def test_generating_refreshes_both_workspace_and_song_plan_recording_totals(
     screen, workspace = workspace_screen
     screen.findChild(QPushButton, "openSourcePassage").click()
     screen.findChild(QPushButton, "arrangeSongPassage").click()
-    workspace.arranging.offer.side_effect = lambda song, loaded, failed: loaded(
-        Offer(2, 0, 0, None)
+    workspace.arranging.offer.side_effect = lambda song, approval, loaded, failed: (
+        loaded(Offer(2, 0, 0, None))
     )
     workspace.arranging.latest.call_args.args[1](JAZZ_CHORUS)
     screen.findChild(QPushButton, "generateTake").click()

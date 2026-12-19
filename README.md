@@ -19,7 +19,7 @@ The [creative principles](docs/creative-principles.md) explain how the producer 
 
 One main run workspace should show the current passage, artist controls, selected QA model, progress, outstanding costs and remaining attempts alongside the audition queue. The producer sets one dollar cap for the run and a full-generation attempt limit for each song passage. Every billable operation reserves its maximum expected cost first. A restart reconciles the original operation before more money is committed. [Production workflow and decision points](docs/workflows/production.md)
 
-**[Settings](docs/decisions/0022-provider-settings-and-credentials.md)** saves a workspace’s preferred generator and manages the Mureka API key for the current OS user. Generation stays offline. Mureka is selectable, with submission disabled. No key is needed to try the workbench or run the tests.
+**[Settings](docs/decisions/0022-provider-settings-and-credentials.md)** saves a workspace’s preferred generator and manages the Mureka API key for the current OS user. Generation stays offline. Mureka · O2 offers an offline request preview with submission disabled. No key is needed to try the workbench or run the tests.
 
 ## The domain model
 
@@ -43,7 +43,7 @@ The workbench is a Python modular monolith using Clean Architecture and ports an
 | --- | --- |
 | Domain | Validates a passage plan, preserves an arrangement’s permitted lyrics, accounts for reservations and selects eligible finalists. Plain Python expresses these rules. |
 | Application | Coordinates planning, arrangement, generation, run reservations, review, repair and audition. Owns the ports each use case needs. |
-| Adapters | `desktop_adapter` provides the PySide6 workbench, `scripture_adapter` resolves references in the offline Bible edition, `generation_adapter` renders speech, `listener_adapter` translates local Whisper results, and `storage_adapter` owns SQLite persistence and verified audio. |
+| Adapters | `desktop_adapter` provides the PySide6 workbench, `scripture_adapter` resolves references in the offline Bible edition, `generation_adapter` renders speech and prepares Mureka input, `listener_adapter` translates local Whisper results, and `storage_adapter` owns SQLite persistence and verified audio. |
 | Composition root | `bible_music.main.desktop` wires the desktop, passage planning, arrangement, generation and review use cases, local Scripture lookup and listener, and workspace storage. `bible_music.main.production` wires the offline run ledger to SQLite independently of Qt. |
 
 The storage adapter reconstitutes aggregates from SQLite by identity or exact revision reference. It restores compressed recordings and verifies the original WAV bytes against the recording's checksum. The desktop reads audition audio through an application query and plays it from memory. [Review inputs and playback](docs/decisions/0013-offline-desktop-take-review.md) · [Aggregate lifecycle](docs/decisions/0016-explicit-aggregate-lifecycle.md) · [Audio compression](docs/decisions/0017-lossless-wavpack-storage.md)
@@ -71,6 +71,8 @@ Open a take from the list to see its arrangement and review history for the sele
 Select a saved song passage and choose **Arrange song passage**. Fix, guide or delegate structure, genre and prompt independently. Choose **Preview arrangement** to inspect the artist’s proposal, then **Approve arrangement** to save the exact performance instructions in the workspace. Reopen the same song passage to see the latest approval. This step runs offline and creates no recording. [Direct the artist](docs/workflows/production.md#direct-the-artist)
 
 On **Passages**, open **Settings…**. Choose **macOS speech** (the default) or **Mureka · O2** and use **Save preference**. **Close** discards an unsaved choice. The preference applies to new work in this workspace. Mureka keeps **Generate** disabled. To make a spoken take, select speech explicitly. Existing recordings and **Resume generation** keep their original generator.
+
+With Mureka selected, approve or reopen an arrangement and choose **Request preview** to inspect the lyrics, exact prompt, requested model, vocal preference and two proposed performances. Conflicts appear in the generation panel. Inspection works without a key, spends no attempts and makes no network requests. [Rendering assumptions and limits](docs/mureka-api-contract.md#preparing-the-approved-arrangement)
 
 **Save key…**, **Replace key…** and **Remove key…** take effect immediately across all workspaces for this OS user, including closed ones. **Configured locally** says only that a key is stored. Settings never contacts Mureka. If the OS store is unavailable, restore access and reopen Settings. A failed replacement can leave no key on macOS. Keep a separate secure copy. [OS backends and limitations](docs/decisions/0022-provider-settings-and-credentials.md#credential-handling)
 

@@ -27,7 +27,7 @@ from bible_music.app.generation.ports.inbound import (
     ResumeGenerationPort,
 )
 from bible_music.app.generation.queries import GenerationOfferQuery
-from bible_music.app.generation.views import GenerationProgressView
+from bible_music.app.generation.views import GenerationProgressView, RequestPreviewView
 from bible_music.app.production_runs.errors import ProductionRunStorageError
 from bible_music.app.settings.errors import PreferenceError
 from bible_music.app.take_review.errors import TakeReviewStorageError
@@ -84,11 +84,13 @@ class QtArrangementGateway(BackgroundGateway):
     def offer(
         self,
         song: SongPassage,
+        approval: Arrangement,
         loaded: Callable[[Offer], None],
         failed: Callable[[str], None],
     ) -> None:
         def read() -> Offer:
-            view = self._offer(GenerationOfferQuery(song))
+            revision = ArrangementRevision(approval.arrangement_id, approval.revision)
+            view = self._offer(GenerationOfferQuery(song, revision))
             saved = view.allowance
             return Offer(
                 view.performances,
@@ -97,6 +99,7 @@ class QtArrangementGateway(BackgroundGateway):
                 Allowance(saved.attempts_per_song, saved.remaining) if saved else None,
                 tuple(map(_operation, view.operations)),
                 view.unavailable,
+                _preview_text(view.preview) if view.preview else "",
             )
 
         self._perform(read, loaded, failed)
@@ -164,6 +167,18 @@ class QtArrangementGateway(BackgroundGateway):
     ) -> None:
         command = ApproveArrangementCommand(song, arrangement_id)
         self._perform(lambda: _present(self._approve(command)), saved, failed)
+
+
+def _preview_text(view: RequestPreviewView) -> str:
+    noun = "performance" if view.performances == 1 else "performances"
+    prompt = f"Prompt\n{view.prompt}\n\n" if view.prompt is not None else ""
+    return (
+        f"Approved arrangement · {view.arrangement_id} · revision {view.revision}\n"
+        f"{view.provider} · {view.engine} · {view.model + ' · ' if view.model else ''}"
+        f"{view.performances} {noun}\n{view.settings}\n"
+        "Offline preview only. Nothing submitted or reserved.\n\n"
+        f"{prompt}Lyrics\n{view.lyrics}"
+    )
 
 
 def _operation(view: GenerationProgressView) -> GenerationResult:

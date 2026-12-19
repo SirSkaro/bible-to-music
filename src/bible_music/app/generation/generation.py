@@ -3,9 +3,11 @@
 from collections.abc import Mapping
 from hashlib import sha256
 
+from bible_music.domain.arrangement import Arrangement, ArrangementRevision
 from bible_music.domain.generation_progress import GenerationProgress, GenerationReport
 from bible_music.domain.generation_request import (
     GeneratedPerformance,
+    GenerationRequest,
     GeneratorIdentity,
 )
 from bible_music.domain.production_run import (
@@ -14,6 +16,7 @@ from bible_music.domain.production_run import (
     RunLimits,
     Status,
 )
+from bible_music.domain.scripture import SongPassage
 from bible_music.domain.take import Take
 
 from .commands import GenerateTakesCommand, ResumeGenerationCommand
@@ -24,7 +27,7 @@ from .errors import (
     RecoveryFailed,
     RegistrationFailed,
 )
-from .mapping.generation import generation_offer, generation_progress
+from .mapping.generation import generation_offer, generation_progress, request_preview
 from .ports.outbound import (
     ApprovedArrangementReader,
     GenerationLedger,
@@ -34,6 +37,7 @@ from .ports.outbound import (
     OfflineRunReader,
     PerformanceGenerator,
     RecordingRetrieval,
+    RequestPreparation,
     TakeRegistration,
 )
 from .queries import GenerationOfferQuery
@@ -53,8 +57,13 @@ class GeneratorSelection:
         self._preference = preference
         self._installed = {generator.identity(): generator for generator in installed}
 
-    def current(self) -> PerformanceGenerator:
-        identity = self._preference.current()
+    def current(self) -> GeneratorIdentity:
+        return self._preference.current()
+
+    def label(self, identity: GeneratorIdentity) -> str:
+        return self._preference.label(identity)
+
+    def for_submission(self, identity: GeneratorIdentity) -> PerformanceGenerator:
         generator = self._installed.get(identity)
         if generator is None:
             label = self._preference.label(identity)
@@ -79,17 +88,10 @@ class GenerateTakes:
 
     def __call__(self, command: GenerateTakesCommand) -> GenerationProgressView:
         limits = RunLimits(0, command.attempts_per_song, 0)
-        approval = self._approvals.latest_arrangement(command.song)
-        if approval is None:
-            raise ValueError("The latest approved arrangement is no longer available.")
-        if approval.revision != command.approval:
-            raise ValueError(
-                "Reopen the latest approved arrangement before generating."
-            )
-        generator = self._selection.current()
-        request = generator.prepare(approval)
-        request.require_generator(generator.identity())
-        request.require_approval(approval)
+        approval = _approved(self._approvals, command.song, command.approval)
+        identity = self._selection.current()
+        generator = self._selection.for_submission(identity)
+        request = _prepare(generator, identity, approval)
         run = self._ledger.admit(
             request,
             limits,
@@ -112,18 +114,58 @@ class GenerateTakes:
         return _retrieve(progress, self._ledger, generator, self._takes, [], delivered)
 
 
+def _approved(
+    reader: ApprovedArrangementReader, song: SongPassage, revision: ArrangementRevision
+) -> Arrangement:
+    approval = reader.latest_arrangement(song)
+    if approval is None:
+        raise ValueError("The latest approved arrangement is no longer available.")
+    if approval.revision != revision:
+        raise ValueError("Reopen the latest approved arrangement before generating.")
+    return approval
+
+
+def _prepare(
+    preparer: RequestPreparation, identity: GeneratorIdentity, approval: Arrangement
+) -> GenerationRequest:
+    request = preparer.prepare(approval)
+    request.require_generator(identity)
+    request.require_approval(approval)
+    return request
+
+
 class GetGenerationOffer:
-    def __init__(self, reader: OfflineRunReader, selection: GeneratorSelection) -> None:
+    def __init__(
+        self,
+        reader: OfflineRunReader,
+        selection: GeneratorSelection,
+        approvals: ApprovedArrangementReader,
+        preview_only: tuple[RequestPreparation, ...] = (),
+    ) -> None:
         self._selection = selection
         self._reader = reader
+        self._approvals = approvals
+        self._preview_only = {item.identity(): item for item in preview_only}
 
     def __call__(self, query: GenerationOfferQuery) -> GenerationOfferView:
         run = self._reader.offline_run(query.song.plan_revision)
+        identity = self._selection.current()
+        preparer = self._preview_only.get(identity)
+        preview = None
+        count = 0
         unavailable = ""
         try:
-            count = self._selection.current().performance_count()
-        except GenerationRejected as error:
-            count = 0
+            if preparer is None:
+                count = self._selection.for_submission(identity).performance_count()
+            else:
+                approval = _approved(self._approvals, query.song, query.approval)
+                request = _prepare(preparer, identity, approval)
+                preview = request_preview(request, preparer.performance_count())
+                label = self._selection.label(identity)
+                unavailable = (
+                    f"{label} generation is unavailable. Offline preview only."
+                )
+        except (GenerationRejected, ValueError) as error:
             unavailable = str(error)
         return generation_offer(
             run,
@@ -132,6 +174,7 @@ class GetGenerationOffer:
             _MAXIMUM_CENTS,
             self._reader.generations(query.song),
             unavailable,
+            preview,
         )
 
 

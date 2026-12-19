@@ -112,6 +112,7 @@ class Offer(NamedTuple):
     allowance: Optional[Allowance]
     operations: tuple[GenerationResult, ...] = ()
     unavailable: str = ""
+    request_preview: str = ""
 
     def action(self) -> str:
         verb = "Start run and generate" if self.allowance is None else "Generate"
@@ -131,7 +132,11 @@ class Offer(NamedTuple):
 
 class ArrangementGateway[Song](Protocol):
     def offer(
-        self, song: Song, loaded: Callable[[Offer], None], failed: Callable[[str], None]
+        self,
+        song: Song,
+        approval: Arrangement,
+        loaded: Callable[[Offer], None],
+        failed: Callable[[str], None],
     ) -> None: ...
 
     def generate(
@@ -243,6 +248,8 @@ class ArrangementVm:
     generate_enabled: bool
     generation_status: str
     operations: tuple[GenerationResult, ...]
+    request_preview: str
+    speech_available: bool
 
 
 class _State[Song](NamedTuple):
@@ -284,6 +291,8 @@ class _State[Song](NamedTuple):
             and remaining >= self.offer.performances,
             self.generation_status,
             self.offer.operations if self.offer else (),
+            self.offer.request_preview if self.offer else "",
+            self.offer is not None and not self.offer.unavailable,
         )
 
 
@@ -393,7 +402,12 @@ class ArrangementPresenter[Song]:
     def _refresh_offer(self, state: _State[Song]) -> None:
         self._state.on_next(state)
         # Only an approval or a generation result can trigger this lookup.
-        self._gateway.offer(cast(Song, state.song), self._offered, self._offer_failed)
+        self._gateway.offer(
+            cast(Song, state.song),
+            cast(Arrangement, state.approval),
+            self._offered,
+            self._offer_failed,
+        )
 
     def _offered(self, offer: Offer) -> None:
         self._state.on_next(replace(self._state.value, busy=False, offer=offer))

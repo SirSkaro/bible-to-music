@@ -23,6 +23,12 @@ Put the first boundary artist in a top-level `bible_music.artist_adapter` packag
 
 The two ports provide interface segregation. A new boundary strategy can use discourse structure without taking a dependency on arrangement briefs. A change to permitted endings belongs in the domain and reaches manual planning and every artist through the same list of legal choices. The protocol itself is sufficient for substitution. Introduce a strategy registry or selection UI only if a producer need emerges.
 
+### Vocal preference during request preparation
+
+[Cycle 4.6.3](../roadmap.md#463-prepare-a-mureka-request) uses a separate [VocalArtist](../../src/bible_music/app/generation/ports/outbound.py) port for a request-level lead preference. The [offline vocal artist](../../src/bible_music/artist_adapter/vocals.py) reads the approved song. It has no authority to change its words, prompt or voice assignments. The composition root injects it into Mureka preparation. Neither adapter imports the other. Speech has no dependency on a vocal preference.
+
+Automatic inspection requires a local, repeatable, side-effect-free strategy. A future paid or nondeterministic choice needs its own authority and a saved decision before reuse. Reopening a song must never silently commission new artist work.
+
 ## Proposal contract
 
 1. Resolve the numbered paste through the final verse. Preserve the true verse-ending facts when selecting a partial source. A missing endpoint selection, invalid source, conflicting pin or illegal final endpoint stops the request before artist work. Return the [available edits](0019-actionable-source-endpoints.md).

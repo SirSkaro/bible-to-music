@@ -304,6 +304,9 @@
           class boundaries {
           }
           style boundaries fill:#44BB99
+          class vocals {
+          }
+          style vocals fill:#44BB99
           class credential_adapter {
           }
           style credential_adapter fill:#BBCC33
@@ -424,6 +427,9 @@
           class generation_adapter {
           }
           style generation_adapter fill:#EE8866
+          class mureka {
+          }
+          style mureka fill:#EE8866
           class speech {
           }
           style speech fill:#EE8866
@@ -531,11 +537,14 @@
           generation --> outbound
           generation --> queries
           generation --> views
+          generation --> arrangement
           generation --> generation_progress
           generation --> generation_request
           generation --> production_run
+          generation --> scripture
           generation --> take
           generation --> generation_progress
+          generation --> generation_request
           generation --> production_run
           generation --> scripture
           outbound --> arrangement
@@ -544,6 +553,7 @@
           outbound --> production_run
           outbound --> scripture
           outbound --> take
+          queries --> arrangement
           queries --> scripture
           views --> view_validation
           _scripture --> errors
@@ -741,6 +751,7 @@
           views --> views
           views --> view_validation
           boundaries --> scripture
+          vocals --> arrangement
           credentials --> errors
           arrangement_gateway --> commands
           arrangement_gateway --> errors
@@ -854,6 +865,10 @@
           take_review --> lyric_words
           take_review --> overlapping_lyrics
           take_review --> take
+          mureka --> errors
+          mureka --> outbound
+          mureka --> arrangement
+          mureka --> generation_request
           speech --> errors
           speech --> arrangement
           speech --> generation_progress
@@ -888,6 +903,7 @@
           desktop --> register_repair
           desktop --> views
           desktop --> boundaries
+          desktop --> vocals
           desktop --> credentials
           desktop --> arrangement_gateway
           desktop --> arrangement_presenter
@@ -900,10 +916,10 @@
           desktop --> take_review
           desktop --> take_review_gateway
           desktop --> take_review_presenter
-          desktop --> generation_request
           desktop --> offline_artist
           desktop --> scripture
           desktop --> scripture_parsing
+          desktop --> mureka
           desktop --> speech
           desktop --> runtime
           desktop --> whisper

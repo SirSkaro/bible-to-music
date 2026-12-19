@@ -1,10 +1,32 @@
 from typing import cast
 
 from bible_music.domain.generation_progress import GenerationProgress
+from bible_music.domain.generation_request import GenerationRequest
 from bible_music.domain.production_run import Generation, ProductionRun
 from bible_music.domain.scripture import SongPassage
 
-from ..views import AllowanceView, GenerationOfferView, GenerationProgressView
+from ..views import (
+    AllowanceView,
+    GenerationOfferView,
+    GenerationProgressView,
+    RequestPreviewView,
+)
+
+
+def request_preview(
+    request: GenerationRequest, performances: int
+) -> RequestPreviewView:
+    return RequestPreviewView(
+        request.approval.arrangement_id,
+        request.approval.revision,
+        request.generator.provider,
+        request.generator.engine,
+        request.generator.model,
+        performances,
+        request.settings,
+        request.prompt,
+        request.lyrics,
+    )
 
 
 def generation_offer(
@@ -14,10 +36,16 @@ def generation_offer(
     maximum_cents: int,
     operations: tuple[GenerationProgress, ...],
     unavailable: str = "",
+    preview: RequestPreviewView | None = None,
 ) -> GenerationOfferView:
     if run is None:
         return GenerationOfferView(
-            performances, maximum_cents, 0, None, unavailable=unavailable
+            performances,
+            maximum_cents,
+            0,
+            None,
+            unavailable=unavailable,
+            preview=preview,
         )
     limit = run.limits.attempts_per_song
     usage = run.attempts.get(song)
@@ -29,6 +57,7 @@ def generation_offer(
         allowance,
         tuple(map(generation_progress, operations)),
         unavailable,
+        preview,
     )
 
 

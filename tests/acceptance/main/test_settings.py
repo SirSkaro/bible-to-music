@@ -15,8 +15,10 @@ class LocalKeychain:
     def __init__(self) -> None:
         self.keys: dict[tuple[str, str], str] = {}
         self.locked = False
+        self.reads = 0
 
     def get_password(self, service: str, username: str) -> str | None:
+        self.reads += 1
         if self.locked:
             raise RuntimeError("Locked")
         return self.keys.get((service, username))
@@ -153,3 +155,37 @@ def test_a_key_is_shared_even_when_another_workspace_is_closed(
         assert key not in caplog.text
         for database in (review_database, tmp_path / "other.sqlite"):
             assert key.encode() not in database.read_bytes()
+
+
+def test_inspect_an_approved_song_offline_with_the_key_store_locked(
+    workspaces: tuple[PassagesScenario, PassagesScenario],
+    local_keys: LocalKeychain,
+) -> None:
+    producer, _ = workspaces
+    producer.open_workspace()
+    producer.choose_generator("Mureka · O2")
+    local_keys.locked = True
+    reads = local_keys.reads
+    producer.restart()
+    producer.start_passage("Studio edition 2026", "Titus 1:1", "1 Begin again today.")
+    producer.preview_passage()
+    producer.save_passage()
+    producer.arrange_song_passage(1)
+    producer.fix_structure("Repeated Scripture chorus")
+    prompt = "  Muted brass.\nPiano\u00a0solo.  "
+    producer.fix_prompt(prompt)
+    producer.preview_arrangement()
+    producer.approve_arrangement()
+    lyrics = "[Chorus]\nBegin\n\n[Verse]\nagain today.\n\n[Chorus]\nBegin"
+    producer.expect_prepared_request(lyrics, prompt, "female", 2)
+    producer.restart()
+    producer.open_source_passage("Titus 1:1")
+    producer.arrange_song_passage(1)
+    producer.expect_prepared_request(lyrics, prompt, "female", 2)
+    assert local_keys.reads == reads
+
+    producer.fix_prompt("a" * 1025)
+    producer.preview_arrangement()
+    producer.approve_arrangement()
+    producer.expect_request_conflict("prompt", "1025", "1024")
+    assert local_keys.reads == reads

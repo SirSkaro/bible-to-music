@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QSpinBox,
     QStackedWidget,
+    QTabWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -120,7 +121,15 @@ class ArrangementEditor(QWidget):
             "Preview the arrangement to inspect the prompt, sections and voices."
         )
         self._description.setReadOnly(True)
-        layout.addWidget(self._description)
+        self._details = QTabWidget()
+        self._details.setObjectName("arrangementDetails")
+        self._details.setTabBarAutoHide(True)
+        self._details.addTab(self._description, "Arrangement")
+        self._request = QPlainTextEdit()
+        self._request.setObjectName("requestPreview")
+        self._request.setReadOnly(True)
+        self._details.addTab(self._request, "Request preview")
+        layout.addWidget(self._details)
         buttons = QHBoxLayout()
         layout.addLayout(buttons)
         buttons.addStretch()
@@ -137,13 +146,14 @@ class ArrangementEditor(QWidget):
         self._generation = QWidget()
         layout.addWidget(self._generation)
         panel = QVBoxLayout(self._generation)
-        panel.addWidget(
-            QLabel(
-                "Offline speech · One voice reads all lines in order. Music, prompt and simultaneous voices are not performed."
-            )
+        self._speech = QLabel(
+            "Offline speech · One voice reads all lines in order. Music, prompt and simultaneous voices are not performed."
         )
+        panel.addWidget(self._speech)
         self._offer = QLabel()
         self._offer.setObjectName("generationOffer")
+        self._offer.setTextFormat(Qt.TextFormat.PlainText)
+        self._offer.setWordWrap(True)
         panel.addWidget(self._offer)
         row = QHBoxLayout()
         panel.addLayout(row)
@@ -223,6 +233,9 @@ class ArrangementEditor(QWidget):
         self._preview.setEnabled(view.preview_enabled)
         self._approve_button.setEnabled(view.approve_enabled)
         self._generation.setVisible(bool(view.offer))
+        self._request.setPlainText(view.request_preview)
+        self._details.setTabVisible(1, bool(view.request_preview))
+        self._speech.setVisible(view.speech_available)
         self._offer.setText(view.offer)
         with QSignalBlocker(self._attempts):
             self._attempts.setValue(view.attempts)
