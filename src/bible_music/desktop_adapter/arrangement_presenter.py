@@ -111,6 +111,7 @@ class Offer(NamedTuple):
     available_cents: int
     allowance: Optional[Allowance]
     operations: tuple[GenerationResult, ...] = ()
+    unavailable: str = ""
 
     def action(self) -> str:
         verb = "Start run and generate" if self.allowance is None else "Generate"
@@ -120,6 +121,8 @@ class Offer(NamedTuple):
     def describe(self, remaining: int) -> str:
         noun = "performance" if self.performances == 1 else "performances"
         unit = "attempt" if remaining == 1 else "attempts"
+        if self.unavailable:
+            return f"{self.unavailable} · {remaining} {unit} remaining"
         return (
             f"{self.performances} spoken {noun} · ${self.maximum_cents / 100:.2f} maximum"
             f" · ${self.available_cents / 100:.2f} available · {remaining} {unit} remaining"
@@ -277,6 +280,7 @@ class _State[Song](NamedTuple):
             self.offer.action() if self.offer else "",
             self.offer is not None
             and not self.busy
+            and not self.offer.unavailable
             and remaining >= self.offer.performances,
             self.generation_status,
             self.offer.operations if self.offer else (),

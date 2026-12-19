@@ -33,3 +33,4 @@ class GenerationOfferView(View):
     available_cents: int
     allowance: AllowanceView | None
     operations: tuple[GenerationProgressView, ...] = ()
+    unavailable: str = ""

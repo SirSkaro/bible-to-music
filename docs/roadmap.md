@@ -2,7 +2,7 @@
 
 The [offline workbench futures round](futures.md) is complete. The [creative principles](creative-principles.md) guide the six cycles below. See [longer-term production opportunities](production-opportunities.md) for ideas still open for exploration.
 
-**Next — [4.6.2 Settings and credentials](#462-settings-and-credentials).** Choose a generator per workspace, preserve the origin of existing takes and manage one global key per provider. The [Mureka contract review](mureka-api-contract.md) leaves paid submission blocked while offline work proceeds. Plan for **$0 in provider charges through 4.6.5**.
+**Next — [4.6.3 Prepare a Mureka request](#463-prepare-a-mureka-request).** Show the producer the exact proposed input for an approved arrangement and explain conflicts before admission. The [Mureka contract review](mureka-api-contract.md) leaves paid submission blocked while offline work proceeds. Plan for **$0 in provider charges through 4.6.5**.
 
 ## At a glance
 
@@ -30,8 +30,9 @@ The [offline workbench futures round](futures.md) is complete. The [creative pri
 | Recover interrupted generation and reconcile charges | [Verified offline · 4.4](#44-generation-progress-and-billing) |
 | Protect outstanding work during deletion and storage pressure | [Verified offline · 4.5](#45-when-an-action-is-allowed) |
 | Review the official Mureka contract | [Documented · 4.6.1](mureka-api-contract.md) · [Live questions open](mureka-api-contract.md#what-remains-open) |
-| Choose a generator per workspace, preserve each take’s origin and share a credential across workspaces | [Next · 4.6.2](#462-settings-and-credentials) |
-| Verify paid generation and recovery against controlled HTTP | [Planned · 4.6.3–4.6.5](#463-prepare-a-mureka-request) |
+| Choose a generator per workspace, preserve each take’s origin and share a credential across workspaces | [Implemented offline · 4.6.2](#462-settings-and-credentials) |
+| Inspect a prepared Mureka request before spending | [Next · 4.6.3](#463-prepare-a-mureka-request) |
+| Verify paid generation and recovery against controlled HTTP | [Planned · 4.6.4–4.6.5](#464-paid-generation-authority) |
 | Verify Mureka live and prove the complete workflow | [Separate authorization for paid work · 4.6.6–4.7](#466-live-verification) |
 | Coordinate generation, review, repair and ranking across restarts | [Planned · 5](#5-automated-production-and-review) |
 | Monitor a production run in the desktop workspace | [Planned · 6](#6-production-workspace-and-monitoring) |
@@ -286,8 +287,8 @@ Keep offline speech available throughout. Develop and verify 4.6.1–4.6.5 witho
 | Step | Demonstration | Estimated effort | Recommended reasoning |
 | --- | --- | --- | --- |
 | 4.6.1 · Done | [Document the provider contract](#461-provider-contract-research) and representative exchanges | Small–moderate | High |
-| 4.6.2 · Next | [Manage Settings](#462-settings-and-credentials) across two workspaces while preserving generation history | Moderate | High |
-| 4.6.3 | [Inspect a prepared request](#463-prepare-a-mureka-request) or explain a conflict before spending | Moderate | High |
+| 4.6.2 · Implemented | [Manage Settings](#462-settings-and-credentials) across two workspaces while preserving generation history | Moderate | High |
+| 4.6.3 · Next | [Inspect a prepared request](#463-prepare-a-mureka-request) or explain a conflict before spending | Moderate | High |
 | 4.6.4 | [Authorize paid generation](#464-paid-generation-authority) within the producer’s limits | Moderate–substantial | Extra High |
 | 4.6.5 | [Submit and recover](#465-submission-and-recovery) through controlled HTTP | Substantial | Extra High |
 | 4.6.6 | [Verify interoperability](#466-live-verification) with a separately authorized live trial | Small–moderate, uncertain | Extra High |
@@ -302,7 +303,7 @@ The main constraint is accounting. The published O2 rate includes half a cent pe
 
 ##### 4.6.2 Settings and credentials
 
-**One vertical slice · High reasoning.** Start with a failing [desktop acceptance example](decisions/0014-acceptance-test-driven-development.md). Work through the following steps against that example. The letters are implementation checkpoints within the same feature.
+**Implemented offline · High reasoning.** The [desktop examples](../tests/acceptance/main/test_settings.py) exercise both workspaces, interrupted speech, local playback and a shared credential double. Use a fresh development database for the new schema. No OS credential store or Mureka account participates in the tests.
 
 | Step | Demonstrate | Effort |
 | --- | --- | --- |
@@ -319,9 +320,11 @@ The main constraint is accounting. The published O2 rate includes half a cent pe
 
 The [billing schema](mureka-api-contract.md#settings-and-account-identity) offers an `account_id` to investigate for later recovery. The cost of checking it and its stability across key changes remain open. Keep 4.6.2 local. Do not add a connection check or store an assumed account identity.
 
-Follow [ADR 0022](decisions/0022-provider-settings-and-credentials.md) and the planned **Settings and provenance** page of the [architecture diagram](architecture.drawio). No provider traffic on open, save, switch or resume in this slice. Replace the [planned authority rows](domain/conditional-authority.md#settings-and-generation-history) with actual enforcement links as actions land. Update the source diagram against imports. Revisit [deferred decisions](production-opportunities.md#provider-identity-and-production-history) when their examples arise.
+[ADR 0022](decisions/0022-provider-settings-and-credentials.md) records backend selection and the risk of a failed macOS key replacement. See **Settings and provenance** in the [architecture diagram](architecture.drawio), [enforced authority](domain/conditional-authority.md#settings-and-generation-history) and [deferred decisions](production-opportunities.md#provider-identity-and-production-history).
 
 ##### 4.6.3 Prepare a Mureka request
+
+**Handoff · High reasoning.** Start with a [desktop acceptance example](decisions/0014-acceptance-test-driven-development.md) from a workspace that already prefers Mureka · O2. The [composition root](../src/bible_music/main/desktop.py) offers the identity `mureka` / `song` / `mureka-o2` in Settings. Only speech is installed in [GeneratorSelection](../src/bible_music/app/generation/generation.py). Keep that list restricted to free submission. Preparing Mureka input needs a narrower capability. It must work with the key store locked. Leave [SupplyKey](../src/bible_music/app/settings/credentials.py) unwired until authentication is necessary. Keep **Resume** reachable while new work is unavailable.
 
 Let the producer inspect the proposed lyrics, prompt, model, vocal direction and performance count for the exact approved revision. Preserve a fixed prompt verbatim. Explain unsupported direction before reserving anything. Apply the [request limits](mureka-api-contract.md#preparing-the-approved-arrangement) in `generation_adapter`. Use `mureka-o2`, artist-selected vocal gender and the smallest confirmed explicit count. Exercise a specified count offline while the minimum remains open. Defer [vendor controls](production-opportunities.md#generation-controls). Demonstrate preparation without authentication, submission or a change to the run.
 

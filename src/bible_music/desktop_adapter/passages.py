@@ -55,6 +55,7 @@ from .arrangement_presenter import ArrangementPresenter
 from .arranging import ArrangementEditor
 from .passage_planner import PassagePlanner
 from .production_deletion import confirm_deletion, deletion_description
+from .settings import SettingsActions, SettingsDialog
 from .take_review import TakeReviewWindow
 
 
@@ -80,6 +81,7 @@ class PassagesWindow(QWidget):
         set_recording_limit: SetRecordingLimitPort,
         deletion: PassagePlanDeletionActions,
         arranging: ArrangementPresenter[SongPassage],
+        settings: SettingsActions,
     ) -> None:
         super().__init__()
         self._list_passages = list_passages
@@ -104,6 +106,7 @@ class PassagesWindow(QWidget):
         self._status.setWordWrap(True)
         self._status.hide()
         layout.addWidget(self._status)
+        self._settings = SettingsDialog(settings, self)
         self._planner = new_passage
         self._home = self._make_home(new_passage)
         self._detail = self._make_detail()
@@ -129,6 +132,9 @@ class PassagesWindow(QWidget):
         heading.setObjectName("passagesHeading")
         actions.addWidget(heading)
         actions.addStretch()
+        settings = _button("Settings…", "settings")
+        settings.clicked.connect(self._settings.open)
+        actions.addWidget(settings)
         new_passage = _button("New passage", "newPassage")
         new_passage.clicked.connect(lambda: self._start_plan(new_passage_page))
         actions.addWidget(new_passage)

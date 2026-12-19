@@ -5,6 +5,7 @@ from bible_music.domain.generation_progress import GenerationProgress, Generatio
 from bible_music.domain.generation_request import (
     GeneratedPerformance,
     GenerationRequest,
+    GeneratorIdentity,
 )
 from bible_music.domain.production_run import (
     Generation,
@@ -13,6 +14,12 @@ from bible_music.domain.production_run import (
 )
 from bible_music.domain.scripture import PassagePlanRevision, SongPassage
 from bible_music.domain.take import Take
+
+
+class GeneratorPreference(Protocol):
+    def current(self) -> GeneratorIdentity: ...
+
+    def label(self, generator: GeneratorIdentity) -> str: ...
 
 
 class ApprovedArrangementReader(Protocol):
@@ -34,6 +41,8 @@ class GenerationRecords(Protocol):
 
 
 class RecordingRetrieval(Protocol):
+    def identity(self) -> GeneratorIdentity: ...
+
     def retrieve(self, progress: GenerationProgress, result_id: str) -> bytes:
         """Fetch this original WAV without initiating new work."""
         ...

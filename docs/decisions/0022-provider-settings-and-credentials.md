@@ -1,6 +1,6 @@
 # ADR 0022 · Separate workspace settings, global credentials and spending authority
 
-**Status.** Accepted for [cycle 4.6](../roadmap.md#46-mureka). Implementation starts in 4.6.2. The [architecture diagram](../architecture.drawio) separates current source dependencies from the planned **Settings and provenance** page.
+**Status.** Implemented for offline [cycle 4.6.2](../roadmap.md#462-settings-and-credentials). The [architecture diagram](../architecture.drawio) shows the source dependencies and **Settings and provenance**. Authentication remains deferred.
 
 ## Decision
 
@@ -23,7 +23,7 @@ The [glossary](../domain/ubiquitous-language.md#who-made-a-performance) distingu
 
 Give generator identity value semantics in the domain. Compare stable identifiers independently of display labels, credentials and adapter classes. Keep the set of installed generators and their capabilities in application wiring. Adding a provider under the same rules should require no new domain branch. Keep the artist, generator and listener contracts independent even if one service supplies all three.
 
-Today [GenerationRequest](../../src/bible_music/domain/generation_request.py) stores a string and [speech](../../src/bible_music/generation_adapter/speech.py) checks its own name on recovery. In 4.6.2 make the original generator requirement a domain rule. The application finds a matching implementation and checks the match before invoking recovery. An adapter can still reject incompatible input. Keep the concrete value shape open until the speech and Mureka examples exercise equality.
+[GeneratorIdentity](../../src/bible_music/domain/generation_request.py) compares the provider, engine and optional requested model. The [desktop composition](../../src/bible_music/main/desktop.py) offers `apple` / `macOS speech` and `mureka` / `song` / `mureka-o2`. A label is independent of that tuple. Only speech can submit. [GenerateTakes](../../src/bible_music/app/generation/generation.py) resolves the preference again at execution and checks the prepared identity before admission. Resume looks up the recovery port by saved identity and checks the implementation against the request before reconciliation or retrieval.
 
 At admission, save the exact prepared request with the reservation. Use the existing [result and request relationship](0010-local-sqlite-persistence.md#offline-generation) to answer who generated a take. A duplicate copy on the take could disagree. Distinguish requested settings from confirmed execution details. “System default voice” records the choice made at preparation. It cannot establish which voice the system resolved or guarantee the same sound on another machine.
 
@@ -40,7 +40,11 @@ This applies dependency inversion in both directions. Replacing the system key s
 
 ## Credential handling
 
-Start with the OS store for desktop use. Evaluate [Python keyring](https://keyring.readthedocs.io/en/stable/) against the supported systems and packaging constraints. If a secure backend is missing or locked, explain how to restore access. Never fall back to plaintext. An explicitly selected environment source remains an option for headless use. Defer multiple accounts and workspace-specific keys.
+[SystemCredentials](../../src/bible_music/credential_adapter/credentials.py) loads [Python keyring](https://keyring.readthedocs.io/en/stable/) 25.7.0 lazily. It selects macOS Keychain, Windows Credential Manager or Linux Secret Service directly. The service is `Bible Music` and the username is the stable provider ID. There is no backend discovery or plaintext fallback. Native stores, user prompts and platform packaging remain outside automated verification. Defer headless sources, multiple accounts and workspace-specific keys.
+
+The pinned [macOS backend](https://github.com/jaraco/keyring/blob/v25.7.0/keyring/backends/macOS/api.py) deletes an existing entry before adding its replacement. Cancellation before writing leaves the entry alone. If a write fails, [Settings](../../src/bible_music/desktop_adapter/settings.py) clears the previous status and directs the producer to restore access and inspect again. It cannot promise that the old key survived. Backend exceptions are discarded before raising a safe application error.
+
+[SupplyKey](../../src/bible_music/app/settings/credentials.py) binds one provider and an authentication receiver at composition. The caller cannot request a different provider. The receiver gets a freshly read key directly and the returned view contains only local status. No production generator needs this capability yet. Bind the receiver to the individual authenticated operation when that integration arrives. Never reuse a previous credential after a failed or missing lookup.
 
 Keep secrets out of workspace data, command representations, saved generation inputs, run history, checkpoints, diagnostics and fixtures. Send the API credential only to the intended provider API. Do not forward authorization headers to recording hosts or log signed download URLs.
 
@@ -58,6 +62,6 @@ Before authenticated recovery, verify the [account ID evidence](../mureka-api-co
 
 ## Verification
 
-Exercise Settings with two independent SQLite workspaces and one shared credential double. Select different generators, configure a key once, reopen both, replace and remove the key, then simulate a locked store. Verify the scope of each change, continued offline use and the absence of secrets in workspace data and diagnostics. Keep the real OS store outside automated verification.
+The [desktop scenarios](../../tests/acceptance/main/test_settings.py) use two independent SQLite workspaces and a shared credential double. They exercise replacement, removal, cancellation, unavailable storage, local playback and interrupted speech after a preference change. [Adapter tests](../../tests/unit/credential_adapter/test_keyring.py) check backend selection, provider scoping and error redaction. No real OS store or provider participates.
 
-Prove [preference changes preserve provenance and recovery](../roadmap.md#462-settings-and-credentials) with speech in 4.6.2. Add controlled account rotation and replacement cases in [4.6.5](../roadmap.md#465-submission-and-recovery).
+Add controlled account rotation and replacement cases in [4.6.5](../roadmap.md#465-submission-and-recovery).

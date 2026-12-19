@@ -86,7 +86,7 @@ The producer pastes the numbered text through the end of the final verse. The wo
 | **Preferred generator** | The producer’s current workspace choice for new work. Once admitted, a request keeps its own generator for recovery. |
 | **Provider account** | The account under which a service recognizes work or charges. A credential is used to request access. Two different keys might access the same account. [When to model account identity](../decisions/0022-provider-settings-and-credentials.md#provider-account-identity) remains open. |
 
-**In conversation.** “I use Mureka now. This take came from macOS speech. If I resume the interrupted speech request, check the original operation.” [Cycle 4.6.2](../roadmap.md#462-settings-and-credentials) introduces workspace choice and makes the identity explicit. Today the request records a generator name.
+**In conversation.** “I use Mureka now. This take came from macOS speech. If I resume the interrupted speech request, check the original operation.” The [request](../../src/bible_music/domain/generation_request.py) preserves the provider, engine and optional model. The [workspace preference](../roadmap.md#462-settings-and-credentials) can change independently.
 
 ## Running production
 

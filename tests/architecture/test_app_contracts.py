@@ -20,6 +20,7 @@ from bible_music.app import arranging as arranging_app
 from bible_music.app import generation as generation_app
 from bible_music.app import passage_planning as passage_planning_app
 from bible_music.app import production_runs as production_runs_app
+from bible_music.app import settings as settings_app
 from bible_music.app import take_review as take_review_app
 from bible_music.app import views as shared_views
 from bible_music.app.take_review.get_take import GetTake
@@ -32,6 +33,7 @@ from bible_music.domain.creative_direction import (
     Latitude,
     ProducerBrief,
 )
+from bible_music.domain.generation_request import GeneratorIdentity
 from bible_music.domain.passage_plan import PermittedEnding, SongBoundaryPolicy
 from bible_music.domain.production_deletion import SongPassageRetention
 from bible_music.domain.scripture import (
@@ -46,6 +48,7 @@ APPLICATIONS = (
     generation_app,
     passage_planning_app,
     production_runs_app,
+    settings_app,
     take_review_app,
 )
 REQUEST_SCALARS = (bool, int, str, NoneType, Ellipsis)
@@ -57,6 +60,7 @@ REQUEST_DOMAIN_VALUES = frozenset(
     {
         ArrangementRevision,
         AudioRevisionRef,
+        GeneratorIdentity,
         Authority,
         Direction,
         Latitude,

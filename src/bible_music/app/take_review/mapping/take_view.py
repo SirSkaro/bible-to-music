@@ -35,7 +35,16 @@ def to_take_view(
         details = GenerationView(
             run_id,
             operation_id,
-            request.generator,
+            " · ".join(
+                filter(
+                    None,
+                    (
+                        request.generator.provider,
+                        request.generator.engine,
+                        request.generator.model,
+                    ),
+                )
+            ),
             request.lyrics,
             request.settings,
             arrangement.treatment.prompt,

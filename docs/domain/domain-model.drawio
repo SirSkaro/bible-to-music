@@ -313,7 +313,7 @@
         <mxCell id="identity-title" value="Generator identity" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#135B57;fontSize=16;fontStyle=1;connectable=0;">
           <mxGeometry as="geometry" x="40" y="900" width="418" height="21" />
         </mxCell>
-        <mxCell id="identity-rule" value="Identify the provider and chosen model or engine.&#10;A display name can change independently." parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#405563;fontSize=15;fontStyle=0;connectable=0;">
+        <mxCell id="identity-rule" value="Provider, engine and optional requested model.&#10;A display name can change independently." parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#405563;fontSize=15;fontStyle=0;connectable=0;">
           <mxGeometry as="geometry" x="40" y="923" width="418" height="42" />
         </mxCell>
         <mxCell id="provenance-title" value="Generation provenance" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#135B57;fontSize=16;fontStyle=1;connectable=0;">

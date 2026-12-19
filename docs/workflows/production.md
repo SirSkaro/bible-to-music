@@ -40,6 +40,12 @@ A fixed prompt stays verbatim. A separate line such as `Genre: Jazz` or `Structu
 
 Approval records an expected performance. Editing the directions removes the generation controls until you approve a proposal or reopen the saved approval. [Desktop examples](../../tests/acceptance/main/test_passages_home.py)
 
+## Choose a generator
+
+Open **Settings…** on Passages. **Save preference** chooses the generator for new work in this workspace. **Close** leaves the previous choice in effect. Speech is the default. Mureka · O2 can be selected, but new generation is unavailable until paid work is supported. Choosing speech again leaves the original attempt limit and usage intact.
+
+The global key controls apply immediately across all the current OS user’s workspaces. Cancel the password prompt or decline removal to leave the key alone. A missing key and an inaccessible store have separate messages. Neither prevents selecting speech or playing a saved take. No provider call, connection check or spending authorization follows a settings change. [Settings authority](../domain/conditional-authority.md#settings-and-generation-history)
+
 ## Generate a spoken take
 
 On macOS, approve an arrangement. The offer shows one spoken performance, a maximum charge of $0.00, $0.00 available and the attempts remaining for this song. Set **Attempts per song in this plan** before choosing **Start run and generate take**. The control starts at three and accepts 1–99 attempts. Each song passage gets its own allowance of that size. The first admission starts one run for this plan revision. The run has no paid budget or region repair allowance. Reopening the workspace, approving a new arrangement and deleting a take all preserve the count.
@@ -60,7 +66,7 @@ For example, approve a repeated Scripture chorus and start speech. If another wi
 
 Open **Arrange song passage** for the original song. The request selector distinguishes outstanding and finished work. Check the arrangement ID and revision shown beside the charge and recording count. The editor above may already show a newer approval. Each request keeps its own approved lyrics, prompt and settings.
 
-Choose **Resume generation** on an outstanding request, even if no attempts remain. Each click checks the existing job or tries to resolve the original submission and retrieves any missing recordings it can. An unknown outcome keeps the reservation. A confirmed refusal releases it. A confirmed charge can appear while a recording is still missing. Leave a temporary failure pending and resume again later. A permanent loss shows the reason. Deleting a registered take also prevents it from returning.
+Choose **Resume generation** on an outstanding request, even if no attempts remain. Recovery uses the saved generator, including after switching preferences or restarting. An unavailable or mismatched generator leaves the hold intact. Each click checks the existing job or tries to resolve the original submission and retrieves any missing recordings it can. An unknown outcome keeps the reservation. A confirmed refusal releases it. A confirmed charge can appear while a recording is still missing. Leave a temporary failure pending and resume again later. A permanent loss shows the reason. Deleting a registered take also prevents it from returning.
 
 **Generate take** starts another performance. Use it only when you intend to spend another attempt. Opening an editor or listening to a saved take never submits or polls a request. A recording is ready to audition and review as soon as it is saved, even if its charge remains unconfirmed.
 

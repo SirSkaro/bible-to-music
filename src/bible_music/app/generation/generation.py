@@ -1,9 +1,13 @@
 """Generate free performances against the plan's bounded offline run."""
 
+from collections.abc import Mapping
 from hashlib import sha256
 
 from bible_music.domain.generation_progress import GenerationProgress, GenerationReport
-from bible_music.domain.generation_request import GeneratedPerformance
+from bible_music.domain.generation_request import (
+    GeneratedPerformance,
+    GeneratorIdentity,
+)
 from bible_music.domain.production_run import (
     Evidence,
     Generation,
@@ -26,6 +30,7 @@ from .ports.outbound import (
     GenerationLedger,
     GenerationRecords,
     GenerationRecovery,
+    GeneratorPreference,
     OfflineRunReader,
     PerformanceGenerator,
     RecordingRetrieval,
@@ -37,17 +42,39 @@ from .views import GenerationOfferView, GenerationProgressView
 _MAXIMUM_CENTS = 0
 
 
+class GeneratorSelection:
+    """Resolve the workspace choice afresh for each offer and submission."""
+
+    def __init__(
+        self,
+        preference: GeneratorPreference,
+        installed: tuple[PerformanceGenerator, ...],
+    ) -> None:
+        self._preference = preference
+        self._installed = {generator.identity(): generator for generator in installed}
+
+    def current(self) -> PerformanceGenerator:
+        identity = self._preference.current()
+        generator = self._installed.get(identity)
+        if generator is None:
+            label = self._preference.label(identity)
+            raise GenerationRejected(
+                f"{label} generation is unavailable. Choose another generator in Settings."
+            )
+        return generator
+
+
 class GenerateTakes:
     def __init__(
         self,
         approvals: ApprovedArrangementReader,
         ledger: GenerationLedger,
-        generator: PerformanceGenerator,
+        selection: GeneratorSelection,
         takes: TakeRegistration,
     ) -> None:
         self._approvals = approvals
         self._ledger = ledger
-        self._generator = generator
+        self._selection = selection
         self._takes = takes
 
     def __call__(self, command: GenerateTakesCommand) -> GenerationProgressView:
@@ -59,18 +86,20 @@ class GenerateTakes:
             raise ValueError(
                 "Reopen the latest approved arrangement before generating."
             )
-        request = self._generator.prepare(approval)
+        generator = self._selection.current()
+        request = generator.prepare(approval)
+        request.require_generator(generator.identity())
         request.require_approval(approval)
         run = self._ledger.admit(
             request,
             limits,
             command.operation_id,
             _MAXIMUM_CENTS,
-            Generation(command.song, self._generator.performance_count()),
+            Generation(command.song, generator.performance_count()),
         )
         key = run.run_id, command.operation_id
         try:
-            report, delivered = self._generator.submit(*key, request)
+            report, delivered = generator.submit(*key, request)
         except GenerationRejected:
             self._ledger.record_progress(
                 *key, GenerationReport(Evidence(Status.REJECTED))
@@ -80,26 +109,29 @@ class GenerateTakes:
             self._ledger.record_progress(*key, GenerationReport(error.evidence, ()))
             raise
         progress = self._ledger.record_progress(*key, report)
-        return _retrieve(
-            progress, self._ledger, self._generator, self._takes, [], delivered
-        )
+        return _retrieve(progress, self._ledger, generator, self._takes, [], delivered)
 
 
 class GetGenerationOffer:
-    def __init__(
-        self, reader: OfflineRunReader, generator: PerformanceGenerator
-    ) -> None:
-        self._generator = generator
+    def __init__(self, reader: OfflineRunReader, selection: GeneratorSelection) -> None:
+        self._selection = selection
         self._reader = reader
 
     def __call__(self, query: GenerationOfferQuery) -> GenerationOfferView:
         run = self._reader.offline_run(query.song.plan_revision)
+        unavailable = ""
+        try:
+            count = self._selection.current().performance_count()
+        except GenerationRejected as error:
+            count = 0
+            unavailable = str(error)
         return generation_offer(
             run,
             query.song,
-            self._generator.performance_count(),
+            count,
             _MAXIMUM_CENTS,
             self._reader.generations(query.song),
+            unavailable,
         )
 
 
@@ -107,27 +139,34 @@ class ResumeGeneration:
     def __init__(
         self,
         records: GenerationRecords,
-        generator: GenerationRecovery,
+        recovery: Mapping[GeneratorIdentity, GenerationRecovery],
         takes: TakeRegistration,
     ) -> None:
         self._records = records
-        self._generator = generator
+        self._recovery = recovery
         self._takes = takes
 
     def __call__(self, command: ResumeGenerationCommand) -> GenerationProgressView:
         progress = self._records.progress(command.run_id, command.operation_id)
+        generator = self._recovery.get(progress.request.generator)
+        if generator is None:
+            return generation_progress(
+                progress, ("Restore the original generator to resume.",)
+            )
+        try:
+            progress.request.require_generator(generator.identity())
+        except ValueError as error:
+            return generation_progress(progress, (str(error),))
         failures: list[str] = []
         if progress.needs_report:
             try:
-                report = self._generator.reconcile(progress)
+                report = generator.reconcile(progress)
                 progress = self._records.record_progress(
                     command.run_id, command.operation_id, report
                 )
             except RecoveryFailed as error:
                 failures.append(str(error))
-        return _retrieve(
-            progress, self._records, self._generator, self._takes, failures
-        )
+        return _retrieve(progress, self._records, generator, self._takes, failures)
 
 
 def _retrieve(

@@ -7,6 +7,7 @@ from bible_music.domain.creative_direction import Authority, Direction
 from bible_music.domain.generation_request import (
     GeneratedPerformance,
     GenerationRequest,
+    GeneratorIdentity,
 )
 from bible_music.domain.scripture import (
     PassagePlanRevision,
@@ -31,7 +32,11 @@ APPROVAL = Arrangement.create(
     ),
 )
 REQUEST = GenerationRequest(
-    APPROVAL.revision, "Studio", "[Verse]\nSing together.", PROMPT, "Solo"
+    APPROVAL.revision,
+    GeneratorIdentity("local", "Studio"),
+    "[Verse]\nSing together.",
+    PROMPT,
+    "Solo",
 )
 
 
@@ -74,3 +79,32 @@ def test_a_generated_performance_needs_a_stable_identity_and_recording() -> None
         replace(result, result_id="  ")
     with pytest.raises(ValueError, match="recording"):
         replace(result, wav=b"")
+
+
+def test_recovery_requires_the_same_provider_engine_and_model() -> None:
+    original = GeneratorIdentity("mureka", "song", "mureka-o2")
+    request = replace(REQUEST, generator=original)
+    request.require_generator(replace(original))
+    for different in (
+        replace(original, provider="another"),
+        replace(original, engine="cover"),
+        replace(original, model="different"),
+        replace(original, model=None),
+    ):
+        with pytest.raises(ValueError, match="original generator"):
+            request.require_generator(different)
+
+
+@pytest.mark.parametrize("field", ["provider", "engine", "model"])
+def test_a_generator_can_omit_a_model_but_cannot_claim_a_blank_identity(
+    field: str,
+) -> None:
+    speech = GeneratorIdentity("apple", "macOS speech")
+    assert speech.model is None
+    with pytest.raises(ValueError, match="identity"):
+        replace(speech, **{field: " "})
+
+
+def test_a_saved_generator_cannot_change_under_a_request() -> None:
+    with pytest.raises(FrozenInstanceError):
+        REQUEST.generator.model = "later"

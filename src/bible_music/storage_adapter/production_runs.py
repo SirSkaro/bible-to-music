@@ -13,7 +13,7 @@ from bible_music.domain.generation_progress import (
     GenerationReport,
     Recording,
 )
-from bible_music.domain.generation_request import GenerationRequest
+from bible_music.domain.generation_request import GenerationRequest, GeneratorIdentity
 from bible_music.domain.production_run import (
     ArtistRequest,
     BillableWork,
@@ -93,14 +93,16 @@ class SqliteProductionRuns:
             connection.execute(
                 """INSERT INTO generation_requests
                    (run_id, operation_id, arrangement_id, arrangement_revision,
-                    generator, lyrics, prompt, settings)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                    provider, generator, model, lyrics, prompt, settings)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
                     run.run_id,
                     operation_id,
                     request.approval.arrangement_id,
                     request.approval.revision,
-                    request.generator,
+                    request.generator.provider,
+                    request.generator.engine,
+                    request.generator.model,
                     request.lyrics,
                     request.prompt,
                     request.settings,
@@ -188,7 +190,7 @@ def _save_evidence(
 def read_request(row: Row) -> GenerationRequest:
     return GenerationRequest(
         ArrangementRevision(row["arrangement_id"], row["arrangement_revision"]),
-        row["generator"],
+        GeneratorIdentity(row["provider"], row["generator"], row["model"]),
         row["lyrics"],
         row["prompt"],
         row["settings"],

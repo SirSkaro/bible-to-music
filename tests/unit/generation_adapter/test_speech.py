@@ -16,6 +16,7 @@ from bible_music.domain.generation_progress import GenerationProgress, Generatio
 from bible_music.domain.generation_request import (
     GeneratedPerformance,
     GenerationRequest,
+    GeneratorIdentity,
 )
 from bible_music.domain.production_run import (
     Evidence,
@@ -58,7 +59,7 @@ def test_voice_receives_only_the_arranged_lines_including_the_repeated_chorus() 
     voice.assert_not_called()
     assert request == GenerationRequest(
         approval.revision,
-        "macOS speech",
+        GeneratorIdentity("apple", "macOS speech"),
         "Hear me!\nSing again.\nHear me!",
         None,
         "System default voice · sequential lines · WAVE · LEI16@22050",
@@ -71,14 +72,17 @@ def test_voice_receives_only_the_arranged_lines_including_the_repeated_chorus() 
     assert inline == (GeneratedPerformance("speech", b"recording"),)
     held = GenerationProgress(
         "run",
-        replace(request, generator=b"macOS speech".decode()),
+        replace(request, generator=replace(generator.identity())),
         PaidOperation(Reservation("one", 0, Generation(song, 1))),
     )
     with pytest.raises(RecoveryFailed, match="acceptance"):
         generator.reconcile(held)
     with pytest.raises(RecordingUnavailable, match="temporary"):
         generator.retrieve(held.advance(report), "speech")
-    for name in ("Studio", "voice"):
+    for name in (
+        GeneratorIdentity("local", "Studio"),
+        GeneratorIdentity("apple", "voice"),
+    ):
         other = replace(held, request=replace(request, generator=name))
         with pytest.raises(RecoveryFailed, match="original generator"):
             generator.retrieve(other, "song")

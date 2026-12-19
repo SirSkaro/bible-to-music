@@ -516,3 +516,16 @@ def test_resume_targets_the_selected_request_when_several_are_outstanding(
     editor.presenter.resume(1)
     editor.gateway.resume.assert_called_once()
     assert editor.gateway.resume.call_args.args[:2] == ("run", "next")
+
+
+def test_unavailable_generator_keeps_the_remaining_attempts_visible(
+    editor: Editor,
+) -> None:
+    editor.offer = Offer(
+        0, 0, 0, Allowance(3, 1), unavailable="Choose another generator."
+    )
+    editor.open(JAZZ_CHORUS)
+    assert editor.view.offer == "Choose another generator. · 1 attempt remaining"
+    assert not editor.view.generate_enabled
+    editor.presenter.generate()
+    editor.gateway.generate.assert_not_called()

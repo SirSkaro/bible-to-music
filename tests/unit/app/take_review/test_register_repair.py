@@ -12,7 +12,7 @@ from bible_music.app.take_review.ports.outbound import (
     TakeReviewLookup,
 )
 from bible_music.app.take_review.register_repair import RegisterRepair
-from bible_music.domain.generation_request import GenerationRequest
+from bible_music.domain.generation_request import GenerationRequest, GeneratorIdentity
 from bible_music.domain.take import AudioRevisionRef, Repair
 from bible_music.domain.take_review import ListenerObservation
 
@@ -32,7 +32,11 @@ def test_registering_a_repair_opens_the_new_revision_of_the_same_performance(
     parent = observation.audio_revision
     _, arrangement = originals.load(parent)
     request = GenerationRequest(
-        arrangement.revision, "Local voice", "We sing", None, "Default"
+        arrangement.revision,
+        GeneratorIdentity("local", "Local voice"),
+        "We sing",
+        None,
+        "Default",
     )
     lookup.generation_for_take.return_value = ("album", "original", request)
 

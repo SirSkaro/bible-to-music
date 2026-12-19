@@ -18,6 +18,7 @@ from bible_music.app.arranging.arranging import (
 )
 from bible_music.app.generation.generation import (
     GenerateTakes,
+    GeneratorSelection,
     GetGenerationOffer,
     ResumeGeneration,
 )
@@ -31,6 +32,12 @@ from bible_music.app.passage_planning.preview_passage import (
     ProposeSongBoundaries,
 )
 from bible_music.app.passage_planning.save_passage import SavePassage
+from bible_music.app.settings.credentials import InspectKey, RemoveKey, SaveKey
+from bible_music.app.settings.preferences import (
+    GeneratorPreferences,
+    InspectPreferences,
+    SelectGenerator,
+)
 from bible_music.app.take_review.browse_takes import (
     BrowseExistingTakes,
     BrowseSongPassageTakes,
@@ -66,6 +73,7 @@ from bible_music.app.take_review.recording_storage import (
 from bible_music.app.take_review.register_repair import RegisterRepair
 from bible_music.app.take_review.views import BrowseTakesView
 from bible_music.artist_adapter.boundaries import OfflineBoundaryArtist
+from bible_music.credential_adapter.credentials import SystemCredentials, system_keyring
 from bible_music.desktop_adapter.arrangement_gateway import QtArrangementGateway
 from bible_music.desktop_adapter.arrangement_presenter import ArrangementPresenter
 from bible_music.desktop_adapter.passage_gateway import QtPassageGateway
@@ -76,6 +84,7 @@ from bible_music.desktop_adapter.passages import (
     PassagesWindow,
 )
 from bible_music.desktop_adapter.playback import QtAudioPlayback
+from bible_music.desktop_adapter.settings import SettingsActions
 from bible_music.desktop_adapter.take_review import TakeReviewWindow
 from bible_music.desktop_adapter.take_review_gateway import (
     Keepers,
@@ -83,6 +92,7 @@ from bible_music.desktop_adapter.take_review_gateway import (
     TakeDeletionActions,
 )
 from bible_music.desktop_adapter.take_review_presenter import TakeReviewPresenter
+from bible_music.domain.generation_request import GeneratorIdentity
 from bible_music.domain.offline_artist import OfflineArtist
 from bible_music.domain.scripture import SongPassage
 from bible_music.domain.scripture_parsing import GreedyScriptureParser
@@ -93,6 +103,7 @@ from bible_music.scripture_adapter.catalog import ScriptureReferenceIndex
 from bible_music.storage_adapter.arrangements import SqliteArrangementStore
 from bible_music.storage_adapter.finalists import SqliteFinalistStore
 from bible_music.storage_adapter.passages import SqlitePassageStore
+from bible_music.storage_adapter.preferences import SqlitePreferences
 from bible_music.storage_adapter.production_deletion import SqliteProductionDeletion
 from bible_music.storage_adapter.production_runs import SqliteProductionRuns
 from bible_music.storage_adapter.recording_storage import (
@@ -218,19 +229,34 @@ def create_workspace_window(
     preview = ArrangementPreview()
     ledger = SqliteProductionRuns(connection)
     generator = SpokenPerformance(speak)
+    mureka = GeneratorIdentity("mureka", "song", "mureka-o2")
+    preferences = GeneratorPreferences(
+        SqlitePreferences(connection),
+        {generator.identity(): "macOS speech", mureka: "Mureka · O2"},
+        generator.identity(),
+    )
+    credentials = SystemCredentials(system_keyring)
+    selection = GeneratorSelection(preferences, (generator,))
     generated_takes = SqliteTakeStore(connection, WavPackCodec())
     gateway = QtArrangementGateway(
         PreviewArrangement(arrangements, OfflineArtist(), preview),
         ApproveArrangement(arrangements, preview),
         LatestArrangement(arrangements),
-        GetGenerationOffer(ledger, generator),
-        GenerateTakes(arrangements, ledger, generator, generated_takes),
-        ResumeGeneration(ledger, generator, generated_takes),
+        GetGenerationOffer(ledger, selection),
+        GenerateTakes(arrangements, ledger, selection, generated_takes),
+        ResumeGeneration(ledger, {generator.identity(): generator}, generated_takes),
     )
     window = PassagesWindow(
         ListPassages(store),
         planner,
         arranging=ArrangementPresenter(gateway),
+        settings=SettingsActions(
+            InspectPreferences(preferences),
+            SelectGenerator(preferences),
+            InspectKey(credentials, mureka.provider),
+            SaveKey(credentials, mureka.provider),
+            RemoveKey(credentials, mureka.provider),
+        ),
         open_existing_takes=partial(_wire_existing_takes, database, listener),
         open_song_passage=partial(_wire_song_passage, database, listener),
         recording_storage=GetRecordingStorage(storage, disk),

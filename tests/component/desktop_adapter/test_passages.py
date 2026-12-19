@@ -177,6 +177,7 @@ def workspace_screen(
         set_recording_limit=workspace.set_recording_limit,
         deletion=workspace.deletion,
         arranging=ArrangementPresenter(workspace.arranging),
+        settings=Mock(),
     )
     screen.show()
     try:

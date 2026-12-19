@@ -52,11 +52,15 @@ A single ordered read restores the limits and operations together. Rebuild spend
 
 **Song passage cleanup.** The exact song passage and its current saved keeper selection determine the scope. A cleanup command checks the previewed shortlist identity inside the write transaction. If removing the other takes affects that shortlist, the transaction saves a new one-entry shortlist with the same keeper review and recording before removing the affected data. [Deletion and passage cleanup](../workflows/production.md#deletion-and-passage-cleanup)
 
+### Workspace generator
+
+The [preference store](../../src/bible_music/storage_adapter/preferences.py) saves a single generator identity in `workspace_generator`. A fresh workspace has no selection and uses the application default. An unreadable preference must fail visibly. A saved selection with no installed generator blocks new work until the producer chooses an available one. Credentials stay in the [OS store](0022-provider-settings-and-credentials.md#credential-handling). Recover admitted work from the request, independently of the preference.
+
 ### Offline generation
 
 The [generation ledger](../../src/bible_music/storage_adapter/production_runs.py) links one offline run to a saved plan revision in `offline_runs`. The first admission checks the selected song’s latest approval, creates the link and reserves the operation under the same write lock. A refusal rolls back the entire change. A later admission checks the saved limits and uses that run. Separate installations of the desktop opening the same workspace cannot create competing allowances.
 
-Preparation reads the displayed approval before the write transaction. Under the write lock, compare both arrangement ID and revision with the latest approval for the exact song. Save the prepared lyrics, generator, settings and any submitted prompt in `generation_requests` in the same commit as the reservation. The composite key references the run and operation. The operation supplies the song and the immutable approval supplies the treatment. A request records the input prepared for submission even if the process stops before submission.
+Preparation reads the displayed approval before the write transaction. Under the write lock, compare both arrangement ID and revision with the latest approval for the exact song. Save the prepared lyrics, generator identity (provider, engine and optional model), settings and any submitted prompt in `generation_requests` in the same commit as the reservation. The composite key references the run and operation. The operation supplies the song and the immutable approval supplies the treatment. A request records the input prepared for submission even if the process stops before submission.
 
 The transaction ends before submission. The same write lock serializes a [generation report](0002-replaceable-workflow-steps.md#generation-recovery) with other changes to its operation. Validate against the current paid operation, preserve its job ID and write changed evidence and newly known result identities in one transaction. The `results_known` marker on `generation_requests` distinguishes an empty final set from a job still awaiting results. A failure to write the second result rolls back the entire report. The previous job and reservation remain available for reconciliation.
 

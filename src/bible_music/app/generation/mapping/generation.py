@@ -13,9 +13,12 @@ def generation_offer(
     performances: int,
     maximum_cents: int,
     operations: tuple[GenerationProgress, ...],
+    unavailable: str = "",
 ) -> GenerationOfferView:
     if run is None:
-        return GenerationOfferView(performances, maximum_cents, 0, None)
+        return GenerationOfferView(
+            performances, maximum_cents, 0, None, unavailable=unavailable
+        )
     limit = run.limits.attempts_per_song
     usage = run.attempts.get(song)
     allowance = AllowanceView(limit, usage.remaining if usage else limit)
@@ -25,6 +28,7 @@ def generation_offer(
         run.available_cents,
         allowance,
         tuple(map(generation_progress, operations)),
+        unavailable,
     )
 
 

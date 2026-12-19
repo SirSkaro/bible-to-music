@@ -33,6 +33,7 @@ from bible_music.domain.generation_progress import GenerationReport, Recording
 from bible_music.domain.generation_request import (
     GeneratedPerformance,
     GenerationRequest,
+    GeneratorIdentity,
 )
 from bible_music.domain.production_run import (
     Evidence,
@@ -300,7 +301,7 @@ def test_invalid_saved_approval_reports_an_unreadable_arrangement(
 def rendered(approval: Arrangement) -> GenerationRequest:
     return GenerationRequest(
         approval.revision,
-        "Studio",
+        GeneratorIdentity("service", "Studio", "v2"),
         "[Verse]\nRemember these\n[Chorus]\nwords.",
         approval.treatment.prompt,
         "Voices · lead and choir",
@@ -393,7 +394,7 @@ def test_admission_saves_the_rendered_request_before_a_recording_exists(
     assert not connection.in_transaction
     row = connection.execute(
         """
-        SELECT arrangement_id, arrangement_revision, generator, lyrics, prompt, settings
+        SELECT arrangement_id, arrangement_revision, provider, generator, model, lyrics, prompt, settings
         FROM generation_requests WHERE run_id = ? AND operation_id = 'one'
     """,
         (run.run_id,),
@@ -401,7 +402,9 @@ def test_admission_saves_the_rendered_request_before_a_recording_exists(
     assert tuple(row) == (
         third.revision.arrangement_id,
         "3",
+        "service",
         "Studio",
+        "v2",
         "[Verse]\nRemember these\n[Chorus]\nwords.",
         "  Gently,\nthen quietly.  ",
         "Voices · lead and choir",

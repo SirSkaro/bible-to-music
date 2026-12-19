@@ -29,6 +29,7 @@ from bible_music.app.generation.ports.inbound import (
 from bible_music.app.generation.queries import GenerationOfferQuery
 from bible_music.app.generation.views import GenerationProgressView
 from bible_music.app.production_runs.errors import ProductionRunStorageError
+from bible_music.app.settings.errors import PreferenceError
 from bible_music.app.take_review.errors import TakeReviewStorageError
 from bible_music.domain.arrangement import ArrangementRevision
 from bible_music.domain.creative_direction import (
@@ -66,6 +67,7 @@ class QtArrangementGateway(BackgroundGateway):
                 ValueError,
                 ArrangementStorageError,
                 ProductionRunStorageError,
+                PreferenceError,
                 TakeReviewStorageError,
                 GenerationRejected,
                 GenerationFailed,
@@ -94,6 +96,7 @@ class QtArrangementGateway(BackgroundGateway):
                 view.available_cents,
                 Allowance(saved.attempts_per_song, saved.remaining) if saved else None,
                 tuple(map(_operation, view.operations)),
+                view.unavailable,
             )
 
         self._perform(read, loaded, failed)

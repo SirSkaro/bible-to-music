@@ -438,7 +438,9 @@ CREATE TABLE generation_requests (
     operation_id TEXT NOT NULL,
     arrangement_id TEXT NOT NULL,
     arrangement_revision TEXT NOT NULL,
+    provider TEXT NOT NULL,
     generator TEXT NOT NULL,
+    model TEXT,
     lyrics TEXT NOT NULL,
     prompt TEXT,
     settings TEXT NOT NULL,
@@ -469,3 +471,10 @@ BEGIN
     UPDATE generation_results SET take_id = NULL, unavailable = 'Take deleted.'
     WHERE take_id = OLD.take_id;
 END;
+
+CREATE TABLE workspace_generator (
+    singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+    provider TEXT NOT NULL,
+    generator TEXT NOT NULL,
+    model TEXT
+);

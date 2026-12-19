@@ -13,7 +13,7 @@ dependencies = []
 bible-music = "bible_music.main.desktop:main"
 
 [project.optional-dependencies]
-desktop = ["PySide6==6.10.2", "reactivex==6.1.1"]
+desktop = ["keyring==25.7.0", "PySide6==6.10.2", "reactivex==6.1.1"]
 dev = [
     "cosmic-ray==8.9.0",
     "grimp==3.20",
@@ -96,6 +96,9 @@ max-complexity = 10
 
 [tool.ruff.lint.per-file-ignores]
 # Cosmic Ray 8.9.0 mutates type unions as binary operations.
+"src/bible_music/app/settings/ports/outbound.py" = ["UP045"]
+"src/bible_music/credential_adapter/credentials.py" = ["UP045"]
+"src/bible_music/storage_adapter/preferences.py" = ["UP045"]
 "src/bible_music/domain/arrangement.py" = ["UP007", "UP045"]
 "src/bible_music/domain/creative_direction.py" = ["UP045"]
 "src/bible_music/app/arranging/ports/outbound.py" = ["UP045"]
@@ -126,13 +129,13 @@ include_external_packages = true
 name = "The composition root wires independent adapters around the application and domain"
 type = "layers"
 containers = ["bible_music"]
-layers = ["main", "artist_adapter | desktop_adapter | generation_adapter | listener_adapter | scripture_adapter | storage_adapter", "app", "domain"]
+layers = ["main", "artist_adapter | credential_adapter | desktop_adapter | generation_adapter | listener_adapter | scripture_adapter | storage_adapter", "app", "domain"]
 
 [[tool.importlinter.contracts]]
 name = "Qt stays in the desktop driver and composition root"
 type = "forbidden"
 source_modules = [
-    "bible_music.artist_adapter", "bible_music.generation_adapter",
+    "bible_music.artist_adapter", "bible_music.credential_adapter", "bible_music.generation_adapter",
     "bible_music.app", "bible_music.domain",
     "bible_music.storage_adapter", "bible_music.listener_adapter",
     "bible_music.scripture_adapter",
@@ -143,7 +146,7 @@ forbidden_modules = ["PySide6"]
 name = "The Whisper SDK stays behind the listener adapter"
 type = "forbidden"
 source_modules = [
-    "bible_music.artist_adapter", "bible_music.generation_adapter",
+    "bible_music.artist_adapter", "bible_music.credential_adapter", "bible_music.generation_adapter",
     "bible_music.app", "bible_music.domain", "bible_music.desktop_adapter",
     "bible_music.storage_adapter", "bible_music.scripture_adapter", "bible_music.main",
 ]
@@ -157,6 +160,7 @@ source_modules = ["bible_music.desktop_adapter"]
 forbidden_modules = [
     "bible_music.app.arranging.arranging",
     "bible_music.app.generation.generation",
+    "bible_music.app.settings.preferences", "bible_music.app.settings.credentials",
     "bible_music.app.passage_planning.delete_passage_plan",
     "bible_music.app.passage_planning.list_passages",
     "bible_music.app.passage_planning.preview_passage",
@@ -199,7 +203,7 @@ forbidden_modules = [
 name = "RxPY stays in the desktop adapter"
 type = "forbidden"
 source_modules = [
-    "bible_music.artist_adapter", "bible_music.generation_adapter",
+    "bible_music.artist_adapter", "bible_music.credential_adapter", "bible_music.generation_adapter",
     "bible_music.app", "bible_music.domain", "bible_music.main",
     "bible_music.listener_adapter", "bible_music.scripture_adapter",
     "bible_music.storage_adapter",
@@ -223,3 +227,15 @@ forbidden_modules = ["bible_music.domain"]
 name = "Domain modules have acyclic dependencies"
 type = "acyclic_siblings"
 ancestors = ["bible_music.domain"]
+
+[[tool.importlinter.contracts]]
+name = "Only the credential adapter selects an OS keyring"
+type = "forbidden"
+source_modules = [
+    "bible_music.app", "bible_music.domain", "bible_music.main",
+    "bible_music.artist_adapter", "bible_music.desktop_adapter",
+    "bible_music.generation_adapter", "bible_music.listener_adapter",
+    "bible_music.scripture_adapter", "bible_music.storage_adapter",
+]
+forbidden_modules = ["keyring"]
+allow_indirect_imports = true

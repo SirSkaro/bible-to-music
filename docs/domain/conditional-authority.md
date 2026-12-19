@@ -1,12 +1,13 @@
 # Conditional authority
 
-**What can the producer do now, what would prevent it, and what would let them continue?** This reference covers the offline workbench through [cycle 4.5](../roadmap.md#45-when-an-action-is-allowed), including the production run contracts available through the application. Use the [glossary](ubiquitous-language.md) for identities and the [production workflow](../workflows/production.md) for the steps on screen.
+**What can the producer do now, what would prevent it, and what would let them continue?** This reference covers the offline workbench through [cycle 4.6.2](../roadmap.md#462-settings-and-credentials), including the production run contracts available through the application. Use the [glossary](ubiquitous-language.md) for identities and the [production workflow](../workflows/production.md) for the steps on screen.
 
-[Plan](#plan-a-passage) · [Arrange](#direct-and-approve-an-arrangement) · [Settings (planned)](#settings-and-generation-history) · [Reserve](#reserve-work) · [Generate and recover](#generate-and-recover) · [Listen and repair](#open-listen-and-repair) · [Choose](#judge-compare-and-choose) · [Export](#export-a-wav) · [Delete](#delete-and-clean-up) · [Storage](#workspace-and-recordings) · [Desktop](#desktop-availability-and-scope)
+[Plan](#plan-a-passage) · [Arrange](#direct-and-approve-an-arrangement) · [Settings](#settings-and-generation-history) · [Reserve](#reserve-work) · [Generate and recover](#generate-and-recover) · [Listen and repair](#open-listen-and-repair) · [Choose](#judge-compare-and-choose) · [Export](#export-a-wav) · [Delete](#delete-and-clean-up) · [Storage](#workspace-and-recordings) · [Desktop](#desktop-availability-and-scope)
 
 | When this happens | What changes | What remains possible |
 | --- | --- | --- |
 | The producer edits a brief or approves another arrangement | [New generation](#generate-and-recover) requires the latest saved approval. | Resume a previous request and review its takes against the arrangement they performed. |
+| A workspace changes generators | [New generation](#settings-and-generation-history) uses the saved preference. | Resume with the original generator, inspect its request and play saved audio. |
 | A run has no money or attempts left | [Reservations](#reserve-work) must still fit every applicable limit. | Resume admitted work, audition, register a local repair, compare and export. Free generation still needs attempts. |
 | A reply, charge or recording is missing | [Outstanding generation](#generate-and-recover) protects the whole plan revision from deletion. | Save another approval, use available recordings and request distinct work within the remaining limits. |
 | Stored recordings reach the workspace limit | [New full performances](#workspace-and-recordings) must wait. | Save admitted results and repairs if the disk permits. Audition, export and deletion remain available. |
@@ -49,16 +50,16 @@ Each row assumes that its inputs exist and the workspace can perform the require
 
 ## Settings and generation history
 
-**Planned for [4.6.2](../roadmap.md#462-settings-and-credentials).** The following decisions describe the intended desktop behavior. The [current generation rules](#generate-and-recover) still apply to offline speech. Opening Settings, changing preferences and managing keys make no provider calls and grant no spending authority.
+Open [Settings](../../src/bible_music/desktop_adapter/settings.py) from Passages. Changing preferences and managing keys make no provider calls and grant no spending authority.
 
-| Action | Required | If blocked or changed |
-| --- | --- | --- |
-| Choose a preferred generator | Save the selection in this workspace. A key is unnecessary for selection. | A change affects future work here. Other workspaces, approvals, admitted requests, attempts and reservations retain their existing values. |
-| Check credential status | Read local status for the provider and current OS user. Never display a saved key. | Distinguish a missing key from a locked or unavailable store. A configured key gives no assurance of access to a particular account. |
-| Save, replace or remove a key | The OS store must be accessible. Explain that replacement and removal affect all workspaces for this OS user, including closed ones. | Cancellation leaves the credential unchanged. If the store is unavailable, explain how to restore access. Speech and local recordings remain usable. |
-| Generate after switching | The preferred generator must support new work. Apply the usual approval and [reservation rules](#reserve-work). | Mureka selection alone cannot enable submission in 4.6.2. Explain the block before reserving. The producer can select speech explicitly. |
-| Resume after switching | Match the saved request’s generator identity, regardless of the current preference. | If the original generator is unavailable or cannot establish the outcome, preserve the hold. Never substitute another generator or start another performance. |
-| Inspect or audition an existing take | Use the saved request and local recording. | The current preference, missing credentials and provider availability cannot change the take’s origin or prevent local playback. |
+| Action | Required | If blocked or changed | Enforced by |
+| --- | --- | --- | --- |
+| Choose a preferred generator | Select a listed generator and save the preference. No key is needed. | Close discards an unsaved choice. Saving changes future work in this workspace alone. | [Generator preferences](../../src/bible_music/app/settings/preferences.py) and [SQLite](../../src/bible_music/storage_adapter/preferences.py) |
+| Check credential status | Read the current OS user’s local store. | A missing key and a locked or unavailable store have distinct messages. A configured key establishes no account identity. | [InspectKey](../../src/bible_music/app/settings/credentials.py) |
+| Save, replace or remove a key | Confirm the password prompt or the removal question. A key must be nonblank and printable. Removal requires a configured key. | Cancellation changes nothing. Key changes apply immediately across all workspaces, including closed ones. If a write fails, restore store access and reopen Settings to check what remains. | [Settings dialog](../../src/bible_music/desktop_adapter/settings.py) and [SystemCredentials](../../src/bible_music/credential_adapter/credentials.py) |
+| Generate after switching | Resolve the current workspace choice again. Apply the usual approval and [reservation rules](#reserve-work). | Mureka blocks submission before reservation, even with a key. Select speech explicitly to generate offline. | [GeneratorSelection and GenerateTakes](../../src/bible_music/app/generation/generation.py) |
+| Resume after switching | Match the original provider, engine and model before checking an operation or retrieving audio. | A missing or mismatched generator preserves the hold. Local speech cannot resolve a lost reply. | [ResumeGeneration](../../src/bible_music/app/generation/generation.py) and [GenerationRequest](../../src/bible_music/domain/generation_request.py) |
+| Inspect or audition an existing take | Use the saved request and local recording. | The current preference, missing credentials and provider availability cannot change the take’s origin or prevent local playback. | [Take projection](../../src/bible_music/app/take_review/mapping/take_view.py) and [recording store](../../src/bible_music/storage_adapter/takes.py) |
 
 **Later authenticated recovery.** A replacement key may belong to another account. Require evidence of the [original account](../decisions/0022-provider-settings-and-credentials.md#provider-account-identity) before using a replacement credential to check a job. When identity is uncertain, retain the operation and reservation. Restore access to the original account to continue.
 

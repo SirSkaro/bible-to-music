@@ -17,6 +17,7 @@ from bible_music.domain.generation_progress import (
 from bible_music.domain.generation_request import (
     GeneratedPerformance,
     GenerationRequest,
+    GeneratorIdentity,
 )
 from bible_music.domain.production_run import (
     Evidence,
@@ -34,8 +35,19 @@ from bible_music.domain.scripture import (
 pytestmark = [pytest.mark.unit, pytest.mark.q2]
 SONG = SongPassage(PassagePlanRevision("plan", "1"), ScriptureRange("test", 0, 2))
 REQUEST = GenerationRequest(
-    ArrangementRevision("music", "3"), "Studio", "Sing together.", None, "Solo"
+    ArrangementRevision("music", "3"),
+    GeneratorIdentity("local", "Studio"),
+    "Sing together.",
+    None,
+    "Solo",
 )
+
+
+def route(generator: Mock) -> dict[GeneratorIdentity, Mock]:
+    generator.identity.return_value = replace(REQUEST.generator)
+    return {REQUEST.generator: generator}
+
+
 COMMAND = ResumeGenerationCommand("run", "pair")
 HELD = GenerationProgress(
     "run", REQUEST, PaidOperation(Reservation("pair", 300, Generation(SONG, 2)))
@@ -55,7 +67,7 @@ def test_recover_only_the_missing_recording_even_when_the_operation_is_settled()
     )
     ledger.progress.side_effect = [partial, replace(partial, recordings=SAVED)]
     generator.retrieve.return_value = b"second audio"
-    result = ResumeGeneration(ledger, generator, takes)(COMMAND)
+    result = ResumeGeneration(ledger, route(generator), takes)(COMMAND)
     generator.submit.assert_not_called()
     generator.reconcile.assert_not_called()
     generator.retrieve.assert_called_once_with(partial, "second")
@@ -81,7 +93,7 @@ def test_reconcile_a_missing_submission_reply_under_its_original_identity(
     report = GenerationReport(Evidence(Status.ACCEPTED, "job"))
     recovery.reconcile.return_value = report
     records.record_progress.return_value = original.advance(report)
-    result = ResumeGeneration(records, recovery, takes)(COMMAND)
+    result = ResumeGeneration(records, route(recovery), takes)(COMMAND)
     records.progress.assert_called_once_with("run", "pair")
     recovery.reconcile.assert_called_once_with(original)
     records.record_progress.assert_called_once_with("run", "pair", report)
@@ -105,7 +117,7 @@ def test_poll_the_known_job_for_billing_without_retrieving_saved_audio() -> None
     records.progress.side_effect = [known, done]
     records.record_progress.return_value = done
     recovery.reconcile.return_value = report
-    resume = ResumeGeneration(records, recovery, takes)
+    resume = ResumeGeneration(records, route(recovery), takes)
     result = resume(COMMAND)
     assert result.charge_cents == 175
     assert resume(COMMAND) == result
@@ -127,7 +139,7 @@ def test_a_failed_charge_lookup_still_allows_retrieval_and_temporary_failure_can
     records.progress.side_effect = [job, partial]
     recovery.reconcile.side_effect = RecoveryFailed("Billing offline.")
     recovery.retrieve.side_effect = [RecoveryFailed("Try again."), b"second"]
-    result = ResumeGeneration(records, recovery, takes)(COMMAND)
+    result = ResumeGeneration(records, route(recovery), takes)(COMMAND)
     assert result.take_ids == ("two",) and result.pending == ("first",)
     assert result.held_cents == 300 and result.charge_cents is None
     assert result.failures == ("Billing offline.", "Try again.")
@@ -144,7 +156,7 @@ def test_a_permanently_unavailable_result_is_explained_after_reopen() -> None:
     )
     records.progress.side_effect = [job, finished, finished]
     recovery.retrieve.side_effect = RecordingUnavailable("Download expired.")
-    resume = ResumeGeneration(records, recovery, takes)
+    resume = ResumeGeneration(records, route(recovery), takes)
     result = resume(COMMAND)
     assert result == resume(COMMAND)
     assert not result.outstanding and not result.take_ids
@@ -186,7 +198,7 @@ def test_a_temporary_check_failure_leaves_an_unknown_submission_outstanding() ->
     records, recovery, takes = Mock(), Mock(), Mock()
     records.progress.return_value = HELD
     recovery.reconcile.side_effect = RecoveryFailed("Check again later.")
-    result = ResumeGeneration(records, recovery, takes)(COMMAND)
+    result = ResumeGeneration(records, route(recovery), takes)(COMMAND)
     assert result.failures == ("Check again later.",)
     assert result.status == "RESERVED" and result.awaiting_results
     assert result.held_cents == 300 and not result.take_ids
@@ -212,6 +224,22 @@ def test_an_identified_result_precedes_download_even_after_a_process_interruptio
 
     recovery.retrieve.side_effect = interrupt
     with pytest.raises(InterruptedError, match="Shutdown"):
-        ResumeGeneration(records, recovery, takes)(COMMAND)
+        ResumeGeneration(records, route(recovery), takes)(COMMAND)
     records.mark_unavailable.assert_not_called()
     takes.register_generated_take.assert_not_called()
+
+
+@pytest.mark.parametrize("miswired", [True, False])
+def test_missing_or_mismatched_generator_keeps_the_original_hold(
+    miswired: bool,
+) -> None:
+    records, different, takes = Mock(), Mock(), Mock()
+    records.progress.return_value = HELD
+    different.identity.return_value = replace(REQUEST.generator, provider="other")
+    key = REQUEST.generator if miswired else different.identity()
+    result = ResumeGeneration(records, {key: different}, takes)(COMMAND)
+    assert result.outstanding and result.held_cents == 300
+    assert "original generator" in result.failures[0]
+    different.reconcile.assert_not_called()
+    different.retrieve.assert_not_called()
+    records.record_progress.assert_not_called()

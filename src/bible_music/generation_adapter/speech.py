@@ -17,10 +17,11 @@ from bible_music.domain.generation_progress import GenerationProgress, Generatio
 from bible_music.domain.generation_request import (
     GeneratedPerformance,
     GenerationRequest,
+    GeneratorIdentity,
 )
 from bible_music.domain.production_run import Evidence, Status
 
-_GENERATOR = "macOS speech"
+_GENERATOR = GeneratorIdentity("apple", "macOS speech")
 _FILE_FORMAT = "WAVE"
 _DATA_FORMAT = "LEI16@22050"
 
@@ -32,6 +33,9 @@ def _free_performance() -> Evidence:
 class SpokenPerformance:
     def __init__(self, speak: Callable[[str], bytes]) -> None:
         self._speak = speak
+
+    def identity(self) -> GeneratorIdentity:
+        return _GENERATOR
 
     def prepare(self, approval: Arrangement) -> GenerationRequest:
         lines = (

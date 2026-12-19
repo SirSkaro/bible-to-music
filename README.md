@@ -19,7 +19,7 @@ The [creative principles](docs/creative-principles.md) explain how the producer 
 
 One main run workspace should show the current passage, artist controls, selected QA model, progress, outstanding costs and remaining attempts alongside the audition queue. The producer sets one dollar cap for the run and a full-generation attempt limit for each song passage. Every billable operation reserves its maximum expected cost first. A restart reconciles the original operation before more money is committed. [Production workflow and decision points](docs/workflows/production.md)
 
-**Planned for [cycle 4.6](docs/roadmap.md#46-mureka).** Choose a generator per workspace in [Settings](docs/decisions/0022-provider-settings-and-credentials.md). Save a provider key once in the OS credential store for all your workspaces. Configuring a key grants no spending authority. Offline speech and automated verification require no provider account.
+**[Settings](docs/decisions/0022-provider-settings-and-credentials.md)** saves a workspace’s preferred generator and manages the Mureka API key for the current OS user. Generation stays offline. Mureka is selectable, with submission disabled. No key is needed to try the workbench or run the tests.
 
 ## The domain model
 
@@ -33,7 +33,7 @@ The diagram and the glossary use the same words as a producer auditioning a reco
 
 ## Architecture
 
-Open the [architecture diagram](docs/architecture.drawio) in diagrams.net or PyCharm’s diagrams.net integration. **Source dependencies** shows the concentric package boundaries and how adapters satisfy protocols owned by `app`. **Offline take review (runtime)** shows how the desktop loads registered takes, records reviews, and auditions exact audio revisions. **Settings and provenance** shows the [planned design](docs/decisions/0022-provider-settings-and-credentials.md) for choosing a generator, preserving a take’s origin and recovering outstanding work.
+Open the [architecture diagram](docs/architecture.drawio) in diagrams.net or PyCharm’s diagrams.net integration. **Source dependencies** shows the concentric package boundaries and how adapters satisfy protocols owned by `app`. **Offline take review (runtime)** shows how the desktop loads registered takes, records reviews, and auditions exact audio revisions. **Settings and provenance** shows the [design](docs/decisions/0022-provider-settings-and-credentials.md) for choosing a generator, preserving a take’s origin and recovering outstanding work.
 
 Open the [generated module dependency matrix](docs/ground-truth/module-map.html) in a browser to inspect the current Python imports during a futures round. The [Pyreverse package diagram](docs/ground-truth/packages_bible_music.html) and [class diagram](docs/ground-truth/classes_bible_music.html) provide UML views. See [ADR 0015](docs/decisions/0015-observed-module-dependencies-for-futures-reviews.md) for the Codex hook and manual refresh command.
 
@@ -70,9 +70,15 @@ Open a take from the list to see its arrangement and review history for the sele
 
 Select a saved song passage and choose **Arrange song passage**. Fix, guide or delegate structure, genre and prompt independently. Choose **Preview arrangement** to inspect the artist’s proposal, then **Approve arrangement** to save the exact performance instructions in the workspace. Reopen the same song passage to see the latest approval. This step runs offline and creates no recording. [Direct the artist](docs/workflows/production.md#direct-the-artist)
 
+On **Passages**, open **Settings…**. Choose **macOS speech** (the default) or **Mureka · O2** and use **Save preference**. **Close** discards an unsaved choice. The preference applies to new work in this workspace. Mureka keeps **Generate** disabled. To make a spoken take, select speech explicitly. Existing recordings and **Resume generation** keep their original generator.
+
+**Save key…**, **Replace key…** and **Remove key…** take effect immediately across all workspaces for this OS user, including closed ones. **Configured locally** says only that a key is stored. Settings never contacts Mureka. If the OS store is unavailable, restore access and reopen Settings. A failed replacement can leave no key on macOS. Keep a separate secure copy. [OS backends and limitations](docs/decisions/0022-provider-settings-and-credentials.md#credential-handling)
+
+Use a **fresh development workspace** after this schema change. Older databases are left untouched. [Workspace policy](docs/decisions/0010-local-sqlite-persistence.md#development-schema-policy)
+
 On macOS with a local system voice, choose **Attempts per song in this plan** on the approved arrangement. **Start run and generate take** starts a free offline run and reads the arranged lyrics aloud into a recording. The first admission fixes the limit for each song in that plan revision. **Generate take** uses the same run after a restart. One voice reads the lines in order, including repeats. It ignores musical direction and reads simultaneous parts in sequence.
 
-Choose **Back to song passages**, select the song and choose **Open song passage**. Select the saved take, then **Open selected take** and **Play take**. Scroll down in **Arrangement** to compare the approved prompt with the lyrics and settings sent to speech. A later approval changes the editor while this take keeps its original direction. Speech uses the built-in `/usr/bin/say` and requires neither a provider account nor the optional listener. Use a fresh workspace for this schema. [Offline generation and listening check](docs/workflows/production.md#generate-a-spoken-take)
+Choose **Back to song passages**, select the song and choose **Open song passage**. Select the saved take, then **Open selected take** and **Play take**. Scroll down in **Arrangement** to compare the approved prompt with the lyrics and settings sent to speech. A later approval changes the editor while this take keeps its original direction. Speech uses the built-in `/usr/bin/say` and requires neither a provider account nor the optional listener. [Offline generation and listening check](docs/workflows/production.md#generate-a-spoken-take)
 
 After an interruption, open **Arrange song passage** and select the outstanding request. **Resume generation** checks that operation and retrieves any missing recordings still available. A new **Generate take** spends a fresh attempt. Local speech has no remote job history or download service. [Recovery behavior and controlled examples](docs/workflows/production.md#resume-generation)
 

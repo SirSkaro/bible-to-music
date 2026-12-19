@@ -747,3 +747,85 @@ class QtPassagesDriver:
             QPlainTextEdit, "reviewEvidence"
         ).toPlainText()
         assert "Outcome: Matches arrangement" in evidence, evidence
+
+    def _preference(self) -> QComboBox:
+        self._click("settings")
+        assert self._window is not None
+        choices = self._window.findChild(QComboBox, "preferredGenerator")
+        assert choices is not None and choices.isVisible()
+        return choices
+
+    def expect_preference(self, label: str) -> None:
+        assert self._preference().currentText() == label
+        self._click("cancelPreference")
+
+    def choose_generator(self, label: str) -> None:
+        choices = self._preference()
+        choices.setCurrentText(label)
+        assert choices.currentText() == label
+        self._click("savePreference")
+
+    def lose_second_speech_reply(self) -> None:
+        submissions: list[str] = []
+
+        class Interrupted(desktop.SpokenPerformance):
+            def submit(
+                self, run_id: str, operation_id: str, request: GenerationRequest
+            ) -> tuple[GenerationReport, tuple[GeneratedPerformance, ...]]:
+                submissions.append(operation_id)
+                if len(submissions) == 2:
+                    return GenerationReport(None), ()
+                return super().submit(run_id, operation_id, request)
+
+        self._monkeypatch.setattr(desktop, "SpokenPerformance", Interrupted)
+
+    def expect_mureka_blocked(self, remaining: int) -> None:
+        assert self._window is not None
+        offer = self._window.findChild(QLabel, "generationOffer")
+        assert offer.isVisible()
+        assert "Mureka" in offer.text() and "unavailable" in offer.text(), offer.text()
+        assert f"{remaining} attempt remaining" in offer.text()
+        assert not self._button("generateTake").isEnabled()
+
+    def expect_key_status(self, status: str) -> None:
+        self._preference()
+        assert self._window is not None
+        message = self._window.findChild(QLabel, "credentialStatus")
+        assert message.isVisible() and status in message.text(), message.text()
+        if "unavailable" in status:
+            assert not self._button("saveKey").isEnabled()
+            assert not self._button("removeKey").isEnabled()
+        self._click("cancelPreference")
+
+    def enter_key(self, value: str, *, confirm: bool = True) -> None:
+        self._preference()
+
+        def enter(
+            parent: QWidget, title: str, prompt: str, mode: QLineEdit.EchoMode
+        ) -> tuple[str, bool]:
+            assert mode == QLineEdit.EchoMode.Password
+            assert "all workspaces" in prompt and "closed" in prompt
+            return value, confirm
+
+        with self._monkeypatch.context() as dialog:
+            dialog.setattr(QInputDialog, "getText", enter)
+            self._click("saveKey")
+        self._click("cancelPreference")
+
+    def remove_key(self, *, confirm: bool = True) -> None:
+        self._preference()
+
+        def answer(
+            parent: QWidget, title: str, prompt: str, *args: object
+        ) -> QMessageBox.StandardButton:
+            assert "all workspaces" in prompt and "closed" in prompt
+            return (
+                QMessageBox.StandardButton.Yes
+                if confirm
+                else QMessageBox.StandardButton.No
+            )
+
+        with self._monkeypatch.context() as dialog:
+            dialog.setattr(QMessageBox, "question", answer)
+            self._click("removeKey")
+        self._click("cancelPreference")

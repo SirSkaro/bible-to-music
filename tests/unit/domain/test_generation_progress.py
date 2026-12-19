@@ -8,7 +8,7 @@ from bible_music.domain.generation_progress import (
     GenerationReport,
     Recording,
 )
-from bible_music.domain.generation_request import GenerationRequest
+from bible_music.domain.generation_request import GenerationRequest, GeneratorIdentity
 from bible_music.domain.production_run import (
     Evidence,
     Generation,
@@ -25,7 +25,11 @@ from bible_music.domain.scripture import (
 pytestmark = [pytest.mark.unit, pytest.mark.q2]
 SONG = SongPassage(PassagePlanRevision("plan", "1"), ScriptureRange("test", 0, 2))
 REQUEST = GenerationRequest(
-    ArrangementRevision("music", "1"), "Studio", "Sing together.", None, "Solo"
+    ArrangementRevision("music", "1"),
+    GeneratorIdentity("local", "Studio"),
+    "Sing together.",
+    None,
+    "Solo",
 )
 PAIR = GenerationProgress(
     "run", REQUEST, PaidOperation(Reservation("pair", 300, Generation(SONG, 2)))

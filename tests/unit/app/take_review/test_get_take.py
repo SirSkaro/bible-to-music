@@ -14,7 +14,7 @@ from bible_music.app.take_review.ports.outbound import (
 from bible_music.app.take_review.queries import GetAudioRevisionQuery, GetTakeQuery
 from bible_music.app.take_review.views import PlacementOriginView
 from bible_music.domain.arrangement import ScriptureEcho
-from bible_music.domain.generation_request import GenerationRequest
+from bible_music.domain.generation_request import GenerationRequest, GeneratorIdentity
 from bible_music.domain.take import AudioRevisionRef
 from bible_music.domain.take_review import ListenerObservation
 from tests.fixtures.arrangements import with_placements
@@ -75,7 +75,11 @@ def test_opening_an_exact_revision_selects_the_registered_repair(
     exact_lookup = create_autospec(AudioRevisionLookup, instance=True)
     exact_lookup.load.return_value = (repaired, arrangement)
     request = GenerationRequest(
-        arrangement.revision, "Studio", "We sing", arrangement.treatment.prompt, "Choir"
+        arrangement.revision,
+        GeneratorIdentity("local", "Studio"),
+        "We sing",
+        arrangement.treatment.prompt,
+        "Choir",
     )
     exact_lookup.generation_for_take.return_value = ("album", "request", request)
 

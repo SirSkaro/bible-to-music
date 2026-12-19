@@ -15,7 +15,7 @@ from bible_music.domain.arrangement import (
     LyricPlacement,
     ScriptureUse,
 )
-from bible_music.domain.generation_request import GenerationRequest
+from bible_music.domain.generation_request import GenerationRequest, GeneratorIdentity
 from bible_music.domain.scripture import (
     PassagePlanRevision,
     ScriptureRange,
@@ -50,7 +50,7 @@ def test_arrangement_lyrics_resolve_word_offsets_relative_to_the_song_passage() 
 
     request = GenerationRequest(
         revision,
-        "Voice",
+        GeneratorIdentity("service", "Voice", "studio-2"),
         "we sing\nwith joy and thanks\nwith joy and thanks",
         None,
         "One voice",
@@ -59,7 +59,7 @@ def test_arrangement_lyrics_resolve_word_offsets_relative_to_the_song_passage() 
     generation = view.generation
     assert generation is not None
     assert (generation.run_id, generation.operation_id) == ("run", "job")
-    assert generation.generator == "Voice"
+    assert generation.generator == "service · Voice · studio-2"
     assert generation.settings == "One voice"
     assert generation.lyrics == "we sing\nwith joy and thanks\nwith joy and thanks"
     assert generation.approved_prompt == "Repeat the chorus in harmony."

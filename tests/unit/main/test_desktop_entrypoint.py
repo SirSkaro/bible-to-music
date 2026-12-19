@@ -210,3 +210,35 @@ def test_desktop_entrypoint_reports_local_startup_failure(
         desktop.main(["--database", "reviews.sqlite"])
 
     assert str(error) in capsys.readouterr().err
+
+
+def test_the_workspace_can_switch_generators_without_opening_the_keychain() -> None:
+    from bible_music.app.settings.commands import SelectGeneratorCommand
+    from bible_music.app.settings.queries import InspectPreferencesQuery
+    from bible_music.domain.generation_request import GeneratorIdentity
+
+    with (
+        patch.object(desktop, "connect"),
+        patch.object(desktop, "initialize_schema"),
+        patch.object(desktop, "PassagePlanner"),
+        patch.object(desktop, "QtPassageGateway"),
+        patch.object(desktop, "SqlitePreferences") as preferences,
+        patch.object(desktop, "system_keyring") as keychain,
+        patch.object(desktop, "QtArrangementGateway"),
+        patch.object(desktop, "PassagesWindow") as window,
+    ):
+        preferences.return_value.preferred_generator.return_value = None
+        desktop.create_workspace_window(Path("work.sqlite"))
+        actions = window.call_args.kwargs["settings"]
+        speech, mureka = actions.inspect(InspectPreferencesQuery()).choices
+        assert speech.label == "macOS speech" and speech.selected
+        assert (mureka.provider, mureka.engine, mureka.model, mureka.label) == (
+            "mureka",
+            "song",
+            "mureka-o2",
+            "Mureka · O2",
+        )
+        actions.select(
+            SelectGeneratorCommand(GeneratorIdentity("mureka", "song", "mureka-o2"))
+        )
+        keychain.assert_not_called()
