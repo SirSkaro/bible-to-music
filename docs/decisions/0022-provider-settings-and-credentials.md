@@ -37,7 +37,7 @@ Opening a workspace, selecting a generator and saving a key make no provider cal
 
 Resume the original provider operation with its original request even when the producer now prefers another generator. Removing a credential preserves the operation, its reservation and every saved recording. The producer can still audition local recordings.
 
-A producer might rotate a key for account A or replace it with a key for account B while a workspace is closed. A global credential reference alone cannot distinguish the two. Establish what stable account evidence Mureka supplies in [4.6.1](../roadmap.md#461-provider-contract-research). If the original account cannot be established safely after a change, explain the uncertainty and preserve outstanding work. Never try a different account speculatively or resubmit. [Recovery decision](0002-replaceable-workflow-steps.md#generation-recovery)
+A producer might rotate a key for account A or replace it with a key for account B while a workspace is closed. A global credential reference alone cannot distinguish the two. The [billing schema](../mureka-api-contract.md#settings-and-account-identity) supplies an account ID. Verify lookup cost, stability across key rotation and access to prior tasks before relying on it for recovery. If the original account cannot be established safely after a change, explain the uncertainty and preserve outstanding work. Never try a different account speculatively or resubmit. [Recovery decision](0002-replaceable-workflow-steps.md#generation-recovery)
 
 ## Verification
 

@@ -1,0 +1,149 @@
+# Mureka API contract for song generation
+
+**Reviewed 2026-12-18 · [Cycle 4.6.1](roadmap.md#461-provider-contract-research).** Settings and offline development can proceed. **Keep live submission disabled.** The public price includes a fraction of a cent, the minimum O2 batch is unspecified and the documented responses lack a task-level charge.
+
+| Evidence | How to read this note |
+| --- | --- |
+| Published | Mureka states the behavior in its API reference, pricing or terms. A schema field can be optional. Only an explicit guarantee supports relying on a particular outcome. |
+| Example | A provider sample illustrates one exchange. The examples below use invented values and synthetic lyrics. |
+| Local | A Bible Music decision or an assumption to exercise offline. |
+| Live | No observations. No account, credential, API traffic, downloads or charges. |
+
+The [API platform](https://platform.mureka.ai/docs/en/faq.html) bills separately from the consumer website. Web experience motivated O2. [UseAPI](https://github.com/useapi/mureka-api) integrates through a third party. Use Mureka’s own contract for the adapter.
+
+## What remains open
+
+| Decision | Safe behavior today | Evidence that would change it |
+| --- | --- | --- |
+| 4.6.2 · Check a credential | Show local availability only. No documented sandbox or explicit free billing or task lookup found. | Published or written confirmation of a free read and its conditions, followed by a separately authorized check. |
+| 4.6.3 · Choose the smallest batch | Use explicit counts in offline examples. Never silently accept the default. | Confirm the O2 minimum, whether `n=1` is honored and whether more than requested can be generated or charged. |
+| 4.6.4 · Admit paid work | Block spending without a bound for the entire request and any necessary reads. | Applicable rate and effective period, billable quantity, rounding unit and timing, extras and any applicable taxes. Confirm free polling or bound its cost. |
+| 4.6.4 · Settle work | Hold unresolved funds even after saving every recording. | Task-specific final debit or a documented rule that determines it, including partial delivery, failure and credits. |
+| 4.6.5 · Resume with another key | Keep outstanding work if the original account cannot be established. | Confirm the account identifier persists across key rotation and the new key can access the original task. |
+| 4.6.5 · Recover a lost submission reply | Preserve the hold. Never submit again on Resume. | Documented lookup by caller identity or provider reconciliation of the original request. |
+| 4.6.5 · Recover a missing original | Retrieve available originals promptly. Retain uncertainty after a link failure. | Confirm O2 WAV availability, final result identity and completeness, task retention, link expiry origin and renewal terms. |
+
+The [FAQ](https://platform.mureka.ai/docs/en/faq.html) lists API support for questions the reference leaves open. Seek clarification on the first four rows before any paid trial. A successful trial can illustrate behavior but cannot establish a worst-case charge or a retry guarantee.
+
+## Settings and account identity
+
+**Published.** The [quickstart](https://platform.mureka.ai/docs/en/quickstart.html) describes dashboard API keys and bearer authentication at `https://api.mureka.ai`. [Query billing](https://platform.mureka.ai/docs/api/operations/get-v1-account-billing.html) returns an integer `account_id`, balances and totals in cents, and a concurrency limit. The [FAQ](https://platform.mureka.ai/docs/en/faq.html) counts concurrent generation tasks. One task can produce several performances.
+
+**Local.** Follow [ADR 0022](decisions/0022-provider-settings-and-credentials.md). Saving a global key, selecting a workspace generator and opening a workspace make no requests. A configured key can still be invalid. A provider balance grants no authority to spend.
+
+For later recovery, `account_id` is the candidate for identifying the account separately from the secret. Once verified, bind the original provider and account to the operation before submission. Ensure the credential used for submission belongs to the account checked, including if Settings changes in between. A changed or missing account must prevent polling under the replacement credential. Preserve the original job, reservation and local audio across changes in any workspace. Keep the bearer token out of SQLite, logs and recording downloads.
+
+## Preparing the approved arrangement
+
+Use [Lyrics to song](https://platform.mureka.ai/docs/api/operations/post-v1-song-generate.html) so the producer can inspect the exact words to be performed. The [changelog](https://platform.mureka.ai/docs/en/changelog.html) records the introduction of O2, output count and gender control.
+
+| Input | Published schema | Local preparation rule |
+| --- | --- | --- |
+| `model` | Required. `mureka-o2` is listed. `auto` selects a regular model. | Send the explicit O2 identifier. Explain incompatibility before admission. |
+| `lyrics` | Required string, at most 5,000 characters. | Check the rendered string including headings, line breaks and repeated words. Never truncate. |
+| `prompt` | Optional string, at most 1,024 characters. | Preserve a fixed prompt verbatim, including whitespace. Keep vocal direction separate. |
+| `gender` | Optional preference, `female` or `male`. Uploaded vocal characteristics take precedence. | Let the artist choose within the approval. A preference cannot guarantee who sings each line. |
+| `n` | Integer, default 2, maximum 3. Billing depends on song count. No minimum stated. | Preview the explicit count. Reserve one attempt per requested performance. The example uses the default size. |
+| Other controls | O2 excludes `vocal_id` and `melody_id`. The duration control is limited to `mureka-9.5`. | Omit duration and references. Keep streaming off. Defer [vendor controls](production-opportunities.md#generation-controls). |
+
+**Example and limits.** The quickstart shows `[Verse]`. The [task response](https://platform.mureka.ai/docs/api/operations/get-v1-song-query-%7Btask_id%7D.html) can describe sections, lines and timings. Its section types do not define an input grammar. No guarantee was found for repeat syntax, simultaneous voices, echoes, exact text fidelity or Unicode counting rules. Spell out intentional repeats in order. Surface any fixed placement or voice that the adapter cannot express before spending. Keep the approved arrangement for comparison. Generated timings and lyrics cannot stand in for blind listening evidence.
+
+## Price and settlement
+
+**Published.** The USD [pricing table](https://platform.mureka.ai/pricing) for **Song Generation → Lyrics to song** lists O2 at **$0.045 per song** on the displayed standard tiers. The [service agreement, §7](https://platform.mureka.ai/service_terms.pdf#page=5) allows price changes, addresses taxes and provides for no charge or an account credit when the provider fails to deliver a service. The [FAQ](https://platform.mureka.ai/docs/en/faq.html) describes nonrefundable purchases. A failed task still needs evidence of its actual debit or credit.
+
+**Local arithmetic at the listed rate, before any adjustments.** One song would be 4.5¢, two 9¢ and three 13.5¢. Rounding each of two songs up to 5¢ would give 10¢. Rounding the total up would give 9¢. Neither calculation establishes how Mureka bills. Even a two-song request could yield one billable result.
+
+The [ledger](decisions/0002-replaceable-workflow-steps.md#offline-accounting-contract) currently represents both maximum and settlement in whole US cents. Determine the provider’s actual precision before 4.6.4. If fractional charges survive settlement, preserve them exactly through accounting, storage and display. Never round down a reservation or substitute a rounded maximum for actual spend. Use controlled quotes offline.
+
+**Evidence gap.** The [task schema](https://platform.mureka.ai/docs/api/operations/get-v1-song-query-%7Btask_id%7D.html) supplies no final cost. [Billing](https://platform.mureka.ai/docs/api/operations/get-v1-account-billing.html) aggregates across the account. Activity in another workspace can move the same balance. Neither a balance delta, a task status nor a download count settles one operation. Keep synthetic settlement evidence at the application port. Do not invent a charge field in Mureka replies.
+
+## Representative offline exchanges
+
+These are **synthetic** examples for [controlled HTTP](decisions/0003-replay-and-live-evaluation.md#controlled-provider-traffic). Use the API origin above with `Authorization: Bearer synthetic-test-key` and JSON content type for the POST. Fail unexpected traffic. Each case runs independently unless it explicitly continues the same task.
+
+**Account lookup.** A future `GET /v1/account/billing` returning HTTP 200 could have this body. It is outside the Settings scenario.
+
+```json
+{
+  "account_id": 7001,
+  "balance": 900,
+  "total_recharge": 1000,
+  "total_spending": 100,
+  "concurrent_request_limit": 1
+}
+```
+
+**Submit once.** Inspect the exact body of `POST /v1/song/generate`. The two songs exercise partial retrieval. The repeated line is intentional.
+
+```json
+{
+  "lyrics": "[Verse]\nThe morning bell rings twice\nThe morning bell rings twice",
+  "model": "mureka-o2",
+  "prompt": "electro-swing, muted brass",
+  "gender": "female",
+  "n": 2,
+  "stream": false
+}
+```
+
+**HTTP 200.** Adapted from the [quickstart example](https://platform.mureka.ai/docs/en/quickstart.html), which uses `auto` and illustrates a different model. Keep the task ID as a string. The quickstart includes `trace_id` for troubleshooting. The `SongTask` schema omits it. Accept replies with or without it and never use it as the task ID.
+
+```json
+{
+  "id": "8100",
+  "created_at": 1790000000,
+  "model": "mureka-o2",
+  "status": "preparing",
+  "trace_id": "synthetic-submit"
+}
+```
+
+**Poll the known task.** `GET /v1/song/query/8100` can return another pending status before this synthetic HTTP 200. Use the same song IDs when repeating the response with a different order.
+
+```json
+{
+  "id": "8100",
+  "created_at": 1790000000,
+  "finished_at": 1790000060,
+  "model": "mureka-o2",
+  "status": "succeeded",
+  "choices": [
+    {"index": 0, "id": "9101", "duration": 149000, "wav_url": "https://audio.invalid/9101.wav"},
+    {"index": 1, "id": "9102", "duration": 156000, "wav_url": "https://audio.invalid/9102.wav"}
+  ]
+}
+```
+
+**Separate error case.** An HTTP 401 following the [documented error example](https://platform.mureka.ai/docs/en/quickstart.html) can look like this.
+
+```json
+{"error": {"message": "Invalid Authentication"}, "trace_id": "synthetic-auth"}
+```
+
+## Interpreting replies and interruptions
+
+The [task schema](https://platform.mureka.ai/docs/api/operations/get-v1-song-query-%7Btask_id%7D.html) defines the statuses below. Task timestamps use Unix seconds. Song durations use milliseconds. The right column describes **local policy** under [generation recovery](decisions/0002-replaceable-workflow-steps.md#generation-recovery).
+
+| Evidence received | What the adapter can report safely |
+| --- | --- |
+| A valid task ID for the submission | Record acceptance and persist the job ID. Consume the requested attempts once. Retain the monetary hold until settlement. |
+| `preparing`, `queued`, `running`, `streaming` | Work is pending. Poll only the known task. No final result set yet. |
+| `succeeded` with `choices` | Each song has a candidate identity in `choices[].id`. Scope it to the original operation. Save a complete stable set before retrieval. Reordering, duplicate delivery and changed URLs cannot create new takes. |
+| Missing IDs, fewer unique choices than expected, a changed final set or an unknown state | Preserve prior evidence. Clarify partial delivery and finality before declaring results complete. Unknown results differ from a confirmed empty set. |
+| `failed`, `timeouted`, `cancelled` | Preserve the provider’s explanation where safe. An accepted job still used its attempts. Resolve any results and financial effects separately. |
+| No usable reply after sending the POST | No caller idempotency key or lookup without a task ID was found. Keep the reservation and attempt slots held. Disable automatic POST retries. Reopening and resuming must leave the submission count at one. |
+
+The [error guide](https://platform.mureka.ai/docs/en/error-codes.html) distinguishes invalid input (400), authentication (401), region (403), rate or quota (429), and server problems (500, 503). A failed poll preserves prior acceptance. A retry suggestion cannot establish safe replay of a submission. The [duration rule](https://platform.mureka.ai/docs/api/operations/post-v1-song-generate.html) explicitly rules out task creation and charges for specified invalid duration combinations. O2 preparation omits that field. Avoid generalizing this guarantee to any status code alone. Only confirmed rejection before work with zero charge releases both holds.
+
+## Keeping the original recording
+
+**Published.** The [song result](https://platform.mureka.ai/docs/api/operations/get-v1-song-query-%7Btask_id%7D.html) describes 30-day links for `url`, lossless `wav_url` and lossless `flac_url`. The [streaming extension](https://platform.mureka.ai/docs/en/changelog.html) of five minutes after completion concerns `stream_url` alone. The [FAQ](https://platform.mureka.ai/docs/en/faq.html) says song downloads are free and stems cost extra. The schema does not guarantee a WAV for every O2 choice or specify task retention, renewed links or byte stability.
+
+**Local restart example.** Save both result IDs, fetch `9101` without API authorization on the audio host, then interrupt retrieval of `9102`. Reopen and retrieve only the missing original. A forbidden or expired link alone leaves retrieval unresolved. Only confirmed permanent loss warrants an unavailable reason. If results can expire before the set is final, revisit the [progress contract](../src/bible_music/domain/generation_progress.py) before relying on delayed retrieval.
+
+Keep the [original WAV in SQLite](decisions/0017-lossless-wavpack-storage.md) for offline audition, review and exact export. Do not replace it with a later rendition, convert lossy audio into a purported original or order stems. Reconsider a separate preview only if O2 delivery requires it. [Repair workflow](production-opportunities.md#recording-quality-and-surgical-repair)
+
+### Rechecking the sources
+
+The reference renders parts of its OpenAPI schema in the browser. Expand `SongGenerateReq`, `SongTask`, `Song` and `AccountBillingResp`. The reviewed public documentation loaded `theme.DTqbq2sT.js` and the pricing page used `pricing-BLFOesNo.js`. These asset names identify the reviewed material and can change. Recheck the current pages before [live verification](roadmap.md#466-live-verification). Record dated, sanitized observations separately from these examples.
