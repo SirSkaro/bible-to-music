@@ -1,7 +1,11 @@
 from typing import Optional, Protocol
 
 from bible_music.domain.arrangement import Arrangement
-from bible_music.domain.generation_progress import GenerationProgress, GenerationReport
+from bible_music.domain.generation_progress import (
+    GenerationProgress,
+    GenerationReport,
+    ProviderAccount,
+)
 from bible_music.domain.generation_request import (
     GeneratedPerformance,
     GenerationRequest,
@@ -51,6 +55,18 @@ class RecordingRetrieval(Protocol):
 class GenerationRecovery(RecordingRetrieval, Protocol):
     def reconcile(self, progress: GenerationProgress) -> GenerationReport:
         """Poll the known job or check the original operation. Never submit."""
+        ...
+
+
+class GenerationAccounts(Protocol):
+    def bind_account(
+        self,
+        run_id: str,
+        operation_id: str,
+        quote: GenerationQuote,
+        account: ProviderAccount,
+    ) -> None:
+        """Commit the original account once before sending this admitted request."""
         ...
 
 

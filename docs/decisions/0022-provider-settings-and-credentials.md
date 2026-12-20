@@ -1,6 +1,6 @@
 # ADR 0022 · Separate workspace settings, global credentials and spending authority
 
-**Status.** Implemented for offline [cycle 4.6.2](../roadmap.md#462-settings-and-credentials). The [architecture diagram](../architecture.drawio) shows the source dependencies and **Settings and provenance**. Authentication remains deferred.
+**Status.** Implemented for offline [cycle 4.6.2](../roadmap.md#462-settings-and-credentials). The [architecture diagram](../architecture.drawio) shows the source dependencies and **Settings and provenance**. Cycle [4.6.5](../roadmap.md#465-submission-and-recovery) adds scripted authentication and recovery. Live access remains disabled.
 
 ## Decision
 
@@ -27,7 +27,7 @@ Give generator identity value semantics in the domain. Compare stable identifier
 
 [Offline inspection](../roadmap.md#463-prepare-a-mureka-request) uses the same workspace preference through a narrower [RequestPreparation](../../src/bible_music/app/generation/ports/outbound.py) contract. The offer can show two proposed performances while offering zero for submission. The Mureka renderer receives the [vocal artist](0021-replaceable-artist-strategies.md#vocal-preference-during-request-preparation) and has no credential, ledger or transport. A conflict with the latest approval leaves the saved recovery route intact.
 
-[Paid authority](../roadmap.md#464-paid-generation-authority) uses a separate quoted submission port. Registration as both free and quoted is an error. The normal desktop has no O2 quote or submission port. The offline acceptance test supplies one at composition and keeps the credential store locked. A prepared request carries the lead vocal choice separately from its display text.
+[Paid authority](../roadmap.md#464-paid-generation-authority) uses a separate quoted submission port. Registration as both free and quoted is an error. The normal desktop has no O2 quote or submission port. The scripted desktop examples supply one at composition. Inspection leaves the credential store untouched. A prepared request carries the lead vocal choice separately from its display text.
 
 At admission, save the exact prepared request with the reservation. Use the existing [result and request relationship](0010-local-sqlite-persistence.md#offline-generation) to answer who generated a take. A duplicate copy on the take could disagree. Distinguish requested settings from confirmed execution details. “System default voice” records the choice made at preparation. It cannot establish which voice the system resolved or guarantee the same sound on another machine.
 
@@ -48,7 +48,7 @@ This applies dependency inversion in both directions. Replacing the system key s
 
 The pinned [macOS backend](https://github.com/jaraco/keyring/blob/v25.7.0/keyring/backends/macOS/api.py) deletes an existing entry before adding its replacement. Cancellation before writing leaves the entry alone. If a write fails, [Settings](../../src/bible_music/desktop_adapter/settings.py) clears the previous status and directs the producer to restore access and inspect again. It cannot promise that the old key survived. Backend exceptions are discarded before raising a safe application error.
 
-[SupplyKey](../../src/bible_music/app/settings/credentials.py) binds one provider and an authentication receiver at composition. The caller cannot request a different provider. The receiver gets a freshly read key directly and the returned view contains only local status. No production generator needs this capability yet. Bind the receiver to the individual authenticated operation when that integration arrives. Never reuse a previous credential after a failed or missing lookup.
+[SupplyKey](../../src/bible_music/app/settings/credentials.py) binds one provider and an authentication receiver at composition. The caller cannot request a different provider. The receiver gets a freshly read key directly and the returned view contains only local status. The [Mureka client](../../src/bible_music/generation_adapter/mureka_http.py) binds a receiver for each authenticated action. The same short-lived session checks the account and sends the request, even if Settings changes in between. Never reuse a previous credential after a failed or missing lookup.
 
 Keep secrets out of workspace data, command representations, saved generation inputs, run history, checkpoints, diagnostics and fixtures. Send the API credential only to the intended provider API. Do not forward authorization headers to recording hosts or log signed download URLs.
 
@@ -60,12 +60,14 @@ For new work, use the workspace preference. Explain an unavailable choice before
 
 ### Provider account identity
 
-Account identity may belong in the domain if it determines which operation can be recovered or which party incurred a charge. A shared credential reference cannot distinguish key rotation on account A from replacement with a key for account B while a workspace is closed. Leave account identity unresolved in 4.6.2. A locally configured key establishes neither identity nor authority.
+The [provider account](../../src/bible_music/domain/generation_progress.py) is a domain value because it determines access to an operation. It pairs the provider with its account identifier. A credential reference alone cannot distinguish key rotation on account A from replacement with a key for account B while a workspace is closed. Speech needs no account. An admitted operation awaiting authentication has none yet.
 
-Before authenticated recovery, verify the [account ID evidence](../mureka-api-contract.md#settings-and-account-identity), lookup cost, stability across rotation and access to prior tasks. If the evidence supports it, bind the original provider and account to the operation and ensure the credential used for the action is the one checked. A proven rotation within A can preserve access. A different or uncertain account must leave the hold intact. Never probe another account for the job or resubmit. [Revisit these decisions](../production-opportunities.md#provider-identity-and-production-history) as evidence changes.
+The [submission adapter](../../src/bible_music/generation_adapter/mureka_generation.py) checks the account after admission and commits it once against the exact reservation and prepared request before the POST. An interrupted submission cannot bind again. On Resume, open fresh access for the saved generator. A missing task ID precludes even an account lookup for Mureka. A different or uncertain account precludes the job query and download. A replacement key confirmed on A can access the original job. Preserve the hold and all prior evidence if access fails.
+
+This exercises a **controlled assumption** about [Mureka account evidence](../mureka-api-contract.md#settings-and-account-identity). Verify lookup cost, stability across key rotation and access to prior tasks before live use. [Revisit these decisions](../production-opportunities.md#provider-identity-and-production-history) as evidence changes.
 
 ## Verification
 
 The [desktop scenarios](../../tests/acceptance/main/test_settings.py) use two independent SQLite workspaces and a shared credential double. They exercise replacement, removal, cancellation, unavailable storage, local playback and interrupted speech after a preference change. [Adapter tests](../../tests/unit/credential_adapter/test_keyring.py) check backend selection, provider scoping and error redaction. No real OS store or provider participates.
 
-Add controlled account rotation and replacement cases in [4.6.5](../roadmap.md#465-submission-and-recovery).
+[Scripted generation](../roadmap.md#465-submission-and-recovery) covers account rotation, replacement and uncertainty. The [adapter cases](../../tests/component/generation_adapter/test_mureka_generation.py) verify the exact traffic and the absence of authorization on recording downloads.

@@ -136,3 +136,24 @@ def test_a_later_status_check_cannot_drop_or_replace_a_known_result() -> None:
     for changed in (("a",), ("a", "different")):
         with pytest.raises(ValueError, match="result"):
             pair.advance(GenerationReport(None, changed))
+
+
+def test_only_a_fresh_reservation_can_bind_its_generators_account_once() -> None:
+    from bible_music.domain.generation_progress import ProviderAccount
+
+    original = ProviderAccount(b"local".decode(), "7001")
+    with pytest.raises(FrozenInstanceError):
+        original.account_id = "7002"
+    bound = PAIR.bind_account(original)
+    assert bound.account == original
+    assert bound.advance(GenerationReport(SETTLED)).account == original
+    for progress in (bound, PAIR.advance(GenerationReport(Evidence(Status.UNCERTAIN)))):
+        with pytest.raises(ValueError, match="fresh reservation"):
+            progress.bind_account(original)
+    for provider in ("other", "another"):
+        with pytest.raises(ValueError, match="provider"):
+            PAIR.bind_account(ProviderAccount(provider, "7001"))
+    with pytest.raises(ValueError, match="account"):
+        ProviderAccount("local", "  ")
+    with pytest.raises(ValueError, match="account"):
+        ProviderAccount(" ", "7001")

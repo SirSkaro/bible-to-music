@@ -445,6 +445,7 @@ CREATE TABLE generation_requests (
     prompt TEXT,
     settings TEXT NOT NULL,
     lead_vocal TEXT,
+    account_id TEXT,
     results_known INTEGER NOT NULL DEFAULT 0 CHECK (results_known IN (0, 1)),
     PRIMARY KEY (run_id, operation_id),
     FOREIGN KEY (run_id, operation_id) REFERENCES paid_operations (run_id, operation_id),

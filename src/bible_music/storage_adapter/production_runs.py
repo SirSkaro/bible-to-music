@@ -11,6 +11,7 @@ from bible_music.domain.arrangement import ArrangementRevision
 from bible_music.domain.generation_progress import (
     GenerationProgress,
     GenerationReport,
+    ProviderAccount,
     Recording,
 )
 from bible_music.domain.generation_request import GenerationRequest, GeneratorIdentity
@@ -116,6 +117,28 @@ class SqliteProductionRuns:
                 ),
             )
             return updated
+
+    def bind_account(
+        self,
+        run_id: str,
+        operation_id: str,
+        quote: GenerationQuote,
+        account: ProviderAccount,
+    ) -> None:
+        with self._workspace() as connection, write_transaction(connection):
+            current = _progress(connection, run_id, operation_id)
+            expected = Reservation(operation_id, quote.maximum_mills, quote.work)
+            if (
+                current.request != quote.request
+                or current.operation.reservation != expected
+            ):
+                raise ValueError("The quote differs from the admitted request.")
+            current.bind_account(account)
+            connection.execute(
+                """UPDATE generation_requests SET account_id = ?
+                   WHERE run_id = ? AND operation_id = ?""",
+                (account.account_id, run_id, operation_id),
+            )
 
     def get(self, run_id: str) -> ProductionRun:
         with self._workspace() as connection:
@@ -239,7 +262,13 @@ def _generations(
                 if row["result_id"] is not None
             )
         yield GenerationProgress(
-            first["run_id"], read_request(first), _operation(first), recordings
+            first["run_id"],
+            read_request(first),
+            _operation(first),
+            recordings,
+            ProviderAccount(first["provider"], first["account_id"])
+            if first["account_id"] is not None
+            else None,
         )
 
 

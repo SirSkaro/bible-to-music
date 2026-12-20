@@ -247,7 +247,7 @@ class ResumeGeneration:
     def __init__(
         self,
         records: GenerationRecords,
-        recovery: Mapping[GeneratorIdentity, GenerationRecovery],
+        recovery: Mapping[GeneratorIdentity, Callable[[], GenerationRecovery]],
         takes: TakeRegistration,
     ) -> None:
         self._records = records
@@ -256,11 +256,12 @@ class ResumeGeneration:
 
     def __call__(self, command: ResumeGenerationCommand) -> GenerationProgressView:
         progress = self._records.progress(command.run_id, command.operation_id)
-        generator = self._recovery.get(progress.request.generator)
-        if generator is None:
+        open_recovery = self._recovery.get(progress.request.generator)
+        if open_recovery is None:
             return generation_progress(
                 progress, ("Restore the original generator to resume.",)
             )
+        generator = open_recovery()
         try:
             progress.request.require_generator(generator.identity())
         except ValueError as error:

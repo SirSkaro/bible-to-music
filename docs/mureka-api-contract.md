@@ -31,7 +31,7 @@ The [FAQ](https://platform.mureka.ai/docs/en/faq.html) lists API support for que
 
 **Local.** Follow [ADR 0022](decisions/0022-provider-settings-and-credentials.md). Saving a global key, selecting a workspace generator and opening a workspace make no requests. A configured key can still be invalid. A provider balance grants no authority to spend.
 
-For later recovery, `account_id` is the candidate for identifying the account separately from the secret. Once verified, bind the original provider and account to the operation before submission. Ensure the credential used for submission belongs to the account checked, including if Settings changes in between. A changed or missing account must prevent polling under the replacement credential. Preserve the original job, reservation and local audio across changes in any workspace. Keep the bearer token out of SQLite, logs and recording downloads.
+The [offline adapter](../src/bible_music/generation_adapter/mureka_http.py) exercises the assumption that integer `account_id` identifies the account across key changes. Verify this before live use. Bind the provider and account to the original operation before submission. Use the key checked for that action even if Settings changes in between. A changed or missing account must prevent polling under the replacement credential. Preserve the original job, reservation and local audio across changes in any workspace. Keep the bearer token out of SQLite, logs and recording downloads.
 
 ## Preparing the approved arrangement
 
@@ -124,6 +124,14 @@ These are **synthetic** examples for [controlled HTTP](decisions/0003-replay-and
 ```json
 {"error": {"message": "Invalid Authentication"}, "trace_id": "synthetic-auth"}
 ```
+
+## Offline implementation · 4.6.5
+
+[Scripted exchanges](../tests/fixtures/mureka.py) verify the HTTP method, absolute destination, authorization and JSON body of each standard-library request. The [client](../src/bible_music/generation_adapter/mureka_http.py) has no default transport. Each exchange returns a status and bytes or interrupts the call. Unexpected traffic fails the example. Account lookup takes place only after admission or when checking a known task. The key and temporary download links stay in memory.
+
+[Submission](../src/bible_music/generation_adapter/mureka_generation.py) records the string task ID first. Resume uses a fresh account check and at most one task query for all missing recordings. Once every result is accounted for, only the independent settlement check remains. The adapter treats a successful poll with exactly the requested number of distinct song IDs as a final set in these examples. It can refresh URLs for that set. A missing WAV, broken link, invalid set or failed task leaves the affected evidence unresolved. Confirm finality and retention before relying on this sequence live.
+
+[Desktop examples](../tests/acceptance/main/test_settings.py) exercise interruption through restart. [Adapter cases](../tests/component/generation_adapter/test_mureka_generation.py) exercise the response variants. These cases supply all prices, account evidence and charges locally. The example IDs, keys and URLs carry no live authority.
 
 ## Interpreting replies and interruptions
 

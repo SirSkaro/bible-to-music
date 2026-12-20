@@ -224,6 +224,7 @@ def test_the_workspace_can_switch_generators_without_opening_the_keychain() -> N
         patch.object(desktop, "QtPassageGateway"),
         patch.object(desktop, "SqlitePreferences") as preferences,
         patch.object(desktop, "system_keyring") as keychain,
+        patch.object(desktop, "ResumeGeneration") as resume,
         patch.object(desktop, "QtArrangementGateway"),
         patch.object(desktop, "PassagesWindow") as window,
     ):
@@ -242,3 +243,5 @@ def test_the_workspace_can_switch_generators_without_opening_the_keychain() -> N
             SelectGeneratorCommand(GeneratorIdentity("mureka", "song", "mureka-o2"))
         )
         keychain.assert_not_called()
+        recovery = resume.call_args.args[1]
+        assert {identity.provider for identity in recovery} == {"apple"}

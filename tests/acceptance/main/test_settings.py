@@ -4,7 +4,9 @@ from secrets import token_hex
 
 import pytest
 
-from .conftest import REPEATED_WAV
+from tests.fixtures.mureka import Exchanges
+
+from .conftest import REPEATED_WAV, TERMINAL_WAV
 from .passages_scenario import PassagesScenario
 from .qt_passages_driver import QtPassagesDriver
 
@@ -196,10 +198,12 @@ def test_authorize_only_the_inspected_pair_within_the_plan_budget(
     local_keys: LocalKeychain,
 ) -> None:
     producer, _ = workspaces
-    producer.offer_pair_offline()
+    traffic = Exchanges()
+    key = token_hex()
+    producer.use_mureka(traffic)
     producer.open_workspace()
     producer.choose_generator("Mureka · O2")
-    local_keys.locked = True
+    producer.enter_key(key)
     reads = local_keys.reads
     producer.start_passage("Studio edition 2026", "Titus 1:1", "1 Begin again today.")
     producer.preview_passage()
@@ -218,11 +222,20 @@ def test_authorize_only_the_inspected_pair_within_the_plan_budget(
     producer.expect_pair_offer(remaining=5, enabled=False)
     producer.set_run_cap_cents(14)
     producer.expect_pair_offer(remaining=5, enabled=True)
+    assert local_keys.reads == reads
+    expect_pair(traffic, key, {"id": "8100", "status": "queued"})
     producer.request_performance()
-    producer.expect_generation_progress("$0.045 settled")
+    producer.confirm_job_charge("7001", "8100", 45)
+    traffic.account(key)
+    traffic.expect(
+        "GET", "/v1/song/query/8100", key, {"id": "8100", "status": "running"}
+    )
+    producer.resume_generation()
+    producer.expect_generation_progress("$0.045 settled", "Awaiting results")
     producer.expect_run_budget("$0.14", "$0.045", "$0.00", "$0.095")
     producer.inspect_pair()
     producer.expect_pair_offer(remaining=3, enabled=True)
+    expect_pair(traffic, key, None)
     producer.request_performance()
     producer.expect_generation_progress("Acceptance unknown", "$0.09 reserved")
 
@@ -232,8 +245,7 @@ def test_authorize_only_the_inspected_pair_within_the_plan_budget(
     producer.inspect_pair()
     producer.expect_pair_offer(remaining=1, enabled=False)
     producer.expect_run_budget("$0.14", "$0.045", "$0.09", "$0.005")
-    producer.expect_submitted_pairs(2)
-    assert local_keys.reads == reads
+    traffic.complete()
 
     producer.use_local_voice(REPEATED_WAV.read_bytes())
     producer.restart()
@@ -243,4 +255,173 @@ def test_authorize_only_the_inspected_pair_within_the_plan_budget(
     producer.generate_spoken_take()
     producer.expect_run_budget("$0.14", "$0.045", "$0.09", "$0.005")
     producer.expect_spoken_words("Begin again today.")
-    producer.expect_submitted_pairs(2)
+    traffic.complete()
+
+
+def expect_pair(traffic: Exchanges, key: str, reply: object) -> None:
+    traffic.account(key)
+    traffic.expect(
+        "POST",
+        "/v1/song/generate",
+        key,
+        reply,
+        body={
+            "model": "mureka-o2",
+            "lyrics": "[Verse]\nBegin again today.",
+            "prompt": "Muted brass",
+            "n": 2,
+            "gender": "female",
+            "stream": False,
+        },
+    )
+
+
+def authorize_pair(producer: PassagesScenario, exchanges: Exchanges, key: str) -> None:
+    producer.use_mureka(exchanges)
+    producer.open_workspace()
+    producer.choose_generator("Mureka · O2")
+    producer.enter_key(key)
+    producer.start_passage("Studio edition 2026", "Titus 1:1", "1 Begin again today.")
+    producer.preview_passage()
+    producer.save_passage()
+    producer.arrange_song_passage(1)
+    producer.fix_structure("Verse only")
+    producer.fix_prompt("Muted brass")
+    producer.preview_arrangement()
+    producer.approve_arrangement()
+    producer.allow_attempts_per_song(2)
+    producer.set_run_cap_cents(9)
+    producer.inspect_pair()
+    producer.request_performance()
+
+
+def test_losing_the_submission_reply_never_buys_another_pair_on_resume(
+    workspaces: tuple[PassagesScenario, PassagesScenario],
+) -> None:
+    producer, other = workspaces
+    key = token_hex()
+    traffic = Exchanges()
+    expect_pair(traffic, key, None)
+    authorize_pair(producer, traffic, key)
+    traffic.complete()
+    producer.expect_generation_progress("Acceptance unknown", "$0.09 reserved")
+    producer.close()
+    other.open_workspace()
+    other.enter_key(token_hex())
+    producer.open_workspace()
+    producer.choose_generator("macOS speech")
+    producer.open_source_passage("Titus 1:1")
+    producer.arrange_song_passage(1)
+    producer.resume_generation()
+    producer.expect_generation_status("No Mureka task ID")
+    producer.expect_offline_offer(remaining=0)
+    producer.expect_run_budget("$0.09", "$0.00", "$0.09", "$0.00")
+    traffic.complete()
+
+
+def test_only_the_original_account_can_resume_after_a_global_key_change(
+    workspaces: tuple[PassagesScenario, PassagesScenario],
+    local_keys: LocalKeychain,
+) -> None:
+    producer, other = workspaces
+    key, replacement, rotated = token_hex(), token_hex(), token_hex()
+    traffic = Exchanges()
+    expect_pair(traffic, key, {"id": "8100", "status": "preparing"})
+    authorize_pair(producer, traffic, key)
+    producer.expect_generation_progress("Charge unconfirmed", "Awaiting results")
+    producer.close()
+    other.open_workspace()
+    other.enter_key(replacement)
+    producer.open_workspace()
+    producer.choose_generator("macOS speech")
+    producer.open_source_passage("Titus 1:1")
+    producer.arrange_song_passage(1)
+    traffic.account(replacement, 7002)
+    producer.resume_generation()
+    producer.expect_generation_status("original Mureka account")
+    producer.expect_run_budget("$0.09", "$0.00", "$0.09", "$0.00")
+    traffic.complete()
+    traffic.expect("GET", "/v1/account/billing", replacement, {})
+    producer.resume_generation()
+    producer.expect_generation_status("confirm the Mureka account")
+    producer.expect_generation_progress("Charge unconfirmed", "Awaiting results")
+    traffic.complete()
+    other.enter_key(rotated)
+    traffic.account(rotated)
+    traffic.expect(
+        "GET", "/v1/song/query/8100", rotated, {"id": "8100", "status": "running"}
+    )
+    producer.resume_generation()
+    producer.expect_generation_progress("Charge unconfirmed", "Awaiting results")
+    traffic.complete()
+
+
+def test_resume_only_the_missing_original_then_audition_both_offline(
+    workspaces: tuple[PassagesScenario, PassagesScenario],
+    local_keys: LocalKeychain,
+    review_database: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    producer, _ = workspaces
+    first, second = REPEATED_WAV.read_bytes(), TERMINAL_WAV.read_bytes()
+    key, signature = token_hex(), token_hex()
+    traffic = Exchanges()
+    expect_pair(traffic, key, {"id": "8100", "status": "preparing"})
+    authorize_pair(producer, traffic, key)
+    first_url = "https://audio.invalid/9101.wav"
+    expired = f"https://audio.invalid/9102.wav?signature={signature}"
+    renewed = "https://audio.invalid/renewed.wav"
+    a = {"id": "9101", "wav_url": first_url}
+    b = {"id": "9102", "wav_url": expired}
+    traffic.account(key)
+    traffic.expect(
+        "GET",
+        "/v1/song/query/8100",
+        key,
+        {"id": "8100", "status": "succeeded", "choices": [a, b]},
+    )
+    traffic.expect("GET", first_url, None, first)
+    traffic.expect("GET", expired, None, {"message": "Expired"}, status=403)
+    producer.resume_generation()
+    producer.expect_generation_progress(
+        "1 of 2 recordings saved", "1 recording to retrieve", "$0.09 reserved"
+    )
+    producer.expect_generation_status("1 of 2 recordings available")
+    traffic.complete()
+    producer.restart()
+    producer.open_source_passage("Titus 1:1")
+    producer.arrange_song_passage(1)
+    traffic.account(key)
+    traffic.expect(
+        "GET",
+        "/v1/song/query/8100",
+        key,
+        {
+            "id": "8100",
+            "status": "succeeded",
+            "choices": [{"id": "9102", "wav_url": renewed}, a],
+        },
+    )
+    traffic.expect("GET", renewed, None, second)
+    one, two = producer.resume_pair()
+    assert one != two
+    producer.expect_generation_progress("2 of 2 recordings saved", "$0.09 reserved")
+    traffic.complete()
+    producer.confirm_job_charge("7001", "8100", 90)
+    traffic.account(key)
+    producer.resume_generation()
+    producer.expect_run_budget("$0.09", "$0.09", "$0.00", "$0.00")
+    producer.expect_generation_progress("2 of 2 recordings saved", "$0.09 settled")
+    traffic.complete()
+    local_keys.locked = True
+    producer.restart()
+    producer.open_source_passage("Titus 1:1")
+    producer.open_song_passage(1)
+    producer.open_registered_take(one)
+    producer.audition_open_take(first)
+    producer.open_registered_take(two)
+    producer.audition_open_take(second)
+    traffic.complete()
+    for secret in (key, signature):
+        assert secret not in caplog.text
+        assert secret.encode() not in review_database.read_bytes()

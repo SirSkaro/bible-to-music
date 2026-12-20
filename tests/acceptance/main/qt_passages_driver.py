@@ -31,36 +31,13 @@ from bible_music.domain.generation_progress import GenerationProgress, Generatio
 from bible_music.domain.generation_request import (
     GeneratedPerformance,
     GenerationRequest,
-    GeneratorIdentity,
 )
-from bible_music.domain.production_run import Evidence, GenerationQuote, Status
+from bible_music.domain.production_run import Evidence, Status
 from bible_music.domain.take_review import ObservedWord
 from bible_music.main import desktop
+from tests.fixtures.mureka import Exchanges
 
 from .conftest import RecordedListener
-
-
-class ControlledPairs:
-    def __init__(self) -> None:
-        self.submissions: list[GenerationQuote] = []
-
-    def identity(self) -> GeneratorIdentity:
-        return GeneratorIdentity("mureka", "song", "mureka-o2")
-
-    def maximum_mills(self, request: GenerationRequest, performances: int) -> int:
-        assert performances == 2
-        return 90
-
-    def submit_quoted(
-        self, run_id: str, operation_id: str, quote: GenerationQuote
-    ) -> tuple[GenerationReport, tuple[GeneratedPerformance, ...]]:
-        self.submissions.append(quote)
-        if len(self.submissions) == 1:
-            return GenerationReport(Evidence(Status.SETTLED, charge_mills=45), ()), ()
-        return GenerationReport(Evidence(Status.UNCERTAIN)), ()
-
-    def retrieve(self, progress: GenerationProgress, result_id: str) -> bytes:
-        raise AssertionError("No recordings supplied")
 
 
 class QtPassagesDriver:
@@ -78,11 +55,12 @@ class QtPassagesDriver:
         self._release = Event()
         self._release.set()
         self._started = Event()
-        self._quoted: tuple[ControlledPairs, ...] = ()
+        self._service: desktop.MurekaService | None = None
+        self._charges: dict[tuple[str, str], int] = {}
 
     def open_workspace(self) -> None:
         self._window = desktop.create_workspace_window(
-            self._database, self._listener, quoted=self._quoted
+            self._database, self._listener, mureka_service=self._service
         )
         self._window.show()
 
@@ -696,8 +674,15 @@ class QtPassagesDriver:
 
         self._monkeypatch.setattr(desktop, "speak", speak)
 
-    def offer_pair_offline(self) -> None:
-        self._quoted = (ControlledPairs(),)
+    def use_mureka(self, exchanges: Exchanges) -> None:
+        self._service = desktop.MurekaService(
+            exchanges,
+            lambda request, count: 90,
+            lambda account, job: self._charges.get((account.account_id, job)),
+        )
+
+    def confirm_job_charge(self, account: str, job: str, mills: int) -> None:
+        self._charges[account, job] = mills
 
     def set_run_cap_cents(self, cap: int) -> None:
         assert self._window is not None
@@ -728,15 +713,6 @@ class QtPassagesDriver:
         assert f"{cap} cap" in text and f"{spent} settled" in text, text
         assert f"{reserved} reserved" in text and f"{available} available" in text, text
         assert not self._window.findChild(QSpinBox, "runCapCents").isEnabled()
-
-    def expect_submitted_pairs(self, count: int) -> None:
-        submissions = self._quoted[0].submissions
-        assert len(submissions) == count
-        for quote in submissions:
-            assert quote.maximum_mills == 90 and quote.work.choices == 2
-            assert quote.request.lead_vocal == "female"
-            assert quote.request.prompt == "Muted brass"
-            assert quote.request.lyrics == "[Verse]\nBegin again today."
 
     def allow_attempts_per_song(self, attempts: int) -> None:
         assert self._window is not None

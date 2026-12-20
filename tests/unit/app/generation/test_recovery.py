@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from dataclasses import FrozenInstanceError, replace
 from hashlib import sha256
 from unittest.mock import Mock
@@ -43,9 +44,9 @@ REQUEST = GenerationRequest(
 )
 
 
-def route(generator: Mock) -> dict[GeneratorIdentity, Mock]:
+def route(generator: Mock) -> dict[GeneratorIdentity, Callable[[], Mock]]:
     generator.identity.return_value = replace(REQUEST.generator)
-    return {REQUEST.generator: generator}
+    return {REQUEST.generator: lambda: generator}
 
 
 COMMAND = ResumeGenerationCommand("run", "pair")
@@ -237,9 +238,27 @@ def test_missing_or_mismatched_generator_keeps_the_original_hold(
     records.progress.return_value = HELD
     different.identity.return_value = replace(REQUEST.generator, provider="other")
     key = REQUEST.generator if miswired else different.identity()
-    result = ResumeGeneration(records, {key: different}, takes)(COMMAND)
+    result = ResumeGeneration(records, {key: lambda: different}, takes)(COMMAND)
     assert result.outstanding and result.held_mills == 3000
     assert "original generator" in result.failures[0]
     different.reconcile.assert_not_called()
     different.retrieve.assert_not_called()
     records.record_progress.assert_not_called()
+
+
+def test_each_resume_opens_fresh_access_to_the_original_job() -> None:
+    records, takes = Mock(), Mock()
+    records.progress.return_value = HELD.advance(
+        GenerationReport(Evidence(Status.ACCEPTED, "job"))
+    )
+    first, rotated = Mock(), Mock()
+    for recovery in (first, rotated):
+        recovery.identity.return_value = REQUEST.generator
+    first.reconcile.side_effect = RecoveryFailed("Restore access.")
+    rotated.reconcile.return_value = GenerationReport(SETTLED, ())
+    records.record_progress.return_value = HELD.advance(GenerationReport(SETTLED, ()))
+    resume = ResumeGeneration(
+        records, {REQUEST.generator: Mock(side_effect=[first, rotated])}, takes
+    )
+    assert resume(COMMAND).failures == ("Restore access.",)
+    assert resume(COMMAND).charge_mills == 1750

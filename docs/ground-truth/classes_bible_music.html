@@ -358,6 +358,9 @@
           class Generation {
           }
           style Generation fill:#EEDD88
+          class GenerationAccounts {
+          }
+          style GenerationAccounts fill:#99DDFF
           class GenerationConsent {
           }
           style GenerationConsent fill:#AAAA00
@@ -640,6 +643,15 @@
           class MurekaPreparation {
           }
           style MurekaPreparation fill:#EE8866
+          class MurekaRecovery {
+          }
+          style MurekaRecovery fill:#EE8866
+          class MurekaService {
+          }
+          style MurekaService fill:#EE8866
+          class MurekaSubmission {
+          }
+          style MurekaSubmission fill:#EE8866
           class ObservedWord {
           }
           style ObservedWord fill:#EEDD88
@@ -847,6 +859,9 @@
           class ProposeSongBoundariesQuery {
           }
           style ProposeSongBoundariesQuery fill:#99DDFF
+          class ProviderAccount {
+          }
+          style ProviderAccount fill:#EEDD88
           class QtArrangementGateway {
           }
           style QtArrangementGateway fill:#AAAA00
@@ -1147,6 +1162,9 @@
           class SelectGeneratorPort {
           }
           style SelectGeneratorPort fill:#99DDFF
+          class Session {
+          }
+          style Session fill:#EE8866
           class SetRecordingLimit {
           }
           style SetRecordingLimit fill:#99DDFF
@@ -1721,6 +1739,7 @@
           AuditionWindow --> TimeSpan : timing
           AuditionWindow --> TimingPrecision : precision
           WordTiming --> TimingPrecision : precision
+          Session --> MurekaService : service
           GeneratorIdentity --o GeneratorPreferences : choices
           PassagePlanPreview --o InvalidPassagePlan : preview
           Evidence --o GenerationFailed : evidence

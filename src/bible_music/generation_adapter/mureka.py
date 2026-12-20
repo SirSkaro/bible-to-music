@@ -5,7 +5,7 @@ from bible_music.app.generation.ports.outbound import VocalArtist
 from bible_music.domain.arrangement import Arrangement, RefrainPlacement, ScriptureEcho
 from bible_music.domain.generation_request import GenerationRequest, GeneratorIdentity
 
-_O2 = GeneratorIdentity("mureka", "song", "mureka-o2")
+O2 = GeneratorIdentity("mureka", "song", "mureka-o2")
 
 
 def _check_length(field: str, text: str, limit: int) -> None:
@@ -52,7 +52,7 @@ class MurekaPreparation:
         self._artist = artist
 
     def identity(self) -> GeneratorIdentity:
-        return _O2
+        return O2
 
     def performance_count(self) -> int:
         # Exercise the documented default explicitly until the minimum is known.
@@ -69,7 +69,7 @@ class MurekaPreparation:
             )
         return GenerationRequest(
             approval.revision,
-            _O2,
+            O2,
             lyrics,
             approval.treatment.prompt,
             f"Vocal preference · {vocal}",

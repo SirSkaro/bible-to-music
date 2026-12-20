@@ -12,6 +12,8 @@ A [plan deletion preview](../../src/bible_music/app/passage_planning/delete_pass
 
 For [quoted generation](0002-replaceable-workflow-steps.md#offline-accounting-contract), the driver shows the preview and passes back an opaque confirmation. The application compares the whole quote again before requesting admission. The [quoted submission port](../../src/bible_music/app/generation/ports/outbound.py) can supply a maximum without starting work. Its submission method receives the exact admitted quote. Free speech and recovery have separate contracts. A missing price cannot select free execution.
 
+For authenticated generation, `GenerationAccounts` grants the submission adapter one write, binding the checked account to the freshly admitted quote. This port grants no admission or settlement authority. [ResumeGeneration](../../src/bible_music/app/generation/generation.py) selects a recovery factory by saved generator identity. Each call can open a fresh session with no submission capability, which lets a credential change take effect without carrying temporary links across commands.
+
 The cleanup query names a song passage and a retention choice. The cleanup command also names the saved shortlist used for the preview. This gives the writer enough information to check the producer’s choice and preserve it in the transaction that removes the other takes. [SQLite persistence](0010-local-sqlite-persistence.md)
 
 **Reason.** App use cases coordinate domain operations and should be able to receive the inputs they need from a real provider or a test double through the same contract. An adapter translates technical representations at the boundary. The producer-facing view follows what the caller needs to see.

@@ -812,3 +812,33 @@ def test_paid_admission_rechecks_budget_slots_and_recording_room_together(
     all_held = ledger.admit(cheaper, limits, "next")
     assert all_held.available_mills == all_held.remaining_attempts(SONG) == 0
     assert (all_held.spent_mills, all_held.reserved_mills) == (45, 89)
+
+
+def test_bind_an_account_once_to_the_exact_admitted_pair_before_sending(
+    connection: Connection, store: SqliteArrangementStore, terminal: Arrangement
+) -> None:
+    from bible_music.domain.generation_progress import ProviderAccount
+
+    store.save_arrangement(terminal)
+    ledger = SqliteProductionRuns(lambda: nullcontext(connection))
+    quote = GenerationQuote(rendered(terminal), Generation(SONG, 2), 90)
+    limits = RunLimits(180, 4, 0)
+    run = ledger.admit(quote, limits, "pair")
+    ledger.admit(quote, limits, "other")
+    account = ProviderAccount(quote.request.generator.provider, "7001")
+    for changed in (
+        replace(quote, maximum_mills=91),
+        replace(quote, work=Generation(SONG, 1)),
+        replace(quote, request=replace(quote.request, lyrics="Other words")),
+    ):
+        with pytest.raises(ValueError, match="quote"):
+            ledger.bind_account(run.run_id, "pair", changed, account)
+    ledger.bind_account(run.run_id, "pair", quote, account)
+    reopened = SqliteProductionRuns(lambda: nullcontext(connection))
+    assert reopened.progress(run.run_id, "other").account is None
+    assert reopened.progress(run.run_id, "pair").account == account
+    with pytest.raises(ValueError, match="fresh reservation"):
+        reopened.bind_account(
+            run.run_id, "pair", quote, replace(account, account_id="7002")
+        )
+    assert reopened.progress(run.run_id, "pair").account == account

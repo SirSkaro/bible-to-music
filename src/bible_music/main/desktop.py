@@ -22,7 +22,10 @@ from bible_music.app.generation.generation import (
     GetGenerationOffer,
     ResumeGeneration,
 )
-from bible_music.app.generation.ports.outbound import QuotedSubmission
+from bible_music.app.generation.ports.outbound import (
+    GenerationRecovery,
+    QuotedSubmission,
+)
 from bible_music.app.passage_planning.delete_passage_plan import (
     DeletePassagePlan,
     PreviewPassagePlanDeletion,
@@ -33,7 +36,12 @@ from bible_music.app.passage_planning.preview_passage import (
     ProposeSongBoundaries,
 )
 from bible_music.app.passage_planning.save_passage import SavePassage
-from bible_music.app.settings.credentials import InspectKey, RemoveKey, SaveKey
+from bible_music.app.settings.credentials import (
+    InspectKey,
+    RemoveKey,
+    SaveKey,
+    SupplyKey,
+)
 from bible_music.app.settings.preferences import (
     GeneratorPreferences,
     InspectPreferences,
@@ -94,10 +102,16 @@ from bible_music.desktop_adapter.take_review_gateway import (
     TakeDeletionActions,
 )
 from bible_music.desktop_adapter.take_review_presenter import TakeReviewPresenter
+from bible_music.domain.generation_request import GeneratorIdentity
 from bible_music.domain.offline_artist import OfflineArtist
 from bible_music.domain.scripture import SongPassage
 from bible_music.domain.scripture_parsing import GreedyScriptureParser
 from bible_music.generation_adapter.mureka import MurekaPreparation
+from bible_music.generation_adapter.mureka_generation import (
+    MurekaRecovery,
+    MurekaSubmission,
+)
+from bible_music.generation_adapter.mureka_http import MurekaService
 from bible_music.generation_adapter.speech import SpokenPerformance, speak
 from bible_music.listener_adapter.runtime import MODEL_DIRECTORY, load_whisper
 from bible_music.listener_adapter.whisper import WhisperListener
@@ -211,7 +225,7 @@ def _wire_review(
 def create_workspace_window(
     database: Path,
     listener: Optional[BlindListener] = None,
-    quoted: tuple[QuotedSubmission, ...] = (),
+    mureka_service: Optional[MurekaService] = None,
 ) -> PassagesWindow:
     connection = partial(connect, database)
     with connection() as opened:
@@ -241,6 +255,14 @@ def create_workspace_window(
         generator.identity(),
     )
     credentials = SystemCredentials(system_keyring)
+    recovery: dict[GeneratorIdentity, Callable[[], GenerationRecovery]] = {
+        generator.identity(): lambda: generator
+    }
+    quoted: tuple[QuotedSubmission, ...] = ()
+    if mureka_service is not None:
+        supply = partial(SupplyKey, credentials, mureka.provider)
+        quoted = (MurekaSubmission(mureka_service, supply, ledger),)
+        recovery[mureka] = partial(MurekaRecovery, mureka_service, supply)
     selection = GeneratorSelection(preferences, (generator,), (preparation,), quoted)
     generated_takes = SqliteTakeStore(connection, WavPackCodec())
     gateway = QtArrangementGateway(
@@ -249,7 +271,7 @@ def create_workspace_window(
         LatestArrangement(arrangements),
         GetGenerationOffer(ledger, selection, arrangements),
         GenerateTakes(arrangements, ledger, selection, generated_takes),
-        ResumeGeneration(ledger, {generator.identity(): generator}, generated_takes),
+        ResumeGeneration(ledger, recovery, generated_takes),
     )
     window = PassagesWindow(
         ListPassages(store),

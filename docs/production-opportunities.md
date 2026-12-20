@@ -35,7 +35,7 @@ The current treatment includes approved text. A generator might work from lyrics
 
 | When this happens | Decision to revisit |
 | --- | --- |
-| An operation or charge depends on which account performed the work | Can we establish [account identity](mureka-api-contract.md#settings-and-account-identity) across key rotation? Consider a provider-scoped account identity in the domain before authenticated recovery. Revisit multiple accounts or workspace-specific access when a producer actually needs different accounts. |
+| An operation or charge depends on which account performed the work | Can we establish [account identity](mureka-api-contract.md#settings-and-account-identity) across key rotation? The [offline examples](roadmap.md#465-submission-and-recovery) bind a provider-scoped account. Confirm the identifier’s stability and access to historical jobs before relying on it live. Revisit multiple accounts or workspace-specific access when a producer actually needs different accounts. |
 | The producer needs to discover or compare capabilities across installed generators | Consider a provider catalog. Keep installation details in application wiring. Identify any production rules that depend on the catalog before moving those concepts into the domain. |
 | Enrolling, suspending or retiring a provider becomes a business decision with rules that must change together | Consider a provider aggregate. First identify the decision it owns and how historical references survive retirement. |
 | An artist and listener use the same provider, or the same model is offered by different services | Compare how each role identifies its work. Share identity values where equality means the same thing. Preserve separate artist, generator and listener contracts. |

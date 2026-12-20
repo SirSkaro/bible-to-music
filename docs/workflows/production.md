@@ -52,9 +52,11 @@ The global key controls apply immediately across all the current OS user’s wor
 
 The [controlled desktop example](../../tests/acceptance/main/test_settings.py) supplies a maximum for a pair. The installed desktop shows **Maximum unknown** for Mureka. A saved key or a provider balance cannot authorize spending.
 
+In [scripted Mureka generation](../roadmap.md#465-submission-and-recovery), **Resume generation** checks the original account and task even after switching to speech. A replacement key for another account cannot check the job. A lost submission reply with no task ID leaves the operation unresolved. Resume never buys another pair. A failed download can be retried for the missing original while the first recording remains available. Audition the saved WAVs locally without a key.
+
 Set **Run cap (US cents)** and **Attempts per song in this plan** before the first admission. The defaults are zero cents and three attempts. The cap covers all songs in the saved plan revision. Each song passage gets its own attempt allowance. The first admission fixes both limits, including when the first request is free speech. Changing the generator or approving another arrangement preserves the limits.
 
-Open **Request preview**. With both slots available and enough budget, the controlled example offers **Authorize 2 performances · up to $0.09**. Confirming applies to that request alone. Changed input, count or price requires fresh inspection. The display separates the cap, settled spend, outstanding reservations and remaining funds. A $0.14 cap less a $0.045 settlement and a $0.09 hold leaves $0.005. No credential or live billing participates.
+Open **Request preview**. With both slots available and enough budget, the controlled example offers **Authorize 2 performances · up to $0.09**. Confirming applies to that request alone. Changed input, count or price requires fresh inspection. The display separates the cap, settled spend, outstanding reservations and remaining funds. A $0.14 cap less a $0.045 settlement and a $0.09 hold leaves $0.005. The example uses a synthetic key and controlled settlement evidence.
 
 ## Generate a spoken take
 

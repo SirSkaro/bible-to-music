@@ -116,6 +116,8 @@ max-complexity = 10
 "src/bible_music/desktop_adapter/take_review_gateway.py" = ["UP045"]
 "src/bible_music/desktop_adapter/take_review_gateway_contract.py" = ["UP045"]
 "src/bible_music/desktop_adapter/take_review_presenter.py" = ["UP007", "UP045"]
+"src/bible_music/generation_adapter/mureka_generation.py" = ["UP045"]
+"src/bible_music/generation_adapter/mureka_http.py" = ["UP045"]
 "src/bible_music/main/desktop.py" = ["UP045"]
 "src/bible_music/storage_adapter/sqlite.py" = ["UP007"]
 # Pytest rewrites test assertions to explain failures.

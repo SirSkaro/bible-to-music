@@ -430,6 +430,12 @@
           class mureka {
           }
           style mureka fill:#EE8866
+          class mureka_generation {
+          }
+          style mureka_generation fill:#EE8866
+          class mureka_http {
+          }
+          style mureka_http fill:#EE8866
           class speech {
           }
           style speech fill:#EE8866
@@ -870,6 +876,20 @@
           mureka --> outbound
           mureka --> arrangement
           mureka --> generation_request
+          mureka_generation --> errors
+          mureka_generation --> outbound
+          mureka_generation --> generation_progress
+          mureka_generation --> generation_request
+          mureka_generation --> production_run
+          mureka_generation --> mureka
+          mureka_generation --> mureka_http
+          mureka_http --> errors
+          mureka_http --> commands
+          mureka_http --> errors
+          mureka_http --> inbound
+          mureka_http --> generation_progress
+          mureka_http --> generation_request
+          mureka_http --> mureka
           speech --> errors
           speech --> arrangement
           speech --> generation_progress
@@ -918,10 +938,13 @@
           desktop --> take_review
           desktop --> take_review_gateway
           desktop --> take_review_presenter
+          desktop --> generation_request
           desktop --> offline_artist
           desktop --> scripture
           desktop --> scripture_parsing
           desktop --> mureka
+          desktop --> mureka_generation
+          desktop --> mureka_http
           desktop --> speech
           desktop --> runtime
           desktop --> whisper
