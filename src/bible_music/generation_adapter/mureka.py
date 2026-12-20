@@ -73,4 +73,5 @@ class MurekaPreparation:
             lyrics,
             approval.treatment.prompt,
             f"Vocal preference · {vocal}",
+            lead_vocal=vocal,
         )

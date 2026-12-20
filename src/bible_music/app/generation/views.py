@@ -7,6 +7,10 @@ from bible_music.app.view_validation import View
 class AllowanceView(View):
     attempts_per_song: int
     remaining: int
+    budget_mills: int
+    spent_mills: int
+    reserved_mills: int
+    available_mills: int
 
 
 @dataclass(frozen=True)
@@ -17,8 +21,8 @@ class GenerationProgressView(View):
     revision: str
     performances: int
     status: str
-    held_cents: int
-    charge_cents: int | None
+    held_mills: int
+    charge_mills: int | None
     awaiting_results: bool
     pending: tuple[str, ...]
     take_ids: tuple[str, ...]
@@ -42,9 +46,9 @@ class RequestPreviewView(View):
 @dataclass(frozen=True)
 class GenerationOfferView(View):
     performances: int
-    maximum_cents: int
-    available_cents: int
+    maximum_mills: int | None
     allowance: AllowanceView | None
     operations: tuple[GenerationProgressView, ...] = ()
     unavailable: str = ""
     preview: RequestPreviewView | None = None
+    confirmation: str | None = None

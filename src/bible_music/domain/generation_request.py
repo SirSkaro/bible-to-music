@@ -27,8 +27,11 @@ class GenerationRequest:
     lyrics: str
     prompt: str | None
     settings: str
+    lead_vocal: str | None = None
 
     def __post_init__(self) -> None:
+        if self.lead_vocal is not None and not self.lead_vocal.strip():
+            raise ValueError("A generation request cannot specify a blank lead vocal.")
         if not isinstance(self.generator, GeneratorIdentity) or not all(
             value.strip() for value in (self.lyrics, self.settings)
         ):

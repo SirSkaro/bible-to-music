@@ -36,7 +36,7 @@ class StartProductionRun:
 
     def __call__(self, command: StartProductionRunCommand) -> ProductionRunView:
         limits = RunLimits(
-            command.budget_cents, command.attempts_per_song, command.repairs_per_take
+            command.budget_mills, command.attempts_per_song, command.repairs_per_take
         )
         run = ProductionRun.create(limits)
         self._writer.add(run)
@@ -68,14 +68,14 @@ class ReserveGeneration(_Reserve):
     def __call__(self, command: ReserveGenerationCommand) -> ProductionRunView:
         work = Generation(command.song, command.choices)
         return self._reserve(
-            command.run_id, command.operation_id, command.maximum_cents, work
+            command.run_id, command.operation_id, command.maximum_mills, work
         )
 
 
 class ReserveArtist(_Reserve):
     def __call__(self, command: ReserveArtistCommand) -> ProductionRunView:
         return self._reserve(
-            command.run_id, command.operation_id, command.maximum_cents, ArtistRequest()
+            command.run_id, command.operation_id, command.maximum_mills, ArtistRequest()
         )
 
 
@@ -84,7 +84,7 @@ class ReserveListening(_Reserve):
         return self._reserve(
             command.run_id,
             command.operation_id,
-            command.maximum_cents,
+            command.maximum_mills,
             Listening(command.audio),
         )
 
@@ -94,7 +94,7 @@ class ReserveRegionRepair(_Reserve):
         return self._reserve(
             command.run_id,
             command.operation_id,
-            command.maximum_cents,
+            command.maximum_mills,
             RegionRepair(command.parent),
         )
 
@@ -136,5 +136,5 @@ class ConfirmAcceptance(_Reconcile):
 
 class SettleOperation(_Reconcile):
     def __call__(self, command: SettleOperationCommand) -> ProductionRunView:
-        evidence = Evidence(Status.SETTLED, charge_cents=command.charge_cents)
+        evidence = Evidence(Status.SETTLED, charge_mills=command.charge_mills)
         return self._record(command.run_id, command.operation_id, evidence)

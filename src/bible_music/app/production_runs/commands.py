@@ -6,7 +6,7 @@ from bible_music.domain.take import AudioRevisionRef
 
 @dataclass(frozen=True)
 class StartProductionRunCommand:
-    budget_cents: int
+    budget_mills: int
     attempts_per_song: int
     repairs_per_take: int
 
@@ -15,7 +15,7 @@ class StartProductionRunCommand:
 class ReserveGenerationCommand:
     run_id: str
     operation_id: str
-    maximum_cents: int | None
+    maximum_mills: int | None
     song: SongPassage
     choices: int
 
@@ -31,7 +31,7 @@ class ConfirmAcceptanceCommand:
 class SettleOperationCommand:
     run_id: str
     operation_id: str
-    charge_cents: int
+    charge_mills: int
 
 
 @dataclass(frozen=True)
@@ -50,14 +50,14 @@ class ConfirmRejectionCommand:
 class ReserveArtistCommand:
     run_id: str
     operation_id: str
-    maximum_cents: int | None
+    maximum_mills: int | None
 
 
 @dataclass(frozen=True)
 class ReserveListeningCommand:
     run_id: str
     operation_id: str
-    maximum_cents: int | None
+    maximum_mills: int | None
     audio: AudioRevisionRef
 
 
@@ -65,5 +65,5 @@ class ReserveListeningCommand:
 class ReserveRegionRepairCommand:
     run_id: str
     operation_id: str
-    maximum_cents: int | None
+    maximum_mills: int | None
     parent: AudioRevisionRef

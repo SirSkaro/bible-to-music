@@ -42,15 +42,23 @@ Approval records an expected performance. Editing the directions removes the gen
 
 ## Choose a generator
 
-Open **Settings…** on Passages. **Save preference** chooses the generator for new work in this workspace. **Close** leaves the previous choice in effect. Speech is the default. Mureka · O2 can be selected, but new generation is unavailable until paid work is supported. Choosing speech again leaves the original attempt limit and usage intact.
+Open **Settings…** on Passages. **Save preference** chooses the generator for new work in this workspace. **Close** leaves the previous choice in effect. Speech is the default. Mureka · O2 is available for inspection. The normal desktop has no confirmed price bound or live submission. Choosing speech again leaves the original attempt limit and usage intact.
 
 With **Mureka · O2** selected, approve or reopen an arrangement and select **Request preview**. Check the revision, model, two proposed performances, vocal preference, prompt and rendered lyrics. Repeated choruses appear in full. The [offline renderer](../mureka-api-contract.md#preparing-the-approved-arrangement) explains unsupported voices, overlaps, echoes and excessive length. Edit and approve a new arrangement to change the input. Inspection works with the key store locked and even when attempts are exhausted. It leaves existing operations and reservations alone.
 
 The global key controls apply immediately across all the current OS user’s workspaces. Cancel the password prompt or decline removal to leave the key alone. A missing key and an inaccessible store have separate messages. Neither prevents selecting speech or playing a saved take. No provider call, connection check or spending authorization follows a settings change. [Settings authority](../domain/conditional-authority.md#settings-and-generation-history)
 
+## Authorize a quoted request offline
+
+The [controlled desktop example](../../tests/acceptance/main/test_settings.py) supplies a maximum for a pair. The installed desktop shows **Maximum unknown** for Mureka. A saved key or a provider balance cannot authorize spending.
+
+Set **Run cap (US cents)** and **Attempts per song in this plan** before the first admission. The defaults are zero cents and three attempts. The cap covers all songs in the saved plan revision. Each song passage gets its own attempt allowance. The first admission fixes both limits, including when the first request is free speech. Changing the generator or approving another arrangement preserves the limits.
+
+Open **Request preview**. With both slots available and enough budget, the controlled example offers **Authorize 2 performances · up to $0.09**. Confirming applies to that request alone. Changed input, count or price requires fresh inspection. The display separates the cap, settled spend, outstanding reservations and remaining funds. A $0.14 cap less a $0.045 settlement and a $0.09 hold leaves $0.005. No credential or live billing participates.
+
 ## Generate a spoken take
 
-On macOS, approve an arrangement. The offer shows one spoken performance, a maximum charge of $0.00, $0.00 available and the attempts remaining for this song. Set **Attempts per song in this plan** before choosing **Start run and generate take**. The control starts at three and accepts 1–99 attempts. Each song passage gets its own allowance of that size. The first admission starts one run for this plan revision. The run has no paid budget or region repair allowance. Reopening the workspace, approving a new arrangement and deleting a take all preserve the count.
+On macOS, approve an arrangement. The offer shows one spoken performance, a maximum charge of $0.00, the available budget and the attempts remaining for this song. Set **Attempts per song in this plan** before choosing **Start run and generate take**. The control starts at three and accepts 1–99 attempts. Each song passage gets its own allowance of that size. The first admission starts one run for this plan revision. The run has zero region repairs. Speech uses no budget. Reopening the workspace, approving a new arrangement and deleting a take all preserve the count.
 
 **Generate take** requests another performance. The desktop waits for the result before allowing navigation or close. An admission refusal explains the reason and leaves the allowance unchanged. A missing speech executable releases the slot. Once synthesis runs, the attempt counts even if the voice returns no usable audio or registration fails. A successful result names the new take. The original recording and the exact approved arrangement remain available through **Open song passage** after restart.
 
@@ -117,7 +125,7 @@ Reserve before **every billable step** in this flow, including artist proposals 
 
 ## Reserve work and reconcile charges
 
-The [offline run interface](../../src/bible_music/main/production.py) takes a budget in whole US cents, an attempt limit for each song passage and a repair limit for each take. Zero is a valid limit. Each operation needs a known upper bound on its total charge. The offline artist, local Whisper and importing an existing repair remain free and independent of this interface.
+The [offline run interface](../../src/bible_music/main/production.py) takes a budget in integer US mills ($0.001 each), an attempt limit for each song passage and a repair limit for each take. Zero is a valid limit. Each operation needs a known upper bound on its total charge. The offline artist, local Whisper and importing an existing repair remain free and independent of this interface.
 
 In the [worked examples](../../tests/acceptance/main/test_production_runs.py), the producer allows $10 and six attempts per song passage. Reserving a pair at a maximum total price of $3 leaves $7 available and four attempts open for this song. A different song still has all six attempts. Changing the arrangement for the first song gives it no extra slots.
 
@@ -154,14 +162,14 @@ with TemporaryDirectory() as directory:
     workspace = Path(directory) / "production.sqlite"
     runs = production_runs(workspace)
     run = runs.start(StartProductionRunCommand(
-        budget_cents=1000, attempts_per_song=6, repairs_per_take=1
+        budget_mills=10_000, attempts_per_song=6, repairs_per_take=1
     ))
     song = SongPassage(PassagePlanRevision("example", "1"), ScriptureRange("demo", 0, 6))
-    runs.reserve_generation(ReserveGenerationCommand(run.run_id, "pair", 300, song, 2))
+    runs.reserve_generation(ReserveGenerationCommand(run.run_id, "pair", 3_000, song, 2))
     runs.timeout(ReportTimeoutCommand(run.run_id, "pair"))
 
     reopened = production_runs(workspace).get(GetProductionRunQuery(run.run_id))
-    assert reopened.available_cents == 700
+    assert reopened.available_mills == 7_000
     assert reopened.attempts[0].remaining == 4
     assert reopened.operations[0].status == "UNCERTAIN"
 ```

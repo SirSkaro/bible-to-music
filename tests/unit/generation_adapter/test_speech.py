@@ -67,7 +67,7 @@ def test_voice_receives_only_the_arranged_lines_including_the_repeated_chorus() 
     assert generator.performance_count() == 1
     report, inline = generator.submit("run", "one", request)
     assert report == GenerationReport(
-        Evidence(Status.SETTLED, charge_cents=0), ("speech",)
+        Evidence(Status.SETTLED, charge_mills=0), ("speech",)
     )
     assert inline == (GeneratedPerformance("speech", b"recording"),)
     held = GenerationProgress(
@@ -121,7 +121,7 @@ def test_unavailable_voice_and_failed_render_have_different_attempt_costs(
     with pytest.raises(expected) as failure_info:
         speak("Begin")
     if isinstance(failure_info.value, GenerationFailed):
-        assert failure_info.value.evidence == Evidence(Status.SETTLED, charge_cents=0)
+        assert failure_info.value.evidence == Evidence(Status.SETTLED, charge_mills=0)
 
 
 def test_an_unreadable_output_is_not_a_recording(

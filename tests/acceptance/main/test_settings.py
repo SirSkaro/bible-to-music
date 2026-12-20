@@ -189,3 +189,58 @@ def test_inspect_an_approved_song_offline_with_the_key_store_locked(
     producer.approve_arrangement()
     producer.expect_request_conflict("prompt", "1025", "1024")
     assert local_keys.reads == reads
+
+
+def test_authorize_only_the_inspected_pair_within_the_plan_budget(
+    workspaces: tuple[PassagesScenario, PassagesScenario],
+    local_keys: LocalKeychain,
+) -> None:
+    producer, _ = workspaces
+    producer.offer_pair_offline()
+    producer.open_workspace()
+    producer.choose_generator("Mureka · O2")
+    local_keys.locked = True
+    reads = local_keys.reads
+    producer.start_passage("Studio edition 2026", "Titus 1:1", "1 Begin again today.")
+    producer.preview_passage()
+    producer.save_passage()
+    producer.arrange_song_passage(1)
+    producer.fix_structure("Verse only")
+    producer.fix_prompt("Muted brass")
+    producer.preview_arrangement()
+    producer.approve_arrangement()
+    producer.allow_attempts_per_song(1)
+    producer.set_run_cap_cents(14)
+    producer.inspect_pair()
+    producer.expect_pair_offer(remaining=1, enabled=False)
+    producer.allow_attempts_per_song(5)
+    producer.set_run_cap_cents(8)
+    producer.expect_pair_offer(remaining=5, enabled=False)
+    producer.set_run_cap_cents(14)
+    producer.expect_pair_offer(remaining=5, enabled=True)
+    producer.request_performance()
+    producer.expect_generation_progress("$0.045 settled")
+    producer.expect_run_budget("$0.14", "$0.045", "$0.00", "$0.095")
+    producer.inspect_pair()
+    producer.expect_pair_offer(remaining=3, enabled=True)
+    producer.request_performance()
+    producer.expect_generation_progress("Acceptance unknown", "$0.09 reserved")
+
+    producer.restart()
+    producer.open_source_passage("Titus 1:1")
+    producer.arrange_song_passage(1)
+    producer.inspect_pair()
+    producer.expect_pair_offer(remaining=1, enabled=False)
+    producer.expect_run_budget("$0.14", "$0.045", "$0.09", "$0.005")
+    producer.expect_submitted_pairs(2)
+    assert local_keys.reads == reads
+
+    producer.use_local_voice(REPEATED_WAV.read_bytes())
+    producer.restart()
+    producer.choose_generator("macOS speech")
+    producer.open_source_passage("Titus 1:1")
+    producer.arrange_song_passage(1)
+    producer.generate_spoken_take()
+    producer.expect_run_budget("$0.14", "$0.045", "$0.09", "$0.005")
+    producer.expect_spoken_words("Begin again today.")
+    producer.expect_submitted_pairs(2)

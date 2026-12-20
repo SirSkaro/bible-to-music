@@ -15,10 +15,10 @@ class SongAttemptsView(View):
 @dataclass(frozen=True)
 class PaidOperationView(View):
     operation_id: str
-    maximum_cents: int
+    maximum_mills: int
     status: str
     job_id: str | None
-    charge_cents: int | None
+    charge_mills: int | None
     kind: str
     song: SongPassageView | None
     choices: int
@@ -36,12 +36,12 @@ class TakeRepairsView(View):
 @dataclass(frozen=True)
 class ProductionRunView(View):
     run_id: str
-    budget_cents: int
+    budget_mills: int
     attempts_per_song: int
     repairs_per_take: int
-    spent_cents: int
-    reserved_cents: int
-    available_cents: int
+    spent_mills: int
+    reserved_mills: int
+    available_mills: int
     attempts: tuple[SongAttemptsView, ...]
     repairs: tuple[TakeRepairsView, ...]
     operations: tuple[PaidOperationView, ...]

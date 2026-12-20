@@ -1,10 +1,14 @@
-"""The production run holds the full cost and all requested slots together."""
+"""The production run holds the full cost and all requested slots together.
+
+One US mill is $0.001. All amounts are integer mills, including settlement.
+"""
 
 from dataclasses import dataclass, replace
 from enum import Enum, auto
 from typing import Self
 from uuid import uuid4
 
+from .generation_request import GenerationRequest
 from .recording_storage import WorkspaceRecordingStorage
 from .scripture import SongPassage
 from .take import AudioRevisionRef
@@ -17,12 +21,12 @@ def _require_count(value: int | None, name: str) -> None:
 
 @dataclass(frozen=True)
 class RunLimits:
-    budget_cents: int
+    budget_mills: int
     attempts_per_song: int
     repairs_per_take: int
 
     def __post_init__(self) -> None:
-        _require_count(self.budget_cents, "Run budget in cents")
+        _require_count(self.budget_mills, "Run budget in US mills")
         _require_count(self.attempts_per_song, "Attempts per song passage")
         _require_count(self.repairs_per_take, "Repairs per take")
 
@@ -49,6 +53,24 @@ class Generation:
         _require_count(self.choices, "Performance choices")
         if not self.choices:
             raise ValueError("Generation needs one or more choices.")
+
+
+@dataclass(frozen=True)
+class GenerationQuote:
+    """The maximum covers all choices of this exact prepared request."""
+
+    request: GenerationRequest
+    work: Generation
+    maximum_mills: int
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.request, GenerationRequest) or not isinstance(
+            self.work, Generation
+        ):
+            raise ValueError(
+                "A quote requires a generation request and its performance choices."
+            )
+        _require_count(self.maximum_mills, "The maximum charge in US mills")
 
 
 @dataclass(frozen=True)
@@ -87,7 +109,7 @@ BillableWork = Generation | ArtistRequest | Listening | RegionRepair
 @dataclass(frozen=True)
 class Reservation:
     operation_id: str
-    maximum_cents: int
+    maximum_mills: int
     work: BillableWork
 
     def __post_init__(self) -> None:
@@ -95,7 +117,7 @@ class Reservation:
             raise ValueError("A reservation needs known billable work.")
         if not self.operation_id.strip():
             raise ValueError("A reservation needs an operation identity.")
-        _require_count(self.maximum_cents, "The maximum charge in cents")
+        _require_count(self.maximum_mills, "The maximum charge in US mills")
 
 
 class Status(Enum):
@@ -118,7 +140,7 @@ class Status(Enum):
 class Evidence:
     status: Status
     job_id: str | None = None
-    charge_cents: int | None = None
+    charge_mills: int | None = None
 
     def __post_init__(self) -> None:
         if self.job_id is not None and (
@@ -126,8 +148,8 @@ class Evidence:
         ):
             raise ValueError("A provider job needs an identity.")
         if self.status is Status.SETTLED:
-            _require_count(self.charge_cents, "The confirmed charge")
-        elif self.charge_cents is not None:
+            _require_count(self.charge_mills, "The confirmed charge")
+        elif self.charge_mills is not None:
             raise ValueError("Only settlement can confirm a charge.")
 
 
@@ -138,14 +160,14 @@ class PaidOperation:
 
     def __post_init__(self) -> None:
         if (
-            self.evidence.charge_cents is not None
-            and self.evidence.charge_cents > self.reservation.maximum_cents
+            self.evidence.charge_mills is not None
+            and self.evidence.charge_mills > self.reservation.maximum_mills
         ):
             raise ValueError("Confirmed charge exceeds the reserved maximum.")
 
     @property
-    def held_cents(self) -> int:
-        return 0 if self.evidence.status.final else self.reservation.maximum_cents
+    def held_mills(self) -> int:
+        return 0 if self.evidence.status.final else self.reservation.maximum_mills
 
     def count(self, current: Usage, slots: int) -> Usage:
         if self.evidence.status.accepted:
@@ -185,7 +207,7 @@ class ProductionRun:
                     "Operation already recorded. Reconcile the original request."
                 )
             seen.add(identity)
-        if self.available_cents < 0:
+        if self.available_mills < 0:
             raise ValueError("Insufficient run budget.")
         attempts = self.attempts
         if len({song.plan_revision for song in attempts}) > 1:
@@ -208,16 +230,16 @@ class ProductionRun:
         return cls(run_id, limits, operations)
 
     @property
-    def reserved_cents(self) -> int:
-        return sum(op.held_cents for op in self.operations)
+    def reserved_mills(self) -> int:
+        return sum(op.held_mills for op in self.operations)
 
     @property
-    def spent_cents(self) -> int:
-        return sum(op.evidence.charge_cents or 0 for op in self.operations)
+    def spent_mills(self) -> int:
+        return sum(op.evidence.charge_mills or 0 for op in self.operations)
 
     @property
-    def available_cents(self) -> int:
-        return self.limits.budget_cents - self.spent_cents - self.reserved_cents
+    def available_mills(self) -> int:
+        return self.limits.budget_mills - self.spent_mills - self.reserved_mills
 
     @property
     def attempts(self) -> dict[SongPassage, Usage]:
@@ -231,6 +253,17 @@ class ProductionRun:
             )
             attempts[generation.song] = op.count(current, generation.choices)
         return attempts
+
+    def remaining_attempts(self, song: SongPassage) -> int:
+        usage = self.attempts.get(song)
+        return usage.remaining if usage else self.limits.attempts_per_song
+
+    def require_capacity(self, quote: GenerationQuote) -> None:
+        """Explain a shortfall at inspection. Only reserve can grant authority."""
+        if quote.work.choices > self.remaining_attempts(quote.work.song):
+            raise ValueError("Insufficient attempts for this song passage.")
+        if quote.maximum_mills > self.available_mills:
+            raise ValueError("Insufficient run budget.")
 
     @property
     def repairs(self) -> dict[str, Usage]:

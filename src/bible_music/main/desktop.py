@@ -22,6 +22,7 @@ from bible_music.app.generation.generation import (
     GetGenerationOffer,
     ResumeGeneration,
 )
+from bible_music.app.generation.ports.outbound import QuotedSubmission
 from bible_music.app.passage_planning.delete_passage_plan import (
     DeletePassagePlan,
     PreviewPassagePlanDeletion,
@@ -208,7 +209,10 @@ def _wire_review(
 
 
 def create_workspace_window(
-    database: Path, listener: Optional[BlindListener] = None
+    database: Path,
+    listener: Optional[BlindListener] = None,
+    *,
+    quoted: tuple[QuotedSubmission, ...] = (),
 ) -> PassagesWindow:
     connection = partial(connect, database)
     with connection() as opened:
@@ -238,13 +242,13 @@ def create_workspace_window(
         generator.identity(),
     )
     credentials = SystemCredentials(system_keyring)
-    selection = GeneratorSelection(preferences, (generator,))
+    selection = GeneratorSelection(preferences, (generator,), (preparation,), quoted)
     generated_takes = SqliteTakeStore(connection, WavPackCodec())
     gateway = QtArrangementGateway(
         PreviewArrangement(arrangements, OfflineArtist(), preview),
         ApproveArrangement(arrangements, preview),
         LatestArrangement(arrangements),
-        GetGenerationOffer(ledger, selection, arrangements, (preparation,)),
+        GetGenerationOffer(ledger, selection, arrangements),
         GenerateTakes(arrangements, ledger, selection, generated_takes),
         ResumeGeneration(ledger, {generator.identity(): generator}, generated_takes),
     )

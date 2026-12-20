@@ -2,7 +2,7 @@
 
 The [offline workbench futures round](futures.md) is complete. The [creative principles](creative-principles.md) guide the six cycles below. See [longer-term production opportunities](production-opportunities.md) for ideas still open for exploration.
 
-**Next — [4.6.4 Paid generation authority](#464-paid-generation-authority).** Prove the producer can authorize a bounded request against a controlled offline quote. The [contract review](mureka-api-contract.md) still leaves live submission blocked. Plan for **$0 in provider charges through 4.6.5**.
+**Next — [4.6.5 Submission and recovery](#465-submission-and-recovery).** Exercise the Mureka adapter through scripted HTTP under the [bounded authority](#464-paid-generation-authority) established offline. The [contract review](mureka-api-contract.md) still leaves live submission blocked. Plan for **$0 in provider charges through 4.6.5**.
 
 ## At a glance
 
@@ -32,7 +32,8 @@ The [offline workbench futures round](futures.md) is complete. The [creative pri
 | Review the official Mureka contract | [Documented · 4.6.1](mureka-api-contract.md) · [Live questions open](mureka-api-contract.md#what-remains-open) |
 | Choose a generator per workspace, preserve each take’s origin and share a credential across workspaces | [Implemented offline · 4.6.2](#462-settings-and-credentials) |
 | Inspect a prepared Mureka request before spending | [Implemented offline · 4.6.3](#463-prepare-a-mureka-request) |
-| Verify paid generation and recovery against controlled HTTP | [Planned · 4.6.4–4.6.5](#464-paid-generation-authority) |
+| Authorize a bounded request with an exact fractional charge | [Implemented offline · 4.6.4](#464-paid-generation-authority) |
+| Verify paid generation and recovery against controlled HTTP | [Next · 4.6.5](#465-submission-and-recovery) |
 | Verify Mureka live and prove the complete workflow | [Separate authorization for paid work · 4.6.6–4.7](#466-live-verification) |
 | Coordinate generation, review, repair and ranking across restarts | [Planned · 5](#5-automated-production-and-review) |
 | Monitor a production run in the desktop workspace | [Planned · 6](#6-production-workspace-and-monitoring) |
@@ -175,9 +176,9 @@ For example, in 120 words an eligible sentence ending at 89 wins over a semicolo
 
 ### 3. Production runs and limits
 
-**Available through the offline application interface.** [Start and reopen a run](../src/bible_music/main/production.py) without Qt, credentials or a provider. [Seven executable examples](../tests/acceptance/main/test_production_runs.py) exercise the real composition and SQLite. See the [worked budget](workflows/production.md#reserve-work-and-reconcile-charges) for the effect of each decision. Live submission and the desktop run display remain in cycles 4 and 6.
+**Available through the offline application interface.** [Start and reopen a run](../src/bible_music/main/production.py) without Qt, credentials or a provider. [Seven executable examples](../tests/acceptance/main/test_production_runs.py) exercise the real composition and SQLite. See the [worked budget](workflows/production.md#reserve-work-and-reconcile-charges) for the effect of each decision. The [desktop](#464-paid-generation-authority) now shows the run budget alongside generation. Live submission remains disabled.
 
-The [production run](../src/bible_music/domain/production_run.py) owns the caps and one ledger. Each run specifies its budget in whole US cents, attempts per song passage and repairs per take. [Reserve](../src/bible_music/app/production_runs/runs.py) the maximum total price **before every billable operation**. Unknown maximums block submission. Artist work and listening need funds. Full performances also require one attempt per choice against the exact song passage. Region regeneration holds a repair slot on the parent revision’s take. The first generation reservation binds the run to one plan revision. All arrangements for the same song draw from the same attempts.
+The [production run](../src/bible_music/domain/production_run.py) owns the caps and one ledger. Each run specifies its budget in integer US mills ($0.001 each), attempts per song passage and repairs per take. [Reserve](../src/bible_music/app/production_runs/runs.py) the maximum total price **before every billable operation**. Unknown maximums block submission. Artist work and listening need funds. Full performances also require one attempt per choice against the exact song passage. Region regeneration holds a repair slot on the parent revision’s take. The first generation reservation binds the run to one plan revision. All arrangements for the same song draw from the same attempts.
 
 **Offline example.** With a $10 budget and six attempts per song, five accepted choices leave one attempt. Decline a request for two more in full. Neither the budget nor the single remaining attempt changes. With $6 settled and $1 held, two concurrent $3 requests compete for the last $3. Only one succeeds. The [SQLite store](../src/bible_music/storage_adapter/production_runs.py) takes the write lock before the domain decides. The same protection applies when only two attempt slots remain.
 
@@ -213,7 +214,7 @@ Use **High** for changes with established contracts and local invariants. Budget
 
 **Available offline.** The [desktop examples](../tests/acceptance/main/test_passages_home.py) approve a repeated chorus, generate one spoken take and play the exact original after a restart. A second example refuses generation at the recording limit, admits a request with a single byte free, saves the whole recording and shows the overage. [Try it and check the speech](workflows/production.md#generate-a-spoken-take)
 
-**Run lifetime.** Choose attempts per song on the approved arrangement. The first admission starts a zero-dollar run for the saved plan revision. Subsequent songs have independent allowances under that same limit. A changed arrangement never resets the count. The [SQLite transaction](decisions/0010-local-sqlite-persistence.md#offline-generation) checks the displayed approval, locks in the limits and reserves one slot together. A concurrent change to the approval or limits requires reopening the song. The [presenter](../src/bible_music/desktop_adapter/arrangement_presenter.py) refreshes the offer after success or failure. Reopening an exhausted run leaves generation disabled.
+**Run lifetime.** Choose attempts per song and a run cap on the approved arrangement. The first admission fixes both limits for the saved plan revision. The default cap is zero. Subsequent songs have independent allowances under that same limit. A changed arrangement never resets the count. The [SQLite transaction](decisions/0010-local-sqlite-persistence.md#offline-generation) checks the displayed approval, locks in the limits and reserves one slot together. A concurrent change to the approval or limits requires reopening the song. The [presenter](../src/bible_music/desktop_adapter/arrangement_presenter.py) refreshes the offer after success or failure. Reopening an exhausted run leaves generation disabled.
 
 **What the generator knows.** [GenerateTakes](../src/bible_music/app/generation/generation.py) passes the approved arrangement to a [PerformanceGenerator](../src/bible_music/app/generation/ports/outbound.py). [SpokenPerformance](../src/bible_music/generation_adapter/speech.py) reads each placement in order through macOS speech. It preserves repeated wording, treats simultaneous parts sequentially and ignores musical directions. The artist and generator remain independently replaceable. The existing treatment still carries the approved prompt. A successful system command can return an empty WAV, so check for audio frames before registration.
 
@@ -289,17 +290,17 @@ Keep offline speech available throughout. Develop and verify 4.6.1–4.6.5 witho
 | 4.6.1 · Done | [Document the provider contract](#461-provider-contract-research) and representative exchanges | Small–moderate | High |
 | 4.6.2 · Implemented | [Manage Settings](#462-settings-and-credentials) across two workspaces while preserving generation history | Moderate | High |
 | 4.6.3 · Implemented | [Inspect a prepared request](#463-prepare-a-mureka-request) or explain a conflict before spending | Moderate | High |
-| 4.6.4 · Next | [Authorize paid generation](#464-paid-generation-authority) within the producer’s limits | Moderate–substantial | Extra High |
-| 4.6.5 | [Submit and recover](#465-submission-and-recovery) through controlled HTTP | Substantial | Extra High |
+| 4.6.4 · Implemented | [Authorize paid generation](#464-paid-generation-authority) within the producer’s limits | Moderate–substantial | Extra High |
+| 4.6.5 · Next | [Submit and recover](#465-submission-and-recovery) through controlled HTTP | Substantial | Extra High |
 | 4.6.6 | [Verify interoperability](#466-live-verification) with a separately authorized live trial | Small–moderate, uncertain | Extra High |
 
-**From 4.4.** A generator gets the original run ID, operation ID and prepared request at submission. Reconciliation gets the saved progress, including any known job ID. Retrieval gets the progress and a stable result ID. Provider-specific URLs, credentials and job lookup details stay in the adapter. Supply a final result set only when it is stable. Check whether results can expire before that point. Revisit the contract if the provider requires incremental retrieval. The current offer and admission are explicitly free. Wire the price bound and producer budget before enabling paid work.
+**From 4.4.** A generator gets the original run ID, operation ID and prepared request at submission. Reconciliation gets the saved progress, including any known job ID. Retrieval gets the progress and a stable result ID. Provider-specific URLs, credentials and job lookup details stay in the adapter. Supply a final result set only when it is stable. Check whether results can expire before that point. Revisit the contract if the provider requires incremental retrieval. Free speech and quoted generation use separate submission ports and share one ledger.
 
 ##### 4.6.1 Provider contract research
 
 **Complete · 2026-12-18.** The [provider contract note](mureka-api-contract.md) records the public schemas, [synthetic exchanges](mureka-api-contract.md#representative-offline-exchanges) and [evidence still needed](mureka-api-contract.md#what-remains-open). No live requests or charges. The producer prefers O2 for its genre choices with Scripture lyrics. Consumer website experience and third-party integrations cannot establish API behavior.
 
-The main constraint is accounting. The published O2 rate includes half a cent per song. Billing exposes account totals in cents. Task lookup supplies no final debit. Confirm the smallest supported batch, whole-request bound, rounding and settlement evidence before spending. The current ledger uses whole cents. Keep Settings independent of these decisions.
+The main constraint is accounting. The published O2 rate includes half a cent per song. Billing exposes account totals in cents. Task lookup supplies no final debit. Confirm the smallest supported batch, whole-request bound, rounding and settlement evidence before spending. The [ledger](decisions/0002-replaceable-workflow-steps.md#offline-accounting-contract) now handles thousandths of a dollar. Keep Settings independent of these decisions.
 
 ##### 4.6.2 Settings and credentials
 
@@ -332,13 +333,24 @@ The preview uses two performances, the published default. The minimum and input 
 
 ##### 4.6.4 Paid generation authority
 
-**Handoff · Extra High reasoning.** Start from an approved preview of two performances with only one attempt remaining. Keep inspection and recovery available while refusing admission. Repeat with enough slots and a controlled quote. A preview has zero submittable performances today. Its proposed count is separate. Never install a paid adapter in the free submission list or interpret a missing quote as a zero maximum.
+**Implemented offline · Extra High reasoning.** The [desktop example](../tests/acceptance/main/test_settings.py) uses real O2 preparation, Qt and SQLite with a controlled quote. The installed workbench still has no Mureka submission capability. A missing maximum leaves the proposed pair inspectable with zero submittable performances. The production run keeps its original history and **Resume generation** even when one attempt remains. Use a fresh development workspace for the new schema.
 
-Bind authorization to the exact inspected input, count and price bound. Recheck the preference and approval at execution. If the artist, generator, count or terms change, require fresh inspection. Today's offline vocal choice is repeatable. A future artist might be nondeterministic or billable. Preserve the actual choice before submission and never extract a wire field from the displayed settings string. Keep provider-specific encoding in the adapter.
+| Decision | Outcome in the controlled example |
+| --- | --- |
+| Inspect a pair at $0.09 with one attempt or an $0.08 cap | Explain the shortfall. No work starts. |
+| Allow five attempts and $0.14 for the plan | Opening **Request preview** enables **Authorize 2 performances · up to $0.09**. Only admission fixes the limits. |
+| Settle the first pair at $0.045 with no usable recordings | Three attempts and $0.095 remain. Keep the actual debit exactly. |
+| Lose the next reply and reopen | One attempt and $0.005 remain available. Hold $0.09 and both slots. The producer can inspect the pair again. |
 
-Show the producer the run cap, settled spend, outstanding reservations, remaining attempts and the maximum cost and slots for this request. Use a controlled quote to exercise admission offline. Include the [fractional-cent example](mureka-api-contract.md#price-and-settlement) when deciding how the ledger can preserve an exact charge. A missing price bound blocks paid submission. Distinguish the provider’s available funds from the producer’s authority to spend. Recheck the current approval and recording limit when the [run ledger](decisions/0002-replaceable-workflow-steps.md#offline-accounting-contract) atomically reserves the maximum cost and all requested attempts.
+**Why a quote is a value.** The [generation quote](../src/bible_music/domain/production_run.py) joins the exact prepared input, song, count and whole-request maximum. [GenerateTakes](../src/bible_music/app/generation/generation.py) checks the preference and approval, prepares and prices again and compares a confirmation of all those terms. Even a cheaper price requires reinspection. Give the ledger and the quoted submission port the same quote. Under one write lock [SQLite](decisions/0010-local-sqlite-persistence.md#offline-generation) rechecks the saved preference, approval, limits, recording usage and operation identity and reserves funds and slots. Only after commit can submission run. [Conditional authority](domain/conditional-authority.md#generate-and-recover)
+
+**Precision and evidence.** Enter the run cap in whole US cents. Store and compute in integer mills ($0.001). The [ledger](decisions/0002-replaceable-workflow-steps.md#offline-accounting-contract) keeps maximum, actual charge and available funds distinct. The example supplies synthetic settlement evidence. Provider balance, credits and producer authority remain separate. Neither the $0.09 bound nor the $0.045 debit establishes [actual billing](mureka-api-contract.md#price-and-settlement).
 
 ##### 4.6.5 Submission and recovery
+
+**Handoff · Extra High reasoning.** Replace the [controlled pairs](../tests/acceptance/main/qt_passages_driver.py) at the [composition root](../src/bible_music/main/desktop.py) with an adapter driven by scripted HTTP. Use [QuotedSubmission](../src/bible_music/app/generation/ports/outbound.py) for new work and install the separate recovery capability by original identity. Keep speech in the free list. Keep normal desktop Mureka submission disabled. Start with the lost reply example below and assert the single POST before adding happy-path polling.
+
+Encode the admitted quote in the adapter. Read `request.lead_vocal` and `work.choices` directly. Never parse the settings label or ask the artist again to submit or recover. Today’s offline inspection and execution can each prepare once because the artist is repeatable and free. Before introducing a nondeterministic or billable artist, preserve its proposal for inspection and revalidate that saved choice without purchasing another. The quote confirmation detects changed input. It grants no authority to spend outside a fresh admission.
 
 Drive the desktop through the real application, SQLite and Mureka adapter with [scripted HTTP exchanges](decisions/0003-replay-and-live-evaluation.md#controlled-provider-traffic). Start with the [documented response shapes](mureka-api-contract.md#representative-offline-exchanges). Keep controlled settlement evidence separate from provider JSON. Inspect the outgoing request. Exercise authentication failure, rate limiting, a lost submission reply, repeated polling, partial retrieval, expired links and settlement arriving before or after audio. Only confirmed rejection before work can release the full reservation as unused.
 

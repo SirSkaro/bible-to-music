@@ -49,14 +49,14 @@ def test_the_run_exposes_every_reservation_and_exact_recovery_target() -> None:
         Reservation("edit", 75, RegionRepair(AUDIO)),
     ):
         run = run.reserve(request, space)
-    run = run.record("plan", Evidence(Status.SETTLED, charge_cents=40))
+    run = run.record("plan", Evidence(Status.SETTLED, charge_mills=40))
     run = run.record("pair", Evidence(Status.ACCEPTED, "job-9"))
     run = run.record("edit", Evidence(Status.UNCERTAIN))
 
     view = to_run_view(run)
     song = SongPassageView("plan", "2", "edition", 3, 8)
     audio = TakeAudioReferenceView("take", "child")
-    assert (view.spent_cents, view.reserved_cents, view.available_cents) == (
+    assert (view.spent_mills, view.reserved_mills, view.available_mills) == (
         40,
         500,
         460,

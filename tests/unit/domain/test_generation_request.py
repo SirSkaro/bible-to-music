@@ -65,7 +65,7 @@ def test_speech_has_no_submitted_prompt() -> None:
     replace(REQUEST, prompt=None).require_approval(APPROVAL)
 
 
-@pytest.mark.parametrize("field", ["lyrics", "generator", "settings"])
+@pytest.mark.parametrize("field", ["lyrics", "generator", "settings", "lead_vocal"])
 def test_generation_requires_an_inspectable_request(field: str) -> None:
     with pytest.raises(ValueError, match="request"):
         replace(REQUEST, **{field: "  "})

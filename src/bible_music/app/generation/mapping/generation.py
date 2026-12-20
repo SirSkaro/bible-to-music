@@ -33,31 +33,30 @@ def generation_offer(
     run: ProductionRun | None,
     song: SongPassage,
     performances: int,
-    maximum_cents: int,
+    maximum_mills: int | None,
     operations: tuple[GenerationProgress, ...],
     unavailable: str = "",
     preview: RequestPreviewView | None = None,
+    confirmation: str | None = None,
 ) -> GenerationOfferView:
-    if run is None:
-        return GenerationOfferView(
-            performances,
-            maximum_cents,
-            0,
-            None,
-            unavailable=unavailable,
-            preview=preview,
+    allowance = None
+    if run is not None:
+        allowance = AllowanceView(
+            run.limits.attempts_per_song,
+            run.remaining_attempts(song),
+            run.limits.budget_mills,
+            run.spent_mills,
+            run.reserved_mills,
+            run.available_mills,
         )
-    limit = run.limits.attempts_per_song
-    usage = run.attempts.get(song)
-    allowance = AllowanceView(limit, usage.remaining if usage else limit)
     return GenerationOfferView(
         performances,
-        maximum_cents,
-        run.available_cents,
+        maximum_mills,
         allowance,
         tuple(map(generation_progress, operations)),
         unavailable,
         preview,
+        confirmation,
     )
 
 
@@ -76,8 +75,8 @@ def generation_progress(
         approval.revision,
         cast(Generation, reservation.work).choices,
         evidence.status.name,
-        operation.held_cents,
-        evidence.charge_cents,
+        operation.held_mills,
+        evidence.charge_mills,
         progress.recordings is None and progress.needs_report,
         progress.pending,
         tuple(r.take_id for r in recordings if r.take_id),

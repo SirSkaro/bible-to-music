@@ -10,6 +10,8 @@ class GenerateTakesCommand:
     song: SongPassage
     attempts_per_song: int
     operation_id: str
+    budget_mills: int = 0
+    confirmation: str | None = None
 
 
 @dataclass(frozen=True)

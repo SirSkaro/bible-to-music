@@ -49,6 +49,7 @@ def test_fixed_prompt_limit_includes_outer_whitespace_and_keeps_the_voice_separa
         "[Verse]\nHear me!",
         prompt,
         "Vocal preference · male",
+        lead_vocal="male",
     )
     artist.lead_vocal.assert_called_once_with(approval)
     too_long = replace(VERSE_ONLY, prompt=prompt + " ")
@@ -73,6 +74,7 @@ def test_lyric_limit_counts_all_headings_separators_and_repeated_words() -> None
     request = generator.prepare(approval)
     assert request.lyrics == f"[Chorus]\nGo\n\n[Verse]\n{words}\n\n[Chorus]\nGo"
     assert len(request.lyrics) == 5000
+    assert request.lead_vocal == "female"
     assert request.settings == "Vocal preference · female"
     longer = replace(approval.lyrics, scripture_words=("Go", words + "!"))
     with pytest.raises(GenerationRejected, match=r"lyrics.*5001.*5000"):

@@ -44,6 +44,7 @@ from .arrangement_presenter import (
     Allowance,
     Arrangement,
     Brief,
+    GenerationConsent,
     GenerationResult,
     Offer,
     Placement,
@@ -93,13 +94,22 @@ class QtArrangementGateway(BackgroundGateway):
             view = self._offer(GenerationOfferQuery(song, revision))
             saved = view.allowance
             return Offer(
-                view.performances,
-                view.maximum_cents,
-                view.available_cents,
-                Allowance(saved.attempts_per_song, saved.remaining) if saved else None,
+                view.preview.performances if view.preview else view.performances,
+                view.maximum_mills,
+                Allowance(
+                    saved.attempts_per_song,
+                    saved.remaining,
+                    saved.budget_mills,
+                    saved.spent_mills,
+                    saved.reserved_mills,
+                    saved.available_mills,
+                )
+                if saved
+                else None,
                 tuple(map(_operation, view.operations)),
                 view.unavailable,
-                _preview_text(view.preview) if view.preview else "",
+                _preview_text(view.preview, view.maximum_mills) if view.preview else "",
+                view.confirmation,
             )
 
         self._perform(read, loaded, failed)
@@ -108,12 +118,19 @@ class QtArrangementGateway(BackgroundGateway):
         self,
         song: SongPassage,
         approval: Arrangement,
-        attempts: int,
+        consent: GenerationConsent,
         saved: Callable[[GenerationResult], None],
         failed: Callable[[str], None],
     ) -> None:
         revision = ArrangementRevision(approval.arrangement_id, approval.revision)
-        command = GenerateTakesCommand(revision, song, attempts, uuid4().hex)
+        command = GenerateTakesCommand(
+            revision,
+            song,
+            consent.attempts_per_song,
+            uuid4().hex,
+            consent.budget_mills,
+            consent.confirmation,
+        )
 
         self._perform(lambda: _operation(self._generate(command)), saved, failed)
 
@@ -169,14 +186,19 @@ class QtArrangementGateway(BackgroundGateway):
         self._perform(lambda: _present(self._approve(command)), saved, failed)
 
 
-def _preview_text(view: RequestPreviewView) -> str:
+def _preview_text(view: RequestPreviewView, maximum_mills: Optional[int]) -> str:
+    notice = (
+        "Offline preview only."
+        if maximum_mills is None
+        else "Review before authorizing."
+    )
     noun = "performance" if view.performances == 1 else "performances"
     prompt = f"Prompt\n{view.prompt}\n\n" if view.prompt is not None else ""
     return (
         f"Approved arrangement · {view.arrangement_id} · revision {view.revision}\n"
         f"{view.provider} · {view.engine} · {view.model + ' · ' if view.model else ''}"
         f"{view.performances} {noun}\n{view.settings}\n"
-        "Offline preview only. Nothing submitted or reserved.\n\n"
+        f"{notice} Nothing submitted or reserved.\n\n"
         f"{prompt}Lyrics\n{view.lyrics}"
     )
 
@@ -189,8 +211,8 @@ def _operation(view: GenerationProgressView) -> GenerationResult:
         view.revision,
         view.performances,
         view.status,
-        view.held_cents,
-        view.charge_cents,
+        view.held_mills,
+        view.charge_mills,
         view.awaiting_results,
         len(view.pending),
         view.take_ids,

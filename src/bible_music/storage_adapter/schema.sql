@@ -387,7 +387,7 @@ END;
 -- A production run owns the history of reservations. Totals derive from this ledger.
 CREATE TABLE production_runs (
     run_id TEXT PRIMARY KEY NOT NULL,
-    budget_cents INTEGER NOT NULL CHECK (budget_cents >= 0),
+    budget_mills INTEGER NOT NULL CHECK (budget_mills >= 0),
     attempts_per_song INTEGER NOT NULL CHECK (attempts_per_song >= 0),
     repairs_per_take INTEGER NOT NULL CHECK (repairs_per_take >= 0)
 ) STRICT;
@@ -396,10 +396,10 @@ CREATE TABLE paid_operations (
     position INTEGER PRIMARY KEY,
     run_id TEXT NOT NULL REFERENCES production_runs (run_id),
     operation_id TEXT NOT NULL,
-    maximum_cents INTEGER NOT NULL CHECK (maximum_cents >= 0),
+    maximum_mills INTEGER NOT NULL CHECK (maximum_mills >= 0),
     status TEXT NOT NULL DEFAULT 'RESERVED' CHECK (status IN ('RESERVED', 'UNCERTAIN', 'ACCEPTED', 'SETTLED', 'REJECTED')),
     job_id TEXT,
-    charge_cents INTEGER CHECK (charge_cents BETWEEN 0 AND maximum_cents),
+    charge_mills INTEGER CHECK (charge_mills BETWEEN 0 AND maximum_mills),
     kind TEXT NOT NULL CHECK (kind IN ('generation', 'artist', 'listening', 'region_repair')),
     plan_id TEXT,
     plan_revision TEXT,
@@ -418,7 +418,7 @@ CREATE TABLE paid_operations (
     CHECK ((kind IN ('listening', 'region_repair')) = (take_id IS NOT NULL)),
     CHECK ((kind IN ('listening', 'region_repair')) = (audio_revision IS NOT NULL)),
     CHECK (job_id IS NULL OR status IN ('ACCEPTED', 'SETTLED')),
-    CHECK ((status = 'SETTLED') = (charge_cents IS NOT NULL)),
+    CHECK ((status = 'SETTLED') = (charge_mills IS NOT NULL)),
     UNIQUE (run_id, operation_id)
 ) STRICT;
 
@@ -444,6 +444,7 @@ CREATE TABLE generation_requests (
     lyrics TEXT NOT NULL,
     prompt TEXT,
     settings TEXT NOT NULL,
+    lead_vocal TEXT,
     results_known INTEGER NOT NULL DEFAULT 0 CHECK (results_known IN (0, 1)),
     PRIMARY KEY (run_id, operation_id),
     FOREIGN KEY (run_id, operation_id) REFERENCES paid_operations (run_id, operation_id),

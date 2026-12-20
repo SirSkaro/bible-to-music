@@ -19,6 +19,7 @@ from bible_music.domain.production_run import (
     BillableWork,
     Evidence,
     Generation,
+    GenerationQuote,
     Listening,
     PaidOperation,
     ProductionRun,
@@ -32,6 +33,7 @@ from bible_music.domain.take import AudioRevisionRef
 
 from ._song_passage import SONG_PASSAGE_FILTER, song_passage_from_row, song_passage_key
 from .arrangements import latest_approval
+from .preferences import read_preference
 from .recording_storage import read_recording_storage
 from .sqlite import write_transaction
 
@@ -64,14 +66,18 @@ class SqliteProductionRuns:
 
     def admit(
         self,
-        request: GenerationRequest,
+        quote: GenerationQuote,
         limits: RunLimits,
         operation_id: str,
-        maximum_cents: int,
-        work: Generation,
     ) -> ProductionRun:
-        reservation = Reservation(operation_id, maximum_cents, work)
+        request, work = quote.request, quote.work
+        reservation = Reservation(operation_id, quote.maximum_mills, work)
         with self._workspace() as connection, write_transaction(connection):
+            preferred = read_preference(connection)
+            if preferred is not None and preferred != request.generator:
+                raise ValueError(
+                    "The preferred generator changed. Inspect the new offer."
+                )
             if latest_approval(connection, work.song) != request.approval:
                 raise ValueError(
                     "Reopen the latest approved arrangement before generating."
@@ -93,8 +99,8 @@ class SqliteProductionRuns:
             connection.execute(
                 """INSERT INTO generation_requests
                    (run_id, operation_id, arrangement_id, arrangement_revision,
-                    provider, generator, model, lyrics, prompt, settings)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    provider, generator, model, lyrics, prompt, settings, lead_vocal)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
                     run.run_id,
                     operation_id,
@@ -106,6 +112,7 @@ class SqliteProductionRuns:
                     request.lyrics,
                     request.prompt,
                     request.settings,
+                    request.lead_vocal,
                 ),
             )
             return updated
@@ -175,12 +182,12 @@ def _save_evidence(
 ) -> None:
     confirmed = operation.evidence
     connection.execute(
-        """UPDATE paid_operations SET status = ?, job_id = ?, charge_cents = ?
+        """UPDATE paid_operations SET status = ?, job_id = ?, charge_mills = ?
            WHERE run_id = ? AND operation_id = ?""",
         (
             confirmed.status.name,
             confirmed.job_id,
-            confirmed.charge_cents,
+            confirmed.charge_mills,
             run_id,
             operation.reservation.operation_id,
         ),
@@ -194,6 +201,7 @@ def read_request(row: Row) -> GenerationRequest:
         row["lyrics"],
         row["prompt"],
         row["settings"],
+        row["lead_vocal"],
     )
 
 
@@ -238,11 +246,11 @@ def _generations(
 def _add(connection: Connection, run: ProductionRun) -> None:
     connection.execute(
         """INSERT INTO production_runs
-           (run_id, budget_cents, attempts_per_song, repairs_per_take)
+           (run_id, budget_mills, attempts_per_song, repairs_per_take)
            VALUES (?, ?, ?, ?)""",
         (
             run.run_id,
-            run.limits.budget_cents,
+            run.limits.budget_mills,
             run.limits.attempts_per_song,
             run.limits.repairs_per_take,
         ),
@@ -270,7 +278,7 @@ def _offline_run(
 def _read_run(connection: Connection, run_id: str) -> ProductionRun:
     rows = connection.execute(
         """
-        SELECT r.budget_cents, r.attempts_per_song, r.repairs_per_take, op.*
+        SELECT r.budget_mills, r.attempts_per_song, r.repairs_per_take, op.*
         FROM production_runs AS r
         LEFT JOIN paid_operations AS op USING (run_id)
         WHERE r.run_id = ? ORDER BY op.position
@@ -289,7 +297,7 @@ def _read_run(connection: Connection, run_id: str) -> ProductionRun:
     return ProductionRun.reconstitute(
         run_id,
         RunLimits(
-            first["budget_cents"], first["attempts_per_song"], first["repairs_per_take"]
+            first["budget_mills"], first["attempts_per_song"], first["repairs_per_take"]
         ),
         operations,
     )
@@ -297,9 +305,9 @@ def _read_run(connection: Connection, run_id: str) -> ProductionRun:
 
 def _operation(row: Row) -> PaidOperation:
     work = _work(row)
-    evidence = Evidence(Status[row["status"]], row["job_id"], row["charge_cents"])
+    evidence = Evidence(Status[row["status"]], row["job_id"], row["charge_mills"])
     return PaidOperation(
-        Reservation(row["operation_id"], row["maximum_cents"], work), evidence
+        Reservation(row["operation_id"], row["maximum_mills"], work), evidence
     )
 
 
@@ -322,13 +330,13 @@ def _insert_reservation(
             take, revision = parent.take_id, parent.revision
     connection.execute(
         """INSERT INTO paid_operations
-           (run_id, operation_id, maximum_cents, kind, plan_id, plan_revision, edition,
+           (run_id, operation_id, maximum_mills, kind, plan_id, plan_revision, edition,
             source_start, source_stop, choices, take_id, audio_revision)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (
             run_id,
             request.operation_id,
-            request.maximum_cents,
+            request.maximum_mills,
             kind,
             *song,
             choices,

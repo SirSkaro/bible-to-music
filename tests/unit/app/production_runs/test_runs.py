@@ -62,7 +62,7 @@ def test_start_and_reopen_the_producers_run() -> None:
     assert run.limits == LIMITS
     assert run.run_id == started.run_id
     assert (
-        started.available_cents,
+        started.available_mills,
         started.attempts_per_song,
         started.repairs_per_take,
     ) == (1000, 6, 1)
@@ -80,7 +80,7 @@ def test_request_the_entire_generation_reservation_as_one_change() -> None:
         ReserveGenerationCommand(run.run_id, "job", 350, SONG, 2)
     )
     store.reserve.assert_called_once_with(run.run_id, request)
-    assert view.reserved_cents == 350
+    assert view.reserved_mills == 350
     assert view.attempts[0].held == 2
 
 
@@ -97,12 +97,12 @@ def test_acceptance_and_settlement_are_bound_to_the_original_operation() -> None
     store.record.assert_called_once_with(run.run_id, "duet", accepted)
     assert view.operations[0].job_id == "job-1"
     assert view.attempts[0].used == 2
-    charge = Evidence(Status.SETTLED, charge_cents=200)
+    charge = Evidence(Status.SETTLED, charge_mills=200)
     store.record.return_value = run.record("duet", charge)
     result = SettleOperation(store)(SettleOperationCommand(run.run_id, "duet", 200))
     store.record.assert_called_with(run.run_id, "duet", charge)
-    assert result.spent_cents == 200
-    assert result.operations[0].charge_cents == 200
+    assert result.spent_mills == 200
+    assert result.operations[0].charge_mills == 200
 
 
 def test_pending_and_rejected_submissions_are_distinct_evidence() -> None:
@@ -115,13 +115,13 @@ def test_pending_and_rejected_submissions_are_distinct_evidence() -> None:
     view = ReportTimeout(store)(ReportTimeoutCommand(run.run_id, "pair"))
     store.record.assert_called_once_with(run.run_id, "pair", pending)
     assert view.operations[0].status == "UNCERTAIN"
-    assert view.reserved_cents == 400
+    assert view.reserved_mills == 400
     rejected = Evidence(Status.REJECTED)
     store.record.return_value = run.record("pair", rejected)
     result = ConfirmRejection(store)(ConfirmRejectionCommand(run.run_id, "pair"))
     store.record.assert_called_with(run.run_id, "pair", rejected)
     assert result.operations[0].status == "REJECTED"
-    assert result.available_cents == 1000
+    assert result.available_mills == 1000
 
 
 def test_a_missing_maximum_never_reaches_the_ledger() -> None:
@@ -144,7 +144,7 @@ def test_non_generation_requests_use_the_correct_audio_and_only_repairs_hold_a_r
     store.reserve.return_value = run
     view = ReserveArtist(store)(ReserveArtistCommand(run.run_id, "plan", 50))
     store.reserve.assert_called_once_with(run.run_id, proposal)
-    assert view.reserved_cents == 50
+    assert view.reserved_mills == 50
     listening = Reservation("listen", 30, Listening(audio))
     run = run.reserve(listening, SPACE)
     store.reserve.return_value = run
@@ -152,7 +152,7 @@ def test_non_generation_requests_use_the_correct_audio_and_only_repairs_hold_a_r
         ReserveListeningCommand(run.run_id, "listen", 30, audio)
     )
     store.reserve.assert_called_with(run.run_id, listening)
-    assert view.reserved_cents == 80
+    assert view.reserved_mills == 80
     repair = Reservation("repair", 70, RegionRepair(audio))
     store.reserve.return_value = run.reserve(repair, SPACE)
     view = ReserveRegionRepair(store)(
@@ -161,4 +161,4 @@ def test_non_generation_requests_use_the_correct_audio_and_only_repairs_hold_a_r
     store.reserve.assert_called_with(run.run_id, repair)
     assert view.attempts == ()
     assert view.repairs[0].held == 1
-    assert view.available_cents == 850
+    assert view.available_mills == 850

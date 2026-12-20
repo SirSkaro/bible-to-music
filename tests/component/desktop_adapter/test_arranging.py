@@ -87,7 +87,7 @@ def connected_editor(qt_app: QApplication) -> Iterator[tuple[ArrangementEditor, 
     actions.latest.return_value = LatestArrangementView(None)
     actions.preview.return_value = FOLK_CHORUS
     actions.approve.return_value = FOLK_CHORUS
-    actions.offer.return_value = GenerationOfferView(1, 0, 0, None)
+    actions.offer.return_value = GenerationOfferView(1, 0, None)
     gateway = QtArrangementGateway(
         actions.preview,
         actions.approve,
@@ -248,7 +248,7 @@ class SongEditor:
 
     def __init__(self) -> None:
         self.gateway = Mock(spec_set=ArrangementGateway)
-        self.offer = Offer(1, 0, 0, None)
+        self.offer = Offer(1, 0, None)
         self.gateway.offer.side_effect = lambda song, approval, loaded, failed: loaded(
             self.offer
         )
@@ -478,8 +478,8 @@ def test_reopening_an_approval_resumes_the_saved_run_and_can_exhaust_it(
         for i in range(7)
     )
     actions.offer.side_effect = [
-        GenerationOfferView(1, 0, 0, AllowanceView(8, 1), previous),
-        GenerationOfferView(1, 0, 0, AllowanceView(8, 0), (*previous, latest)),
+        GenerationOfferView(1, 0, AllowanceView(8, 1, 0, 0, 0, 0), previous),
+        GenerationOfferView(1, 0, AllowanceView(8, 0, 0, 0, 0, 0), (*previous, latest)),
     ]
     actions.generate.return_value = latest
     editor.open_song(SONG, "Song passage 2", "We sing with joy.")
@@ -513,8 +513,8 @@ def test_a_pair_shows_the_saved_take_and_explains_the_missing_recording(
     editor, actions = connected_editor
     actions.latest.return_value = LatestArrangementView(FOLK_CHORUS)
     actions.offer.side_effect = [
-        GenerationOfferView(2, 0, 0, None),
-        GenerationOfferView(2, 0, 0, AllowanceView(3, 1)),
+        GenerationOfferView(2, 0, None),
+        GenerationOfferView(2, 0, AllowanceView(3, 1, 0, 0, 0, 0)),
     ]
     actions.generate.return_value = GenerationProgressView(
         "run",
@@ -558,7 +558,7 @@ def test_the_producer_selects_an_outstanding_request_after_a_different_approval(
         "7",
         2,
         "ACCEPTED",
-        300,
+        3000,
         None,
         False,
         (),
@@ -567,14 +567,18 @@ def test_the_producer_selects_an_outstanding_request_after_a_different_approval(
         True,
     )
     settled = replace(
-        pending, status="SETTLED", held_cents=0, charge_cents=175, outstanding=False
+        pending, status="SETTLED", held_mills=0, charge_mills=1750, outstanding=False
     )
     newer = replace(
         settled, operation_id="recent", arrangement_id="fifth", take_ids=("c", "d")
     )
     actions.offer.side_effect = [
-        GenerationOfferView(1, 0, 200, AllowanceView(4, 0), (pending, newer)),
-        GenerationOfferView(1, 0, 325, AllowanceView(4, 0), (settled, newer)),
+        GenerationOfferView(
+            1, 0, AllowanceView(4, 0, 5000, 0, 3000, 2000), (pending, newer)
+        ),
+        GenerationOfferView(
+            1, 0, AllowanceView(4, 0, 5000, 1750, 0, 3250), (settled, newer)
+        ),
     ]
     actions.resume.return_value = settled
     editor.open_song(SONG, "Song passage 2", "We sing with joy.")
@@ -626,8 +630,8 @@ def test_resume_keeps_the_selected_request_when_other_jobs_are_still_pending(
     other = replace(first, operation_id="second", arrangement_id="later")
     done = replace(first, pending=(), take_ids=("a", "b"), outstanding=False)
     actions.offer.side_effect = [
-        GenerationOfferView(1, 0, 0, AllowanceView(4, 0), (first, other)),
-        GenerationOfferView(1, 0, 0, AllowanceView(4, 0), (done, other)),
+        GenerationOfferView(1, 0, AllowanceView(4, 0, 0, 0, 0, 0), (first, other)),
+        GenerationOfferView(1, 0, AllowanceView(4, 0, 0, 0, 0, 0), (done, other)),
     ]
     actions.resume.return_value = done
     editor.open_song(SONG, "Song passage 2", "We sing with joy.")
@@ -667,7 +671,7 @@ def test_approved_input_is_read_only_and_disappears_on_edit_or_conflict(
         "[Verse]\nWe sing",
     )
     offer = GenerationOfferView(
-        0, 0, 0, None, unavailable="Preview only", preview=preview
+        0, None, None, unavailable="Preview only", preview=preview
     )
     actions.offer.return_value = offer
     editor.show()
@@ -711,9 +715,8 @@ def test_a_single_performance_preview_can_omit_model_and_prompt(
     actions.latest.return_value = LatestArrangementView(FOLK_CHORUS)
     actions.offer.return_value = GenerationOfferView(
         0,
-        0,
-        0,
-        AllowanceView(2, 0),
+        None,
+        AllowanceView(2, 0, 0, 0, 0, 0),
         unavailable="Preview only",
         preview=RequestPreviewView(
             "fifth", "1", "studio", "voice", None, 1, "Solo", None, "We sing"
@@ -726,3 +729,59 @@ def test_a_single_performance_preview_can_omit_model_and_prompt(
     assert "None" not in text and "Prompt" not in text
     assert text.endswith("Lyrics\nWe sing")
     assert not editor.findChild(QPushButton, "generateTake").isEnabled()
+
+
+def test_authorizing_a_quote_keeps_the_initial_limits_and_requires_review_on_change(
+    connected_editor: tuple[ArrangementEditor, Mock],
+    qt_wait: Callable[[Callable[[], bool]], bool],
+) -> None:
+    editor, actions = connected_editor
+    actions.latest.return_value = LatestArrangementView(FOLK_CHORUS)
+    preview = RequestPreviewView(
+        "fifth",
+        "1",
+        "studio",
+        "song",
+        "quartet",
+        2,
+        "Solo",
+        "Quiet acoustic guitar",
+        "We sing with joy.",
+    )
+    first = GenerationOfferView(2, 90, None, preview=preview, confirmation="pair")
+    actions.offer.side_effect = [
+        first,
+        replace(first, maximum_mills=95, confirmation="revised"),
+    ]
+    actions.generate.side_effect = ValueError("Request or price changed.")
+    editor.show()
+    editor.open_song(SONG, "Song passage 2", "We sing with joy.")
+    assert qt_wait(editor.isEnabled)
+    tabs = editor.findChild(QTabWidget, "arrangementDetails")
+    button = editor.findChild(QPushButton, "generateTake")
+    cap = editor.findChild(QSpinBox, "runCapCents")
+    assert cap.isVisible() and cap.isEnabled() and cap.value() == 0
+    cap.setValue(125)
+    assert not button.isEnabled()
+    message = editor.findChild(QLabel, "generationOffer")
+    assert "Open Request preview" in message.text()
+    tabs.setCurrentIndex(1)
+    assert (
+        "Review before authorizing"
+        in editor.findChild(QPlainTextEdit, "requestPreview").toPlainText()
+    )
+    assert (
+        button.isEnabled() and button.text() == "Authorize 2 performances · up to $0.09"
+    )
+    tabs.setCurrentIndex(0)
+    assert not button.isEnabled()
+    tabs.setCurrentIndex(1)
+    button.click()
+    assert qt_wait(editor.isEnabled)
+    command = actions.generate.call_args.args[0]
+    assert command.confirmation == "pair" and command.budget_mills == 1250
+    assert command.song == SONG and command.approval == ArrangementRevision(
+        "fifth", "1"
+    )
+    assert tabs.currentIndex() == 0 and not button.isEnabled()
+    assert cap.value() == 125 and "$0.095 maximum" in message.text()

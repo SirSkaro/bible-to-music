@@ -358,6 +358,9 @@
           class Generation {
           }
           style Generation fill:#EEDD88
+          class GenerationConsent {
+          }
+          style GenerationConsent fill:#AAAA00
           class GenerationFailed {
           }
           style GenerationFailed fill:#99DDFF
@@ -376,6 +379,9 @@
           class GenerationProgressView {
           }
           style GenerationProgressView fill:#99DDFF
+          class GenerationQuote {
+          }
+          style GenerationQuote fill:#EEDD88
           class GenerationRecords {
           }
           style GenerationRecords fill:#99DDFF
@@ -853,6 +859,9 @@
           class QtTakeReviewGateway {
           }
           style QtTakeReviewGateway fill:#AAAA00
+          class QuotedSubmission {
+          }
+          style QuotedSubmission fill:#99DDFF
           class RecordRubricReview {
           }
           style RecordRubricReview fill:#99DDFF
@@ -1468,6 +1477,9 @@
           class _Step {
           }
           style _Step fill:#EEDD88
+          class _Submission {
+          }
+          style _Submission fill:#99DDFF
           ArrangementView --|> View
           BriefView --|> View
           DirectionView --|> View
@@ -1477,6 +1489,7 @@
           GenerationRecovery --|> RecordingRetrieval
           PerformanceGenerator --|> RecordingRetrieval
           PerformanceGenerator --|> RequestPreparation
+          QuotedSubmission --|> RecordingRetrieval
           AllowanceView --|> View
           GenerationOfferView --|> View
           GenerationProgressView --|> View
@@ -1549,6 +1562,7 @@
           BriefView --> DirectionView : structure
           BriefView --> DirectionView : genre
           BriefView --> DirectionView : prompt
+          _Submission --> RecordingRetrieval : recordings
           PassagePlanDeletionActions --> DeletePassagePlanPort : delete
           PassagePlanDeletionActions --> PreviewPassagePlanDeletionPort : preview
           BoundaryConflictView --> BoundaryConflictKindView : kind
@@ -1625,6 +1639,7 @@
           KeeperSelection --> FinalistList : shortlist
           SongPassageCleanupImpact --> KeeperSelection : saved_selection
           GenerationProgress --> GenerationRequest : request
+          GenerationQuote --> GenerationRequest : request
           SelectGeneratorCommand --> GeneratorIdentity : generator
           GenerationRequest --> GeneratorIdentity : generator
           _Selection --> BibleEdition : edition
@@ -1639,6 +1654,8 @@
           CleanUpSongPassageCommand --> SongPassageRetention : retention
           PreviewSongPassageCleanupQuery --> SongPassageRetention : retention
           PaidOperation --> Evidence : evidence
+          GenerationQuote --> Generation : work
+          _Submission --> GenerationQuote : quote
           GenerationProgress --> PaidOperation : operation
           PaidOperation --> Reservation : reservation
           ProductionRun --> RunLimits : limits

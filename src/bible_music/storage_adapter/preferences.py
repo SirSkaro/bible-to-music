@@ -18,10 +18,7 @@ class SqlitePreferences:
     def preferred_generator(self) -> Optional[GeneratorIdentity]:
         try:
             with self._connect() as connection:
-                row = connection.execute(
-                    "SELECT provider, generator, model FROM workspace_generator"
-                ).fetchone()
-                return GeneratorIdentity(*row) if row else None
+                return read_preference(connection)
         except Error as error:
             raise PreferenceError("Cannot read this workspace’s generator.") from error
 
@@ -34,3 +31,10 @@ class SqlitePreferences:
                 )
         except Error as error:
             raise PreferenceError("Cannot save this workspace’s generator.") from error
+
+
+def read_preference(connection: Connection) -> Optional[GeneratorIdentity]:
+    row = connection.execute(
+        "SELECT provider, generator, model FROM workspace_generator"
+    ).fetchone()
+    return GeneratorIdentity(*row) if row else None

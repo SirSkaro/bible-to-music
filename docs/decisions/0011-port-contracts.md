@@ -10,6 +10,8 @@ Saving a keeper requires a selection that names the chosen finalist and its exac
 
 A [plan deletion preview](../../src/bible_music/app/passage_planning/delete_passage_plan.py) returns the affected data and an opaque confirmation for that plan revision and impact. The driver displays the data and passes the confirmation back unchanged if the producer agrees. The writer checks the current impact and outstanding generation together with the deletion. Two previews with equal counts can describe different recordings. A workspace-wide change counter would also invalidate previews when unrelated plans change.
 
+For [quoted generation](0002-replaceable-workflow-steps.md#offline-accounting-contract), the driver shows the preview and passes back an opaque confirmation. The application compares the whole quote again before requesting admission. The [quoted submission port](../../src/bible_music/app/generation/ports/outbound.py) can supply a maximum without starting work. Its submission method receives the exact admitted quote. Free speech and recovery have separate contracts. A missing price cannot select free execution.
+
 The cleanup query names a song passage and a retention choice. The cleanup command also names the saved shortlist used for the preview. This gives the writer enough information to check the producer’s choice and preserve it in the transaction that removes the other takes. [SQLite persistence](0010-local-sqlite-persistence.md)
 
 **Reason.** App use cases coordinate domain operations and should be able to receive the inputs they need from a real provider or a test double through the same contract. An adapter translates technical representations at the boundary. The producer-facing view follows what the caller needs to see.

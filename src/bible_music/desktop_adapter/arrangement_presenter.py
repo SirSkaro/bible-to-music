@@ -42,9 +42,24 @@ class Arrangement(NamedTuple):
     brief: Brief
 
 
+def _usd(mills: int) -> str:
+    dollars, fraction = divmod(mills, 1000)
+    return f"${dollars}.{fraction:03d}".removesuffix("0")
+
+
 class Allowance(NamedTuple):
     limit: int
     remaining: int
+    budget_mills: int
+    spent_mills: int
+    reserved_mills: int
+    available_mills: int
+
+    def describe(self) -> str:
+        return (
+            f"Run · {_usd(self.budget_mills)} cap · {_usd(self.spent_mills)} settled"
+            f" · {_usd(self.reserved_mills)} reserved · {_usd(self.available_mills)} available"
+        )
 
 
 class GenerationResult(NamedTuple):
@@ -54,8 +69,8 @@ class GenerationResult(NamedTuple):
     revision: str
     performances: int
     status: str
-    held_cents: int
-    charge_cents: Optional[int]
+    held_mills: int
+    charge_mills: Optional[int]
     awaiting_results: bool
     pending: int
     take_ids: tuple[str, ...]
@@ -70,12 +85,12 @@ class GenerationResult(NamedTuple):
     def _billing(self) -> str:
         if self.status == "REJECTED":
             return "Rejected · reservation released"
-        if self.charge_cents is not None:
-            return f"${self.charge_cents / 100:.2f} settled"
+        if self.charge_mills is not None:
+            return f"{_usd(self.charge_mills)} settled"
         reason = (
             "Charge unconfirmed" if self.status == "ACCEPTED" else "Acceptance unknown"
         )
-        return f"{reason} · ${self.held_cents / 100:.2f} reserved"
+        return f"{reason} · {_usd(self.held_mills)} reserved"
 
     def _recordings(self) -> str:
         if self.awaiting_results:
@@ -105,29 +120,59 @@ class GenerationResult(NamedTuple):
         return " ".join((status, *self.failures))
 
 
+class GenerationConsent(NamedTuple):
+    attempts_per_song: int
+    budget_mills: int
+    confirmation: Optional[str]
+
+
 class Offer(NamedTuple):
     performances: int
-    maximum_cents: int
-    available_cents: int
+    maximum_mills: Optional[int]
     allowance: Optional[Allowance]
     operations: tuple[GenerationResult, ...] = ()
     unavailable: str = ""
     request_preview: str = ""
+    confirmation: Optional[str] = None
+
+    def refusal(self, allowance: Allowance, inspecting: bool) -> str:
+        if self.unavailable:
+            return self.unavailable
+        if self.maximum_mills is None or not self.performances:
+            return "Generation unavailable."
+        if self.performances > allowance.remaining:
+            return "Insufficient attempts."
+        if self.maximum_mills > allowance.available_mills:
+            return "Insufficient run budget."
+        if self.request_preview and not (inspecting and self.confirmation):
+            return "Open Request preview to authorize"
+        return ""
 
     def action(self) -> str:
+        if self.request_preview and self.maximum_mills is not None:
+            noun = "performance" if self.performances == 1 else "performances"
+            return f"Authorize {self.performances} {noun} · up to {_usd(self.maximum_mills)}"
         verb = "Start run and generate" if self.allowance is None else "Generate"
         noun = "take" if self.performances == 1 else "takes"
         return f"{verb} {noun}"
 
-    def describe(self, remaining: int) -> str:
+    def describe(self, allowance: Allowance, inspecting: bool) -> str:
         noun = "performance" if self.performances == 1 else "performances"
-        unit = "attempt" if remaining == 1 else "attempts"
-        if self.unavailable:
-            return f"{self.unavailable} · {remaining} {unit} remaining"
-        return (
-            f"{self.performances} spoken {noun} · ${self.maximum_cents / 100:.2f} maximum"
-            f" · ${self.available_cents / 100:.2f} available · {remaining} {unit} remaining"
-        )
+        unit = "attempt" if allowance.remaining == 1 else "attempts"
+        details = []
+        reason = self.refusal(allowance, inspecting)
+        if reason:
+            details.append(reason)
+        if self.performances:
+            kind = "" if self.request_preview else "spoken "
+            details.append(f"{self.performances} {kind}{noun}")
+            details.append(
+                "Maximum unknown"
+                if self.maximum_mills is None
+                else f"{_usd(self.maximum_mills)} maximum"
+            )
+        details.append(f"{allowance.remaining} {unit} remaining")
+        return " · ".join(details) + "\n" + allowance.describe()
 
 
 class ArrangementGateway[Song](Protocol):
@@ -143,7 +188,7 @@ class ArrangementGateway[Song](Protocol):
         self,
         song: Song,
         approval: Arrangement,
-        attempts: int,
+        consent: GenerationConsent,
         saved: Callable[[GenerationResult], None],
         failed: Callable[[str], None],
     ) -> None: ...
@@ -243,13 +288,15 @@ class ArrangementVm:
     closed: bool
     offer: str
     attempts: int
-    attempts_editable: bool
+    limits_editable: bool
     generate_label: str
     generate_enabled: bool
     generation_status: str
     operations: tuple[GenerationResult, ...]
     request_preview: str
     speech_available: bool
+    proposed_cap_cents: int
+    inspecting: bool
 
 
 class _State[Song](NamedTuple):
@@ -262,15 +309,25 @@ class _State[Song](NamedTuple):
     approval: Optional[Arrangement] = None
     offer: Optional[Offer] = None
     attempts: int = 3
+    proposed_cap_cents: int = 0
+    inspecting: bool = False
     generation_status: str = ""
 
     def working(self) -> "_State[Song]":
         return _State(self.song, busy=True, directions=self.directions)
 
+    def allowance(self) -> Allowance:
+        if self.offer and self.offer.allowance:
+            return self.offer.allowance
+        budget = self.proposed_cap_cents * 10
+        return Allowance(self.attempts, self.attempts, budget, 0, 0, budget)
+
+    @property
+    def limits_editable(self) -> bool:
+        return self.offer is not None and self.offer.allowance is None and not self.busy
+
     def view(self) -> ArrangementVm:
-        allowance = self.offer.allowance if self.offer else None
-        limit = allowance.limit if allowance else self.attempts
-        remaining = allowance.remaining if allowance else limit
+        current = self.allowance()
         return ArrangementVm(
             self.directions,
             self.description,
@@ -281,18 +338,21 @@ class _State[Song](NamedTuple):
             _editable(self.directions.prompt_authority),
             self.busy,
             self.closing and not self.busy,
-            self.offer.describe(remaining) if self.offer else "",
-            limit,
-            bool(self.offer) and allowance is None,
+            self.offer.describe(current, self.inspecting) if self.offer else "",
+            current.limit,
+            self.limits_editable,
             self.offer.action() if self.offer else "",
             self.offer is not None
             and not self.busy
-            and not self.offer.unavailable
-            and remaining >= self.offer.performances,
+            and not self.offer.refusal(current, self.inspecting),
             self.generation_status,
             self.offer.operations if self.offer else (),
             self.offer.request_preview if self.offer else "",
-            self.offer is not None and not self.offer.unavailable,
+            self.offer is not None
+            and not self.offer.unavailable
+            and not self.offer.request_preview,
+            self.proposed_cap_cents,
+            self.inspecting,
         )
 
 
@@ -358,19 +418,36 @@ class ArrangementPresenter[Song]:
 
     def set_attempts(self, attempts: int) -> None:
         state = self._state.value
-        if state.view().attempts_editable and not state.busy:
+        if state.limits_editable:
             self._state.on_next(replace(state, attempts=attempts))
+
+    def set_cap_cents(self, cap: int) -> None:
+        state = self._state.value
+        if state.limits_editable:
+            self._state.on_next(replace(state, proposed_cap_cents=cap))
+
+    def inspect_request(self, inspecting: bool) -> None:
+        state = self._state.value
+        if not state.busy and state.offer and state.offer.request_preview:
+            self._state.on_next(replace(state, inspecting=inspecting))
 
     def generate(self) -> None:
         state = self._state.value
         view = state.view()
-        if not view.generate_enabled or state.approval is None or state.song is None:
+        if (
+            not view.generate_enabled
+            or state.approval is None
+            or state.song is None
+            or state.offer is None
+        ):
             return
         self._state.on_next(replace(state, busy=True, generation_status="Generating…"))
         self._gateway.generate(
             state.song,
             state.approval,
-            view.attempts,
+            GenerationConsent(
+                view.attempts, state.allowance().budget_mills, state.offer.confirmation
+            ),
             self._generated,
             self._generation_done,
         )
@@ -410,13 +487,21 @@ class ArrangementPresenter[Song]:
         )
 
     def _offered(self, offer: Offer) -> None:
-        self._state.on_next(replace(self._state.value, busy=False, offer=offer))
+        self._state.on_next(
+            replace(self._state.value, busy=False, offer=offer, inspecting=False)
+        )
 
     def _offer_failed(self, reason: str) -> None:
         state = self._state.value
         message = f"{state.generation_status} {reason}".strip()
         self._state.on_next(
-            replace(state, busy=False, offer=None, generation_status=message)
+            replace(
+                state,
+                busy=False,
+                offer=None,
+                inspecting=False,
+                generation_status=message,
+            )
         )
 
     def _proposed(self, proposal: Arrangement) -> None:

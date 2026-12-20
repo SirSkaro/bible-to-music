@@ -77,20 +77,20 @@ class OfflineProduction:
         self.runs = production_runs(database)
         self.run = self.runs.start(
             StartProductionRunCommand(
-                budget_cents=1000, attempts_per_song=6, repairs_per_take=1
+                budget_mills=10_000, attempts_per_song=6, repairs_per_take=1
             )
         )
 
     def request_performances(self, operation: str, choices: int, maximum: int) -> None:
         self.run = self.runs.reserve_generation(
             ReserveGenerationCommand(
-                self.run.run_id, operation, maximum, self.song, choices
+                self.run.run_id, operation, 10 * maximum, self.song, choices
             )
         )
 
     def request_proposal(self, operation: str, maximum: int) -> None:
         self.run = self.runs.reserve_artist(
-            ReserveArtistCommand(self.run.run_id, operation, maximum)
+            ReserveArtistCommand(self.run.run_id, operation, 10 * maximum)
         )
 
     def allow_recording_room(self, bytes_remaining: int) -> None:
@@ -101,13 +101,13 @@ class OfflineProduction:
     def request_listen(self, operation: str, maximum: int) -> None:
         audio = AudioRevisionRef("repeated-chorus", "original")
         self.run = self.runs.reserve_listening(
-            ReserveListeningCommand(self.run.run_id, operation, maximum, audio)
+            ReserveListeningCommand(self.run.run_id, operation, 10 * maximum, audio)
         )
 
     def request_repair(self, operation: str, maximum: int) -> None:
         parent = AudioRevisionRef("repeated-chorus", "original")
         self.run = self.runs.reserve_region_repair(
-            ReserveRegionRepairCommand(self.run.run_id, operation, maximum, parent)
+            ReserveRegionRepairCommand(self.run.run_id, operation, 10 * maximum, parent)
         )
 
     def race_for_pair(self, maximum: int, reason: str) -> None:
@@ -115,7 +115,7 @@ class OfflineProduction:
 
         def request(operation: str) -> str | None:
             command = ReserveGenerationCommand(
-                self.run.run_id, operation, maximum, self.song, 2
+                self.run.run_id, operation, 10 * maximum, self.song, 2
             )
             start.wait(timeout=5)
             try:
@@ -137,7 +137,7 @@ class OfflineProduction:
 
     def charged(self, operation: str, cents: int) -> None:
         self.run = self.runs.settle(
-            SettleOperationCommand(self.run.run_id, operation, cents)
+            SettleOperationCommand(self.run.run_id, operation, 10 * cents)
         )
 
     def timeout(self, operation: str) -> None:
@@ -161,10 +161,10 @@ class OfflineProduction:
         self.run = self.runs.get(GetProductionRunQuery(self.run.run_id))
 
     def expect_budget(self, *, spent: int, reserved: int, available: int) -> None:
-        assert self.run.budget_cents == 1000
-        assert self.run.spent_cents == spent
-        assert self.run.reserved_cents == reserved
-        assert self.run.available_cents == available
+        assert self.run.budget_mills == 10_000
+        assert self.run.spent_mills == 10 * spent
+        assert self.run.reserved_mills == 10 * reserved
+        assert self.run.available_mills == 10 * available
 
     def expect_attempts(self, *, used: int, held: int, remaining: int) -> None:
         (attempts,) = self.run.attempts

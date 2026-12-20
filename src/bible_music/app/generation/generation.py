@@ -1,7 +1,9 @@
-"""Generate free performances against the plan's bounded offline run."""
+"""Inspect and admit full performances against the plan’s bounded run."""
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
+from dataclasses import astuple, dataclass
 from hashlib import sha256
+from json import dumps
 
 from bible_music.domain.arrangement import Arrangement, ArrangementRevision
 from bible_music.domain.generation_progress import GenerationProgress, GenerationReport
@@ -13,6 +15,7 @@ from bible_music.domain.generation_request import (
 from bible_music.domain.production_run import (
     Evidence,
     Generation,
+    GenerationQuote,
     RunLimits,
     Status,
 )
@@ -36,6 +39,7 @@ from .ports.outbound import (
     GeneratorPreference,
     OfflineRunReader,
     PerformanceGenerator,
+    QuotedSubmission,
     RecordingRetrieval,
     RequestPreparation,
     TakeRegistration,
@@ -43,7 +47,19 @@ from .ports.outbound import (
 from .queries import GenerationOfferQuery
 from .views import GenerationOfferView, GenerationProgressView
 
-_MAXIMUM_CENTS = 0
+
+def _confirmation(quote: GenerationQuote) -> str:
+    """Compare all inspected terms, including the choice made by the artist."""
+    return sha256(dumps(astuple(quote)).encode()).hexdigest()
+
+
+@dataclass(frozen=True)
+class _Submission:
+    quote: GenerationQuote
+    recordings: RecordingRetrieval
+    submit: Callable[
+        [str, str], tuple[GenerationReport, tuple[GeneratedPerformance, ...]]
+    ]
 
 
 class GeneratorSelection:
@@ -52,10 +68,60 @@ class GeneratorSelection:
     def __init__(
         self,
         preference: GeneratorPreference,
-        installed: tuple[PerformanceGenerator, ...],
+        free: tuple[PerformanceGenerator, ...],
+        preparations: tuple[RequestPreparation, ...] = (),
+        quoted: tuple[QuotedSubmission, ...] = (),
     ) -> None:
         self._preference = preference
-        self._installed = {generator.identity(): generator for generator in installed}
+        self._free = {generator.identity(): generator for generator in free}
+        self._preparations = {item.identity(): item for item in preparations}
+        self._quoted = {item.identity(): item for item in quoted}
+        if self._free.keys() & (self._preparations.keys() | self._quoted.keys()):
+            raise ValueError("A previewed or quoted generator cannot also be free.")
+
+    def preparation(self, identity: GeneratorIdentity) -> RequestPreparation | None:
+        return self._preparations.get(identity)
+
+    def quote(
+        self, request: GenerationRequest, work: Generation
+    ) -> tuple[QuotedSubmission, GenerationQuote]:
+        provider = self._quoted.get(request.generator)
+        if provider is not None:
+            request.require_generator(provider.identity())
+            maximum = provider.maximum_mills(request, work.choices)
+            if maximum is not None:
+                return provider, GenerationQuote(request, work, maximum)
+        label = self.label(request.generator)
+        raise GenerationRejected(
+            f"{label} generation is unavailable. No price bound for this request."
+        )
+
+    def submission(
+        self, command: GenerateTakesCommand, approval: Arrangement
+    ) -> _Submission:
+        identity = self.current()
+        if command.confirmation is None:
+            generator = self.free_generator(identity)
+            request = _prepare(generator, identity, approval)
+            work = Generation(command.song, generator.performance_count())
+            return _Submission(
+                GenerationQuote(request, work, 0),
+                generator,
+                lambda run, operation: generator.submit(run, operation, request),
+            )
+        preparer = self.preparation(identity)
+        if preparer is None:
+            raise GenerationRejected("Generator changed. Inspect the new offer.")
+        request = _prepare(preparer, identity, approval)
+        work = Generation(command.song, preparer.performance_count())
+        provider, quote = self.quote(request, work)
+        if _confirmation(quote) != command.confirmation:
+            raise GenerationRejected("Request or price changed. Inspect the new offer.")
+        return _Submission(
+            quote,
+            provider,
+            lambda run, operation: provider.submit_quoted(run, operation, quote),
+        )
 
     def current(self) -> GeneratorIdentity:
         return self._preference.current()
@@ -63,8 +129,8 @@ class GeneratorSelection:
     def label(self, identity: GeneratorIdentity) -> str:
         return self._preference.label(identity)
 
-    def for_submission(self, identity: GeneratorIdentity) -> PerformanceGenerator:
-        generator = self._installed.get(identity)
+    def free_generator(self, identity: GeneratorIdentity) -> PerformanceGenerator:
+        generator = self._free.get(identity)
         if generator is None:
             label = self._preference.label(identity)
             raise GenerationRejected(
@@ -87,21 +153,13 @@ class GenerateTakes:
         self._takes = takes
 
     def __call__(self, command: GenerateTakesCommand) -> GenerationProgressView:
-        limits = RunLimits(0, command.attempts_per_song, 0)
+        limits = RunLimits(command.budget_mills, command.attempts_per_song, 0)
         approval = _approved(self._approvals, command.song, command.approval)
-        identity = self._selection.current()
-        generator = self._selection.for_submission(identity)
-        request = _prepare(generator, identity, approval)
-        run = self._ledger.admit(
-            request,
-            limits,
-            command.operation_id,
-            _MAXIMUM_CENTS,
-            Generation(command.song, generator.performance_count()),
-        )
+        submission = self._selection.submission(command, approval)
+        run = self._ledger.admit(submission.quote, limits, command.operation_id)
         key = run.run_id, command.operation_id
         try:
-            report, delivered = generator.submit(*key, request)
+            report, delivered = submission.submit(*key)
         except GenerationRejected:
             self._ledger.record_progress(
                 *key, GenerationReport(Evidence(Status.REJECTED))
@@ -111,7 +169,9 @@ class GenerateTakes:
             self._ledger.record_progress(*key, GenerationReport(error.evidence, ()))
             raise
         progress = self._ledger.record_progress(*key, report)
-        return _retrieve(progress, self._ledger, generator, self._takes, [], delivered)
+        return _retrieve(
+            progress, self._ledger, submission.recordings, self._takes, [], delivered
+        )
 
 
 def _approved(
@@ -140,41 +200,46 @@ class GetGenerationOffer:
         reader: OfflineRunReader,
         selection: GeneratorSelection,
         approvals: ApprovedArrangementReader,
-        preview_only: tuple[RequestPreparation, ...] = (),
     ) -> None:
         self._selection = selection
         self._reader = reader
         self._approvals = approvals
-        self._preview_only = {item.identity(): item for item in preview_only}
 
     def __call__(self, query: GenerationOfferQuery) -> GenerationOfferView:
         run = self._reader.offline_run(query.song.plan_revision)
         identity = self._selection.current()
-        preparer = self._preview_only.get(identity)
+        preparer = self._selection.preparation(identity)
+        confirmation = None
+        maximum = None
         preview = None
         count = 0
         unavailable = ""
         try:
             if preparer is None:
-                count = self._selection.for_submission(identity).performance_count()
+                count = self._selection.free_generator(identity).performance_count()
+                maximum = 0
             else:
                 approval = _approved(self._approvals, query.song, query.approval)
                 request = _prepare(preparer, identity, approval)
-                preview = request_preview(request, preparer.performance_count())
-                label = self._selection.label(identity)
-                unavailable = (
-                    f"{label} generation is unavailable. Offline preview only."
-                )
+                work = Generation(query.song, preparer.performance_count())
+                preview = request_preview(request, work.choices)
+                _, quote = self._selection.quote(request, work)
+                maximum = quote.maximum_mills
+                if run is not None:
+                    run.require_capacity(quote)
+                confirmation = _confirmation(quote)
+                count = work.choices
         except (GenerationRejected, ValueError) as error:
             unavailable = str(error)
         return generation_offer(
             run,
             query.song,
             count,
-            _MAXIMUM_CENTS,
+            maximum,
             self._reader.generations(query.song),
             unavailable,
             preview,
+            confirmation,
         )
 
 

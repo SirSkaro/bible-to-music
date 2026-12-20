@@ -78,7 +78,9 @@ With Mureka selected, approve or reopen an arrangement and choose **Request prev
 
 Use a **fresh development workspace** after this schema change. Older databases are left untouched. [Workspace policy](docs/decisions/0010-local-sqlite-persistence.md#development-schema-policy)
 
-On macOS with a local system voice, choose **Attempts per song in this plan** on the approved arrangement. **Start run and generate take** starts a free offline run and reads the arranged lyrics aloud into a recording. The first admission fixes the limit for each song in that plan revision. **Generate take** uses the same run after a restart. One voice reads the lines in order, including repeats. It ignores musical direction and reads simultaneous parts in sequence.
+Set **Run cap (US cents)** and **Attempts per song in this plan** on the approved arrangement. The first admission fixes both limits for the plan revision. Each song has its own attempts. All songs share the budget. The cap defaults to zero. The display shows settled charges, reservations and available funds down to $0.001. The [controlled example](docs/workflows/production.md#authorize-a-quoted-request-offline) exercises authorization with a synthetic price and no provider traffic. Use a fresh development workspace for the new schema.
+
+On macOS with a local system voice, **Start run and generate take** uses one attempt at no charge and reads the arranged lyrics aloud into a recording. **Generate take** uses the same run after a restart. One voice reads the lines in order, including repeats. It ignores musical direction and reads simultaneous parts in sequence.
 
 Choose **Back to song passages**, select the song and choose **Open song passage**. Select the saved take, then **Open selected take** and **Play take**. Scroll down in **Arrangement** to compare the approved prompt with the lyrics and settings sent to speech. A later approval changes the editor while this take keeps its original direction. Speech uses the built-in `/usr/bin/say` and requires neither a provider account nor the optional listener. [Offline generation and listening check](docs/workflows/production.md#generate-a-spoken-take)
 

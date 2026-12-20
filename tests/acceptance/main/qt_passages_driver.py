@@ -31,12 +31,36 @@ from bible_music.domain.generation_progress import GenerationProgress, Generatio
 from bible_music.domain.generation_request import (
     GeneratedPerformance,
     GenerationRequest,
+    GeneratorIdentity,
 )
-from bible_music.domain.production_run import Evidence, Status
+from bible_music.domain.production_run import Evidence, GenerationQuote, Status
 from bible_music.domain.take_review import ObservedWord
 from bible_music.main import desktop
 
 from .conftest import RecordedListener
+
+
+class ControlledPairs:
+    def __init__(self) -> None:
+        self.submissions: list[GenerationQuote] = []
+
+    def identity(self) -> GeneratorIdentity:
+        return GeneratorIdentity("mureka", "song", "mureka-o2")
+
+    def maximum_mills(self, request: GenerationRequest, performances: int) -> int:
+        assert performances == 2
+        return 90
+
+    def submit_quoted(
+        self, run_id: str, operation_id: str, quote: GenerationQuote
+    ) -> tuple[GenerationReport, tuple[GeneratedPerformance, ...]]:
+        self.submissions.append(quote)
+        if len(self.submissions) == 1:
+            return GenerationReport(Evidence(Status.SETTLED, charge_mills=45), ()), ()
+        return GenerationReport(Evidence(Status.UNCERTAIN)), ()
+
+    def retrieve(self, progress: GenerationProgress, result_id: str) -> bytes:
+        raise AssertionError("No recordings supplied")
 
 
 class QtPassagesDriver:
@@ -54,9 +78,12 @@ class QtPassagesDriver:
         self._release = Event()
         self._release.set()
         self._started = Event()
+        self._quoted: tuple[ControlledPairs, ...] = ()
 
     def open_workspace(self) -> None:
-        self._window = desktop.create_workspace_window(self._database, self._listener)
+        self._window = desktop.create_workspace_window(
+            self._database, self._listener, quoted=self._quoted
+        )
         self._window.show()
 
     def close(self) -> None:
@@ -669,6 +696,48 @@ class QtPassagesDriver:
 
         self._monkeypatch.setattr(desktop, "speak", speak)
 
+    def offer_pair_offline(self) -> None:
+        self._quoted = (ControlledPairs(),)
+
+    def set_run_cap_cents(self, cap: int) -> None:
+        assert self._window is not None
+        field = self._window.findChild(QSpinBox, "runCapCents")
+        assert field is not None and field.isVisible() and field.isEnabled()
+        field.setValue(cap)
+
+    def inspect_pair(self) -> None:
+        assert self._window is not None
+        tabs = self._window.findChild(QTabWidget, "arrangementDetails")
+        tabs.setCurrentIndex(1)
+        preview = self._window.findChild(QPlainTextEdit, "requestPreview")
+        assert preview.isVisible() and "Muted brass" in preview.toPlainText()
+        assert "Vocal preference · female" in preview.toPlainText()
+
+    def expect_pair_offer(self, *, remaining: int, enabled: bool) -> None:
+        assert self._window is not None
+        text = self._window.findChild(QLabel, "generationOffer").text()
+        assert "2 performances" in text and "$0.09 maximum" in text, text
+        assert f"{remaining} attempt" in text, text
+        assert self._button("generateTake").isEnabled() is enabled
+
+    def expect_run_budget(
+        self, cap: str, spent: str, reserved: str, available: str
+    ) -> None:
+        assert self._window is not None
+        text = self._window.findChild(QLabel, "generationOffer").text()
+        assert f"{cap} cap" in text and f"{spent} settled" in text, text
+        assert f"{reserved} reserved" in text and f"{available} available" in text, text
+        assert not self._window.findChild(QSpinBox, "runCapCents").isEnabled()
+
+    def expect_submitted_pairs(self, count: int) -> None:
+        submissions = self._quoted[0].submissions
+        assert len(submissions) == count
+        for quote in submissions:
+            assert quote.maximum_mills == 90 and quote.work.choices == 2
+            assert quote.request.lead_vocal == "female"
+            assert quote.request.prompt == "Muted brass"
+            assert quote.request.lyrics == "[Verse]\nBegin again today."
+
     def allow_attempts_per_song(self, attempts: int) -> None:
         assert self._window is not None
         field = self._window.findChild(QSpinBox, "attemptsPerSong")
@@ -816,7 +885,14 @@ class QtPassagesDriver:
         offer = self._window.findChild(QLabel, "generationOffer")
         assert offer.isVisible()
         assert "Mureka" in offer.text() and "unavailable" in offer.text(), offer.text()
+        assert "2 performances" in offer.text() and "Maximum unknown" in offer.text()
+        assert "$0.00 cap" in offer.text() and "$0.00 settled" in offer.text()
+        assert "$0.00 reserved" in offer.text()
         assert f"{remaining} attempt remaining" in offer.text()
+        tabs = self._window.findChild(QTabWidget, "arrangementDetails")
+        tabs.setCurrentIndex(1)
+        preview = self._window.findChild(QPlainTextEdit, "requestPreview")
+        assert preview.isVisible() and "Begin again today." in preview.toPlainText()
         assert not self._button("generateTake").isEnabled()
 
     def expect_key_status(self, status: str) -> None:

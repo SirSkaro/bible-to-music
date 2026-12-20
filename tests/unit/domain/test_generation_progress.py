@@ -93,9 +93,9 @@ def test_receiving_or_losing_every_recording_does_not_settle_the_charge() -> Non
     )
     assert finished.pending == ()
     assert finished.outstanding and finished.needs_report
-    assert finished.operation.held_cents == 300
+    assert finished.operation.held_mills == 300
     settled = finished.advance(
-        GenerationReport(Evidence(Status.SETTLED, charge_cents=175))
+        GenerationReport(Evidence(Status.SETTLED, charge_mills=175))
     )
     assert settled.operation.evidence == SETTLED
     assert settled.recordings == finished.recordings

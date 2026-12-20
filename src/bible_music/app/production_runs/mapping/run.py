@@ -22,12 +22,12 @@ from ..views import (
 def to_run_view(run: ProductionRun) -> ProductionRunView:
     return ProductionRunView(
         run.run_id,
-        run.limits.budget_cents,
+        run.limits.budget_mills,
         run.limits.attempts_per_song,
         run.limits.repairs_per_take,
-        run.spent_cents,
-        run.reserved_cents,
-        run.available_cents,
+        run.spent_mills,
+        run.reserved_mills,
+        run.available_mills,
         tuple(
             SongAttemptsView(
                 to_song_passage_view(song), count.used, count.held, count.remaining
@@ -62,10 +62,10 @@ def _operation_view(op: PaidOperation) -> PaidOperationView:
             assert_never(unexpected)
     return PaidOperationView(
         reservation.operation_id,
-        reservation.maximum_cents,
+        reservation.maximum_mills,
         evidence.status.name,
         evidence.job_id,
-        evidence.charge_cents,
+        evidence.charge_mills,
         kind,
         song,
         choices,

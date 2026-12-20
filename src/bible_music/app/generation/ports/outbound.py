@@ -8,7 +8,7 @@ from bible_music.domain.generation_request import (
     GeneratorIdentity,
 )
 from bible_music.domain.production_run import (
-    Generation,
+    GenerationQuote,
     ProductionRun,
     RunLimits,
 )
@@ -57,11 +57,9 @@ class GenerationRecovery(RecordingRetrieval, Protocol):
 class GenerationLedger(GenerationRecords, Protocol):
     def admit(
         self,
-        request: GenerationRequest,
+        quote: GenerationQuote,
         limits: RunLimits,
         operation_id: str,
-        maximum_cents: int,
-        work: Generation,
     ) -> ProductionRun:
         """Save the request and reserve against the current approval in one transaction."""
         ...
@@ -88,6 +86,20 @@ class PerformanceGenerator(RequestPreparation, RecordingRetrieval, Protocol):
         self, run_id: str, operation_id: str, request: GenerationRequest
     ) -> tuple[GenerationReport, tuple[GeneratedPerformance, ...]]:
         """Submit once. Return the report and any recordings delivered inline."""
+        ...
+
+
+class QuotedSubmission(RecordingRetrieval, Protocol):
+    def maximum_mills(
+        self, request: GenerationRequest, performances: int
+    ) -> Optional[int]:
+        """Read a whole-request upper bound without initiating work."""
+        ...
+
+    def submit_quoted(
+        self, run_id: str, operation_id: str, quote: GenerationQuote
+    ) -> tuple[GenerationReport, tuple[GeneratedPerformance, ...]]:
+        """Honor the admitted input, full count and maximum, or reject before work."""
         ...
 
 

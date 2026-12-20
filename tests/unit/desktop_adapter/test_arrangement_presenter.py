@@ -11,6 +11,7 @@ from bible_music.desktop_adapter.arrangement_presenter import (
     ArrangementVm,
     Brief,
     Direction,
+    GenerationConsent,
     Offer,
     Placement,
 )
@@ -29,7 +30,7 @@ SONG = "Song passage 2"
 class Editor:
     def __init__(self) -> None:
         self.gateway = Mock(spec_set=ArrangementGateway)
-        self.offer = Offer(1, 0, 0, None)
+        self.offer = Offer(1, 0, None)
         self.gateway.offer.side_effect = lambda song, approval, loaded, failed: loaded(
             self.offer
         )
@@ -356,18 +357,18 @@ def test_generation_uses_the_displayed_approval_and_refreshes_the_allowance(
     editor.open(JAZZ_CHORUS)
     editor.presenter.set_attempts(5)
     assert "5 attempts remaining" in editor.view.offer
-    assert editor.view.attempts_editable
+    assert editor.view.limits_editable
     editor.presenter.generate()
     assert editor.view.busy and not editor.view.generate_enabled
     assert "Generating" in editor.view.generation_status
     editor.presenter.generate()
     editor.gateway.generate.assert_called_once()
     song, approval, limit, saved, _ = editor.gateway.generate.call_args.args
-    assert (song, approval, limit) == (SONG, JAZZ_CHORUS, 5)
-    editor.offer = Offer(1, 0, 0, Allowance(5, 4))
+    assert (song, approval, limit) == (SONG, JAZZ_CHORUS, GenerationConsent(5, 0, None))
+    editor.offer = Offer(1, 0, Allowance(5, 4, 0, 0, 0, 0))
     saved(completed_generation(("spoken",)))
     assert editor.view.generation_status == "Saved take spoken"
-    assert editor.view.generate_enabled and not editor.view.attempts_editable
+    assert editor.view.generate_enabled and not editor.view.limits_editable
     assert "4 attempts remaining" in editor.view.offer
     editor.presenter.edit(editor.view.directions)
     assert not editor.view.offer
@@ -378,13 +379,14 @@ def test_generation_uses_the_displayed_approval_and_refreshes_the_allowance(
 
 
 def test_exhaustion_explains_why_another_take_is_unavailable(editor: Editor) -> None:
-    editor.offer = Offer(1, 125, 175, Allowance(2, 0))
+    editor.offer = Offer(1, 1250, Allowance(2, 0, 5000, 1250, 2000, 1750))
     editor.open(JAZZ_CHORUS)
     editor.presenter.set_attempts(9)
     assert editor.view.attempts == 2
     assert (
         editor.view.offer
-        == "1 spoken performance · $1.25 maximum · $1.75 available · 0 attempts remaining"
+        == "Insufficient attempts. · 1 spoken performance · $1.25 maximum · 0 attempts remaining\n"
+        "Run · $5.00 cap · $1.25 settled · $2.00 reserved · $1.75 available"
     )
     assert not editor.view.generate_enabled
     editor.presenter.generate()
@@ -420,7 +422,7 @@ def test_failed_allowance_refresh_keeps_the_result_and_blocks_another_request(
 def test_one_request_uses_both_attempts_even_when_recordings_are_missing(
     editor: Editor, takes: tuple[str, ...], status: str
 ) -> None:
-    editor.offer = Offer(2, 0, 0, None)
+    editor.offer = Offer(2, 0, None)
     editor.open(JAZZ_CHORUS)
     assert "2 spoken performances" in editor.view.offer
     editor.presenter.set_attempts(1)
@@ -428,7 +430,7 @@ def test_one_request_uses_both_attempts_even_when_recordings_are_missing(
     editor.presenter.set_attempts(2)
     assert editor.view.generate_enabled
     editor.presenter.generate()
-    editor.offer = Offer(2, 0, 0, Allowance(2, 0))
+    editor.offer = Offer(2, 0, Allowance(2, 0, 0, 0, 0, 0))
     editor.gateway.generate.call_args.args[3](completed_generation(takes, 2))
     assert editor.view.generation_status == status
     assert not editor.view.generate_enabled
@@ -445,7 +447,7 @@ def test_a_producer_can_resume_the_selected_earlier_operation_even_at_the_attemp
     editor: Editor,
 ) -> None:
     partial = replace(completed_generation(("one",), 2), pending=1, outstanding=True)
-    editor.offer = Offer(1, 0, 0, Allowance(2, 0), (partial,))
+    editor.offer = Offer(1, 0, Allowance(2, 0, 0, 0, 0, 0), (partial,))
     editor.open(JAZZ_CHORUS)
     assert not editor.view.generate_enabled
     (operation,) = editor.view.operations
@@ -473,8 +475,8 @@ def test_pending_work_does_not_claim_the_attempt_was_used_or_the_money_spent() -
     held = replace(
         completed_generation(()),
         status="UNCERTAIN",
-        charge_cents=None,
-        held_cents=260,
+        charge_mills=None,
+        held_mills=2600,
         awaiting_results=True,
         outstanding=True,
     )
@@ -483,7 +485,7 @@ def test_pending_work_does_not_claim_the_attempt_was_used_or_the_money_spent() -
     refused = replace(
         held,
         status=b"REJECTED".decode(),
-        held_cents=0,
+        held_mills=0,
         awaiting_results=False,
         outstanding=False,
     )
@@ -500,7 +502,7 @@ def test_pending_work_does_not_claim_the_attempt_was_used_or_the_money_spent() -
 def test_invalid_selection_cannot_resume_another_operation(editor: Editor) -> None:
     editor.presenter.resume(0)
     pending = replace(completed_generation(()), pending=1, outstanding=True)
-    editor.offer = Offer(1, 0, 0, Allowance(1, 0), (pending,))
+    editor.offer = Offer(1, 0, Allowance(1, 0, 0, 0, 0, 0), (pending,))
     editor.open(JAZZ_CHORUS)
     editor.presenter.resume(-1)
     editor.presenter.resume(1)
@@ -513,7 +515,7 @@ def test_resume_targets_the_selected_request_when_several_are_outstanding(
 ) -> None:
     first = replace(completed_generation(()), pending=1, outstanding=True)
     second = replace(first, operation_id="next")
-    editor.offer = Offer(1, 0, 0, Allowance(2, 0), (first, second))
+    editor.offer = Offer(1, 0, Allowance(2, 0, 0, 0, 0, 0), (first, second))
     editor.open(JAZZ_CHORUS)
     editor.presenter.resume(1)
     editor.gateway.resume.assert_called_once()
@@ -524,10 +526,87 @@ def test_unavailable_generator_keeps_the_remaining_attempts_visible(
     editor: Editor,
 ) -> None:
     editor.offer = Offer(
-        0, 0, 0, Allowance(3, 1), unavailable="Choose another generator."
+        0, 0, Allowance(3, 1, 0, 0, 0, 0), unavailable="Choose another generator."
     )
     editor.open(JAZZ_CHORUS)
-    assert editor.view.offer == "Choose another generator. · 1 attempt remaining"
+    assert "Choose another generator. · 1 attempt remaining" in editor.view.offer
     assert not editor.view.generate_enabled
+    editor.presenter.generate()
+    editor.gateway.generate.assert_not_called()
+
+
+def test_a_pair_requires_inspection_and_the_full_budget_before_authorization(
+    editor: Editor,
+) -> None:
+    editor.offer = Offer(2, 90, None, request_preview="Pair", confirmation="inspected")
+    editor.open(JAZZ_CHORUS)
+    assert not editor.view.generate_enabled
+    assert not editor.view.speech_available
+    editor.presenter.set_cap_cents(9)
+    assert not editor.view.generate_enabled
+    editor.presenter.inspect_request(True)
+    assert editor.view.generate_enabled
+    assert editor.view.generate_label == "Authorize 2 performances · up to $0.09"
+    editor.presenter.set_attempts(1)
+    assert "Insufficient attempts" in editor.view.offer
+    assert not editor.view.generate_enabled
+    editor.presenter.set_attempts(2)
+    editor.presenter.set_cap_cents(8)
+    assert "Insufficient run budget" in editor.view.offer
+    assert not editor.view.generate_enabled
+    editor.presenter.generate()
+    editor.gateway.generate.assert_not_called()
+    editor.presenter.set_cap_cents(14)
+    editor.presenter.generate()
+    _, _, consent, _, failed = editor.gateway.generate.call_args.args
+    assert consent.attempts_per_song == 2
+    assert consent.budget_mills == 140
+    assert consent.confirmation == "inspected"
+    editor.offer = replace(editor.offer, confirmation="new", maximum_mills=95)
+    failed("Price changed.")
+    assert not editor.view.generate_enabled
+    assert editor.view.generation_status == "Price changed."
+    assert "$0.095 maximum" in editor.view.offer
+    editor.presenter.inspect_request(True)
+    assert editor.view.generate_enabled
+
+
+def test_a_saved_run_keeps_its_exact_cap_and_outstanding_holds(editor: Editor) -> None:
+    saved = Allowance(6, 2, 195, 45, 60, 90)
+    editor.offer = Offer(2, 90, saved, request_preview="Pair", confirmation="last")
+    editor.open(JAZZ_CHORUS)
+    editor.presenter.set_cap_cents(200)
+    editor.presenter.set_attempts(7)
+    assert not editor.view.limits_editable and editor.view.attempts == 6
+    assert (
+        "$0.195 cap · $0.045 settled · $0.06 reserved · $0.09 available"
+        in editor.view.offer
+    )
+    assert not editor.view.generate_enabled
+    editor.presenter.inspect_request(True)
+    assert editor.view.generate_enabled
+    editor.presenter.generate()
+    assert editor.gateway.generate.call_args.args[2] == GenerationConsent(
+        6, 195, "last"
+    )
+    editor.presenter.set_cap_cents(300)
+    editor.presenter.inspect_request(False)
+    assert editor.view.inspecting and "$0.195 cap" in editor.view.offer
+
+
+@pytest.mark.parametrize(("price", "confirmation"), [(None, "old"), (0, None)])
+def test_preview_alone_never_enables_submission(
+    editor: Editor, price: int | None, confirmation: str | None
+) -> None:
+    editor.offer = Offer(
+        1, price, None, request_preview="Solo", confirmation=confirmation
+    )
+    editor.open(JAZZ_CHORUS)
+    editor.presenter.inspect_request(True)
+    assert not editor.view.generate_enabled
+    if price is None:
+        assert "Maximum unknown" in editor.view.offer
+    else:
+        assert editor.view.generate_label == "Authorize 1 performance · up to $0.00"
     editor.presenter.generate()
     editor.gateway.generate.assert_not_called()
