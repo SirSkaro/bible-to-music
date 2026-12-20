@@ -674,7 +674,7 @@ def test_approved_input_is_read_only_and_disappears_on_edit_or_conflict(
     editor.open_song(SONG, "Song passage 2", "We sing with joy.")
     assert qt_wait(editor.isEnabled)
     tabs = editor.findChild(QTabWidget, "arrangementDetails")
-    assert tabs.isTabVisible(1)
+    assert tabs.tabBar().isVisible() and tabs.isTabVisible(1)
     tabs.setCurrentIndex(1)
     request = editor.findChild(QPlainTextEdit, "requestPreview")
     assert request.isVisible() and request.isReadOnly()
@@ -691,6 +691,7 @@ def test_approved_input_is_read_only_and_disappears_on_edit_or_conflict(
     )
     editor.findChild(QPlainTextEdit, "promptDirection").setPlainText("New direction")
     assert not tabs.isTabVisible(1) and not request.toPlainText()
+    assert not tabs.tabBar().isVisible()
     actions.offer.return_value = replace(
         offer, preview=None, unavailable="Unsupported <voice>"
     )

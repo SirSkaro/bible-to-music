@@ -123,7 +123,6 @@ class ArrangementEditor(QWidget):
         self._description.setReadOnly(True)
         self._details = QTabWidget()
         self._details.setObjectName("arrangementDetails")
-        self._details.setTabBarAutoHide(True)
         self._details.addTab(self._description, "Arrangement")
         self._request = QPlainTextEdit()
         self._request.setObjectName("requestPreview")
@@ -235,6 +234,7 @@ class ArrangementEditor(QWidget):
         self._generation.setVisible(bool(view.offer))
         self._request.setPlainText(view.request_preview)
         self._details.setTabVisible(1, bool(view.request_preview))
+        self._details.tabBar().setVisible(bool(view.request_preview))
         self._speech.setVisible(view.speech_available)
         self._offer.setText(view.offer)
         with QSignalBlocker(self._attempts):

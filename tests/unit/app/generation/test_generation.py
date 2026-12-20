@@ -211,6 +211,7 @@ def test_offer_distinguishes_a_new_plan_from_the_next_song_and_a_used_attempt() 
         (GenerationOfferQuery(SONG, APPROVAL.revision), "song"),
         (GenerationOfferView(1, 0, 0, None), "performances"),
         (AllowanceView(4, 2), "remaining"),
+        (request_preview(REQUEST, 1), "lyrics"),
     ],
 )
 def test_generation_contracts_are_immutable(value: object, field: str) -> None:
