@@ -347,6 +347,7 @@ def test_a_generation_quote_requires_a_known_nonnegative_total() -> None:
 
 def test_an_inspected_quote_must_fit_both_remaining_allowances() -> None:
     run = ProductionRun.create(LIMITS).reserve(PAIR, SPACE)
+    run.require_capacity(GenerationQuote(REQUEST, Generation(SONG, 2), 90))
     run.require_capacity(GenerationQuote(REQUEST, Generation(SONG, 4), 700))
     with pytest.raises(ValueError, match="budget"):
         run.require_capacity(GenerationQuote(REQUEST, Generation(SONG, 4), 701))

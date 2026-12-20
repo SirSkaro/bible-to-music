@@ -396,7 +396,10 @@ def test_exhaustion_explains_why_another_take_is_unavailable(editor: Editor) -> 
 def test_failed_allowance_refresh_keeps_the_result_and_blocks_another_request(
     editor: Editor,
 ) -> None:
+    editor.offer = Offer(1, 45, None, request_preview="Solo", confirmation="first")
     editor.open(JAZZ_CHORUS)
+    editor.presenter.set_cap_cents(5)
+    editor.presenter.inspect_request(True)
     editor.presenter.generate()
     editor.presenter.set_attempts(8)
     assert editor.view.attempts == 3
@@ -406,6 +409,8 @@ def test_failed_allowance_refresh_keeps_the_result_and_blocks_another_request(
     editor.gateway.generate.call_args.args[3](completed_generation(("song",)))
     assert editor.view.generation_status == "Saved take song Run unavailable."
     assert not editor.view.offer
+    assert not editor.view.inspecting
+    assert not editor.view.request_preview
     assert not editor.view.generate_label
     assert not editor.view.generate_enabled
     assert editor.view.preview_enabled
@@ -540,9 +545,14 @@ def test_a_pair_requires_inspection_and_the_full_budget_before_authorization(
 ) -> None:
     editor.offer = Offer(2, 90, None, request_preview="Pair", confirmation="inspected")
     editor.open(JAZZ_CHORUS)
+    assert not editor.view.inspecting
     assert not editor.view.generate_enabled
     assert not editor.view.speech_available
     editor.presenter.set_cap_cents(9)
+    assert (
+        "Run · $0.09 cap · $0.00 settled · $0.00 reserved · $0.09 available"
+        in editor.view.offer
+    )
     assert not editor.view.generate_enabled
     editor.presenter.inspect_request(True)
     assert editor.view.generate_enabled
@@ -569,6 +579,21 @@ def test_a_pair_requires_inspection_and_the_full_budget_before_authorization(
     assert "$0.095 maximum" in editor.view.offer
     editor.presenter.inspect_request(True)
     assert editor.view.generate_enabled
+
+
+def test_editing_the_prompt_withdraws_the_inspected_request(editor: Editor) -> None:
+    editor.offer = Offer(2, 90, None, request_preview="Pair", confirmation="inspected")
+    editor.open(JAZZ_CHORUS)
+    editor.presenter.set_cap_cents(9)
+    editor.presenter.inspect_request(True)
+    assert editor.view.generate_enabled
+
+    editor.presenter.edit(replace(editor.view.directions, prompt="Acoustic guitar"))
+    assert not editor.view.inspecting
+    assert not editor.view.request_preview
+    assert not editor.view.generate_enabled
+    editor.presenter.generate()
+    editor.gateway.generate.assert_not_called()
 
 
 def test_a_saved_run_keeps_its_exact_cap_and_outstanding_holds(editor: Editor) -> None:

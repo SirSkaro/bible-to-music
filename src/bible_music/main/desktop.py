@@ -211,7 +211,6 @@ def _wire_review(
 def create_workspace_window(
     database: Path,
     listener: Optional[BlindListener] = None,
-    *,
     quoted: tuple[QuotedSubmission, ...] = (),
 ) -> PassagesWindow:
     connection = partial(connect, database)

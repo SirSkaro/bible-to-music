@@ -731,6 +731,39 @@ def test_a_single_performance_preview_can_omit_model_and_prompt(
     assert not editor.findChild(QPushButton, "generateTake").isEnabled()
 
 
+def test_the_largest_cap_in_cents_displays_without_overflow_in_mills(
+    song_editor: SongEditor,
+) -> None:
+    song_editor.open(JAZZ_CHORUS)
+    editor = song_editor.editor
+    editor.findChild(QSpinBox, "runCapCents").setValue(2_147_483_647)
+    message = editor.findChild(QLabel, "generationOffer")
+    assert "$21474836.47 cap" in message.text()
+    assert "$21474836.47 available" in message.text()
+
+
+def test_an_unsubmitted_cap_and_inspection_do_not_follow_the_next_song(
+    song_editor: SongEditor,
+) -> None:
+    song_editor.offer = Offer(2, 90, None, request_preview="Pair", confirmation="first")
+    song_editor.open(JAZZ_CHORUS)
+    editor = song_editor.editor
+    tabs = editor.findChild(QTabWidget, "arrangementDetails")
+    cap = editor.findChild(QSpinBox, "runCapCents")
+    button = editor.findChild(QPushButton, "generateTake")
+    tabs.setCurrentWidget(editor.findChild(QPlainTextEdit, "requestPreview"))
+    cap.setValue(125)
+    assert button.isEnabled()
+
+    song_editor.offer = replace(song_editor.offer, confirmation="second")
+    editor.open_song(NEXT_SONG, "Song passage 3", "Remember.")
+    _, loaded, _ = song_editor.gateway.latest.call_args.args
+    loaded(SHARED_REFRAIN)
+    assert tabs.currentWidget() is song_editor.description
+    assert cap.value() == 0
+    assert not button.isEnabled()
+
+
 def test_authorizing_a_quote_keeps_the_initial_limits_and_requires_review_on_change(
     connected_editor: tuple[ArrangementEditor, Mock],
     qt_wait: Callable[[Callable[[], bool]], bool],

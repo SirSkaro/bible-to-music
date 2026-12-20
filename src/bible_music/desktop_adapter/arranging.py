@@ -129,7 +129,9 @@ class ArrangementEditor(QWidget):
         self._request.setReadOnly(True)
         self._details.addTab(self._request, "Request preview")
         self._details.currentChanged.connect(
-            lambda index: self._presenter.inspect_request(index == 1)
+            lambda: self._presenter.inspect_request(
+                self._details.currentWidget() is self._request
+            )
         )
         layout.addWidget(self._details)
         buttons = QHBoxLayout()
@@ -245,8 +247,12 @@ class ArrangementEditor(QWidget):
         self._generation.setVisible(bool(view.offer))
         self._request.setPlainText(view.request_preview)
         with QSignalBlocker(self._details):
-            self._details.setTabVisible(1, bool(view.request_preview))
-            self._details.setCurrentIndex(1 if view.inspecting else 0)
+            self._details.setTabVisible(
+                self._details.indexOf(self._request), bool(view.request_preview)
+            )
+            self._details.setCurrentWidget(
+                self._request if view.inspecting else self._description
+            )
         self._details.tabBar().setVisible(bool(view.request_preview))
         self._speech.setVisible(view.speech_available)
         self._offer.setText(view.offer)
@@ -256,9 +262,8 @@ class ArrangementEditor(QWidget):
         self._cap_label.setVisible(view.limits_editable)
         self._cap.setVisible(view.limits_editable)
         self._cap.setEnabled(view.limits_editable)
-        if view.limits_editable:
-            with QSignalBlocker(self._cap):
-                self._cap.setValue(view.proposed_cap_cents)
+        with QSignalBlocker(self._cap):
+            self._cap.setValue(view.proposed_cap_cents)
         self._generate.setText(view.generate_label)
         self._generate.setEnabled(view.generate_enabled)
         self._render_operations(view)
