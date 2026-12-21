@@ -2,7 +2,7 @@
 
 The [offline workbench futures round](futures.md) is complete. The [creative principles](creative-principles.md) guide the six cycles below. See [longer-term production opportunities](production-opportunities.md) for ideas still open for exploration.
 
-**Next — review the [provider comparison](generation-provider-comparison.md) with the producer.** The first candidate is fal with Mureka O2. WaveSpeed is the fallback. No provider has been chosen or funded. Live submission remains disabled. The next planned offline change is [4.6.6b · Calculated expenditure and configurable pricing](#466b-calculated-expenditure-and-configurable-pricing) · Extra High.
+**Next offline change — [4.6.6b · Calculated expenditure and price estimates](#466b-calculated-expenditure-and-price-estimates) · Extra High.** The producer chose [fal with Mureka O2](generation-provider-comparison.md) for the first experiment. Live work still requires separate authorization.
 
 ## At a glance
 
@@ -34,7 +34,7 @@ The [offline workbench futures round](futures.md) is complete. The [creative pri
 | Inspect a prepared Mureka request before spending | [Implemented offline · 4.6.3](#463-prepare-a-mureka-request) |
 | Authorize a bounded request with an exact fractional charge | [Implemented offline · 4.6.4](#464-paid-generation-authority) |
 | Verify paid generation and recovery against controlled HTTP | [Implemented offline · 4.6.5](#465-submission-and-recovery) |
-| Choose a sustainable way to generate lossless performances | [Research complete · 4.6.6a](generation-provider-comparison.md) · Producer decision pending |
+| Choose a sustainable way to generate lossless performances | [Research complete · 4.6.6a](generation-provider-comparison.md) · fal with O2 selected for trial |
 | Verify the selected provider live and prove the complete workflow | [Planned · 4.6.6b–4.7](#466-live-verification) · Live work requires separate authorization |
 | Coordinate generation, review, repair and ranking across restarts | [Planned · 5](#5-automated-production-and-review) |
 | Monitor a production run in the desktop workspace | [Planned · 6](#6-production-workspace-and-monitoring) |
@@ -210,7 +210,7 @@ The ledger records the accounting target. Offline generation binds the approved 
 | 4.3 · Done | [Register several performances](#43-several-performances-from-one-request) from one request | Small | High |
 | 4.4 · Done | [Recover interrupted work](#44-generation-progress-and-billing) without paying twice | Moderate–substantial | Extra High |
 | 4.5 · Done | [Protect work in progress](#45-when-an-action-is-allowed) during deletion and storage pressure | Small–moderate | High |
-| 4.6 · In progress | [Exercise Mureka offline](#46-mureka) and [select the first live provider](#466-live-verification) | See estimates below | High to Extra High |
+| 4.6 · In progress | [Exercise Mureka offline](#46-mureka) and [evaluate fal with O2](#466-live-verification) | See estimates below | High to Extra High |
 | 4.7 | [Prove the complete path](#47-from-scripture-to-two-reviewable-takes) through restart and review | Small–moderate | High |
 
 Use **High** for changes with established contracts and local invariants. Budget **Extra High** for independent lifecycles in 4.4 and provider uncertainty in 4.6. Revisit the estimate for 4.7 if the selected provider changes the recovery contract.
@@ -298,7 +298,7 @@ Keep offline speech available throughout. Develop and verify 4.6.1–4.6.5 witho
 | 4.6.4 · Implemented | [Authorize paid generation](#464-paid-generation-authority) within the producer’s limits | Moderate–substantial | Extra High |
 | 4.6.5 · Implemented | [Submit and recover](#465-submission-and-recovery) through controlled HTTP | Substantial | Extra High |
 | 4.6.6a · Done | [Compare providers and models](generation-provider-comparison.md) using public evidence | Small–moderate | High |
-| 4.6.6b · Proposed next | [Calculate expenditure](#466b-calculated-expenditure-and-configurable-pricing) using configurable rates | Moderate | Extra High |
+| 4.6.6b · Proposed next | [Calculate expenditure](#466b-calculated-expenditure-and-price-estimates) from a whole-request estimate | Moderate | Extra High |
 | 4.6.6c | [Exercise the transport offline](#466c-http-transport-and-desktop-responsiveness) with slow and interrupted responses | Moderate | High |
 | 4.6.6d | [Explore the selected API](#466d-bounded-live-exploration) under separate authorization | Small–moderate, uncertain | Extra High |
 | 4.6.6e | [Enable the selected provider](#466e-enable-the-selected-provider) through the desktop | Depends on provider | Extra High |
@@ -309,7 +309,7 @@ Keep offline speech available throughout. Develop and verify 4.6.1–4.6.5 witho
 
 **Complete · 2026-12-18.** The [provider contract note](mureka-api-contract.md) records the public schemas, [synthetic exchanges](mureka-api-contract.md#representative-offline-exchanges) and [evidence still needed](mureka-api-contract.md#what-remains-open). No live requests or charges. The producer prefers O2 for its genre choices with Scripture lyrics. Consumer website experience and third-party integrations cannot establish API behavior.
 
-The published O2 rate includes half a cent per song. Billing exposes account totals in cents. Task lookup supplies no final debit. The [ledger](decisions/0002-replaceable-workflow-steps.md#offline-accounting-contract) now handles thousandths of a dollar. [4.6.6b](#466b-calculated-expenditure-and-configurable-pricing) revisits the original expectation that every operation would have independent settlement evidence.
+The published O2 rate includes half a cent per song. Billing exposes account totals in cents. Task lookup supplies no final debit. The [ledger](decisions/0002-replaceable-workflow-steps.md#offline-accounting-contract) now handles thousandths of a dollar. [4.6.6b](#466b-calculated-expenditure-and-price-estimates) revisits the original expectation that every operation would have independent settlement evidence.
 
 ##### 4.6.2 Settings and credentials
 
@@ -373,13 +373,13 @@ The preview uses two performances, the published default. The minimum and input 
 
 ##### 4.6.6 Live verification
 
-**Producer direction · 2026-12-20.** The first live provider is open. Research comes before funding or further provider-specific engineering. The [direct Mureka contract](mureka-api-contract.md) and [offline adapter](#465-submission-and-recovery) give us a comparison point. The same model through another service can have different prices, recording formats, credentials and recovery guarantees. Revisit the sequence below with the producer after research.
+**Producer direction · 2026-12-20.** Try **fal with Mureka O2** first. Explicitly request `mureka-o2`, approved lyrics and prompt, the artist’s vocal choice and one WAV. Keep WaveSpeed as a second route to O2 and local ACE-Step 1.5 as an alternative to audition if O2 disappears. These are separate producer choices. Never switch automatically. Defer [model discovery and editable rates](production-opportunities.md#settings-for-several-models).
 
 ###### 4.6.6a Compare providers and models
 
 **Research complete · 2026-12-20 · $0.** The [comparison](generation-provider-comparison.md) recommends trying fal first. Its general Mureka endpoint lists O2 at $0.045 with approved lyrics, one song, vocal gender direction and selectable lossless WAV. Its published minimum top-up is $1. WaveSpeed lists O2 at $0.07. [Local ACE-Step 1.5](generation-provider-comparison.md#if-o2-disappears) is the first alternative to audition if O2 disappears. No credential, API probe, wallet purchase, support inquiry or code change.
 
-**Producer decision pending.** Review the [smallest experiment](generation-provider-comparison.md#smallest-experiment-that-could-change-the-decision) and the sequence below. Check stable account identity, native lossless delivery and private retrieval across restart. The [direct adapter](#465-submission-and-recovery) proves a different protocol. Keep each provider's credentials, submitted request and recovery identity distinct even when both offer O2.
+**Before enabling fal**, check stable account identity, native lossless delivery and private retrieval across restart in the [bounded experiment](generation-provider-comparison.md#smallest-experiment-that-could-change-the-decision). The [direct adapter](#465-submission-and-recovery) proves a different protocol. Keep each provider's credentials, submitted request and recovery identity distinct even when both offer O2.
 
 **Criteria for rechecking the choice**
 
@@ -398,21 +398,25 @@ The preview uses two performances, the published default. The minimum and input 
 
 Keep the [cash comparison](generation-provider-comparison.md#cash-and-cost-per-keeper) separate from keeper quality. In any listening comparison, hold lyrics and prompt constant across models within each example, vary genre across examples and include an [unexpected genre choice](creative-principles.md#an-unexpected-keeper). Leave listening and the final choice to the producer.
 
-###### 4.6.6b Calculated expenditure and configurable pricing
+###### 4.6.6b Calculated expenditure and price estimates
 
-**Research handoff.** [fal documents both free estimates and request-specific billing events](generation-provider-comparison.md#what-fal-would-have-to-prove). Check O2 estimate coverage, price precision, event finality and permission requirements before relying on either. Estimation can send the approved words off-device. Preserve offline inspection and the distinction between a local rate, a provider estimate and a confirmed charge.
+**What the application needs.** For this exact prepared request and performance count, how much should the run reserve, or why is a reliable calculation unavailable? An adapter can use a built-in rate or interpret provider pricing. Keep provider units, discounts and response formats there. The run owns spending authority. A calculated amount can limit what the workbench authorizes even when the provider offers no price guarantee. Explain that distinction to the producer.
+
+**Keep inspection local.** The [desktop refreshes the offer](../src/bible_music/desktop_adapter/arrangement_presenter.py) on approval and after generation. The [offer and submission paths](../src/bible_music/app/generation/generation.py) both call `maximum_mills`. Its [current contract](../src/bible_music/app/generation/ports/outbound.py) promises an upper bound. A silent network lookup here could disclose lyrics on approval, and an advisory estimate alone cannot fulfill that promise.
+
+**Proposed offline example.** Preview one fal O2 performance at the built-in rate of $0.045 without credentials or network access. On explicit authorization, exercise a scripted price check before the paid request. If the price changes, return the new offer for inspection against the same request. Repeating the old built-in price would trap the producer in a loop. An incomplete estimate cannot count as zero. Neither case should submit or consume an attempt. Verify that the producer can still inspect the request when pricing is unavailable. [Live evidence needed](generation-provider-comparison.md#what-fal-would-have-to-prove) includes O2 estimate coverage, required read costs, precision, event finality and permissions.
 
 **Offline policy change.** The producer accepts conservative overestimates to keep production moving. Revisit the [current accounting contract](decisions/0002-replaceable-workflow-steps.md#offline-accounting-contract). Reserve the whole quoted amount before submission. On acceptance consume the full quote once, including when fewer recordings arrive or the task later fails. Mark this as calculated expenditure. Keep independently confirmed charges distinguishable. Confirmed rejection without work or cost releases the holds. Uncertain submission keeps them across restart. Resume never submits.
 
 Show how an accepted operation can finish without a provider receipt while missing originals still protect the plan. Recheck recovery, deletion and [conditional authority](domain/conditional-authority.md#generate-and-recover). A credit or wallet balance cannot grant new spending authority. Keep [budget adjustments and expense corrections](#3-production-runs-and-limits) for later.
 
-Let rates change without a software release. Identify provider, model, operation, billable unit and effective price. Show the price assumption and retain it with the admitted quote. Reinspect changed quotes and preserve historical prices. Account for required reads, including repeated Resume actions, and retrieval costs. A local cap controls calculated spending. An unobserved vendor price increase can still change the real debit.
+Retain the admitted amount and its basis. A restart or later price change must never reprice earlier work. Include any required polling and retrieval charges in the calculation. Never round a reservation down or lose precision on a receipt.
 
 ###### 4.6.6c HTTP transport and desktop responsiveness
 
 **Offline verification.** The [composition root](../src/bible_music/main/desktop.py) installs only speech for submission and recovery. The [Mureka client](../src/bible_music/generation_adapter/mureka_http.py) takes an injected exchange. Check what the selected service needs before sharing any transport. Verify TLS, finite timeouts, separate response limits for JSON and audio, permitted download origins, credential isolation and safe diagnostics. Disable automatic POST retries and redirects.
 
-If the producer selects fal, exercise provider-side queue retries, separate status and result URLs, failed jobs marked completed, distinct payload and media expiry, and owner-only CDN access with short-lived tokens. Check that no long-lived API credential reaches the download host.
+For fal, verify that the adapter disables provider-side queue retries. Exercise separate status and result URLs, failed jobs marked completed, distinct payload and media expiry, and owner-only CDN access with short-lived tokens. Check that no long-lived API credential reaches the download host.
 
 Exercise slow responses and interrupted downloads locally. Check whether Qt stays responsive while preserving SQLite connection ownership and short transactions. Verify that a lost submission reply cannot trigger a second purchase.
 

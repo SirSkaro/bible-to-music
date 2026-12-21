@@ -13,7 +13,7 @@ The [API platform](https://platform.mureka.ai/docs/en/faq.html) bills separately
 
 ## What remains open
 
-**Planning update · 2026-12-20.** This note describes direct Mureka and the current offline implementation. The [provider comparison](generation-provider-comparison.md) recommends testing fal with O2 first. Its queue, one-song output, pricing evidence and account access differ from this direct contract. The producer decision is pending. The middle column below describes current safeguards. The producer has proposed [calculated expenditure](roadmap.md#466b-calculated-expenditure-and-configurable-pricing) for future live use even when a task-specific receipt is unavailable.
+**Planning update · 2026-12-20.** This note describes direct Mureka and the current offline implementation. The producer chose [fal with O2](generation-provider-comparison.md) for the first experiment. Its queue, one-song output, pricing evidence and account access differ from this direct contract. The middle column below describes current safeguards. The producer has proposed [calculated expenditure](roadmap.md#466b-calculated-expenditure-and-price-estimates) for future live use even when a task-specific receipt is unavailable.
 
 | Decision | Safe behavior today | Evidence that would change it |
 | --- | --- | --- |

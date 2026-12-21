@@ -1,6 +1,6 @@
 # Where to try Mureka O2
 
-**20 December 2026 · [Cycle 4.6.6a](roadmap.md#466a-compare-providers-and-models) · $0 spent.** Public documentation only. No sign-in, key use, API calls, outreach, audio generation or listening. Prices are in US dollars. The producer still chooses the provider and separately authorizes any live work.
+**20 December 2026 · [Cycle 4.6.6a](roadmap.md#466a-compare-providers-and-models) · $0 spent.** Public documentation only. No sign-in, key use, API calls, outreach, audio generation or listening. Prices are in US dollars. The producer selected fal with O2 for the first experiment. Live work requires separate authorization.
 
 [Costs](#cash-and-cost-per-keeper) · [fal contract](#what-fal-would-have-to-prove) · [Other providers](#other-routes-to-o2) · [Other models](#if-o2-disappears) · [First experiment](#smallest-experiment-that-could-change-the-decision)
 
@@ -56,7 +56,7 @@ One provider could simplify credentials for [several services](production-opport
 
 **Permissions and rights.** The [model page](https://fal.ai/models/mureka/api/generate/song) marks Partner and Commercial use. [API terms §2](https://fal.ai/legal/api-services) cover transfer to the upstream provider and exclude some models from the no-training commitment. Confirm the applicable designation. [General terms §§6 and 14](https://fal.ai/legal/terms-of-service) cover input permissions, use of aggregated data and third-party availability. Check the selected translation's permissions for processing and distribution separately. No O2 lifetime commitment found.
 
-**Implications for 4.6.6b–c.** Preserve the distinction between a spending limit, calculated expenditure and a confirmed debit. fal may supply both estimates and receipts. Keep configured prices available offline. A fresh estimate that changes the proposal needs reinspection. Never round a maximum down or silently truncate a sub-mill receipt. Check exact representation before changing the ledger. [Custom key permissions](https://fal.ai/docs/documentation/model-apis/authentication/key-based) can restrict models and operations. Reading billing events additionally requires usage, key-list and account-user read permissions. Decide whether the evidence warrants that access. Avoid granting full account privileges for a trial.
+**Implications for 4.6.6b–c.** Preserve the distinction between a spending limit, calculated expenditure and a confirmed debit. fal may supply both estimates and receipts. Keep an adapter-supplied price available offline. Defer [editable rates and model discovery](production-opportunities.md#settings-for-several-models). A fresh estimate that changes the proposal needs reinspection. Never round a maximum down or silently truncate a sub-mill receipt. Check exact representation before changing the ledger. [Custom key permissions](https://fal.ai/docs/documentation/model-apis/authentication/key-based) can restrict models and operations. Reading billing events additionally requires usage, key-list and account-user read permissions. Decide whether the evidence warrants that access. Avoid granting full account privileges for a trial.
 
 ## Other routes to O2
 

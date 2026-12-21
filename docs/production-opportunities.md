@@ -43,6 +43,14 @@ The current treatment includes approved text. A generator might work from lyrics
 | A producer wants to trace a keeper through generation and repairs | Try the existing **Arrangement** view first. Consider a dedicated history view if it cannot explain the original performance, subsequent edits and supporting reviews. |
 | Enough comparable work exists to ask which generator yields more keepers | Compare cost, attempts and keeper rates by provider and model on comparable passages and briefs. Separate generation quality from differences in listener, rubric and selection. |
 
+## Settings for several models
+
+For the [first fal experiment](roadmap.md#466-live-verification), preselect Mureka O2. Show the producer which provider and model will perform the arrangement. Keep the credential with fal and the generator preference with the workspace. Leave model selection and price editing out of this slice.
+
+Revisit Settings when a producer wants to compare two supported models through one provider. Can the installed generators already express the choice? If availability varies by account or changes independently of releases, consider a narrow outbound port owned by `app/settings`. Ask which models this provider can offer **for the selected task**. Let the adapter discover them and offer only choices the workbench can actually use. A model disappearing should explain why new work is unavailable. It cannot silently redirect an approved request or change how an old one resumes.
+
+Revisit editable rates if maintaining an adapter's built-in prices becomes a recurring problem. A producer changing a price assumption, correcting a recorded expense and [changing a run's budget](roadmap.md#3-production-runs-and-limits) are three separate decisions.
+
 ## Several services through one provider
 
 An aggregator could let the producer configure one credential for music generation, listening and cover artwork. Treat this as a convenience when [comparing providers](roadmap.md#466a-compare-providers-and-models). Check which models are actually available for each role and what happens to outstanding work if one disappears. A common account still needs separate spending decisions for each paid action. Keep the [blind listener's inputs](workflows/listener-evaluation.md) limited to a neutral identifier and the exact audio even when the same service generated it.
@@ -70,6 +78,8 @@ Try a clean installation on each target platform. How much do the engine and voi
 The producer usually downloads the WAV for a keeper that needs no repair or was fixed by region regeneration. A manual repair calls for both the WAV and separated stems. In the producer’s experience, recombining the stems can change the sound elsewhere in the song.
 
 Preserve the full mix outside the defect. Cut out only the affected interval, insert the matching interval from each stem and correct the vocal there. Save the complete edited mix as a child audio revision of the same take. Audition both joins and review the whole new mix. Keep the original available for comparison.
+
+If [remote separation](generation-provider-comparison.md#other-work-costs-money-too) needs a compressed upload, try encoding the exact revision's WAV in memory with a fixed encoder version and settings. Verify repeatability and check the returned stems for timing shifts at both joins. Keep the lossless mix as the editing source. The temporary upload is neither a new revision nor a replacement original.
 
 If a provider offers cheaper previews, can the producer audition one locally, then obtain the exact full-quality performance after selection? What evidence carries across recordings with different bytes or timing? Resolve this before letting a later download inherit a review or keeper selection. Account for any paid separation or retrieval explicitly. [Generation questions](roadmap.md#46-mureka) · [Automated production and review](roadmap.md#5-automated-production-and-review)
 
