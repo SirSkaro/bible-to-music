@@ -16,7 +16,7 @@ A passing gate saves the cache atomically. Every session checks the clean baseli
 
 ## Controlled provider traffic
 
-Use two test boundaries for [Mureka generation](../roadmap.md#46-mureka). Keep both offline, including during mutation testing.
+Use two test boundaries for [generation](../roadmap.md#46-mureka), including direct Mureka and fal. Keep both offline, including during mutation testing. [ADR 0014](0014-acceptance-test-driven-development.md#test-fixtures-and-public-behavior) separates the provider fixture from the producer driver in acceptance examples.
 
 | Question | Evidence |
 | --- | --- |

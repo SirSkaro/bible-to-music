@@ -2,7 +2,7 @@
 
 The [offline workbench futures round](futures.md) is complete. The [creative principles](creative-principles.md) guide the six cycles below. See [longer-term production opportunities](production-opportunities.md) for ideas still open for exploration.
 
-**Next offline change — [4.6.6c · HTTP transport and desktop responsiveness](#466c-http-transport-and-desktop-responsiveness) · High.** The producer chose [fal with Mureka O2](generation-provider-comparison.md) for the first experiment. Live work still requires separate authorization.
+**Next offline change — [4.6.6c.1 · fal HTTP communication](#466c1-fal-http-communication) · High.** The producer chose [fal with Mureka O2](generation-provider-comparison.md) for the first experiment. Live work still requires separate authorization.
 
 ## At a glance
 
@@ -300,7 +300,8 @@ Keep offline speech available throughout. Develop and verify 4.6.1–4.6.5 witho
 | 4.6.5 · Implemented | [Submit and recover](#465-submission-and-recovery) through controlled HTTP | Substantial | Extra High |
 | 4.6.6a · Done | [Compare providers and models](generation-provider-comparison.md) using public evidence | Small–moderate | High |
 | 4.6.6b · Implemented | [Calculate expenditure](#466b-calculated-expenditure-and-price-estimates) from a whole-request estimate | Moderate | Extra High |
-| 4.6.6c · Next | [Exercise the transport offline](#466c-http-transport-and-desktop-responsiveness) with slow and interrupted responses | Moderate | High |
+| 4.6.6c.1 · Next | [Exercise fal HTTP communication offline](#466c1-fal-http-communication) with controlled exchanges | Moderate–large | High |
+| 4.6.6c.2 | [Verify desktop responsiveness and recovery](#466c2-desktop-responsiveness-and-recovery) with slow and interrupted responses | Small–moderate | High |
 | 4.6.6d | [Explore the selected API](#466d-bounded-live-exploration) under separate authorization | Small–moderate, uncertain | Extra High |
 | 4.6.6e | [Enable the selected provider](#466e-enable-the-selected-provider) through the desktop | Depends on provider | Extra High |
 
@@ -419,13 +420,19 @@ Keep the [cash comparison](generation-provider-comparison.md#cash-and-cost-per-k
 
 **Handoff to 4.6.6c.** The [fal examples](../tests/unit/generation_adapter/test_fal.py) describe interpreted pricing evidence. They establish no live response schema. Keep price checks, submission, queue reads and private downloads distinct. Use controlled local exchanges to exercise those boundaries. [Live questions](generation-provider-comparison.md#what-fal-would-have-to-prove) include O2 estimate coverage, required read costs, stable account identity, precision, event finality, permissions and original WAV quality.
 
-###### 4.6.6c HTTP transport and desktop responsiveness
+###### 4.6.6c.1 fal HTTP communication
+
+Build the [test-only provider fixture](decisions/0014-acceptance-test-driven-development.md#test-fixtures-and-public-behavior) alongside the adapter contract examples. Follow [ADR 0003](decisions/0003-replay-and-live-evaluation.md#controlled-provider-traffic) and the [direct Mureka exchanges](../tests/fixtures/mureka.py) for the expectation pattern. Keep the scripts small and independent of Qt. The [existing fal double](../tests/fixtures/fal.py) returns an inline WAV and cannot establish HTTP behavior. Leave live verification to 4.6.6d.
 
 **Offline verification.** The [composition root](../src/bible_music/main/desktop.py) installs only speech for submission and recovery. The [Mureka client](../src/bible_music/generation_adapter/mureka_http.py) takes an injected exchange. Check what the selected service needs before sharing any transport. Verify TLS, finite timeouts, separate response limits for JSON and audio, permitted download origins, credential isolation and safe diagnostics. Disable automatic POST retries and redirects.
 
 For fal, verify that the adapter disables provider-side queue retries. Exercise separate status and result URLs, failed jobs marked completed, distinct payload and media expiry, and owner-only CDN access with short-lived tokens. Check that no long-lived API credential reaches the download host.
 
-Exercise slow responses and interrupted downloads locally. Check whether Qt stays responsive while preserving SQLite connection ownership and short transactions. Verify that a lost submission reply cannot trigger a second purchase.
+###### 4.6.6c.2 Desktop responsiveness and recovery
+
+Reuse the controlled exchanges behind a separate provider fixture in desktop acceptance examples. Today [PassagesScenario](../tests/acceptance/main/passages_scenario.py) mixes producer actions with fixture methods such as `use_fal` and `expect_fal_activity`. Move provider setup and traffic assertions out of the producer protocol and [Qt driver](../tests/acceptance/main/qt_passages_driver.py) as those scenarios change. Keep choosing a generator, Generate and Resume on the producer side.
+
+[QtArrangementGateway](../src/bible_music/desktop_adapter/arrangement_gateway.py) already schedules Generate and Resume through [BackgroundGateway](../src/bible_music/desktop_adapter/background.py). Hold a reply until the desktop has processed another event. Exercise interrupted downloads, duplicate clicks, workspace close and restart. Check SQLite connection ownership and short transactions during the wait. After a lost submission reply, verify both the visible reservation and exactly one submission across Resume. Keep the installed desktop offline.
 
 ###### 4.6.6d Bounded live exploration
 

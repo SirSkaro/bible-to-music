@@ -7,9 +7,22 @@
 | Acceptance scenario | Describes what the producer does and what they should see. Lives under `tests/acceptance/<package>`. |
 | Scenario protocol | Defines the actions and expectations in the producer’s language. A small Python `Protocol` serves as the domain-specific language. Add vocabulary as scenarios need it. |
 | Driver | Translates the protocol into actions and observations at a public production interface. The Qt driver owns widget selectors, file selection and event waits. |
+| Test fixtures | Prepare the workspace and control external collaborators independently of the producer driver. The scenario can name both the producer and the provider. |
 | System under test | Runs the production behavior through the chosen entry point. The desktop scenarios use real composition, offscreen Qt and a temporary file-backed SQLite database. Recorded observations and WAVs seeded as SQLite BLOBs supply repeatable inputs. |
 
-**Starting state.** Farley calls for public interfaces when interacting with the application. We apply that rule to the scenario’s actions and observations, and prepare starting facts before the application uses them. The desktop scenarios seed their temporary databases with registered takes, WAVs, and any saved reviews required by the example before interacting with the screen. Keep setup code and data under `tests/`. The architecture check rejects production imports from that package. [Qt driver](../../tests/acceptance/main/qt_driver.py) · [Import check](../../tests/architecture/test_source_dependencies.py)
+## Test fixtures and public behavior
+
+Drive producer actions and observe their outcomes through the public application interface. Give the test separate fixtures for facts and events outside the producer’s control. Keep fixture code and data under `tests/`. The [architecture check](../../tests/architecture/test_source_dependencies.py) rejects production imports from that package.
+
+**Persistence fixture · Starting state.** The [desktop fixtures](../../tests/acceptance/main/conftest.py) can seed registered takes, WAVs and saved reviews directly in a temporary SQLite database before the application uses them. This access is for arranging prerequisites. When the example promises a review survives restart, save it through the screen, reopen the workspace and read it through the [Qt driver](../../tests/acceptance/main/qt_driver.py). Seeding that review or asserting against its row would bypass the behavior under test.
+
+**Provider fixture · External behavior.** Supply a separate test-only collaborator that can arrange replies, pause or interrupt an exchange and verify what reached the provider. Test setup connects it to the production adapter. Keep producer controls such as choosing a generator and requesting a performance on the scenario protocol. Keep scripting replies, releasing a stalled request and counting submissions on the provider fixture. The Qt driver needs no knowledge of HTTP.
+
+For example, the provider receives a generation request, but the reply is lost. The producer sees uncertain acceptance and reserved funds, reopens the workspace and chooses Resume. The provider fixture verifies exactly one submission across both sessions. A correct balance on screen could hide a duplicate submission. A single submission could still leave the screen showing an incorrect balance.
+
+Reuse the [controlled exchanges from ADR 0003](0003-replay-and-live-evaluation.md#controlled-provider-traffic) in adapter component tests and selected desktop scenarios. Keep HTTP details in the exchange scripts. Give acceptance examples only the provider vocabulary they need. Synchronize on observed events with bounded waits so tests can hold and release replies deterministically. Automated scenarios run offline, without real credentials or charges.
+
+## Rationale and verification
 
 **Reason.** An example should fail on the behavior it specifies. The review-and-restart scenario exercises reviewing a take and reopening the persisted findings as part of one durability promise. The workspace relocation scenario moves the closed database and then auditions and exports the saved recording. A storage component test reads an independently seeded record, which catches a decoding error even when the writer makes the same mistake. [Take review scenarios](../../tests/acceptance/main/test_take_review.py) · [Storage component tests](../../tests/component/storage_adapter/test_take_reviews.py)
 
