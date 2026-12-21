@@ -66,6 +66,8 @@ The [submission adapter](../../src/bible_music/generation_adapter/mureka_generat
 
 This exercises a **controlled assumption** about [Mureka account evidence](../mureka-api-contract.md#settings-and-account-identity). Verify lookup cost, stability across key rotation and access to prior tasks before live use. [Revisit these decisions](../production-opportunities.md#provider-identity-and-production-history) as evidence changes.
 
+The [offline fal adapter](../roadmap.md#466c1-fal-http-communication) requires an explicit mapping from a billing username to a trusted identity. The [examples](../../tests/component/generation_adapter/test_fal_generation.py) supply a synthetic mapping. Unknown identity stops submission or recovery. Establish what actually identifies the same account across key changes before installing this adapter. The key stays on fal API hosts. Retrieve a private recording with a separate, temporary CDN token. Neither credential nor the media URL belongs in saved progress.
+
 ## Verification
 
 The [desktop scenarios](../../tests/acceptance/main/test_settings.py) use two independent SQLite workspaces and a shared credential double. They exercise replacement, removal, cancellation, unavailable storage, local playback and interrupted speech after a preference change. [Adapter tests](../../tests/unit/credential_adapter/test_keyring.py) check backend selection, provider scoping and error redaction. No real OS store or provider participates.

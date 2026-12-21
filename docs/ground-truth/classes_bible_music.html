@@ -316,6 +316,15 @@
           class FalPricing {
           }
           style FalPricing fill:#EE8866
+          class FalRecovery {
+          }
+          style FalRecovery fill:#EE8866
+          class FalService {
+          }
+          style FalService fill:#EE8866
+          class FalSubmission {
+          }
+          style FalSubmission fill:#EE8866
           class Finalist {
           }
           style Finalist fill:#AAAA00
@@ -688,6 +697,9 @@
           class OpenedTake {
           }
           style OpenedTake fill:#AAAA00
+          class Original {
+          }
+          style Original fill:#EE8866
           class OutstandingGeneration {
           }
           style OutstandingGeneration fill:#99DDFF
@@ -1180,6 +1192,9 @@
           class Session {
           }
           style Session fill:#EE8866
+          class Session {
+          }
+          style Session fill:#EE8866
           class SetRecordingLimit {
           }
           style SetRecordingLimit fill:#99DDFF
@@ -1591,6 +1606,7 @@
           QtPassageGateway --|> BackgroundGateway
           QtTakeReviewGateway --|> BackgroundGateway
           WordTiming --|> TimeSpan
+          FalSubmission --|> FalPricing
           ArrangementView --> BriefView : brief
           BriefView --> DirectionView : structure
           BriefView --> DirectionView : genre
@@ -1757,6 +1773,7 @@
           AuditionWindow --> TimeSpan : timing
           AuditionWindow --> TimingPrecision : precision
           WordTiming --> TimingPrecision : precision
+          Session --> FalService : service
           Session --> MurekaService : service
           GeneratorIdentity --o GeneratorPreferences : choices
           PassagePlanPreview --o InvalidPassagePlan : preview

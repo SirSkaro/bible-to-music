@@ -430,6 +430,15 @@
           class fal {
           }
           style fal fill:#EE8866
+          class fal_generation {
+          }
+          style fal_generation fill:#EE8866
+          class fal_http {
+          }
+          style fal_http fill:#EE8866
+          class fal_recording {
+          }
+          style fal_recording fill:#EE8866
           class mureka {
           }
           style mureka fill:#EE8866
@@ -880,6 +889,22 @@
           fal --> generation_request
           fal --> production_run
           fal --> mureka
+          fal_generation --> errors
+          fal_generation --> outbound
+          fal_generation --> generation_progress
+          fal_generation --> generation_request
+          fal_generation --> production_run
+          fal_generation --> fal
+          fal_generation --> fal_http
+          fal_generation --> fal_recording
+          fal_http --> errors
+          fal_http --> commands
+          fal_http --> errors
+          fal_http --> inbound
+          fal_http --> generation_progress
+          fal_http --> fal
+          fal_http --> fal_recording
+          fal_recording --> errors
           mureka --> errors
           mureka --> outbound
           mureka --> arrangement

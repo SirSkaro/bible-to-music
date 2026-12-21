@@ -95,6 +95,7 @@ def test_round_up_once_after_including_all_required_reads(
         FalEstimate("Infinity", "0", True),
         FalEstimate("n/a", "0", True),
         FalEstimate("1e99999", "0", True),
+        FalEstimate("9" * 5000, "0", True),
     ],
 )
 def test_incomplete_or_invalid_pricing_cannot_authorize_work(

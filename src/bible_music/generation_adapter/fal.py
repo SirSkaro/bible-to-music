@@ -1,4 +1,4 @@
-"""Offline fal O2 pricing. The caller supplies a free estimate exchange."""
+"""Prepare one fal O2 song and price the same input sent to the queue."""
 
 from collections.abc import Callable
 from dataclasses import dataclass, replace
@@ -40,7 +40,7 @@ class FalEstimate:
     complete: bool
 
 
-def _inputs(request: GenerationRequest, performances: int) -> dict[str, str] | None:
+def song_inputs(request: GenerationRequest, performances: int) -> dict[str, str] | None:
     if request.generator != FAL_O2 or performances != 1:
         return None
     if request.prompt is None or request.lead_vocal is None:
@@ -56,7 +56,10 @@ def _inputs(request: GenerationRequest, performances: int) -> dict[str, str] | N
 
 def _dollars(amount: str | None) -> Fraction | None:
     if isinstance(amount, str) and fullmatch(r"[0-9]+(?:\.[0-9]{1,9})?", amount):
-        return Fraction(amount)
+        try:
+            return Fraction(amount)
+        except ValueError:  # A decimal string can exceed the integer conversion limit.
+            return None
     return None
 
 
@@ -70,14 +73,14 @@ class FalPricing:
     def preview_price(
         self, request: GenerationRequest, performances: int
     ) -> RequestPrice | None:
-        if _inputs(request, performances) is None:
+        if song_inputs(request, performances) is None:
             return None
         return RequestPrice(45, PriceBasis.ESTIMATE)
 
     def check_price(
         self, request: GenerationRequest, performances: int
     ) -> RequestPrice | None:
-        inputs = _inputs(request, performances)
+        inputs = song_inputs(request, performances)
         if inputs is None:
             return None
         estimate = self._estimate(inputs)
