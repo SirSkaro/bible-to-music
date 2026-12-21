@@ -2,7 +2,7 @@
 
 The [offline workbench futures round](futures.md) is complete. The [creative principles](creative-principles.md) guide the six cycles below. See [longer-term production opportunities](production-opportunities.md) for ideas still open for exploration.
 
-**Next — [4.6.6 Live verification](#466-live-verification) · Extra High.** Review the [evidence gaps](mureka-api-contract.md#what-remains-open) with the producer first. [Scripted HTTP](#465-submission-and-recovery) exercises the adapter through the desktop with **$0 in provider charges**. No live requests have been authorized. Keep Mureka submission disabled in the installed workbench.
+**Next — [4.6.6a Compare providers and models](#466a-compare-providers-and-models) · High.** Research public sources and recommend a first provider to the producer. No API calls, purchases or implementation in this step. [Scripted HTTP](#465-submission-and-recovery) already exercises Mureka through the desktop with **$0 in provider charges**. Live submission remains disabled.
 
 ## At a glance
 
@@ -34,7 +34,8 @@ The [offline workbench futures round](futures.md) is complete. The [creative pri
 | Inspect a prepared Mureka request before spending | [Implemented offline · 4.6.3](#463-prepare-a-mureka-request) |
 | Authorize a bounded request with an exact fractional charge | [Implemented offline · 4.6.4](#464-paid-generation-authority) |
 | Verify paid generation and recovery against controlled HTTP | [Implemented offline · 4.6.5](#465-submission-and-recovery) |
-| Verify Mureka live and prove the complete workflow | [Separate authorization for paid work · 4.6.6–4.7](#466-live-verification) |
+| Choose a sustainable way to generate lossless performances | [Next · Public research · 4.6.6a](#466a-compare-providers-and-models) |
+| Verify the selected provider live and prove the complete workflow | [Planned · 4.6.6b–4.7](#466-live-verification) · Live work requires separate authorization |
 | Coordinate generation, review, repair and ranking across restarts | [Planned · 5](#5-automated-production-and-review) |
 | Monitor a production run in the desktop workspace | [Planned · 6](#6-production-workspace-and-monitoring) |
 | Evaluate pronunciation and other rubric criteria with a targeted listener | [Needs labeled examples](#targeted-listening) |
@@ -209,10 +210,10 @@ The ledger records the accounting target. Offline generation binds the approved 
 | 4.3 · Done | [Register several performances](#43-several-performances-from-one-request) from one request | Small | High |
 | 4.4 · Done | [Recover interrupted work](#44-generation-progress-and-billing) without paying twice | Moderate–substantial | Extra High |
 | 4.5 · Done | [Protect work in progress](#45-when-an-action-is-allowed) during deletion and storage pressure | Small–moderate | High |
-| 4.6 · In progress | [Integrate Mureka](#46-mureka) in six steps | See estimates below | High to Extra High |
-| 4.7 | [Prove the complete path](#47-from-scripture-to-two-reviewable-takes) through restart and review | Small–moderate | Extra High |
+| 4.6 · In progress | [Exercise Mureka offline](#46-mureka) and [select the first live provider](#466-live-verification) | See estimates below | High to Extra High |
+| 4.7 | [Prove the complete path](#47-from-scripture-to-two-reviewable-takes) through restart and review | Small–moderate | High |
 
-Use **High** for changes with established contracts and local invariants. Budget **Extra High** for independent lifecycles in 4.4, provider uncertainty in 4.6 and the interrupted end-to-end path in 4.7. These are planning recommendations. Revisit them as the open questions become clearer.
+Use **High** for changes with established contracts and local invariants. Budget **Extra High** for independent lifecycles in 4.4 and provider uncertainty in 4.6. Revisit the estimate for 4.7 if the selected provider changes the recovery contract.
 
 #### 4.1 One offline performance in the desktop
 
@@ -296,7 +297,11 @@ Keep offline speech available throughout. Develop and verify 4.6.1–4.6.5 witho
 | 4.6.3 · Implemented | [Inspect a prepared request](#463-prepare-a-mureka-request) or explain a conflict before spending | Moderate | High |
 | 4.6.4 · Implemented | [Authorize paid generation](#464-paid-generation-authority) within the producer’s limits | Moderate–substantial | Extra High |
 | 4.6.5 · Implemented | [Submit and recover](#465-submission-and-recovery) through controlled HTTP | Substantial | Extra High |
-| 4.6.6 · Next | [Verify interoperability](#466-live-verification) with a separately authorized live trial | Small–moderate, uncertain | Extra High |
+| 4.6.6a · Next | [Compare providers and models](#466a-compare-providers-and-models) using public evidence | Small–moderate | High |
+| 4.6.6b | [Calculate expenditure](#466b-calculated-expenditure-and-configurable-pricing) using configurable rates | Moderate | Extra High |
+| 4.6.6c | [Exercise the transport offline](#466c-http-transport-and-desktop-responsiveness) with slow and interrupted responses | Moderate | High |
+| 4.6.6d | [Explore the selected API](#466d-bounded-live-exploration) under separate authorization | Small–moderate, uncertain | Extra High |
+| 4.6.6e | [Enable the selected provider](#466e-enable-the-selected-provider) through the desktop | Depends on provider | Extra High |
 
 **From 4.4.** A generator gets the original run ID, operation ID and prepared request at submission. Reconciliation gets the saved progress, including any known job ID. Retrieval gets the progress and a stable result ID. Provider-specific URLs, credentials and job lookup details stay in the adapter. Supply a final result set only when it is stable. Check whether results can expire before that point. Revisit the contract if the provider requires incremental retrieval. Free speech and quoted generation use separate submission ports and share one ledger.
 
@@ -304,7 +309,7 @@ Keep offline speech available throughout. Develop and verify 4.6.1–4.6.5 witho
 
 **Complete · 2026-12-18.** The [provider contract note](mureka-api-contract.md) records the public schemas, [synthetic exchanges](mureka-api-contract.md#representative-offline-exchanges) and [evidence still needed](mureka-api-contract.md#what-remains-open). No live requests or charges. The producer prefers O2 for its genre choices with Scripture lyrics. Consumer website experience and third-party integrations cannot establish API behavior.
 
-The main constraint is accounting. The published O2 rate includes half a cent per song. Billing exposes account totals in cents. Task lookup supplies no final debit. Confirm the smallest supported batch, whole-request bound, rounding and settlement evidence before spending. The [ledger](decisions/0002-replaceable-workflow-steps.md#offline-accounting-contract) now handles thousandths of a dollar. Keep Settings independent of these decisions.
+The published O2 rate includes half a cent per song. Billing exposes account totals in cents. Task lookup supplies no final debit. The [ledger](decisions/0002-replaceable-workflow-steps.md#offline-accounting-contract) now handles thousandths of a dollar. [4.6.6b](#466b-calculated-expenditure-and-configurable-pricing) revisits the original expectation that every operation would have independent settlement evidence.
 
 ##### 4.6.2 Settings and credentials
 
@@ -368,19 +373,58 @@ The preview uses two performances, the published default. The minimum and input 
 
 ##### 4.6.6 Live verification
 
-**Producer direction · 2026-12-20.** Prefer a small, separately authorized experiment over a support inquiry. Before buying credits, compare repeat funding requirements, O2 availability and access to each original WAV. A trial budget of roughly $1 in usage is under discussion. No wallet purchase or live call is authorized. Try one performance first. Capture sanitized examples for offline contract tests, including any evidence about the minimum count, reads and partial failures. Keep credentials, signed URLs and account identifiers out of fixtures.
+**Producer direction · 2026-12-20.** The first live provider is open. Research comes before funding or further provider-specific engineering. The [direct Mureka contract](mureka-api-contract.md) and [offline adapter](#465-submission-and-recovery) give us a comparison point. The same model through another service can have different prices, recording formats, credentials and recovery guarantees. Revisit the sequence below with the producer after research.
 
-**Proposed budget policy for live work.** Reserve at the advertised rate for every requested performance. Count the full quoted amount against the run when accepted, even if fewer recordings arrive. Label the amount as calculated unless confirmed independently. Keep uncertain submissions held and never replay them. Revisit the [current accounting contract](decisions/0002-replaceable-workflow-steps.md#offline-accounting-contract) before enabling this behavior. Consider editable rates by provider, model and operation with the effective price saved on each quote. Reinspect changed quotes and never reprice historical work.
+###### 4.6.6a Compare providers and models
 
-**Handoff · Extra High reasoning.** The [composition root](../src/bible_music/main/desktop.py) currently installs only speech for submission and recovery. The [Mureka client](../src/bible_music/generation_adapter/mureka_http.py) requires an injected single-exchange transport, a reliable whole-request bound and a source of confirmed charges. None has a live default. Keep POST retries and redirects off. Set finite timeouts, limit response sizes, review download origins and keep diagnostics free of credentials and signed URLs. Establish the cost of account checks and polling, including repeated Resume attempts. Check account stability and prior task access after rotation. Never infer settlement from a balance delta, even in a single workspace.
+**Public research only · $0.** Compare direct Mureka O2, aggregators exposing O2 and credible alternative reasoning music models. Use dated links to first-party API references, pricing, model descriptions and terms. Check the exact lyrics-to-song endpoint, model version and plan available through each provider. Keep unknowns explicit. No credential, API probe, wallet purchase, support inquiry or code change.
 
-First review the [open questions](mureka-api-contract.md#what-remains-open) and recheck current prices and terms. Try a confirmed free credential check separately if available. Any paid demonstration requires explicit producer authorization for a bounded request and an agreed maximum spend. Keep live submission disabled while the price bound or admission rules are unresolved. Do not use a real generation as a connection check.
+**Why reasoning matters.** With Scripture lyrics the producer has heard other models repeatedly drift toward gospel despite diverse musical direction. Start with O2 and look for documented reasoning or musical planning in alternatives. Record what the developer actually claims about reasoning or chain of thought. A label alone cannot establish comparable musical behavior. Flag a promising alternative with uncertain reasoning capability for producer review.
 
-Use the first authorized submission to compare the intended O2 settings, performance count, actual charge, job states, result identities, retention and WAV fidelity with the contract note. Reopen and retrieve the same results where supported. Record which claims remain unverified. Turn useful differences into sanitized regression examples. A passing offline suite alone establishes no live interoperability.
+| Evaluate each provider and model together | Evidence to record |
+| --- | --- |
+| Required for production | Supply approved lyrics and fixed prompts, explicitly select the model, recover the same task and distinct performances after restart, obtain the original lossless performance for each take and fund repeated use economically. |
+| Recording fidelity | Identify the exact WAV or other lossless output, any separate charge, link lifetime and renewal. Check whether the workbench can preserve and export the original. Reject MP3-only delivery. A conversion cannot restore lost audio. |
+| Strong preferences | A single performance per request, vocal gender direction and competitive cost per usable performance. Accept the smallest supported batch when one is unavailable. |
+| Additional value | Task-specific billing evidence, access to multiple models, region regeneration and optional stem extraction. Compare repair costs with the possibility of [local separation](production-opportunities.md#recording-quality-and-surgical-repair). |
+| Operational fit | Check account and task identity, polling costs, lost replies, retention, model retirement, usage rights, data handling and evidence of authorized integration. Note task-level charges, repair options and [shared services](production-opportunities.md#several-services-through-one-provider) where available. |
+| Evidence gaps | Distinguish documented support, a sample, producer experience, a missing guarantee and an explicit incompatibility. Give each unresolved question a cheap way to test it if possible. |
+
+**Compare cash required with usage.** Use [730 performances and roughly 32 keepers](production-opportunities.md#measure-the-work-saved-and-the-keepers-missed) as an illustrative year. Show the first purchase, smallest repeat purchase, credit expiry and renewal, unused credit, per-song cost and cost per keeper. Include a lower-volume case if fewer attempts produce a keeper. Separate generation from optional stems, repairs and listening. The producer's roughly $12/month web subscription is useful context. Compare what it actually includes.
+
+**Starting leads to recheck.** At the [published direct rate](mureka-api-contract.md#price-and-settlement), 730 O2 songs would use $32.85. Twice that rate would use $65.70. The producer found a $10 once-per-account trial followed by a $1,000 tier. Check repeat funding and [12-month validity](https://platform.mureka.ai/docs/en/faq.html) before recommending direct access. A small direct trial followed by a later switch remains an option. Avoid relying on repeated trial accounts. [Pixazo Lyrics to Song](https://api.pixazo.ai/models/mureka) was screened out because its documented output was one MP3. Reopen that candidate only with evidence of original lossless delivery.
+
+**Deliverable and stopping point.** Save a dated comparison in `docs`, link it here and recommend a first provider, a fallback and the reasons for exclusions. If none qualifies, say which requirement is unresolved. Propose the smallest separately priced experiment that could change the decision. For musical comparisons, hold the approved lyrics and prompt constant across models and vary genre across examples. Include an [unexpected genre choice](creative-principles.md#an-unexpected-keeper). Let the producer judge word fidelity, genre adherence and memorability. Leave all listening trials and the provider decision to a subsequent conversation.
+
+###### 4.6.6b Calculated expenditure and configurable pricing
+
+**Offline policy change.** The producer accepts conservative overestimates to keep production moving. Revisit the [current accounting contract](decisions/0002-replaceable-workflow-steps.md#offline-accounting-contract). Reserve the whole quoted amount before submission. On acceptance consume the full quote once, including when fewer recordings arrive or the task later fails. Mark this as calculated expenditure. Keep independently confirmed charges distinguishable. Confirmed rejection without work or cost releases the holds. Uncertain submission keeps them across restart. Resume never submits.
+
+Show how an accepted operation can finish without a provider receipt while missing originals still protect the plan. Recheck recovery, deletion and [conditional authority](domain/conditional-authority.md#generate-and-recover). A credit or wallet balance cannot grant new spending authority. Keep [budget adjustments and expense corrections](#3-production-runs-and-limits) for later.
+
+Let rates change without a software release. Identify provider, model, operation, billable unit and effective price. Show the price assumption and retain it with the admitted quote. Reinspect changed quotes and preserve historical prices. Account for required reads, including repeated Resume actions, and retrieval costs. A local cap controls calculated spending. An unobserved vendor price increase can still change the real debit.
+
+###### 4.6.6c HTTP transport and desktop responsiveness
+
+**Offline verification.** The [composition root](../src/bible_music/main/desktop.py) installs only speech for submission and recovery. The [Mureka client](../src/bible_music/generation_adapter/mureka_http.py) takes an injected exchange. Check what the selected service needs before sharing any transport. Verify TLS, finite timeouts, separate response limits for JSON and audio, permitted download origins, credential isolation and safe diagnostics. Disable automatic POST retries and redirects.
+
+Exercise slow responses and interrupted downloads locally. Check whether Qt stays responsive while preserving SQLite connection ownership and short transactions. Verify that a lost submission reply cannot trigger a second purchase.
+
+###### 4.6.6d Bounded live exploration
+
+**Separate authorization required.** Roughly $1 in usage was discussed. No purchase, credential use or live request has been authorized. Agree on the provider, endpoints, material, maximum spend and stopping conditions first. Separate wallet funding from trial usage. Prefer a small experiment over a support inquiry. Never generate a song to test a connection.
+
+Try one performance if supported. Observe count, model, account, task and result identities, polling, charge evidence and original WAV fidelity. Check recovery after reopening, link renewal and key rotation where practical. Stop when the questions are answered or another action could exceed the agreed limit. Never replay an uncertain submission. A dashboard entry or balance change alone cannot identify one operation's debit.
+
+Record dated observations separately from assumptions. Turn sanitized exchanges into offline contract tests. Replace identifiers and exclude credentials, signed URLs and private material. Keep all live traffic outside verification and mutation suites.
+
+###### 4.6.6e Enable the selected provider
+
+Wire the verified provider through Settings, inspection, admission, submission and recovery. Preserve speech and existing take provenance. Demonstrate a stale quote, lost response, restart and local audition without provider access through controlled HTTP. Recovery must use the original provider and account after a change of preference. Document remaining live uncertainties and require deliberate producer authorization for paid generation.
 
 #### 4.7 From Scripture to two reviewable takes
 
-Plan a supplied passage, approve an arrangement with a fixed prompt and request two performances through the desktop. Interrupt after saving the first. Reopen, recover the second and review both originals against the approved arrangement. Verify two distinct takes, two accepted attempts and one settled operation. Use an explicit two-choice example for this demonstration even if the normal O2 request is smaller. Reopen with the provider unavailable and audition both recordings from SQLite.
+Plan a supplied passage, approve an arrangement with a fixed prompt and request two performances through the desktop. Interrupt after saving the first. Reopen, recover the second and review both originals against the approved arrangement. Verify two distinct takes, two accepted attempts and one settled operation. Use a controlled two-choice request even if the selected live service generates one song at a time. Keep its actual contract intact. Reopen with the provider unavailable and audition both recordings from SQLite.
 
 ### 5. Automated production and review
 

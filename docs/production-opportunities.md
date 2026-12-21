@@ -43,6 +43,12 @@ The current treatment includes approved text. A generator might work from lyrics
 | A producer wants to trace a keeper through generation and repairs | Try the existing **Arrangement** view first. Consider a dedicated history view if it cannot explain the original performance, subsequent edits and supporting reviews. |
 | Enough comparable work exists to ask which generator yields more keepers | Compare cost, attempts and keeper rates by provider and model on comparable passages and briefs. Separate generation quality from differences in listener, rubric and selection. |
 
+## Several services through one provider
+
+An aggregator could let the producer configure one credential for music generation, listening and cover artwork. Treat this as a convenience when [comparing providers](roadmap.md#466a-compare-providers-and-models). Check which models are actually available for each role and what happens to outstanding work if one disappears. A common account still needs separate spending decisions for each paid action. Keep the [blind listener's inputs](workflows/listener-evaluation.md) limited to a neutral identifier and the exact audio even when the same service generated it.
+
+Explore assembling an album from finalists across song passages and creating cover art for the selected sequence. Preserve the producer's choice of keeper and exact revision for each exported song. Revisit [album direction](#album-direction) when grouping, ordering or artwork needs its own approval.
+
 ## Conversational production and reactive updates
 
 Try an assistant inside the desktop workspace. Start with a question that would otherwise require inspecting several songs, such as “Which songs have no attempts left and fewer than three eligible finalists?” Then consider “Try two quieter performances of this song for at most $5.” Clarify which creative decisions can change and what the producer has authorized before spending anything.

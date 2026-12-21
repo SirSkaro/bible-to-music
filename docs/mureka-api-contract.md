@@ -13,6 +13,8 @@ The [API platform](https://platform.mureka.ai/docs/en/faq.html) bills separately
 
 ## What remains open
 
+**Planning update · 2026-12-20.** This note describes direct Mureka and the current offline implementation. [Compare providers first](roadmap.md#466a-compare-providers-and-models). An aggregator offering O2 needs its own evidence for funding, output formats and recovery. The middle column below describes current safeguards. The producer has proposed [calculated expenditure](roadmap.md#466b-calculated-expenditure-and-configurable-pricing) for future live use even when a task-specific receipt is unavailable.
+
 | Decision | Safe behavior today | Evidence that would change it |
 | --- | --- | --- |
 | 4.6.2 · Check a credential | Show local availability only. No documented sandbox or explicit free billing or task lookup found. | Published or written confirmation of a free read and its conditions, followed by a separately authorized check. |
@@ -23,7 +25,7 @@ The [API platform](https://platform.mureka.ai/docs/en/faq.html) bills separately
 | 4.6.5 · Recover a lost submission reply | Preserve the hold. Never submit again on Resume. | Documented lookup by caller identity or provider reconciliation of the original request. |
 | 4.6.5 · Recover a missing original | Retrieve available originals promptly. Retain uncertainty after a link failure. | Confirm O2 WAV availability, final result identity and completeness, task retention, link expiry origin and renewal terms. |
 
-The [FAQ](https://platform.mureka.ai/docs/en/faq.html) lists API support for questions the reference leaves open. Seek clarification on the first four rows before any paid trial. A successful trial can illustrate behavior but cannot establish a worst-case charge or a retry guarantee.
+Prefer public documentation and a [separately authorized experiment](roadmap.md#466d-bounded-live-exploration) for the chosen provider. A successful trial can illustrate behavior but cannot establish a worst-case charge or a retry guarantee.
 
 ## Settings and account identity
 
@@ -58,7 +60,7 @@ Only a sequential Lead part is supported. An echo, overlap or other voice blocks
 
 **Local arithmetic at the listed rate, before any adjustments.** One song would be 4.5¢, two 9¢ and three 13.5¢. Rounding each of two songs up to 5¢ would give 10¢. Rounding the total up would give 9¢. Neither calculation establishes how Mureka bills. Even a two-song request could yield one billable result.
 
-**Offline authority · 4.6.4.** The [ledger](decisions/0002-replaceable-workflow-steps.md#offline-accounting-contract) uses integer mills ($0.001). The [controlled example](../tests/acceptance/main/test_settings.py) supplies a 90-mill bound for a pair and separate evidence of a 45-mill settlement. It exercises a partial charge without inferring the price of any live request. Preserve the exact debit through restart and show $0.045. Leave live generation blocked until the whole-request maximum, settlement precision and evidence are known. Finer charges would require revisiting the unit.
+**Offline authority · 4.6.4.** The [ledger](decisions/0002-replaceable-workflow-steps.md#offline-accounting-contract) uses integer mills ($0.001). The [controlled example](../tests/acceptance/main/test_settings.py) supplies a 90-mill bound for a pair and separate evidence of a 45-mill settlement. It exercises a partial charge without inferring the price of any live request. Preserve the exact debit through restart and show $0.045. Finer charges would require revisiting the unit.
 
 **Evidence gap.** The [task schema](https://platform.mureka.ai/docs/api/operations/get-v1-song-query-%7Btask_id%7D.html) supplies no final cost. [Billing](https://platform.mureka.ai/docs/api/operations/get-v1-account-billing.html) aggregates across the account. Activity in another workspace can move the same balance. Neither a balance delta, a task status nor a download count settles one operation. Keep synthetic settlement evidence at the application port. Do not invent a charge field in Mureka replies.
 
