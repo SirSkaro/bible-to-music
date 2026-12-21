@@ -56,7 +56,7 @@ Only a sequential Lead part is supported. An echo, overlap or other voice blocks
 
 ## Price and settlement
 
-**Published.** The USD [pricing table](https://platform.mureka.ai/pricing) for **Song Generation → Lyrics to song** lists O2 at **$0.045 per song** on the displayed standard tiers. The [service agreement, §7](https://platform.mureka.ai/service_terms.pdf#page=5) allows price changes, addresses taxes and provides for no charge or an account credit when the provider fails to deliver a service. The [FAQ](https://platform.mureka.ai/docs/en/faq.html) describes nonrefundable purchases. A failed task still needs evidence of its actual debit or credit.
+**Published.** The USD [pricing table](https://platform.mureka.ai/pricing) for **Song Generation → Lyrics to song** lists O2 at **$0.045 per song** on the displayed standard tiers. The [service agreement, §7](https://platform.mureka.ai/service_terms.pdf#page=5) allows price changes, addresses taxes and provides for no charge or an account credit when the provider fails to deliver a service. The [FAQ](https://platform.mureka.ai/docs/en/faq.html) describes nonrefundable purchases. Without independent evidence of a debit or credit, an accepted task keeps its calculated expenditure even if it fails.
 
 **Local arithmetic at the listed rate, before any adjustments.** One song would be 4.5¢, two 9¢ and three 13.5¢. Rounding each of two songs up to 5¢ would give 10¢. Rounding the total up would give 9¢. Neither calculation establishes how Mureka bills. Even a two-song request could yield one billable result.
 
@@ -131,7 +131,7 @@ These are **synthetic** examples for [controlled HTTP](decisions/0003-replay-and
 
 [Scripted exchanges](../tests/fixtures/mureka.py) verify the HTTP method, absolute destination, authorization and JSON body of each standard-library request. The [client](../src/bible_music/generation_adapter/mureka_http.py) has no default transport. Each exchange returns a status and bytes or interrupts the call. Unexpected traffic fails the example. Account lookup takes place only after admission or when checking a known task. The key and temporary download links stay in memory.
 
-[Submission](../src/bible_music/generation_adapter/mureka_generation.py) records the string task ID first. Resume uses a fresh account check and at most one task query for all missing recordings. Once every result is accounted for, only the independent settlement check remains. The adapter treats a successful poll with exactly the requested number of distinct song IDs as a final set in these examples. It can refresh URLs for that set. A missing WAV, broken link, invalid set or failed task leaves the affected evidence unresolved. Confirm finality and retention before relying on this sequence live.
+[Submission](../src/bible_music/generation_adapter/mureka_generation.py) records the string task ID first. Resume uses a fresh account check and at most one task query for all missing recordings. A receipt can accompany a task check. Once every result is accounted for, recovery is complete even without one. The adapter treats a successful poll with exactly the requested number of distinct song IDs as a final set in these examples. It can refresh URLs for that set. A missing WAV, broken link, invalid set or failed task leaves the affected evidence unresolved. Confirm finality and retention before relying on this sequence live.
 
 [Desktop examples](../tests/acceptance/main/test_settings.py) exercise interruption through restart. [Adapter cases](../tests/component/generation_adapter/test_mureka_generation.py) exercise the response variants. These cases supply all prices, account evidence and charges locally. The example IDs, keys and URLs carry no live authority.
 
@@ -141,7 +141,7 @@ The [task schema](https://platform.mureka.ai/docs/api/operations/get-v1-song-que
 
 | Evidence received | What the adapter can report safely |
 | --- | --- |
-| A valid task ID for the submission | Record acceptance and persist the job ID. Consume the requested attempts once. Retain the monetary hold until settlement. |
+| A valid task ID for the submission | Record acceptance and persist the job ID. Consume the requested attempts once. Count the whole price as [calculated expenditure](roadmap.md#466b-calculated-expenditure-and-price-estimates). |
 | `preparing`, `queued`, `running`, `streaming` | Work is pending. Poll only the known task. No final result set yet. |
 | `succeeded` with `choices` | Each song has a candidate identity in `choices[].id`. Scope it to the original operation. Save a complete stable set before retrieval. Reordering, duplicate delivery and changed URLs cannot create new takes. |
 | Missing IDs, fewer unique choices than expected, a changed final set or an unknown state | Preserve prior evidence. Clarify partial delivery and finality before declaring results complete. Unknown results differ from a confirmed empty set. |

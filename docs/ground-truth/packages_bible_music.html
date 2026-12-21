@@ -427,6 +427,9 @@
           class generation_adapter {
           }
           style generation_adapter fill:#EE8866
+          class fal {
+          }
+          style fal fill:#EE8866
           class mureka {
           }
           style mureka fill:#EE8866
@@ -872,6 +875,11 @@
           take_review --> lyric_words
           take_review --> overlapping_lyrics
           take_review --> take
+          fal --> outbound
+          fal --> arrangement
+          fal --> generation_request
+          fal --> production_run
+          fal --> mureka
           mureka --> errors
           mureka --> outbound
           mureka --> arrangement
@@ -942,6 +950,7 @@
           desktop --> offline_artist
           desktop --> scripture
           desktop --> scripture_parsing
+          desktop --> fal
           desktop --> mureka
           desktop --> mureka_generation
           desktop --> mureka_http

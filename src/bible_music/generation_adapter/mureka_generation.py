@@ -19,6 +19,7 @@ from bible_music.domain.production_run import (
     Evidence,
     Generation,
     GenerationQuote,
+    RequestPrice,
     Status,
 )
 
@@ -104,6 +105,8 @@ class MurekaRecovery:
         return O2
 
     def reconcile(self, progress: GenerationProgress) -> GenerationReport:
+        if not progress.outstanding:
+            return GenerationReport(None)
         self._origin = _origin(progress)
         self._links = {}
         job = progress.operation.evidence.job_id
@@ -116,9 +119,11 @@ class MurekaRecovery:
         session, account = authenticate(self._service, self._supply)
         if progress.account != account:
             raise RecoveryFailed("Restore the original Mureka account to resume.")
-        evidence = _settlement(self._service, account, job, progress.operation.evidence)
-        if progress.recordings is not None and not progress.pending:
-            return GenerationReport(evidence)
+        evidence = None
+        if progress.needs_report:
+            evidence = _settlement(
+                self._service, account, job, progress.operation.evidence
+            )
         try:
             links = _poll(session, job, progress)
         except RecoveryFailed:
@@ -152,17 +157,21 @@ class MurekaSubmission:
     def identity(self) -> GeneratorIdentity:
         return O2
 
-    def maximum_mills(
+    def preview_price(
         self, request: GenerationRequest, performances: int
-    ) -> Optional[int]:
-        return self._service.maximum(request, performances)
+    ) -> Optional[RequestPrice]:
+        maximum = self._service.maximum(request, performances)
+        return RequestPrice(maximum) if maximum is not None else None
+
+    # The scripted direct service supplies a local bound even at authorization.
+    check_price = preview_price
 
     def submit_quoted(
         self, run_id: str, operation_id: str, quote: GenerationQuote
     ) -> tuple[GenerationReport, tuple[GeneratedPerformance, ...]]:
         request = quote.request
         request.require_generator(O2)
-        if self.maximum_mills(request, quote.work.choices) != quote.maximum_mills:
+        if self.check_price(request, quote.work.choices) != quote.price:
             raise GenerationRejected("Mureka price changed. Inspect the new offer.")
         try:
             session, account = authenticate(self._service, self._supply)

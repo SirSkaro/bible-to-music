@@ -14,6 +14,7 @@ from bible_music.domain.generation_request import (
 from bible_music.domain.production_run import (
     GenerationQuote,
     ProductionRun,
+    RequestPrice,
     RunLimits,
 )
 from bible_music.domain.scripture import PassagePlanRevision, SongPassage
@@ -106,16 +107,22 @@ class PerformanceGenerator(RequestPreparation, RecordingRetrieval, Protocol):
 
 
 class QuotedSubmission(RecordingRetrieval, Protocol):
-    def maximum_mills(
+    def preview_price(
         self, request: GenerationRequest, performances: int
-    ) -> Optional[int]:
-        """Read a whole-request upper bound without initiating work."""
+    ) -> Optional[RequestPrice]:
+        """Price the entire request locally without credentials or communication."""
+        ...
+
+    def check_price(
+        self, request: GenerationRequest, performances: int
+    ) -> Optional[RequestPrice]:
+        """After consent only, check the whole price without initiating paid work."""
         ...
 
     def submit_quoted(
         self, run_id: str, operation_id: str, quote: GenerationQuote
     ) -> tuple[GenerationReport, tuple[GeneratedPerformance, ...]]:
-        """Honor the admitted input, full count and maximum, or reject before work."""
+        """Submit only the admitted input and count under the inspected pricing terms."""
         ...
 
 

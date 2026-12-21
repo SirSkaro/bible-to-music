@@ -35,6 +35,7 @@ from bible_music.domain.generation_request import (
 from bible_music.domain.production_run import Evidence, Status
 from bible_music.domain.take_review import ObservedWord
 from bible_music.main import desktop
+from tests.fixtures.fal import FalStudio
 from tests.fixtures.mureka import Exchanges
 
 from .conftest import RecordedListener
@@ -55,12 +56,16 @@ class QtPassagesDriver:
         self._release = Event()
         self._release.set()
         self._started = Event()
+        self._fal: FalStudio | None = None
         self._service: desktop.MurekaService | None = None
         self._charges: dict[tuple[str, str], int] = {}
 
     def open_workspace(self) -> None:
         self._window = desktop.create_workspace_window(
-            self._database, self._listener, mureka_service=self._service
+            self._database,
+            self._listener,
+            mureka_service=self._service,
+            fal_submission=self._fal,
         )
         self._window.show()
 
@@ -579,9 +584,8 @@ class QtPassagesDriver:
                     assert operation.evidence.job_id is None
                     return GenerationReport(Evidence(Status.ACCEPTED, "job"))
                 assert operation.evidence.job_id == "job"
-                if not downloads:
-                    return GenerationReport(None, ("only",))
-                return GenerationReport(Evidence(Status.SETTLED, "job", 0), ("only",))
+                assert not downloads
+                return GenerationReport(None, ("only",))
 
             def retrieve(self, progress: GenerationProgress, result_id: str) -> bytes:
                 assert not downloads
@@ -613,6 +617,10 @@ class QtPassagesDriver:
         assert self._window is not None
         status = self._window.findChild(QLabel, "generationStatus")
         assert status.isVisible() and message in status.text(), status.text()
+
+    def expect_generation_finished(self) -> None:
+        assert self._window is not None
+        assert not self._window.findChild(QPushButton, "resumeGeneration").isVisible()
 
     def resume_generation(self) -> None:
         self._click("resumeGeneration")
@@ -690,7 +698,30 @@ class QtPassagesDriver:
         assert field is not None and field.isVisible() and field.isEnabled()
         field.setValue(cap)
 
-    def inspect_pair(self) -> None:
+    def use_fal(self, audio: bytes, estimates: tuple[str | None, ...]) -> None:
+        self._fal = FalStudio(audio, estimates)
+
+    def expect_fal_activity(self, *, checks: int, submissions: int) -> None:
+        assert self._fal is not None
+        assert (self._fal.checks, self._fal.submissions) == (checks, submissions)
+
+    def inspect_estimate(self, amount: str) -> None:
+        assert self._window is not None
+        assert not self._button("generateTake").isEnabled()
+        self.inspect_request()
+        text = self._window.findChild(QLabel, "generationOffer").text()
+        assert "1 attempt remaining" in text and f"{amount} estimate" in text, text
+        assert "actual charge may differ" in text
+        assert self._button("generateTake").isEnabled()
+        assert (
+            self._button("generateTake").text()
+            == f"Authorize 1 performance · {amount} estimate"
+        )
+        preview = self._window.findChild(QPlainTextEdit, "requestPreview").toPlainText()
+        assert "fal · song · mureka-o2 · 1 performance" in preview
+        assert "WAV" in preview and "[Verse]\nBegin again today." in preview
+
+    def inspect_request(self) -> None:
         assert self._window is not None
         tabs = self._window.findChild(QTabWidget, "arrangementDetails")
         tabs.setCurrentIndex(1)
@@ -706,11 +737,18 @@ class QtPassagesDriver:
         assert self._button("generateTake").isEnabled() is enabled
 
     def expect_run_budget(
-        self, cap: str, spent: str, reserved: str, available: str
+        self,
+        cap: str,
+        spent: str,
+        reserved: str,
+        available: str,
+        *,
+        calculated: str = "$0.00",
     ) -> None:
         assert self._window is not None
         text = self._window.findChild(QLabel, "generationOffer").text()
         assert f"{cap} cap" in text and f"{spent} settled" in text, text
+        assert f"{calculated} calculated" in text, text
         assert f"{reserved} reserved" in text and f"{available} available" in text, text
         assert not self._window.findChild(QSpinBox, "runCapCents").isEnabled()
 
@@ -740,9 +778,9 @@ class QtPassagesDriver:
         self._click("generateTake")
         status = self._window.findChild(QLabel, "generationStatus")
         assert "Generating" in status.text()
-        return self.wait_for_spoken_take()
+        return self.wait_for_saved_take()
 
-    def wait_for_spoken_take(self) -> str:
+    def wait_for_saved_take(self) -> str:
         assert self._window is not None
         status = self._window.findChild(QLabel, "generationStatus")
         assert self._wait_until(self._button("previewArrangement").isEnabled)

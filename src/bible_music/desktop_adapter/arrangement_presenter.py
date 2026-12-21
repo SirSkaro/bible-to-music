@@ -51,14 +51,20 @@ class Allowance(NamedTuple):
     limit: int
     remaining: int
     budget_mills: int
-    spent_mills: int
+    settled_mills: int
     reserved_mills: int
     available_mills: int
+    calculated_mills: int = 0
+    overrun_mills: int = 0
 
     def describe(self) -> str:
+        shortfall = (
+            f" · {_usd(self.overrun_mills)} over budget" if self.overrun_mills else ""
+        )
         return (
-            f"Run · {_usd(self.budget_mills)} cap · {_usd(self.spent_mills)} settled"
-            f" · {_usd(self.reserved_mills)} reserved · {_usd(self.available_mills)} available"
+            f"Run · {_usd(self.budget_mills)} cap · {_usd(self.settled_mills)} settled"
+            f" · {_usd(self.calculated_mills)} calculated"
+            f" · {_usd(self.reserved_mills)} reserved · {_usd(self.available_mills)} available{shortfall}"
         )
 
 
@@ -76,6 +82,9 @@ class GenerationResult(NamedTuple):
     take_ids: tuple[str, ...]
     failures: tuple[str, ...]
     outstanding: bool
+    calculated_mills: int
+    price_mills: int
+    price_basis: str
 
     @property
     def description(self) -> str:
@@ -86,11 +95,15 @@ class GenerationResult(NamedTuple):
         if self.status == "REJECTED":
             return "Rejected · reservation released"
         if self.charge_mills is not None:
-            return f"{_usd(self.charge_mills)} settled"
-        reason = (
-            "Charge unconfirmed" if self.status == "ACCEPTED" else "Acceptance unknown"
-        )
-        return f"{reason} · {_usd(self.held_mills)} reserved"
+            return (
+                f"{_usd(self.charge_mills)} settled · "
+                f"{_usd(self.price_mills)} {self.price_basis}"
+            )
+        if self.status == "ACCEPTED":
+            return (
+                f"{_usd(self.calculated_mills)} calculated from the {self.price_basis}"
+            )
+        return f"Acceptance unknown · {_usd(self.held_mills)} reserved"
 
     def _recordings(self) -> str:
         if self.awaiting_results:
@@ -128,30 +141,37 @@ class GenerationConsent(NamedTuple):
 
 class Offer(NamedTuple):
     performances: int
-    maximum_mills: Optional[int]
+    price_mills: Optional[int]
     allowance: Optional[Allowance]
     operations: tuple[GenerationResult, ...] = ()
     unavailable: str = ""
     request_preview: str = ""
     confirmation: Optional[str] = None
+    price_basis: str = "maximum"
 
     def refusal(self, allowance: Allowance, inspecting: bool) -> str:
         if self.unavailable:
             return self.unavailable
-        if self.maximum_mills is None or not self.performances:
+        if self.price_mills is None or not self.performances:
             return "Generation unavailable."
         if self.performances > allowance.remaining:
             return "Insufficient attempts."
-        if self.maximum_mills > allowance.available_mills:
+        if self.price_mills > allowance.available_mills:
             return "Insufficient run budget."
         if self.request_preview and not (inspecting and self.confirmation):
             return "Open Request preview to authorize"
         return ""
 
     def action(self) -> str:
-        if self.request_preview and self.maximum_mills is not None:
+        if self.request_preview and self.price_mills is not None:
             noun = "performance" if self.performances == 1 else "performances"
-            return f"Authorize {self.performances} {noun} · up to {_usd(self.maximum_mills)}"
+            price = _usd(self.price_mills)
+            terms = (
+                f"{price} estimate"
+                if self.price_basis == "estimate"
+                else f"up to {price}"
+            )
+            return f"Authorize {self.performances} {noun} · {terms}"
         verb = "Start run and generate" if self.allowance is None else "Generate"
         noun = "take" if self.performances == 1 else "takes"
         return f"{verb} {noun}"
@@ -168,9 +188,11 @@ class Offer(NamedTuple):
             details.append(f"{self.performances} {kind}{noun}")
             details.append(
                 "Maximum unknown"
-                if self.maximum_mills is None
-                else f"{_usd(self.maximum_mills)} maximum"
+                if self.price_mills is None
+                else f"{_usd(self.price_mills)} {self.price_basis}"
             )
+            if self.price_basis == "estimate":
+                details.append("The actual charge may differ")
         details.append(f"{allowance.remaining} {unit} remaining")
         return " · ".join(details) + "\n" + allowance.describe()
 

@@ -8,9 +8,11 @@ class AllowanceView(View):
     attempts_per_song: int
     remaining: int
     budget_mills: int
-    spent_mills: int
+    settled_mills: int
     reserved_mills: int
     available_mills: int
+    calculated_mills: int = 0
+    overrun_mills: int = 0
 
 
 @dataclass(frozen=True)
@@ -28,6 +30,9 @@ class GenerationProgressView(View):
     take_ids: tuple[str, ...]
     failures: tuple[str, ...]
     outstanding: bool
+    calculated_mills: int
+    price_mills: int
+    price_basis: str
 
 
 @dataclass(frozen=True)
@@ -46,9 +51,10 @@ class RequestPreviewView(View):
 @dataclass(frozen=True)
 class GenerationOfferView(View):
     performances: int
-    maximum_mills: int | None
+    price_mills: int | None
     allowance: AllowanceView | None
     operations: tuple[GenerationProgressView, ...] = ()
     unavailable: str = ""
     preview: RequestPreviewView | None = None
     confirmation: str | None = None
+    price_basis: str = "maximum"

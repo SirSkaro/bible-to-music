@@ -307,6 +307,15 @@
           class ExportWavView {
           }
           style ExportWavView fill:#99DDFF
+          class FalEstimate {
+          }
+          style FalEstimate fill:#EE8866
+          class FalPreparation {
+          }
+          style FalPreparation fill:#EE8866
+          class FalPricing {
+          }
+          style FalPricing fill:#EE8866
           class Finalist {
           }
           style Finalist fill:#AAAA00
@@ -829,6 +838,9 @@
           class PreviewTakeDeletionQuery {
           }
           style PreviewTakeDeletionQuery fill:#99DDFF
+          class PriceBasis {
+          }
+          style PriceBasis fill:#EEDD88
           class ProducerBrief {
           }
           style ProducerBrief fill:#EEDD88
@@ -964,6 +976,9 @@
           class RequestPreviewView {
           }
           style RequestPreviewView fill:#99DDFF
+          class RequestPrice {
+          }
+          style RequestPrice fill:#EEDD88
           class Reservation {
           }
           style Reservation fill:#EEDD88
@@ -1675,6 +1690,9 @@
           GenerationQuote --> Generation : work
           _Submission --> GenerationQuote : quote
           GenerationProgress --> PaidOperation : operation
+          RequestPrice --> PriceBasis : basis
+          GenerationQuote --> RequestPrice : price
+          Reservation --> RequestPrice : price
           PaidOperation --> Reservation : reservation
           ProductionRun --> RunLimits : limits
           Evidence --> Status : status

@@ -4,7 +4,7 @@ One US mill is $0.001. All amounts are integer mills, including settlement.
 """
 
 from dataclasses import dataclass, replace
-from enum import Enum, auto
+from enum import Enum, StrEnum, auto
 from typing import Self
 from uuid import uuid4
 
@@ -55,13 +55,31 @@ class Generation:
             raise ValueError("Generation needs one or more choices.")
 
 
+class PriceBasis(StrEnum):
+    MAXIMUM = "maximum"
+    ESTIMATE = "estimate"
+
+
+@dataclass(frozen=True)
+class RequestPrice:
+    """The whole request, including required checks and retrieval."""
+
+    mills: int
+    basis: PriceBasis = PriceBasis.MAXIMUM
+
+    def __post_init__(self) -> None:
+        _require_count(self.mills, "Request price in US mills")
+        if not isinstance(self.basis, PriceBasis):
+            raise ValueError("Identify the price as a maximum or an estimate.")
+
+
 @dataclass(frozen=True)
 class GenerationQuote:
-    """The maximum covers all choices of this exact prepared request."""
+    """All choices of this exact prepared request at the inspected price."""
 
     request: GenerationRequest
     work: Generation
-    maximum_mills: int
+    price: RequestPrice
 
     def __post_init__(self) -> None:
         if not isinstance(self.request, GenerationRequest) or not isinstance(
@@ -70,7 +88,8 @@ class GenerationQuote:
             raise ValueError(
                 "A quote requires a generation request and its performance choices."
             )
-        _require_count(self.maximum_mills, "The maximum charge in US mills")
+        if not isinstance(self.price, RequestPrice):
+            raise ValueError("A known request price is required.")
 
 
 @dataclass(frozen=True)
@@ -109,7 +128,7 @@ BillableWork = Generation | ArtistRequest | Listening | RegionRepair
 @dataclass(frozen=True)
 class Reservation:
     operation_id: str
-    maximum_mills: int
+    price: RequestPrice
     work: BillableWork
 
     def __post_init__(self) -> None:
@@ -117,7 +136,8 @@ class Reservation:
             raise ValueError("A reservation needs known billable work.")
         if not self.operation_id.strip():
             raise ValueError("A reservation needs an operation identity.")
-        _require_count(self.maximum_mills, "The maximum charge in US mills")
+        if not isinstance(self.price, RequestPrice):
+            raise ValueError("A known request price is required.")
 
 
 class Status(Enum):
@@ -130,6 +150,10 @@ class Status(Enum):
     @property
     def final(self) -> bool:
         return self in (Status.SETTLED, Status.REJECTED)
+
+    @property
+    def rejected(self) -> bool:
+        return self is Status.REJECTED
 
     @property
     def accepted(self) -> bool:
@@ -160,24 +184,42 @@ class PaidOperation:
 
     def __post_init__(self) -> None:
         if (
-            self.evidence.charge_mills is not None
-            and self.evidence.charge_mills > self.reservation.maximum_mills
+            self.reservation.price.basis is PriceBasis.MAXIMUM
+            and self.evidence.charge_mills is not None
+            and self.evidence.charge_mills > self.reservation.price.mills
         ):
             raise ValueError("Confirmed charge exceeds the reserved maximum.")
 
     @property
     def held_mills(self) -> int:
-        return 0 if self.evidence.status.final else self.reservation.maximum_mills
+        if self.evidence.status in (Status.RESERVED, Status.UNCERTAIN):
+            return self.reservation.price.mills
+        return 0
+
+    @property
+    def calculated_mills(self) -> int:
+        return (
+            self.reservation.price.mills
+            if self.evidence.status is Status.ACCEPTED
+            else 0
+        )
+
+    @property
+    def authorized_mills(self) -> int:
+        """A provider overcharge is spending evidence, never extra authority."""
+        if self.evidence.charge_mills is not None:
+            return min(self.evidence.charge_mills, self.reservation.price.mills)
+        return 0 if self.evidence.status.rejected else self.reservation.price.mills
 
     def count(self, current: Usage, slots: int) -> Usage:
         if self.evidence.status.accepted:
             return replace(current, used=current.used + slots)
-        if self.evidence.status is Status.REJECTED:
+        if self.evidence.status.rejected:
             return current
         return replace(current, held=current.held + slots)
 
     def record(self, evidence: Evidence) -> Self:
-        if self.evidence.status is Status.ACCEPTED and not evidence.status.accepted:
+        if self.evidence.status.accepted and not evidence.status.accepted:
             raise ValueError("An accepted operation cannot release its slots.")
         if evidence.status is Status.RESERVED:
             raise ValueError("A reservation is not provider evidence.")
@@ -207,7 +249,10 @@ class ProductionRun:
                     "Operation already recorded. Reconcile the original request."
                 )
             seen.add(identity)
-        if self.available_mills < 0:
+        if (
+            sum(op.authorized_mills for op in self.operations)
+            > self.limits.budget_mills
+        ):
             raise ValueError("Insufficient run budget.")
         attempts = self.attempts
         if len({song.plan_revision for song in attempts}) > 1:
@@ -235,11 +280,23 @@ class ProductionRun:
 
     @property
     def spent_mills(self) -> int:
+        return self.calculated_mills + self.settled_mills
+
+    @property
+    def calculated_mills(self) -> int:
+        return sum(op.calculated_mills for op in self.operations)
+
+    @property
+    def settled_mills(self) -> int:
         return sum(op.evidence.charge_mills or 0 for op in self.operations)
 
     @property
     def available_mills(self) -> int:
-        return self.limits.budget_mills - self.spent_mills - self.reserved_mills
+        return max(0, self.limits.budget_mills - self.spent_mills - self.reserved_mills)
+
+    @property
+    def overrun_mills(self) -> int:
+        return max(0, self.spent_mills + self.reserved_mills - self.limits.budget_mills)
 
     @property
     def attempts(self) -> dict[SongPassage, Usage]:
@@ -262,7 +319,7 @@ class ProductionRun:
         """Explain a shortfall at inspection. Only reserve can grant authority."""
         if quote.work.choices > self.remaining_attempts(quote.work.song):
             raise ValueError("Insufficient attempts for this song passage.")
-        if quote.maximum_mills > self.available_mills:
+        if quote.price.mills > self.available_mills:
             raise ValueError("Insufficient run budget.")
 
     @property
@@ -281,6 +338,8 @@ class ProductionRun:
     ) -> Self:
         if isinstance(reservation.work, Generation) and not storage.admits_new_take:
             raise ValueError("Workspace recording limit reached.")
+        if reservation.price.mills > self.available_mills:
+            raise ValueError("Insufficient run budget.")
         return replace(self, operations=(*self.operations, PaidOperation(reservation)))
 
     def operation(self, operation_id: str) -> PaidOperation:

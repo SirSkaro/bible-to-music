@@ -42,7 +42,7 @@ Approval records an expected performance. Editing the directions removes the gen
 
 ## Choose a generator
 
-Open **Settings…** on Passages. **Save preference** chooses the generator for new work in this workspace. **Close** leaves the previous choice in effect. Speech is the default. Mureka · O2 is available for inspection. The normal desktop has no confirmed price bound or live submission. Choosing speech again leaves the original attempt limit and usage intact.
+Open **Settings…** on Passages. **Save preference** chooses the generator for new work in this workspace. **Close** leaves the previous choice in effect. Speech is the default. Mureka · O2 is available for inspection. The installed desktop offers no paid submission. Choosing speech again leaves the original attempt limit and usage intact.
 
 With **Mureka · O2** selected, approve or reopen an arrangement and select **Request preview**. Check the revision, model, two proposed performances, vocal preference, prompt and rendered lyrics. Repeated choruses appear in full. The [offline renderer](../mureka-api-contract.md#preparing-the-approved-arrangement) explains unsupported voices, overlaps, echoes and excessive length. Edit and approve a new arrangement to change the input. Inspection works with the key store locked and even when attempts are exhausted. It leaves existing operations and reservations alone.
 
@@ -56,7 +56,9 @@ In [scripted Mureka generation](../roadmap.md#465-submission-and-recovery), **Re
 
 Set **Run cap (US cents)** and **Attempts per song in this plan** before the first admission. The defaults are zero cents and three attempts. The cap covers all songs in the saved plan revision. Each song passage gets its own attempt allowance. The first admission fixes both limits, including when the first request is free speech. Changing the generator or approving another arrangement preserves the limits.
 
-Open **Request preview**. With both slots available and enough budget, the controlled example offers **Authorize 2 performances · up to $0.09**. Confirming applies to that request alone. Changed input, count or price requires fresh inspection. The display separates the cap, settled spend, outstanding reservations and remaining funds. A $0.14 cap less a $0.045 settlement and a $0.09 hold leaves $0.005. The example uses a synthetic key and controlled settlement evidence.
+Open **Request preview**. With both slots available and enough budget, the controlled example offers **Authorize 2 performances · up to $0.09**. Confirming applies to that request alone. Changed input, count, price or pricing basis requires fresh inspection. The display separates the cap, calculated expenditure, settled spend, outstanding reservations and remaining funds. A $0.14 cap less a $0.045 settlement and a $0.09 hold leaves $0.005. The example uses a synthetic key and controlled settlement evidence.
+
+In the [scripted fal example](../roadmap.md#466b-calculated-expenditure-and-price-estimates) the producer sees **Authorize 1 performance · $0.045 estimate**. The actual charge may differ. Preview stays local. Authorizing permits a free check of this exact input before submission. An incomplete price stops the request. A different price requires opening **Request preview** again. The example rounds $0.048000001 up to $0.049. With a $1 cap and a single accepted request the run shows $0.049 calculated, $0.00 settled, $0.00 reserved and $0.951 available. The saved WAV can be auditioned after restart with no receipt.
 
 ## Generate a spoken take
 
@@ -78,13 +80,13 @@ For example, approve a repeated Scripture chorus and start speech. If another wi
 
 Open **Arrange song passage** for the original song. The request selector distinguishes outstanding and finished work. Check the arrangement ID and revision shown beside the charge and recording count. The editor above may already show a newer approval. Each request keeps its own approved lyrics, prompt and settings.
 
-Choose **Resume generation** on an outstanding request, even if no attempts remain. Recovery uses the saved generator, including after switching preferences or restarting. An unavailable or mismatched generator leaves the hold intact. Each click checks the existing job or tries to resolve the original submission and retrieves any missing recordings it can. An unknown outcome keeps the reservation. A confirmed refusal releases it. A confirmed charge can appear while a recording is still missing. Leave a temporary failure pending and resume again later. A permanent loss shows the reason. Deleting a registered take also prevents it from returning.
+Choose **Resume generation** on an outstanding request, even if no attempts remain. Recovery uses the saved generator, including after switching preferences or restarting. An unavailable or mismatched generator leaves progress intact. Each click checks the existing job or tries to resolve the original submission and retrieves any missing recordings it can. An unknown outcome keeps the reservation. A confirmed refusal releases it. Acceptance counts the full price as calculated expenditure. A confirmed debit can replace that calculation while a recording is still missing. Once every result is accounted for, a missing receipt alone requires no further action. Leave a temporary failure pending and resume again later. A permanent loss shows the reason. Deleting a registered take also prevents it from returning.
 
 **Generate take** starts another performance. Use it only when you intend to spend another attempt. Opening an editor or listening to a saved take never submits or polls a request. A recording is ready to audition and review as soon as it is saved, even if its charge remains unconfirmed.
 
 **Local speech limitation.** macOS speech supplies its WAV immediately and has no job lookup. If the process stops before recording the outcome, the workbench cannot prove whether the voice started. The attempt stays held. If the result was identified but its temporary audio was lost, resuming explains the loss. The workbench never speaks the words again automatically.
 
-The [desktop examples](../../tests/acceptance/main/test_passages_home.py) use controlled generators. One request settles with only the first of two recordings saved. Resuming retrieves the second. Another request loses its first reply, acquires a job ID and delivers audio before the charge is confirmed. The producer can review it, settle the operation and reopen the same review.
+The [desktop examples](../../tests/acceptance/main/test_passages_home.py) use controlled generators. One request settles with only the first of two recordings saved. Resuming retrieves the second. Another request loses its first reply, acquires a job ID and delivers audio without a receipt. The producer can review the recording and reopen the same review.
 
 ## Produce, review, and choose
 
@@ -127,21 +129,21 @@ Reserve before **every billable step** in this flow, including artist proposals 
 
 ## Reserve work and reconcile charges
 
-The [offline run interface](../../src/bible_music/main/production.py) takes a budget in integer US mills ($0.001 each), an attempt limit for each song passage and a repair limit for each take. Zero is a valid limit. Each operation needs a known upper bound on its total charge. The offline artist, local Whisper and importing an existing repair remain free and independent of this interface.
+The [offline run interface](../../src/bible_music/main/production.py) takes a budget in integer US mills ($0.001 each), an attempt limit for each song passage and a repair limit for each take. Zero is a valid limit. These commands use a maximum. [Quoted generation](#authorize-a-quoted-request-offline) also accepts a whole-request estimate. The offline artist, local Whisper and importing an existing repair remain free and independent of this interface.
 
 In the [worked examples](../../tests/acceptance/main/test_production_runs.py), the producer allows $10 and six attempts per song passage. Reserving a pair at a maximum total price of $3 leaves $7 available and four attempts open for this song. A different song still has all six attempts. Changing the arrangement for the first song gives it no extra slots.
 
-| Evidence for this pair | Money held | Settled spend | Attempts held | Attempts used |
-| --- | ---: | ---: | ---: | ---: |
-| Reservation saved before submission | $3 | $0 | 2 | 0 |
-| Timed out with acceptance unknown | $3 | $0 | 2 | 0 |
-| Provider confirms acceptance | $3 | $0 | 0 | 2 |
-| Final charge is $1.30, even if neither take is usable | $0 | $1.30 | 0 | 2 |
-| Instead, provider confirms rejection with no work or charge | $0 | $0 | 0 | 0 |
+| Evidence for this pair | Money held | Calculated | Settled | Attempts held | Attempts used |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Reservation saved before submission | $3 | $0 | $0 | 2 | 0 |
+| Timed out with acceptance unknown | $3 | $0 | $0 | 2 | 0 |
+| Provider confirms acceptance | $0 | $3 | $0 | 0 | 2 |
+| Final charge is $1.30, even if neither take is usable | $0 | $0 | $1.30 | 0 | 2 |
+| Instead, provider confirms rejection with no work or charge | $0 | $0 | $0 | 0 | 0 |
 
 The rejection row is an alternative outcome before acceptance. An accepted job with a zero charge still costs two attempts. A region regeneration uses one repair allowance on the take, even if it starts from a later audio revision. Artist proposals and listening use only the shared budget.
 
-Reopen the run with its run ID. Every operation retains its original identity, maximum, status and any known provider job ID. An interrupted reservation might already have been submitted. Check the original operation, or poll its known job, before considering new work. Recording the same settlement again has no additional effect. The offline examples supply the evidence directly. Live job lookup and submission belong to [generation](../roadmap.md#4-generate-and-register-takes).
+Reopen the run with its run ID. Every operation retains its original identity, price, price basis, status and any known provider job ID. An interrupted reservation might already have been submitted. Check the original operation, or poll its known job, before considering new work. Recording the same settlement again has no additional effect. The offline examples supply the evidence directly. Live job lookup and submission belong to [generation](../roadmap.md#4-generate-and-register-takes).
 
 ### Inspect a reservation offline
 
@@ -192,7 +194,7 @@ Open a take and choose **Delete take…**, or open a saved source passage and ch
 
 Deletion removes any saved finalist list that includes a deleted take. A keeper's take can be deleted through the same action. The workbench shows the most recent surviving saved choice. Take review keeps the passage-plan action unavailable while a repair is being saved.
 
-**Passage plans.** An uncertain submission, an unconfirmed charge, unknown results or a pending recording blocks both preview and confirmation. Open **Arrange song passage** for the indicated song and choose **Resume generation**. If other songs still have outstanding work, resolve those too. Rejection or a settled charge with every result saved or permanently unavailable releases that protection.
+**Passage plans.** An uncertain submission, unknown results or a pending recording blocks both preview and confirmation. Open **Arrange song passage** for the indicated song and choose **Resume generation**. If other songs still have outstanding work, resolve those too. Rejection or a final set with every result saved or permanently unavailable releases that protection, even without a receipt.
 
 When confirming a plan deletion, the workbench checks the exact records again. For example, if the preview showed three takes and a fourth arrived before confirmation, all four remain. Choose **Delete passage plan…** again to review the new impact. Changes to unrelated plans leave the preview valid. If the plan was already deleted, an open arrangement cannot start generation for it.
 

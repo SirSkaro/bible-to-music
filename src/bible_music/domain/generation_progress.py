@@ -77,7 +77,7 @@ class GenerationProgress:
     @property
     def needs_report(self) -> bool:
         status = self.operation.evidence.status
-        return not status.final or (status.accepted and self.recordings is None)
+        return not status.rejected and self.recordings is None
 
     @property
     def outstanding(self) -> bool:

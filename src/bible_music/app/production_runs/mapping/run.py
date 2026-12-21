@@ -26,8 +26,11 @@ def to_run_view(run: ProductionRun) -> ProductionRunView:
         run.limits.attempts_per_song,
         run.limits.repairs_per_take,
         run.spent_mills,
+        run.calculated_mills,
+        run.settled_mills,
         run.reserved_mills,
         run.available_mills,
+        run.overrun_mills,
         tuple(
             SongAttemptsView(
                 to_song_passage_view(song), count.used, count.held, count.remaining
@@ -62,7 +65,7 @@ def _operation_view(op: PaidOperation) -> PaidOperationView:
             assert_never(unexpected)
     return PaidOperationView(
         reservation.operation_id,
-        reservation.maximum_mills,
+        reservation.price.mills,
         evidence.status.name,
         evidence.job_id,
         evidence.charge_mills,
@@ -70,4 +73,5 @@ def _operation_view(op: PaidOperation) -> PaidOperationView:
         song,
         choices,
         audio,
+        reservation.price.basis.value,
     )

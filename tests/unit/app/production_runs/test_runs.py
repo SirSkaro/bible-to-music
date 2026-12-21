@@ -33,6 +33,7 @@ from bible_music.domain.production_run import (
     Listening,
     ProductionRun,
     RegionRepair,
+    RequestPrice,
     Reservation,
     RunLimits,
     Status,
@@ -73,7 +74,7 @@ def test_start_and_reopen_the_producers_run() -> None:
 
 def test_request_the_entire_generation_reservation_as_one_change() -> None:
     run = ProductionRun.create(LIMITS)
-    request = Reservation("job", 350, Generation(SONG, 2))
+    request = Reservation("job", RequestPrice(350), Generation(SONG, 2))
     store = Mock()
     store.reserve.return_value = run.reserve(request, SPACE)
     view = ReserveGeneration(store)(
@@ -86,7 +87,7 @@ def test_request_the_entire_generation_reservation_as_one_change() -> None:
 
 def test_acceptance_and_settlement_are_bound_to_the_original_operation() -> None:
     run = ProductionRun.create(LIMITS).reserve(
-        Reservation("duet", 400, Generation(SONG, 2)), SPACE
+        Reservation("duet", RequestPrice(400), Generation(SONG, 2)), SPACE
     )
     store = Mock()
     accepted = Evidence(Status.ACCEPTED, "job-1")
@@ -107,7 +108,7 @@ def test_acceptance_and_settlement_are_bound_to_the_original_operation() -> None
 
 def test_pending_and_rejected_submissions_are_distinct_evidence() -> None:
     run = ProductionRun.create(LIMITS).reserve(
-        Reservation("pair", 400, Generation(SONG, 2)), SPACE
+        Reservation("pair", RequestPrice(400), Generation(SONG, 2)), SPACE
     )
     store = Mock()
     pending = Evidence(Status.UNCERTAIN)
@@ -139,13 +140,13 @@ def test_non_generation_requests_use_the_correct_audio_and_only_repairs_hold_a_r
     run = ProductionRun.create(LIMITS)
     audio = AudioRevisionRef("take", "repair-3")
     store = Mock()
-    proposal = Reservation("plan", 50, ArtistRequest())
+    proposal = Reservation("plan", RequestPrice(50), ArtistRequest())
     run = run.reserve(proposal, SPACE)
     store.reserve.return_value = run
     view = ReserveArtist(store)(ReserveArtistCommand(run.run_id, "plan", 50))
     store.reserve.assert_called_once_with(run.run_id, proposal)
     assert view.reserved_mills == 50
-    listening = Reservation("listen", 30, Listening(audio))
+    listening = Reservation("listen", RequestPrice(30), Listening(audio))
     run = run.reserve(listening, SPACE)
     store.reserve.return_value = run
     view = ReserveListening(store)(
@@ -153,7 +154,7 @@ def test_non_generation_requests_use_the_correct_audio_and_only_repairs_hold_a_r
     )
     store.reserve.assert_called_with(run.run_id, listening)
     assert view.reserved_mills == 80
-    repair = Reservation("repair", 70, RegionRepair(audio))
+    repair = Reservation("repair", RequestPrice(70), RegionRepair(audio))
     store.reserve.return_value = run.reserve(repair, SPACE)
     view = ReserveRegionRepair(store)(
         ReserveRegionRepairCommand(run.run_id, "repair", 70, audio)

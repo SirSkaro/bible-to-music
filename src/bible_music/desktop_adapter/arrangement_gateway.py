@@ -95,21 +95,24 @@ class QtArrangementGateway(BackgroundGateway):
             saved = view.allowance
             return Offer(
                 view.preview.performances if view.preview else view.performances,
-                view.maximum_mills,
+                view.price_mills,
                 Allowance(
                     saved.attempts_per_song,
                     saved.remaining,
                     saved.budget_mills,
-                    saved.spent_mills,
+                    saved.settled_mills,
                     saved.reserved_mills,
                     saved.available_mills,
+                    saved.calculated_mills,
+                    saved.overrun_mills,
                 )
                 if saved
                 else None,
                 tuple(map(_operation, view.operations)),
                 view.unavailable,
-                _preview_text(view.preview, view.maximum_mills) if view.preview else "",
+                _preview_text(view.preview, view.price_mills) if view.preview else "",
                 view.confirmation,
+                view.price_basis,
             )
 
         self._perform(read, loaded, failed)
@@ -186,11 +189,9 @@ class QtArrangementGateway(BackgroundGateway):
         self._perform(lambda: _present(self._approve(command)), saved, failed)
 
 
-def _preview_text(view: RequestPreviewView, maximum_mills: Optional[int]) -> str:
+def _preview_text(view: RequestPreviewView, price_mills: Optional[int]) -> str:
     notice = (
-        "Offline preview only."
-        if maximum_mills is None
-        else "Review before authorizing."
+        "Offline preview only." if price_mills is None else "Review before authorizing."
     )
     noun = "performance" if view.performances == 1 else "performances"
     prompt = f"Prompt\n{view.prompt}\n\n" if view.prompt is not None else ""
@@ -218,6 +219,9 @@ def _operation(view: GenerationProgressView) -> GenerationResult:
         view.take_ids,
         view.failures,
         view.outstanding,
+        view.calculated_mills,
+        view.price_mills,
+        view.price_basis,
     )
 
 

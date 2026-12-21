@@ -72,4 +72,7 @@ def completed_generation(takes: tuple[str, ...], count: int = 1) -> GenerationRe
         take_ids=takes,
         failures=(),
         outstanding=False,
+        calculated_mills=0,
+        price_mills=3000,
+        price_basis="maximum",
     )

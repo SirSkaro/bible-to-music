@@ -13,6 +13,7 @@ from bible_music.domain.production_run import (
     Evidence,
     Generation,
     PaidOperation,
+    RequestPrice,
     Reservation,
     Status,
 )
@@ -32,7 +33,9 @@ REQUEST = GenerationRequest(
     "Solo",
 )
 PAIR = GenerationProgress(
-    "run", REQUEST, PaidOperation(Reservation("pair", 300, Generation(SONG, 2)))
+    "run",
+    REQUEST,
+    PaidOperation(Reservation("pair", RequestPrice(300), Generation(SONG, 2))),
 )
 SETTLED = Evidence(Status.SETTLED, "job", 175)
 
@@ -83,7 +86,7 @@ def test_invalid_results_cannot_be_registered(
         PAIR.advance(report)
 
 
-def test_receiving_or_losing_every_recording_does_not_settle_the_charge() -> None:
+def test_a_receipt_is_optional_after_saving_or_losing_every_original() -> None:
     accepted = PAIR.advance(
         GenerationReport(Evidence(Status.ACCEPTED, "job"), ("a", "b"))
     )
@@ -92,8 +95,10 @@ def test_receiving_or_losing_every_recording_does_not_settle_the_charge() -> Non
         recordings=(Recording("a", "take"), Recording("b", unavailable="Expired")),
     )
     assert finished.pending == ()
-    assert finished.outstanding and finished.needs_report
-    assert finished.operation.held_mills == 300
+    assert not finished.outstanding and not finished.needs_report
+    assert finished.operation.held_mills == 0
+    assert finished.operation.calculated_mills == 300
+    assert finished.operation.evidence.charge_mills is None
     settled = finished.advance(
         GenerationReport(Evidence(Status.SETTLED, charge_mills=175))
     )
@@ -109,7 +114,10 @@ def test_a_different_kind_of_billable_work_cannot_describe_generation() -> None:
 
     with pytest.raises(ValueError, match="generation"):
         replace(
-            PAIR, operation=PaidOperation(Reservation("artist", 0, ArtistRequest()))
+            PAIR,
+            operation=PaidOperation(
+                Reservation("artist", RequestPrice(0), ArtistRequest())
+            ),
         )
 
 
@@ -157,3 +165,16 @@ def test_only_a_fresh_reservation_can_bind_its_generators_account_once() -> None
         ProviderAccount("local", "  ")
     with pytest.raises(ValueError, match="account"):
         ProviderAccount(" ", "7001")
+
+
+@pytest.mark.parametrize("final", [(), ("only",)])
+def test_an_accepted_pair_costs_the_full_price_even_when_fewer_recordings_arrive(
+    final: tuple[str, ...],
+) -> None:
+    job = PAIR.advance(GenerationReport(Evidence(Status.ACCEPTED, "job")))
+    assert job.needs_report and job.outstanding
+    results = job.advance(GenerationReport(None, final))
+    assert results.operation.calculated_mills == 300
+    assert results.operation.held_mills == 0
+    assert results.pending == final and results.outstanding == bool(final)
+    assert not results.needs_report

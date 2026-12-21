@@ -23,8 +23,10 @@ from bible_music.domain.production_run import (
     GenerationQuote,
     Listening,
     PaidOperation,
+    PriceBasis,
     ProductionRun,
     RegionRepair,
+    RequestPrice,
     Reservation,
     RunLimits,
     Status,
@@ -72,7 +74,7 @@ class SqliteProductionRuns:
         operation_id: str,
     ) -> ProductionRun:
         request, work = quote.request, quote.work
-        reservation = Reservation(operation_id, quote.maximum_mills, work)
+        reservation = Reservation(operation_id, quote.price, work)
         with self._workspace() as connection, write_transaction(connection):
             preferred = read_preference(connection)
             if preferred is not None and preferred != request.generator:
@@ -127,7 +129,7 @@ class SqliteProductionRuns:
     ) -> None:
         with self._workspace() as connection, write_transaction(connection):
             current = _progress(connection, run_id, operation_id)
-            expected = Reservation(operation_id, quote.maximum_mills, quote.work)
+            expected = Reservation(operation_id, quote.price, quote.work)
             if (
                 current.request != quote.request
                 or current.operation.reservation != expected
@@ -336,7 +338,12 @@ def _operation(row: Row) -> PaidOperation:
     work = _work(row)
     evidence = Evidence(Status[row["status"]], row["job_id"], row["charge_mills"])
     return PaidOperation(
-        Reservation(row["operation_id"], row["maximum_mills"], work), evidence
+        Reservation(
+            row["operation_id"],
+            RequestPrice(row["price_mills"], PriceBasis(row["price_basis"])),
+            work,
+        ),
+        evidence,
     )
 
 
@@ -359,13 +366,14 @@ def _insert_reservation(
             take, revision = parent.take_id, parent.revision
     connection.execute(
         """INSERT INTO paid_operations
-           (run_id, operation_id, maximum_mills, kind, plan_id, plan_revision, edition,
+           (run_id, operation_id, price_mills, price_basis, kind, plan_id, plan_revision, edition,
             source_start, source_stop, choices, take_id, audio_revision)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (
             run_id,
             request.operation_id,
-            request.maximum_mills,
+            request.price.mills,
+            request.price.basis.value,
             kind,
             *song,
             choices,

@@ -8,6 +8,7 @@ from bible_music.domain.production_run import (
     Listening,
     ProductionRun,
     RegionRepair,
+    RequestPrice,
     Reservation,
     RunLimits,
     Status,
@@ -60,7 +61,7 @@ class _Reserve:
     ) -> ProductionRunView:
         if maximum is None:
             raise ValueError("A capped run requires a known maximum charge.")
-        request = Reservation(operation_id, maximum, work)
+        request = Reservation(operation_id, RequestPrice(maximum), work)
         return to_run_view(self._reservations.reserve(run_id, request))
 
 

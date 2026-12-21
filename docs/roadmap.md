@@ -2,7 +2,7 @@
 
 The [offline workbench futures round](futures.md) is complete. The [creative principles](creative-principles.md) guide the six cycles below. See [longer-term production opportunities](production-opportunities.md) for ideas still open for exploration.
 
-**Next offline change — [4.6.6b · Calculated expenditure and price estimates](#466b-calculated-expenditure-and-price-estimates) · Extra High.** The producer chose [fal with Mureka O2](generation-provider-comparison.md) for the first experiment. Live work still requires separate authorization.
+**Next offline change — [4.6.6c · HTTP transport and desktop responsiveness](#466c-http-transport-and-desktop-responsiveness) · High.** The producer chose [fal with Mureka O2](generation-provider-comparison.md) for the first experiment. Live work still requires separate authorization.
 
 ## At a glance
 
@@ -35,7 +35,8 @@ The [offline workbench futures round](futures.md) is complete. The [creative pri
 | Authorize a bounded request with an exact fractional charge | [Implemented offline · 4.6.4](#464-paid-generation-authority) |
 | Verify paid generation and recovery against controlled HTTP | [Implemented offline · 4.6.5](#465-submission-and-recovery) |
 | Choose a sustainable way to generate lossless performances | [Research complete · 4.6.6a](generation-provider-comparison.md) · fal with O2 selected for trial |
-| Verify the selected provider live and prove the complete workflow | [Planned · 4.6.6b–4.7](#466-live-verification) · Live work requires separate authorization |
+| Inspect an estimate and finish accepted work without a receipt | [Implemented offline · 4.6.6b](#466b-calculated-expenditure-and-price-estimates) |
+| Verify the selected provider live and prove the complete workflow | [Planned · 4.6.6c–4.7](#466-live-verification) · Live work requires separate authorization |
 | Coordinate generation, review, repair and ranking across restarts | [Planned · 5](#5-automated-production-and-review) |
 | Monitor a production run in the desktop workspace | [Planned · 6](#6-production-workspace-and-monitoring) |
 | Evaluate pronunciation and other rubric criteria with a targeted listener | [Needs labeled examples](#targeted-listening) |
@@ -179,13 +180,13 @@ For example, in 120 words an eligible sentence ending at 89 wins over a semicolo
 
 **Available through the offline application interface.** [Start and reopen a run](../src/bible_music/main/production.py) without Qt, credentials or a provider. [Seven executable examples](../tests/acceptance/main/test_production_runs.py) exercise the real composition and SQLite. See the [worked budget](workflows/production.md#reserve-work-and-reconcile-charges) for the effect of each decision. The [desktop](#464-paid-generation-authority) now shows the run budget alongside generation. Live submission remains disabled.
 
-The [production run](../src/bible_music/domain/production_run.py) owns the caps and one ledger. Each run specifies its budget in integer US mills ($0.001 each), attempts per song passage and repairs per take. [Reserve](../src/bible_music/app/production_runs/runs.py) the maximum total price **before every billable operation**. Unknown maximums block submission. Artist work and listening need funds. Full performances also require one attempt per choice against the exact song passage. Region regeneration holds a repair slot on the parent revision’s take. The first generation reservation binds the run to one plan revision. All arrangements for the same song draw from the same attempts.
+The [production run](../src/bible_music/domain/production_run.py) owns the caps and one ledger. Each run specifies its budget in integer US mills ($0.001 each), attempts per song passage and repairs per take. [Reserve](../src/bible_music/app/production_runs/runs.py) the full request price **before every billable operation**. A maximum or an estimate can supply that price. Missing prices block submission. Artist work and listening need funds. Full performances also require one attempt per choice against the exact song passage. Region regeneration holds a repair slot on the parent revision’s take. The first generation reservation binds the run to one plan revision. All arrangements for the same song draw from the same attempts.
 
 **Offline example.** With a $10 budget and six attempts per song, five accepted choices leave one attempt. Decline a request for two more in full. Neither the budget nor the single remaining attempt changes. With $6 settled and $1 held, two concurrent $3 requests compete for the last $3. Only one succeeds. The [SQLite store](../src/bible_music/storage_adapter/production_runs.py) takes the write lock before the domain decides. The same protection applies when only two attempt slots remain.
 
 | Provider evidence | Effect on the run |
 | --- | --- |
-| Accepted, then failed | Count the accepted choices as attempts. Settle the confirmed charge and release the excess. |
+| Accepted, then failed | Consume every requested attempt and the full calculated amount. A receipt replaces the calculation. |
 | Confirmed rejection with no work or charge | Release the reserved funds and slots. |
 | Timeout with uncertain acceptance | Keep the reservations across restart. Poll a known job or reconcile the original operation before risking another charge. |
 
@@ -249,7 +250,7 @@ Use **High** for changes with established contracts and local invariants. Budget
 
 #### 4.4 Generation progress and billing
 
-**Verified offline.** Open the saved song in **Arrange song passage**, select an outstanding request and choose **Resume generation**. The desktop shows its original arrangement revision, the charge or hold, how many recordings are saved and which work remains. The request can belong to an older approval. New attempts can be exhausted. [Producer walkthrough](workflows/production.md#resume-generation)
+**Verified offline.** Open the saved song in **Arrange song passage**, select an outstanding request and choose **Resume generation**. The desktop shows its original arrangement revision, the held, calculated or settled amount, how many recordings are saved and which work remains. The request can belong to an older approval. New attempts can be exhausted. [Producer walkthrough](workflows/production.md#resume-generation)
 
 **Two independent questions.** Which recordings are safely in the workspace? What charge has been confirmed? The [run ledger](#3-production-runs-and-limits) remains authoritative for money and slots. [Generation progress](../src/bible_music/domain/generation_progress.py) combines its evidence with the original prepared request and the results known so far. Only a new submission can spend an attempt. The [recovery port](../src/bible_music/app/generation/ports/outbound.py) gives the use case no way to submit. Keep this distinction when adding a workflow engine in cycle 5.
 
@@ -259,12 +260,12 @@ Use **High** for changes with established contracts and local invariants. Budget
 | Provider job known | Query that job without paying for a new one. |
 | Results identified, first recording saved | Recover the missing recording. Keep the first take and its reviews. |
 | Settlement recorded, audio missing | Resume retrieval without submitting or settling again. Explain any unavailable result. |
-| Audio saved, charge unknown | Allow audition while retaining the outstanding financial reservation. |
-| Work complete | Return the existing takes and settled amount when reprocessing results. |
+| Audio saved, charge unknown | Allow audition. Count the admitted amount as calculated expenditure. |
+| Work complete | Return the existing takes and calculated or settled expenditure. |
 
-**What the examples prove.** One [desktop example](../tests/acceptance/main/test_passages_home.py) settles a pair and interrupts the second download. With zero attempts left, reopening retrieves just that result. Another loses the initial reply, changes the approval and reopens with a known job. The producer auditions and reviews the original before settlement and reopens that same review afterward. Both generators are controlled at the external boundary. The installed speech adapter delivers its WAV immediately. It cannot reconstruct a lost WAV or resolve an unknown submission after the local process disappears. Never repeat speech as a recovery strategy.
+**What the examples prove.** One [desktop example](../tests/acceptance/main/test_passages_home.py) settles a pair and interrupts the second download. With zero attempts left, reopening retrieves just that result. Another loses the initial reply, changes the approval and reopens with a known job. The producer auditions and reviews the original and reopens that same review without a receipt. Both generators are controlled at the external boundary. The installed speech adapter delivers its WAV immediately. It cannot reconstruct a lost WAV or resolve an unknown submission after the local process disappears. Never repeat speech as a recovery strategy.
 
-**Durability.** A [report](decisions/0002-replaceable-workflow-steps.md#generation-recovery) can add billing evidence, a final set of result IDs or both. Save it before downloading. No final set yet and an empty final set have different meanings. Later checks can repeat or reorder the set. Conflicting identities require investigation. Keep unavailable results and deliberate deletions distinct from retryable errors. [Storage examples](../tests/component/storage_adapter/test_arrangements.py) cover a $3 hold settling at $1.75, an interrupted report transaction, simultaneous registration, reprocessing and deletion. The [application examples](../tests/unit/app/generation/test_recovery.py) cover failed charge lookup, expired audio and repeat recovery without further provider calls.
+**Durability.** A [report](decisions/0002-replaceable-workflow-steps.md#generation-recovery) can add billing evidence, a final set of result IDs or both. Save it before downloading. No final set yet and an empty final set have different meanings. Later checks can repeat or reorder the set. Conflicting identities require investigation. Keep unavailable results and deliberate deletions distinct from retryable errors. [Storage examples](../tests/component/storage_adapter/test_arrangements.py) cover a $3 hold settling at $1.75, an interrupted report transaction, simultaneous registration, reprocessing and deletion. The [application examples](../tests/unit/app/generation/test_recovery.py) cover optional receipts, expired audio and repeat recovery without further provider calls.
 
 #### 4.5 When an action is allowed
 
@@ -272,13 +273,13 @@ The [conditional authority reference](domain/conditional-authority.md) covers th
 
 | Producer action | Decision |
 | --- | --- |
-| Start generation | Check approval, run and operation identity, price bound, available budget, slots and recording capacity together at admission. |
+| Start generation | Check approval, run and operation identity, full request price, available budget, slots and recording capacity together at admission. |
 | Delete a plan revision needed for outstanding work | Block both preview and confirmation. Identify the first affected song and direct the producer to **Resume generation**. |
 | Confirm plan deletion after the impact changes | Refuse the old confirmation. Show why and require a fresh preview, even if all generation has finished. |
 | Save an admitted result above the recording limit | Save it if disk space permits. Show the overage and block new admissions until usage drops below the limit. |
 | Recover after a disk write failure | Retain the job and result identities. Leave no take without its original recording. Retry retrieval while available. |
 
-**Competing actions.** The [desktop examples](../tests/acceptance/main/test_passages_home.py) exercise both orders through independent connections. Admission first protects the plan. Deletion first prevents submission from a stale editor. The [write transaction](decisions/0010-local-sqlite-persistence.md#offline-generation) decides even if the display is out of date. An uncertain submission, a known job with unresolved results, a pending download or an unsettled charge each protect the plan. Another approval can still be saved. Recovery keeps the original request and cannot submit work.
+**Competing actions.** The [desktop examples](../tests/acceptance/main/test_passages_home.py) exercise both orders through independent connections. Admission first protects the plan. Deletion first prevents submission from a stale editor. The [write transaction](decisions/0010-local-sqlite-persistence.md#offline-generation) decides even if the display is out of date. An uncertain submission, a known job with unresolved results or a pending download protects the plan. A missing receipt alone permits deletion. Another approval can still be saved. Recovery keeps the original request and cannot submit work.
 
 **Confirmation.** If a fourth take arrives after the producer reviewed three, even a completed job can invalidate the preview. The [plan deletion writer](../src/bible_music/storage_adapter/production_deletion.py) checks the [confirmation](decisions/0011-port-contracts.md) against the exact plan revision and every affected identity under the same lock. Equal counts alone are insufficient. Changes to unrelated plans leave the confirmation usable. This rule covers plan deletion. Individual take deletion and keeper cleanup retain their own contracts. [Conversational delivery and reactive updates](production-opportunities.md#conversational-production-and-reactive-updates) could introduce another caller in the same window.
 
@@ -298,8 +299,8 @@ Keep offline speech available throughout. Develop and verify 4.6.1–4.6.5 witho
 | 4.6.4 · Implemented | [Authorize paid generation](#464-paid-generation-authority) within the producer’s limits | Moderate–substantial | Extra High |
 | 4.6.5 · Implemented | [Submit and recover](#465-submission-and-recovery) through controlled HTTP | Substantial | Extra High |
 | 4.6.6a · Done | [Compare providers and models](generation-provider-comparison.md) using public evidence | Small–moderate | High |
-| 4.6.6b · Proposed next | [Calculate expenditure](#466b-calculated-expenditure-and-price-estimates) from a whole-request estimate | Moderate | Extra High |
-| 4.6.6c | [Exercise the transport offline](#466c-http-transport-and-desktop-responsiveness) with slow and interrupted responses | Moderate | High |
+| 4.6.6b · Implemented | [Calculate expenditure](#466b-calculated-expenditure-and-price-estimates) from a whole-request estimate | Moderate | Extra High |
+| 4.6.6c · Next | [Exercise the transport offline](#466c-http-transport-and-desktop-responsiveness) with slow and interrupted responses | Moderate | High |
 | 4.6.6d | [Explore the selected API](#466d-bounded-live-exploration) under separate authorization | Small–moderate, uncertain | Extra High |
 | 4.6.6e | [Enable the selected provider](#466e-enable-the-selected-provider) through the desktop | Depends on provider | Extra High |
 
@@ -309,7 +310,7 @@ Keep offline speech available throughout. Develop and verify 4.6.1–4.6.5 witho
 
 **Complete · 2026-12-18.** The [provider contract note](mureka-api-contract.md) records the public schemas, [synthetic exchanges](mureka-api-contract.md#representative-offline-exchanges) and [evidence still needed](mureka-api-contract.md#what-remains-open). No live requests or charges. The producer prefers O2 for its genre choices with Scripture lyrics. Consumer website experience and third-party integrations cannot establish API behavior.
 
-The published O2 rate includes half a cent per song. Billing exposes account totals in cents. Task lookup supplies no final debit. The [ledger](decisions/0002-replaceable-workflow-steps.md#offline-accounting-contract) now handles thousandths of a dollar. [4.6.6b](#466b-calculated-expenditure-and-price-estimates) revisits the original expectation that every operation would have independent settlement evidence.
+The published O2 rate includes half a cent per song. Billing exposes account totals in cents. Task lookup supplies no final debit. The [ledger](decisions/0002-replaceable-workflow-steps.md#offline-accounting-contract) now handles thousandths of a dollar. [4.6.6b](#466b-calculated-expenditure-and-price-estimates) allows completion without independent settlement evidence.
 
 ##### 4.6.2 Settings and credentials
 
@@ -351,7 +352,7 @@ The preview uses two performances, the published default. The minimum and input 
 | Settle the first pair at $0.045 while awaiting recordings | Three attempts and $0.095 remain. Keep the actual debit exactly. |
 | Lose the next reply and reopen | One attempt and $0.005 remain available. Hold $0.09 and both slots. The producer can inspect the pair again. |
 
-**Why a quote is a value.** The [generation quote](../src/bible_music/domain/production_run.py) joins the exact prepared input, song, count and whole-request maximum. [GenerateTakes](../src/bible_music/app/generation/generation.py) checks the preference and approval, prepares and prices again and compares a confirmation of all those terms. Even a cheaper price requires reinspection. Give the ledger and the quoted submission port the same quote. Under one write lock [SQLite](decisions/0010-local-sqlite-persistence.md#offline-generation) rechecks the saved preference, approval, limits, recording usage and operation identity and reserves funds and slots. Only after commit can submission run. [Conditional authority](domain/conditional-authority.md#generate-and-recover)
+**Why a quote is a value.** The [generation quote](../src/bible_music/domain/production_run.py) joins the exact prepared input, song, count, whole-request price and its basis. [GenerateTakes](../src/bible_music/app/generation/generation.py) checks the preference and approval, prepares and prices again and compares a confirmation of all those terms. Even a cheaper price requires reinspection. Give the ledger and the quoted submission port the same quote. Under one write lock [SQLite](decisions/0010-local-sqlite-persistence.md#offline-generation) rechecks the saved preference, approval, limits, recording usage and operation identity and reserves funds and slots. Only after commit can submission run. [Conditional authority](domain/conditional-authority.md#generate-and-recover)
 
 **Precision and evidence.** Enter the run cap in whole US cents. Store and compute in integer mills ($0.001). The [ledger](decisions/0002-replaceable-workflow-steps.md#offline-accounting-contract) keeps maximum, actual charge and available funds distinct. The example supplies synthetic settlement evidence. Provider balance, credits and producer authority remain separate. Neither the $0.09 bound nor the $0.045 debit establishes [actual billing](mureka-api-contract.md#price-and-settlement).
 
@@ -365,7 +366,7 @@ The preview uses two performances, the published default. The minimum and input 
 | Submission reached the transport and the reply was lost | One POST across restart, credential replacement, a switch to speech and Resume. With no task ID, hold both attempts and $0.09. Make no speculative lookup. |
 | A replacement key belongs to a different or unknown account | Stop before polling. A new key for the original account can check the saved job after restart. |
 | A result link expires after saving the first WAV | Keep both song identities. Accept reordered results with renewed links, retrieve only the missing original and audition both locally with the key store locked. |
-| The debit arrives before or after the WAVs | Preserve the debit independently of task status. Saved recordings do not release the monetary hold. Settling after both saves needs no further downloads. |
+| A receipt arrives while polling, or never arrives | Record a confirmed debit separately from task status. With no receipt, finish at the calculated amount once every original is accounted for. |
 
 **Where authority changes hands.** Only fresh admission can reach [quoted submission](../src/bible_music/app/generation/ports/outbound.py). After admission, check the account with the very key that will send the request. Commit that [provider account](decisions/0022-provider-settings-and-credentials.md#provider-account-identity) once against the exact quote before sending. An interruption after binding still leaves an outstanding operation. Resume opens a fresh recovery capability for the original generator. Temporary links last for one invocation. The [adapter cases](../tests/component/generation_adapter/test_mureka_generation.py) cover rate limits, ambiguous replies, incomplete and conflicting results, and retries.
 
@@ -400,17 +401,23 @@ Keep the [cash comparison](generation-provider-comparison.md#cash-and-cost-per-k
 
 ###### 4.6.6b Calculated expenditure and price estimates
 
-**What the application needs.** For this exact prepared request and performance count, how much should the run reserve, or why is a reliable calculation unavailable? An adapter can use a built-in rate or interpret provider pricing. Keep provider units, discounts and response formats there. The run owns spending authority. A calculated amount can limit what the workbench authorizes even when the provider offers no price guarantee. Explain that distinction to the producer.
+**Implemented offline · Extra High reasoning.** The [desktop example](../tests/acceptance/main/test_settings.py) injects a [scripted fal submission](../tests/fixtures/fal.py) with a synthetic price exchange and inline WAV. The installed desktop still submits only speech. There is no fal key, HTTP client, account binding or queue integration in this slice. Start a fresh development workspace for the new price columns.
 
-**Keep inspection local.** The [desktop refreshes the offer](../src/bible_music/desktop_adapter/arrangement_presenter.py) on approval and after generation. The [offer and submission paths](../src/bible_music/app/generation/generation.py) both call `maximum_mills`. Its [current contract](../src/bible_music/app/generation/ports/outbound.py) promises an upper bound. A silent network lookup here could disclose lyrics on approval, and an advisory estimate alone cannot fulfill that promise.
+| Producer action or evidence | What happens to the $1 run with one attempt |
+| --- | --- |
+| Inspect one fal O2 performance | Show a local $0.045 estimate, vocal preference, approved lyrics, verbatim prompt and WAV. No key lookup or price exchange. |
+| Authorize and receive an incomplete estimate | Keep the input inspectable. No submission, run or attempt consumed. |
+| Authorize and receive $0.048000001 | Show $0.049 after rounding up. Reopen **Request preview** to authorize the changed terms. |
+| Confirm again at the same price | Reserve $0.049 and one attempt together before submitting. |
+| Receive acceptance and save the original | Count $0.049 calculated, $0 reserved and $0.951 available. No attempts remain. Reopen and audition without a receipt or another purchase. The operation still identifies its original estimate even when the current offer changes. |
 
-**Proposed offline example.** Preview one fal O2 performance at the built-in rate of $0.045 without credentials or network access. On explicit authorization, exercise a scripted price check before the paid request. If the price changes, return the new offer for inspection against the same request. Repeating the old built-in price would trap the producer in a loop. An incomplete estimate cannot count as zero. Neither case should submit or consume an attempt. Verify that the producer can still inspect the request when pricing is unavailable. [Live evidence needed](generation-provider-comparison.md#what-fal-would-have-to-prove) includes O2 estimate coverage, required read costs, precision, event finality and permissions.
+**Keep inspection local.** The [desktop](../src/bible_music/desktop_adapter/arrangement_presenter.py) refreshes offers automatically. [Quoted submission](../src/bible_music/app/generation/ports/outbound.py) separates local `preview_price` from the free `check_price` allowed only after explicit consent. [GeneratorSelection](../src/bible_music/app/generation/generation.py) retains a revised quote for the same request and work in the open session. Changing the price basis alone also requires fresh consent. The check happens before the admission transaction. A price check can disclose lyrics, so never move it into approval, refresh or Resume.
 
-**Offline policy change.** The producer accepts conservative overestimates to keep production moving. Revisit the [current accounting contract](decisions/0002-replaceable-workflow-steps.md#offline-accounting-contract). Reserve the whole quoted amount before submission. On acceptance consume the full quote once, including when fewer recordings arrive or the task later fails. Mark this as calculated expenditure. Keep independently confirmed charges distinguishable. Confirmed rejection without work or cost releases the holds. Uncertain submission keeps them across restart. Resume never submits.
+**Keep pricing at the edge.** [FalPricing](../src/bible_music/generation_adapter/fal.py) expects complete costs for generation and all required reads. It sums exact decimal dollar amounts and rounds up once to whole mills. The [direct Mureka example](#465-submission-and-recovery) supplies a synthetic maximum. Neither path grants spending authority. Preserve [the original price and basis](decisions/0010-local-sqlite-persistence.md#persisted-state) through restart and settlement. A provider can exceed an estimate. Show any overrun, preserve existing holds and authorize no further paid work beyond available funds. Reject a contradictory charge above a promised maximum. Keep finer-than-mill receipts out of settlement until they can be represented exactly.
 
-Show how an accepted operation can finish without a provider receipt while missing originals still protect the plan. Recheck recovery, deletion and [conditional authority](domain/conditional-authority.md#generate-and-recover). A credit or wallet balance cannot grant new spending authority. Keep [budget adjustments and expense corrections](#3-production-runs-and-limits) for later.
+**Recovery.** [Acceptance](decisions/0002-replaceable-workflow-steps.md#offline-accounting-contract) consumes every requested attempt and the whole price once, even on failure or partial delivery. A receipt replaces that calculation. Uncertainty keeps both holds. Rejection before work and cost releases both. [Resume and deletion](domain/conditional-authority.md#generate-and-recover) depend on acceptance and missing results. Never poll just to get a receipt. Manual expense corrections and budget changes remain [future work](#3-production-runs-and-limits).
 
-Retain the admitted amount and its basis. A restart or later price change must never reprice earlier work. Include any required polling and retrieval charges in the calculation. Never round a reservation down or lose precision on a receipt.
+**Handoff to 4.6.6c.** The [fal examples](../tests/unit/generation_adapter/test_fal.py) describe interpreted pricing evidence. They establish no live response schema. Keep price checks, submission, queue reads and private downloads distinct. Use controlled local exchanges to exercise those boundaries. [Live questions](generation-provider-comparison.md#what-fal-would-have-to-prove) include O2 estimate coverage, required read costs, stable account identity, precision, event finality, permissions and original WAV quality.
 
 ###### 4.6.6c HTTP transport and desktop responsiveness
 
@@ -434,7 +441,7 @@ Wire the verified provider through Settings, inspection, admission, submission a
 
 #### 4.7 From Scripture to two reviewable takes
 
-Plan a supplied passage, approve an arrangement with a fixed prompt and request two performances through the desktop. Interrupt after saving the first. Reopen, recover the second and review both originals against the approved arrangement. Verify two distinct takes, two accepted attempts and one settled operation. Use a controlled two-choice request even if the selected live service generates one song at a time. Keep its actual contract intact. Reopen with the provider unavailable and audition both recordings from SQLite.
+Plan a supplied passage, approve an arrangement with a fixed prompt and request two performances through the desktop. Interrupt after saving the first. Reopen, recover the second and review both originals against the approved arrangement. Verify two distinct takes, two accepted attempts and one operation counted once, with or without settlement. Use a controlled two-choice request even if the selected live service generates one song at a time. Keep its actual contract intact. Reopen with the provider unavailable and audition both recordings from SQLite.
 
 ### 5. Automated production and review
 
@@ -446,7 +453,7 @@ A local SoundCraft edit or a regenerated region creates a child audio revision o
 
 ### 6. Production workspace and monitoring
 
-Expose progress in the desktop as each cycle lands. Finish by showing the current step and song passage, settled spend, outstanding reservations, remaining attempts, recording capacity, active QA model and any pending reconciliation or stop reason together. Keep credentials in Settings through secret references.
+Expose progress in the desktop as each cycle lands. Finish by showing the current step and song passage, calculated expenditure, settled spend, outstanding reservations, remaining attempts, recording capacity, active QA model and any pending reconciliation or stop reason together. Keep credentials in Settings through secret references.
 
 **End-to-end example.** Reopen a run that stopped at its budget, inspect the remaining finalists by song passage, play the recordings and choose a keeper. After a later repair changes the rankings, reopen the saved shortlist and export the original keeper’s exact WAV.
 

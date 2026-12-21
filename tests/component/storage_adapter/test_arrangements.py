@@ -39,6 +39,8 @@ from bible_music.domain.production_run import (
     Evidence,
     Generation,
     GenerationQuote,
+    PriceBasis,
+    RequestPrice,
     RunLimits,
     Status,
 )
@@ -310,7 +312,11 @@ def rendered(approval: Arrangement) -> GenerationRequest:
     )
 
 
-def test_offline_admission_holds_a_slot_and_protects_the_plan_until_settlement(
+@pytest.mark.parametrize(
+    "evidence", [Evidence(Status.ACCEPTED), Evidence(Status.SETTLED, charge_mills=0)]
+)
+def test_accepted_work_protects_the_plan_until_the_final_results_are_known(
+    evidence: Evidence,
     connection: Connection,
     store: SqliteArrangementStore,
     terminal: Arrangement,
@@ -325,19 +331,23 @@ def test_offline_admission_holds_a_slot_and_protects_the_plan_until_settlement(
     )
     limits = RunLimits(0, 1, 0)
     work = Generation(SONG, 1)
-    run = ledger.admit(GenerationQuote(rendered(terminal), work, 0), limits, "one")
+    run = ledger.admit(
+        GenerationQuote(rendered(terminal), work, RequestPrice(0)), limits, "one"
+    )
     assert ledger.offline_run(plan) == run
     assert run.limits == limits and run.attempts[SONG].held == 1
     with pytest.raises(OutstandingGeneration, match="generation") as blocked:
         deletion.delete_passage_plan(plan, confirmation)
     assert blocked.value.source_start == 7
-    ledger.record(run.run_id, "one", Evidence(Status.SETTLED, charge_mills=0))
+    ledger.record(run.run_id, "one", evidence)
     with pytest.raises(PassageStorageError, match="generation"):
         deletion.preview_passage_plan_deletion(plan)
     ledger.record_progress(run.run_id, "one", GenerationReport(None, ()))
     assert ledger.progress(run.run_id, "one").recordings == ()
     with pytest.raises(ValueError, match="Insufficient attempts"):
-        ledger.admit(GenerationQuote(rendered(terminal), work, 0), limits, "two")
+        ledger.admit(
+            GenerationQuote(rendered(terminal), work, RequestPrice(0)), limits, "two"
+        )
     deletion.delete_passage_plan(plan, confirmation)
     assert ledger.offline_run(plan) is None
 
@@ -349,7 +359,9 @@ def test_refusals_leave_the_plan_free_to_start_its_first_run(
     work = Generation(SONG, 1)
     limits = RunLimits(0, 2, 0)
     with pytest.raises(ValueError, match="latest approved"):
-        ledger.admit(GenerationQuote(rendered(terminal), work, 0), limits, "one")
+        ledger.admit(
+            GenerationQuote(rendered(terminal), work, RequestPrice(0)), limits, "one"
+        )
     store.save_arrangement(terminal)
     with pytest.raises(ValueError, match="latest approved"):
         ledger.admit(
@@ -359,14 +371,16 @@ def test_refusals_leave_the_plan_free_to_start_its_first_run(
                     approval=replace(terminal.revision, revision="stale"),
                 ),
                 work,
-                0,
+                RequestPrice(0),
             ),
             limits,
             "one",
         )
     connection.execute("UPDATE workspace_recording_limit SET limit_bytes = 0")
     with pytest.raises(ValueError, match="recording limit"):
-        ledger.admit(GenerationQuote(rendered(terminal), work, 0), limits, "one")
+        ledger.admit(
+            GenerationQuote(rendered(terminal), work, RequestPrice(0)), limits, "one"
+        )
     assert ledger.offline_run(SONG.plan_revision) is None
 
 
@@ -377,14 +391,22 @@ def test_reopening_the_run_cannot_reset_limits_or_resubmit_the_same_operation(
     ledger = SqliteProductionRuns(lambda: nullcontext(connection))
     work = Generation(SONG, 1)
     limits = RunLimits(0, 2, 0)
-    original = ledger.admit(GenerationQuote(rendered(terminal), work, 0), limits, "one")
+    original = ledger.admit(
+        GenerationQuote(rendered(terminal), work, RequestPrice(0)), limits, "one"
+    )
     with pytest.raises(ValueError, match="already recorded"):
-        ledger.admit(GenerationQuote(rendered(terminal), work, 0), limits, "one")
+        ledger.admit(
+            GenerationQuote(rendered(terminal), work, RequestPrice(0)), limits, "one"
+        )
     with pytest.raises(ValueError, match="limits"):
         ledger.admit(
-            GenerationQuote(rendered(terminal), work, 0), RunLimits(0, 3, 0), "two"
+            GenerationQuote(rendered(terminal), work, RequestPrice(0)),
+            RunLimits(0, 3, 0),
+            "two",
         )
-    resumed = ledger.admit(GenerationQuote(rendered(terminal), work, 0), limits, "two")
+    resumed = ledger.admit(
+        GenerationQuote(rendered(terminal), work, RequestPrice(0)), limits, "two"
+    )
     assert resumed.run_id == original.run_id
     assert resumed.attempts[SONG].held == 2
 
@@ -397,7 +419,9 @@ def test_admission_saves_the_rendered_request_before_a_recording_exists(
     ledger = SqliteProductionRuns(lambda: nullcontext(connection))
     request = replace(rendered(third), lead_vocal="alto")
     run = ledger.admit(
-        GenerationQuote(request, Generation(SONG, 1), 0), RunLimits(0, 2, 0), "one"
+        GenerationQuote(request, Generation(SONG, 1), RequestPrice(0)),
+        RunLimits(0, 2, 0),
+        "one",
     )
     assert ledger.progress(run.run_id, "one").request == request
     assert not connection.in_transaction
@@ -432,7 +456,7 @@ def test_request_persistence_failure_rolls_back_the_first_reservation(
     ledger = SqliteProductionRuns(lambda: nullcontext(connection))
     with pytest.raises(ProductionRunStorageError):
         ledger.admit(
-            GenerationQuote(rendered(terminal), Generation(SONG, 1), 0),
+            GenerationQuote(rendered(terminal), Generation(SONG, 1), RequestPrice(0)),
             RunLimits(0, 1, 0),
             "one",
         )
@@ -448,7 +472,9 @@ def test_registration_links_only_the_requested_revision_even_after_another_appro
     ledger = SqliteProductionRuns(lambda: nullcontext(connection))
     request = rendered(third)
     run = ledger.admit(
-        GenerationQuote(request, Generation(SONG, 1), 0), RunLimits(0, 2, 0), "one"
+        GenerationQuote(request, Generation(SONG, 1), RequestPrice(0)),
+        RunLimits(0, 2, 0),
+        "one",
     )
     store.save_arrangement(fourth)
     ledger.record_progress(
@@ -476,7 +502,6 @@ def test_registration_links_only_the_requested_revision_even_after_another_appro
         request,
     )
     assert store.latest_arrangement(SONG) == fourth
-    ledger.record(run.run_id, "one", Evidence(Status.SETTLED, charge_mills=0))
     deletion = SqliteProductionDeletion(lambda: nullcontext(connection))
     plan = SONG.plan_revision
     deletion.delete_passage_plan(
@@ -492,7 +517,7 @@ def test_damaged_generation_input_is_reported_instead_of_an_absent_request(
     store.save_arrangement(terminal)
     ledger = SqliteProductionRuns(lambda: nullcontext(connection))
     run = ledger.admit(
-        GenerationQuote(rendered(terminal), Generation(SONG, 1), 0),
+        GenerationQuote(rendered(terminal), Generation(SONG, 1), RequestPrice(0)),
         RunLimits(0, 1, 0),
         "one",
     )
@@ -521,7 +546,9 @@ def test_reprocessing_results_in_reverse_order_preserves_both_originals(
     ledger = SqliteProductionRuns(lambda: nullcontext(connection))
     request = rendered(terminal)
     run = ledger.admit(
-        GenerationQuote(request, Generation(SONG, 2), 0), RunLimits(0, 3, 0), "pair"
+        GenerationQuote(request, Generation(SONG, 2), RequestPrice(0)),
+        RunLimits(0, 3, 0),
+        "pair",
     )
     wav = (
         Path(__file__).parents[2] / "fixtures/replays/terminal-chorus/take.wav"
@@ -571,7 +598,9 @@ def test_reprocessing_results_in_reverse_order_preserves_both_originals(
     for identity in (first, second):
         assert takes.generation_for_take(identity) == (run.run_id, "pair", request)
     ledger.admit(
-        GenerationQuote(request, Generation(SONG, 1), 0), RunLimits(0, 3, 0), "another"
+        GenerationQuote(request, Generation(SONG, 1), RequestPrice(0)),
+        RunLimits(0, 3, 0),
+        "another",
     )
     ledger.record_progress(
         run.run_id, "another", GenerationReport(Evidence(Status.ACCEPTED), ("a",))
@@ -603,7 +632,7 @@ def test_a_known_job_and_results_survive_separately_from_retrieval(
         plan, deletion.preview_passage_plan_deletion(plan)
     )
     run = ledger.admit(
-        GenerationQuote(request, Generation(SONG, 2), 3000),
+        GenerationQuote(request, Generation(SONG, 2), RequestPrice(3000)),
         RunLimits(5000, 2, 0),
         "pair",
     )
@@ -614,7 +643,7 @@ def test_a_known_job_and_results_survive_separately_from_retrieval(
     job = reopened.progress(*key)
     assert job.recordings is None
     assert job.operation.evidence == Evidence(Status.ACCEPTED, "job")
-    assert job.operation.held_mills == 3000
+    assert job.operation.calculated_mills == 3000
 
     report = GenerationReport(Evidence(Status.SETTLED, charge_mills=1750), ("b", "a"))
     response = reopened.record_progress(*key, report)
@@ -673,7 +702,7 @@ def test_failed_write_rolls_back_the_take_and_preserves_the_settled_result(
     store.save_arrangement(terminal)
     ledger = SqliteProductionRuns(lambda: nullcontext(connection))
     run = ledger.admit(
-        GenerationQuote(rendered(terminal), Generation(SONG, 1), 3000),
+        GenerationQuote(rendered(terminal), Generation(SONG, 1), RequestPrice(3000)),
         RunLimits(5000, 1, 0),
         "solo",
     )
@@ -704,13 +733,13 @@ def test_failed_write_rolls_back_the_take_and_preserves_the_settled_result(
     assert ledger.get(run.run_id).attempts[SONG].remaining == 0
 
 
-def test_a_failed_result_write_preserves_the_job_and_its_reservation_for_recovery(
+def test_a_failed_result_write_preserves_the_job_and_calculated_spend(
     connection: Connection, store: SqliteArrangementStore, terminal: Arrangement
 ) -> None:
     store.save_arrangement(terminal)
     ledger = SqliteProductionRuns(lambda: nullcontext(connection))
     run = ledger.admit(
-        GenerationQuote(rendered(terminal), Generation(SONG, 2), 3000),
+        GenerationQuote(rendered(terminal), Generation(SONG, 2), RequestPrice(3000)),
         RunLimits(3000, 2, 0),
         "pair",
     )
@@ -726,7 +755,7 @@ def test_a_failed_result_write_preserves_the_job_and_its_reservation_for_recover
     with pytest.raises(ProductionRunStorageError):
         ledger.record_progress(*key, finished)
     assert ledger.progress(*key) == known
-    assert ledger.get(run.run_id).reserved_mills == 3000
+    assert ledger.get(run.run_id).calculated_mills == 3000
     connection.execute("DROP TRIGGER interrupt_second")
     assert ledger.record_progress(*key, finished).pending == ("a", "b")
     assert ledger.get(run.run_id).spent_mills == 1750
@@ -738,7 +767,7 @@ def test_another_window_registers_the_same_result_while_the_first_encodes_it(
     store.save_arrangement(terminal)
     ledger = SqliteProductionRuns(lambda: nullcontext(connection))
     run = ledger.admit(
-        GenerationQuote(rendered(terminal), Generation(SONG, 1), 0),
+        GenerationQuote(rendered(terminal), Generation(SONG, 1), RequestPrice(0)),
         RunLimits(0, 1, 0),
         "solo",
     )
@@ -778,10 +807,10 @@ def test_preference_changed_during_preparation_prevents_admission(
     work = Generation(SONG, 2)
     limits = RunLimits(90, 2, 0)
     with pytest.raises(ValueError, match="generator"):
-        ledger.admit(GenerationQuote(request, work, 90), limits, "one")
+        ledger.admit(GenerationQuote(request, work, RequestPrice(90)), limits, "one")
     assert ledger.offline_run(SONG.plan_revision) is None
     preferences.save_preference(request.generator)
-    run = ledger.admit(GenerationQuote(request, work, 90), limits, "one")
+    run = ledger.admit(GenerationQuote(request, work, RequestPrice(90)), limits, "one")
     assert run.reserved_mills == 90 and run.attempts[SONG].held == 2
 
 
@@ -791,7 +820,7 @@ def test_paid_admission_rechecks_budget_slots_and_recording_room_together(
     store.save_arrangement(terminal)
     ledger = SqliteProductionRuns(lambda: nullcontext(connection))
     limits = RunLimits(134, 4, 0)
-    quote = GenerationQuote(rendered(terminal), Generation(SONG, 2), 90)
+    quote = GenerationQuote(rendered(terminal), Generation(SONG, 2), RequestPrice(90))
     run = ledger.admit(quote, limits, "pair")
     ledger.record_progress(
         run.run_id,
@@ -802,7 +831,7 @@ def test_paid_admission_rechecks_budget_slots_and_recording_room_together(
         ledger.admit(quote, limits, "next")
     with pytest.raises(ValueError, match="limits"):
         ledger.admit(quote, replace(limits, budget_mills=135), "next")
-    cheaper = replace(quote, maximum_mills=89)
+    cheaper = replace(quote, price=RequestPrice(89))
     connection.execute("UPDATE workspace_recording_limit SET limit_bytes = 0")
     with pytest.raises(ValueError, match="recording limit"):
         ledger.admit(cheaper, limits, "next")
@@ -821,13 +850,14 @@ def test_bind_an_account_once_to_the_exact_admitted_pair_before_sending(
 
     store.save_arrangement(terminal)
     ledger = SqliteProductionRuns(lambda: nullcontext(connection))
-    quote = GenerationQuote(rendered(terminal), Generation(SONG, 2), 90)
+    quote = GenerationQuote(rendered(terminal), Generation(SONG, 2), RequestPrice(90))
     limits = RunLimits(180, 4, 0)
     run = ledger.admit(quote, limits, "pair")
     ledger.admit(quote, limits, "other")
     account = ProviderAccount(quote.request.generator.provider, "7001")
     for changed in (
-        replace(quote, maximum_mills=91),
+        replace(quote, price=RequestPrice(91)),
+        replace(quote, price=RequestPrice(90, PriceBasis.ESTIMATE)),
         replace(quote, work=Generation(SONG, 1)),
         replace(quote, request=replace(quote.request, lyrics="Other words")),
     ):

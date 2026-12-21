@@ -24,6 +24,7 @@ from bible_music.domain.production_run import (
     Evidence,
     Generation,
     PaidOperation,
+    RequestPrice,
     Reservation,
     Status,
 )
@@ -51,7 +52,9 @@ def route(generator: Mock) -> dict[GeneratorIdentity, Callable[[], Mock]]:
 
 COMMAND = ResumeGenerationCommand("run", "pair")
 HELD = GenerationProgress(
-    "run", REQUEST, PaidOperation(Reservation("pair", 3000, Generation(SONG, 2)))
+    "run",
+    REQUEST,
+    PaidOperation(Reservation("pair", RequestPrice(3000), Generation(SONG, 2))),
 )
 SETTLED = Evidence(Status.SETTLED, "job", 1750)
 SAVED = (Recording("first", "one"), Recording("second", "two"))
@@ -103,47 +106,45 @@ def test_reconcile_a_missing_submission_reply_under_its_original_identity(
     recovery.retrieve.assert_not_called()
     assert result.status == "ACCEPTED"
     assert result.awaiting_results and result.outstanding
-    assert result.charge_mills is None and result.held_mills == 3000
+    assert result.charge_mills is None and result.held_mills == 0
+    assert result.calculated_mills == 3000
+    assert (result.price_mills, result.price_basis) == (3000, "maximum")
 
 
-def test_poll_the_known_job_for_billing_without_retrieving_saved_audio() -> None:
+def test_finished_work_never_requires_a_billing_lookup() -> None:
     records, recovery, takes = Mock(), Mock(), Mock()
     known = replace(
         HELD,
         operation=HELD.operation.record(Evidence(Status.ACCEPTED, "job")),
         recordings=SAVED,
     )
-    report = GenerationReport(SETTLED, ("second", "first"))
-    done = known.advance(report)
-    records.progress.side_effect = [known, done]
-    records.record_progress.return_value = done
-    recovery.reconcile.return_value = report
+    records.progress.return_value = known
     resume = ResumeGeneration(records, route(recovery), takes)
     result = resume(COMMAND)
-    assert result.charge_mills == 1750
+    assert result.calculated_mills == 3000 and result.charge_mills is None
+    assert not result.outstanding
     assert resume(COMMAND) == result
-    recovery.reconcile.assert_called_once_with(known)
-    records.record_progress.assert_called_once_with("run", "pair", report)
+    assert ResumeGeneration(records, {}, takes)(COMMAND) == result
+    recovery.reconcile.assert_not_called()
+    records.record_progress.assert_not_called()
     recovery.retrieve.assert_not_called()
     recovery.submit.assert_not_called()
     takes.register_generated_take.assert_not_called()
 
 
-def test_a_failed_charge_lookup_still_allows_retrieval_and_temporary_failure_can_retry() -> (
-    None
-):
+def test_a_missing_receipt_does_not_delay_retrieval_after_a_temporary_failure() -> None:
     records, recovery, takes = Mock(), Mock(), Mock()
     job = HELD.advance(
         GenerationReport(Evidence(Status.ACCEPTED, "job"), ("first", "second"))
     )
     partial = replace(job, recordings=(Recording("first"), SAVED[1]))
     records.progress.side_effect = [job, partial]
-    recovery.reconcile.side_effect = RecoveryFailed("Billing offline.")
     recovery.retrieve.side_effect = [RecoveryFailed("Try again."), b"second"]
     result = ResumeGeneration(records, route(recovery), takes)(COMMAND)
     assert result.take_ids == ("two",) and result.pending == ("first",)
-    assert result.held_mills == 3000 and result.charge_mills is None
-    assert result.failures == ("Billing offline.", "Try again.")
+    assert result.calculated_mills == 3000 and result.charge_mills is None
+    assert result.failures == ("Try again.",)
+    recovery.reconcile.assert_not_called()
     assert result.outstanding and not result.awaiting_results
     records.mark_unavailable.assert_not_called()
     records.record_progress.assert_not_called()

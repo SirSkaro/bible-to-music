@@ -472,6 +472,9 @@ def test_reopening_an_approval_resumes_the_saved_run_and_can_exhaust_it(
         ("original",),
         (),
         False,
+        0,
+        0,
+        "maximum",
     )
     previous = tuple(
         replace(latest, operation_id=f"earlier-{i}", take_ids=(f"take-{i}",))
@@ -530,6 +533,9 @@ def test_a_pair_shows_the_saved_take_and_explains_the_missing_recording(
         ("second",),
         ("Unreadable WAV.",),
         True,
+        0,
+        0,
+        "maximum",
     )
     editor.open_song(SONG, "Song passage 2", "We sing with joy.")
     assert qt_wait(editor.isEnabled)
@@ -558,23 +564,32 @@ def test_the_producer_selects_an_outstanding_request_after_a_different_approval(
         "7",
         2,
         "ACCEPTED",
-        3000,
+        0,
         None,
-        False,
+        True,
         (),
-        ("a", "b"),
+        (),
         (),
         True,
+        calculated_mills=3000,
+        price_mills=3000,
+        price_basis="estimate",
     )
     settled = replace(
-        pending, status="SETTLED", held_mills=0, charge_mills=1750, outstanding=False
+        pending,
+        status="SETTLED",
+        calculated_mills=0,
+        charge_mills=1750,
+        outstanding=False,
+        awaiting_results=False,
+        take_ids=("a", "b"),
     )
     newer = replace(
         settled, operation_id="recent", arrangement_id="fifth", take_ids=("c", "d")
     )
     actions.offer.side_effect = [
         GenerationOfferView(
-            1, 0, AllowanceView(4, 0, 5000, 0, 3000, 2000), (pending, newer)
+            1, 0, AllowanceView(4, 0, 5000, 0, 0, 2000, 3000), (pending, newer)
         ),
         GenerationOfferView(
             1, 0, AllowanceView(4, 0, 5000, 1750, 0, 3250), (settled, newer)
@@ -589,10 +604,8 @@ def test_the_producer_selects_an_outstanding_request_after_a_different_approval(
     progress = editor.findChild(QLabel, "generationProgress")
     resume = editor.findChild(QPushButton, "resumeGeneration")
     assert "third" in progress.text()
-    assert "2 of 2 recordings saved" in progress.text()
-    assert (
-        "Charge unconfirmed" in progress.text() and "$3.00 reserved" in progress.text()
-    )
+    assert "Awaiting results" in progress.text()
+    assert "$3.00 calculated" in progress.text()
     assert resume.isVisible() and resume.isEnabled()
     selector.setCurrentIndex(1)
     assert not resume.isVisible()
@@ -604,6 +617,7 @@ def test_the_producer_selects_an_outstanding_request_after_a_different_approval(
     actions.generate.assert_not_called()
     assert not resume.isVisible()
     assert "$1.75 settled" in progress.text()
+    assert "$3.00 estimate" in progress.text()
 
 
 def test_resume_keeps_the_selected_request_when_other_jobs_are_still_pending(
@@ -626,6 +640,9 @@ def test_resume_keeps_the_selected_request_when_other_jobs_are_still_pending(
         ("a",),
         (),
         True,
+        0,
+        0,
+        "maximum",
     )
     other = replace(first, operation_id="second", arrangement_id="later")
     done = replace(first, pending=(), take_ids=("a", "b"), outstanding=False)
@@ -784,7 +801,7 @@ def test_authorizing_a_quote_keeps_the_initial_limits_and_requires_review_on_cha
     first = GenerationOfferView(2, 90, None, preview=preview, confirmation="pair")
     actions.offer.side_effect = [
         first,
-        replace(first, maximum_mills=95, confirmation="revised"),
+        replace(first, price_mills=95, confirmation="revised"),
     ]
     actions.generate.side_effect = ValueError("Request or price changed.")
     editor.show()

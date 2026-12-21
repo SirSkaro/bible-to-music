@@ -19,6 +19,7 @@ from bible_music.domain.production_run import (
     Generation,
     GenerationQuote,
     PaidOperation,
+    RequestPrice,
     Reservation,
     Status,
 )
@@ -46,7 +47,7 @@ REQUEST = GenerationRequest(
     "male",
 )
 SONG = SongPassage(PassagePlanRevision("plan", "1"), ScriptureRange("test", 0, 2))
-QUOTE = GenerationQuote(REQUEST, Generation(SONG, 3), 135)
+QUOTE = GenerationQuote(REQUEST, Generation(SONG, 3), RequestPrice(135))
 ACCOUNT = ProviderAccount("mureka", "7001")
 BODY = {
     "model": "mureka-o2",
@@ -85,7 +86,8 @@ def test_the_checked_key_sends_the_bound_quote_and_saves_the_task_identity() -> 
     service = MurekaService(traffic, lambda request, count: 45 * count, Mock())
     generator = MurekaSubmission(service, supply, ledger)
     assert generator.identity() == O2
-    assert generator.maximum_mills(REQUEST, 3) == 135
+    assert generator.preview_price(REQUEST, 3) == RequestPrice(135)
+    assert generator.check_price(REQUEST, 3) == RequestPrice(135)
     assert generator.submit_quoted("run", "pair", QUOTE) == (GenerationReport(JOB), ())
     supply.assert_called_once()
     ledger.bind_account.assert_called_once_with("run", "pair", QUOTE, ACCOUNT)
@@ -151,7 +153,10 @@ def test_an_unconfirmed_account_before_submission_rejects_without_spending(
 
 
 HELD = GenerationProgress(
-    "run", REQUEST, PaidOperation(Reservation("pair", 135, QUOTE.work)), account=ACCOUNT
+    "run",
+    REQUEST,
+    PaidOperation(Reservation("pair", RequestPrice(135), QUOTE.work)),
+    account=ACCOUNT,
 )
 ACCEPTED = HELD.advance(GenerationReport(JOB))
 SUCCESS = {
@@ -250,7 +255,8 @@ def test_a_fresh_settlement_survives_a_failed_poll_and_a_zero_price_still_needs_
     traffic.account(KEY)
     traffic.expect("GET", POLL, KEY, None)
     free = replace(
-        ACCEPTED, operation=PaidOperation(Reservation("pair", 0, QUOTE.work), JOB)
+        ACCEPTED,
+        operation=PaidOperation(Reservation("pair", RequestPrice(0), QUOTE.work), JOB),
     )
     assert recovery(traffic, 0).reconcile(free) == GenerationReport(
         Evidence(Status.SETTLED, "08100", 0)
@@ -303,13 +309,10 @@ def test_a_replacement_account_has_no_access_to_the_task_or_its_charge(
     traffic.complete()
 
 
-def test_restarting_with_only_settlement_outstanding_confirms_the_original_charge() -> (
-    None
-):
+def test_a_finished_job_requires_no_further_access_or_settlement() -> None:
     from bible_music.domain.generation_progress import Recording
 
     traffic = Exchanges()
-    traffic.account(KEY)
     known = replace(
         ACCEPTED,
         recordings=(
@@ -318,9 +321,7 @@ def test_restarting_with_only_settlement_outstanding_confirms_the_original_charg
             Recording("c", "three"),
         ),
     )
-    assert recovery(traffic, 45).reconcile(known) == GenerationReport(
-        Evidence(Status.SETTLED, "08100", 45)
-    )
+    assert recovery(traffic, 45).reconcile(known) == GenerationReport(None)
     traffic.complete()
 
 

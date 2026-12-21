@@ -38,7 +38,9 @@ from bible_music.domain.production_run import (
     Evidence,
     Generation,
     GenerationQuote,
+    PriceBasis,
     ProductionRun,
+    RequestPrice,
     Reservation,
     RunLimits,
     Status,
@@ -93,7 +95,9 @@ def selected(generator: Mock) -> GeneratorSelection:
 def offered(ledger: Mock, generator: Mock, *results: str) -> GenerationProgress:
     held = ProductionRun.create(LIMITS).reserve(
         Reservation(
-            "request", 0, Generation(SONG, generator.performance_count.return_value)
+            "request",
+            RequestPrice(0),
+            Generation(SONG, generator.performance_count.return_value),
         ),
         WorkspaceRecordingStorage(RecordingLimit(None), 0, ()),
     )
@@ -111,7 +115,7 @@ def test_admit_register_and_settle_one_performance_in_the_same_run() -> None:
     ledger = Mock()
     takes = Mock()
     generator = Mock()
-    reservation = Reservation("request", 0, Generation(SONG, 1))
+    reservation = Reservation("request", RequestPrice(0), Generation(SONG, 1))
     held = ProductionRun.create(LIMITS).reserve(
         reservation, WorkspaceRecordingStorage(RecordingLimit(None), 0, ())
     )
@@ -135,7 +139,9 @@ def test_admit_register_and_settle_one_performance_in_the_same_run() -> None:
     ) -> tuple[GenerationReport, tuple[GeneratedPerformance, ...]]:
         assert (run_id, operation_id) == (held.run_id, "request")
         ledger.admit.assert_called_once_with(
-            GenerationQuote(REQUEST, Generation(SONG, 1), 0), LIMITS, "request"
+            GenerationQuote(REQUEST, Generation(SONG, 1), RequestPrice(0)),
+            LIMITS,
+            "request",
         )
         generator.prepare.assert_called_once_with(APPROVAL)
         approvals.latest_arrangement.assert_called_once_with(SONG)
@@ -194,7 +200,7 @@ def test_offer_distinguishes_a_new_plan_from_the_next_song_and_a_used_attempt() 
     assert offer(query) == GenerationOfferView(1, 0, None)
     reader.offline_run.assert_called_once_with(SONG.plan_revision)
     run = ProductionRun.create(LIMITS).reserve(
-        Reservation("one", 0, Generation(SONG, 1)),
+        Reservation("one", RequestPrice(0), Generation(SONG, 1)),
         WorkspaceRecordingStorage(RecordingLimit(None), 0, ()),
     )
     reader.offline_run.return_value = run
@@ -315,7 +321,9 @@ def test_accepted_pair_costs_two_attempts_regardless_of_usable_recordings(
     result = GenerateTakes(approvals, ledger, selected(generator), takes)(COMMAND)
     assert result.take_ids == saved
     ledger.admit.assert_called_once_with(
-        GenerationQuote(REQUEST, Generation(SONG, 2), 0), LIMITS, "request"
+        GenerationQuote(REQUEST, Generation(SONG, 2), RequestPrice(0)),
+        LIMITS,
+        "request",
     )
     generator.submit.assert_called_once_with(progress.run_id, "request", REQUEST)
     ledger.record_progress.assert_called_once_with(
@@ -447,7 +455,7 @@ def test_inspection_does_not_offer_free_submission_or_reserve_the_preview_count(
         PROMPT,
         "[Verse]\nBegin again today.",
     )
-    assert offer.maximum_mills is None
+    assert offer.price_mills is None
     assert offer.performances == 0 and "Quartet" in offer.unavailable
     assert offer.allowance is None
     with pytest.raises(GenerationRejected, match="Quartet"):
@@ -462,7 +470,7 @@ def test_a_stale_or_incompatible_preview_preserves_the_outstanding_request() -> 
         REQUEST.generator
     )
     run = ProductionRun.create(LIMITS).reserve(
-        Reservation("earlier", 0, Generation(SONG, 3)),
+        Reservation("earlier", RequestPrice(0), Generation(SONG, 3)),
         WorkspaceRecordingStorage(RecordingLimit(None), 0, ()),
     )
     ledger.offline_run.return_value = run
@@ -506,7 +514,8 @@ class PricedPair:
         self.preparation.performance_count.return_value = 2
         self.provider = Mock()
         self.provider.identity.return_value = REQUEST.generator
-        self.provider.maximum_mills.return_value = 90
+        self.provider.preview_price.return_value = RequestPrice(90)
+        self.provider.check_price.return_value = RequestPrice(90)
         selection = GeneratorSelection(
             self.preference, (), (self.preparation,), (self.provider,)
         )
@@ -521,17 +530,22 @@ def test_inspect_a_bounded_pair_alongside_an_earlier_hold_and_exact_spend() -> N
     pair = PricedPair()
     space = WorkspaceRecordingStorage(RecordingLimit(None), 0, ())
     run = ProductionRun.create(RunLimits(180, 4, 0))
-    run = run.reserve(Reservation("first", 90, Generation(SONG, 2)), space)
+    run = run.reserve(
+        Reservation("first", RequestPrice(90), Generation(SONG, 2)), space
+    )
     run = run.record("first", Evidence(Status.SETTLED, charge_mills=45))
-    run = run.reserve(Reservation("second", 25, Generation(SONG, 1)), space)
+    run = run.reserve(
+        Reservation("second", RequestPrice(25), Generation(SONG, 1)), space
+    )
     pair.ledger.offline_run.return_value = run
     offer = pair.inspect()
     assert offer.preview == request_preview(REQUEST, 2)
-    assert offer.maximum_mills == 90
+    assert offer.price_mills == 90
     assert offer.allowance == AllowanceView(4, 1, 180, 45, 25, 110)
     assert not offer.confirmation and offer.performances == 0
     assert "attempt" in offer.unavailable
-    pair.provider.maximum_mills.assert_called_once_with(REQUEST, 2)
+    pair.provider.preview_price.assert_called_once_with(REQUEST, 2)
+    pair.provider.check_price.assert_not_called()
     pair.ledger.admit.assert_not_called()
     pair.provider.submit_quoted.assert_not_called()
 
@@ -540,10 +554,10 @@ def test_only_the_inspected_terms_reach_submission_after_admission() -> None:
     pair = PricedPair()
     offer = pair.inspect()
     assert offer.confirmation and offer.performances == 2
-    quote = GenerationQuote(REQUEST, Generation(SONG, 2), 90)
+    quote = GenerationQuote(REQUEST, Generation(SONG, 2), RequestPrice(90))
     limits = RunLimits(140, 4, 0)
     run = ProductionRun.create(limits).reserve(
-        Reservation("request", 90, quote.work),
+        Reservation("request", RequestPrice(90), quote.work),
         WorkspaceRecordingStorage(RecordingLimit(None), 0, ()),
     )
     pair.ledger.admit.return_value = run
@@ -589,9 +603,9 @@ def test_changed_terms_require_inspection_before_any_reservation(change: str) ->
         case "count":
             pair.preparation.performance_count.return_value = 1
         case "price":
-            pair.provider.maximum_mills.return_value = 89
+            pair.provider.check_price.return_value = RequestPrice(89)
         case "missing":
-            pair.provider.maximum_mills.return_value = None
+            pair.provider.check_price.return_value = None
         case "preference":
             pair.preference.current.return_value = GeneratorIdentity("other", "speech")
         case "provider":
@@ -601,7 +615,7 @@ def test_changed_terms_require_inspection_before_any_reservation(change: str) ->
                 APPROVAL, revision=replace(APPROVAL.revision, revision="4")
             )
     with pytest.raises(
-        (GenerationRejected, ValueError), match=r"Inspect|price bound|generator|latest"
+        (GenerationRejected, ValueError), match=r"Inspect|Price|price|generator|latest"
     ):
         pair.generate(
             replace(COMMAND, budget_mills=140, confirmation=offer.confirmation)
@@ -612,10 +626,10 @@ def test_changed_terms_require_inspection_before_any_reservation(change: str) ->
 
 def test_a_paid_route_cannot_be_registered_as_free_even_with_an_unknown_price() -> None:
     pair = PricedPair()
-    pair.provider.maximum_mills.return_value = None
+    pair.provider.preview_price.return_value = None
     missing = pair.inspect()
     assert missing.preview and not missing.confirmation and not missing.performances
-    assert missing.maximum_mills is None and "price bound" in missing.unavailable
+    assert missing.price_mills is None and "price" in missing.unavailable
     with pytest.raises(GenerationRejected, match="unavailable"):
         pair.generate(COMMAND)
     pair.ledger.admit.assert_not_called()
@@ -631,13 +645,58 @@ def test_a_paid_route_cannot_be_registered_as_free_even_with_an_unknown_price() 
 
 def test_even_a_zero_quote_requires_confirmation_and_all_its_slots() -> None:
     pair = PricedPair()
-    pair.provider.maximum_mills.return_value = 0
+    pair.provider.preview_price.return_value = RequestPrice(0)
+    pair.provider.check_price.return_value = RequestPrice(0)
     offer = pair.inspect()
-    assert offer.maximum_mills == 0 and offer.confirmation
+    assert offer.price_mills == 0 and offer.confirmation
     pair.ledger.admit.side_effect = ValueError("Insufficient attempts")
     with pytest.raises(ValueError, match="attempts"):
         pair.generate(replace(COMMAND, confirmation=offer.confirmation))
     pair.ledger.admit.assert_called_once_with(
-        GenerationQuote(REQUEST, Generation(SONG, 2), 0), LIMITS, "request"
+        GenerationQuote(REQUEST, Generation(SONG, 2), RequestPrice(0)),
+        LIMITS,
+        "request",
     )
+    pair.provider.submit_quoted.assert_not_called()
+
+
+def test_reinspect_a_revised_price_for_only_the_exact_same_request() -> None:
+    pair = PricedPair()
+    initial = pair.inspect()
+    assert initial.price_mills == 90 and initial.price_basis == "maximum"
+    pair.provider.check_price.return_value = RequestPrice(90, PriceBasis.ESTIMATE)
+    stale = replace(COMMAND, budget_mills=140, confirmation=initial.confirmation)
+    with pytest.raises(GenerationRejected, match="Price changed"):
+        pair.generate(stale)
+    pair.ledger.admit.assert_not_called()
+    pair.provider.submit_quoted.assert_not_called()
+    updated = pair.inspect()
+    assert updated.price_mills == 90 and updated.price_basis == "estimate"
+    assert updated.confirmation and updated.confirmation != initial.confirmation
+    pair.preparation.prepare.return_value = replace(REQUEST, lyrics="Different words")
+    with pytest.raises(GenerationRejected, match="Inspect"):
+        pair.generate(replace(stale, confirmation=updated.confirmation))
+    assert pair.inspect().price_basis == "maximum"
+    pair.provider.check_price.assert_called_once_with(REQUEST, 2)
+    pair.ledger.admit.assert_not_called()
+
+
+def test_a_changed_estimate_survives_reinspection_but_never_covers_another_count() -> (
+    None
+):
+    pair = PricedPair()
+    pair.provider.preview_price.return_value = RequestPrice(45, PriceBasis.ESTIMATE)
+    pair.provider.check_price.return_value = RequestPrice(49, PriceBasis.ESTIMATE)
+    first = pair.inspect()
+    with pytest.raises(GenerationRejected, match="Price changed"):
+        pair.generate(
+            replace(COMMAND, confirmation=first.confirmation, budget_mills=100)
+        )
+    revised = pair.inspect()
+    assert (revised.price_mills, revised.price_basis) == (49, "estimate")
+    assert first.confirmation != revised.confirmation
+    pair.preparation.performance_count.return_value = 1
+    assert pair.inspect().price_mills == 45
+    pair.provider.check_price.assert_called_once_with(REQUEST, 2)
+    pair.ledger.admit.assert_not_called()
     pair.provider.submit_quoted.assert_not_called()

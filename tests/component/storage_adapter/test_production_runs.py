@@ -9,8 +9,10 @@ from bible_music.domain.production_run import (
     Evidence,
     Generation,
     Listening,
+    PriceBasis,
     ProductionRun,
     RegionRepair,
+    RequestPrice,
     Reservation,
     RunLimits,
     Status,
@@ -31,7 +33,7 @@ from bible_music.storage_adapter.sqlite import initialize_schema
 pytestmark = [pytest.mark.component, pytest.mark.q1]
 
 SONG = SongPassage(PassagePlanRevision("test", "2"), ScriptureRange("edition", 3, 9))
-PAIR = Reservation("pair", 300, Generation(SONG, 2))
+PAIR = Reservation("pair", RequestPrice(300), Generation(SONG, 2))
 
 
 @pytest.fixture
@@ -63,7 +65,9 @@ def test_only_the_named_operation_in_the_named_run_is_settled(
     store.add(other)
     unaffected = store.reserve(other.run_id, PAIR)
     store.reserve(run.run_id, PAIR)
-    store.reserve(run.run_id, Reservation("solo", 150, Generation(SONG, 1)))
+    store.reserve(
+        run.run_id, Reservation("solo", RequestPrice(150), Generation(SONG, 1))
+    )
     store.record(run.run_id, "pair", Evidence(Status.ACCEPTED, "job-5"))
     accepted = store.get(run.run_id)
     assert accepted.operation("pair").evidence == Evidence(Status.ACCEPTED, "job-5")
@@ -86,9 +90,9 @@ def test_recover_all_paid_work_at_the_workspace_recording_limit(
         store.reserve(run.run_id, PAIR)
     audio = AudioRevisionRef("take", "original")
     reservations = (
-        Reservation("proposal", 100, ArtistRequest()),
-        Reservation("listen", 150, Listening(audio)),
-        Reservation("repair", 200, RegionRepair(audio)),
+        Reservation("proposal", RequestPrice(100), ArtistRequest()),
+        Reservation("listen", RequestPrice(150), Listening(audio)),
+        Reservation("repair", RequestPrice(200), RegionRepair(audio)),
     )
     for reservation in reservations:
         store.reserve(run.run_id, reservation)
@@ -127,36 +131,57 @@ def test_failed_commit_grants_nothing_and_a_retry_has_the_original_capacity(
     assert store.reserve(run.run_id, PAIR).available_mills == 0
 
 
-def test_recover_known_job_and_outstanding_charge_from_an_independently_seeded_ledger(
+def test_recover_known_job_and_calculated_expenditure_from_an_independently_seeded_ledger(
     connection: Connection, store: SqliteProductionRuns
 ) -> None:
     connection.executescript("""
         INSERT INTO production_runs VALUES ('session', 850, 6, 2);
         INSERT INTO paid_operations (
-            run_id, operation_id, maximum_mills, kind, status, job_id, plan_id,
+            run_id, operation_id, price_mills, price_basis, kind, status, job_id, plan_id,
             plan_revision, edition, source_start, source_stop, choices
         ) VALUES (
-            'session', 'pair', 300, 'generation', 'ACCEPTED', 'external-job',
+            'session', 'pair', 300, 'maximum', 'generation', 'ACCEPTED', 'external-job',
             'test', '2', 'edition', 3, 9, 2
         );
         INSERT INTO paid_operations (
-            run_id, operation_id, maximum_mills, kind, status, charge_mills
-        ) VALUES ('session', 'brief', 150, 'artist', 'SETTLED', 80);
+            run_id, operation_id, price_mills, price_basis, kind, status, charge_mills
+        ) VALUES ('session', 'brief', 150, 'maximum', 'artist', 'SETTLED', 80);
         INSERT INTO paid_operations (
-            run_id, operation_id, maximum_mills, kind, status, take_id, audio_revision
-        ) VALUES ('session', 'edit', 200, 'region_repair', 'UNCERTAIN', 'take-2', 'revision-3');
+            run_id, operation_id, price_mills, price_basis, kind, status, take_id, audio_revision
+        ) VALUES ('session', 'edit', 200, 'maximum', 'region_repair', 'UNCERTAIN', 'take-2', 'revision-3');
         """)
     run = store.get("session")
     assert run.limits == RunLimits(850, 6, 2)
     generation, brief, repair = run.operations
     assert generation.reservation == PAIR
     assert generation.evidence == Evidence(Status.ACCEPTED, "external-job")
-    assert brief.reservation == Reservation("brief", 150, ArtistRequest())
+    assert brief.reservation == Reservation("brief", RequestPrice(150), ArtistRequest())
     assert brief.evidence == Evidence(Status.SETTLED, charge_mills=80)
     assert repair.reservation == Reservation(
-        "edit", 200, RegionRepair(AudioRevisionRef("take-2", "revision-3"))
+        "edit",
+        RequestPrice(200),
+        RegionRepair(AudioRevisionRef("take-2", "revision-3")),
     )
     assert repair.evidence == Evidence(Status.UNCERTAIN)
     assert run.available_mills == 270
     assert run.attempts[SONG].remaining == 4
     assert run.repairs["take-2"].remaining == 1
+
+
+def test_a_later_receipt_does_not_reprice_the_original_estimate(
+    store: SqliteProductionRuns, connection: Connection
+) -> None:
+    run = ProductionRun.create(RunLimits(50, 1, 0))
+    store.add(run)
+    estimate = RequestPrice(45, PriceBasis.ESTIMATE)
+    reservation = Reservation("one", estimate, Generation(SONG, 1))
+    store.reserve(run.run_id, reservation)
+    store.record(run.run_id, "one", Evidence(Status.ACCEPTED, "job"))
+    reopened = SqliteProductionRuns(lambda: nullcontext(connection))
+    accepted = reopened.get(run.run_id)
+    assert accepted.calculated_mills == 45 and accepted.available_mills == 5
+    reopened.record(run.run_id, "one", Evidence(Status.SETTLED, charge_mills=51))
+    final = store.get(run.run_id)
+    assert final.operation("one").reservation == reservation
+    assert final.spent_mills == 51 and final.overrun_mills == 1
+    assert final.calculated_mills == final.available_mills == 0

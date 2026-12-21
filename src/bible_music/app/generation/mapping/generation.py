@@ -2,7 +2,7 @@ from typing import cast
 
 from bible_music.domain.generation_progress import GenerationProgress
 from bible_music.domain.generation_request import GenerationRequest
-from bible_music.domain.production_run import Generation, ProductionRun
+from bible_music.domain.production_run import Generation, ProductionRun, RequestPrice
 from bible_music.domain.scripture import SongPassage
 
 from ..views import (
@@ -33,7 +33,7 @@ def generation_offer(
     run: ProductionRun | None,
     song: SongPassage,
     performances: int,
-    maximum_mills: int | None,
+    price: RequestPrice | None,
     operations: tuple[GenerationProgress, ...],
     unavailable: str = "",
     preview: RequestPreviewView | None = None,
@@ -45,18 +45,21 @@ def generation_offer(
             run.limits.attempts_per_song,
             run.remaining_attempts(song),
             run.limits.budget_mills,
-            run.spent_mills,
+            run.settled_mills,
             run.reserved_mills,
             run.available_mills,
+            run.calculated_mills,
+            run.overrun_mills,
         )
     return GenerationOfferView(
         performances,
-        maximum_mills,
+        price.mills if price else None,
         allowance,
         tuple(map(generation_progress, operations)),
         unavailable,
         preview,
         confirmation,
+        price.basis.value if price else "",
     )
 
 
@@ -82,4 +85,7 @@ def generation_progress(
         tuple(r.take_id for r in recordings if r.take_id),
         tuple(r.unavailable for r in recordings if r.unavailable) + failures,
         progress.outstanding,
+        operation.calculated_mills,
+        reservation.price.mills,
+        reservation.price.basis.value,
     )

@@ -22,6 +22,7 @@ from bible_music.domain.production_run import (
     Evidence,
     Generation,
     PaidOperation,
+    RequestPrice,
     Reservation,
     Status,
 )
@@ -73,7 +74,7 @@ def test_voice_receives_only_the_arranged_lines_including_the_repeated_chorus() 
     held = GenerationProgress(
         "run",
         replace(request, generator=replace(generator.identity())),
-        PaidOperation(Reservation("one", 0, Generation(song, 1))),
+        PaidOperation(Reservation("one", RequestPrice(0), Generation(song, 1))),
     )
     with pytest.raises(RecoveryFailed, match="acceptance"):
         generator.reconcile(held)

@@ -16,8 +16,10 @@ from bible_music.domain.production_run import (
     Evidence,
     Generation,
     Listening,
+    PriceBasis,
     ProductionRun,
     RegionRepair,
+    RequestPrice,
     Reservation,
     RunLimits,
     Status,
@@ -43,10 +45,12 @@ def test_the_run_exposes_every_reservation_and_exact_recovery_target() -> None:
     space = WorkspaceRecordingStorage(RecordingLimit(1000), 300, ())
     run = ProductionRun.create(RunLimits(1000, 6, 2))
     for request in (
-        Reservation("plan", 100, ArtistRequest()),
-        Reservation("pair", 400, Generation(SONG, 2)),
-        Reservation("listen", 25, Listening(AUDIO)),
-        Reservation("edit", 75, RegionRepair(AUDIO)),
+        Reservation("plan", RequestPrice(100), ArtistRequest()),
+        Reservation(
+            "pair", RequestPrice(400, PriceBasis.ESTIMATE), Generation(SONG, 2)
+        ),
+        Reservation("listen", RequestPrice(25), Listening(AUDIO)),
+        Reservation("edit", RequestPrice(75), RegionRepair(AUDIO)),
     ):
         run = run.reserve(request, space)
     run = run.record("plan", Evidence(Status.SETTLED, charge_mills=40))
@@ -57,22 +61,44 @@ def test_the_run_exposes_every_reservation_and_exact_recovery_target() -> None:
     song = SongPassageView("plan", "2", "edition", 3, 8)
     audio = TakeAudioReferenceView("take", "child")
     assert (view.spent_mills, view.reserved_mills, view.available_mills) == (
-        40,
-        500,
+        440,
+        100,
         460,
     )
+    assert (view.calculated_mills, view.settled_mills) == (400, 40)
+    assert view.overrun_mills == 0
     assert view.attempts == (SongAttemptsView(song, 2, 0, 4),)
     assert view.repairs == (TakeRepairsView("take", 0, 1, 1),)
     assert view.operations == (
-        PaidOperationView("plan", 100, "SETTLED", None, 40, "artist", None, 0, None),
         PaidOperationView(
-            "pair", 400, "ACCEPTED", "job-9", None, "generation", song, 2, None
+            "plan", 100, "SETTLED", None, 40, "artist", None, 0, None, "maximum"
         ),
         PaidOperationView(
-            "listen", 25, "RESERVED", None, None, "listening", None, 0, audio
+            "pair",
+            400,
+            "ACCEPTED",
+            "job-9",
+            None,
+            "generation",
+            song,
+            2,
+            None,
+            "estimate",
         ),
         PaidOperationView(
-            "edit", 75, "UNCERTAIN", None, None, "region_repair", None, 0, audio
+            "listen", 25, "RESERVED", None, None, "listening", None, 0, audio, "maximum"
+        ),
+        PaidOperationView(
+            "edit",
+            75,
+            "UNCERTAIN",
+            None,
+            None,
+            "region_repair",
+            None,
+            0,
+            audio,
+            "maximum",
         ),
     )
     for value in (view, *view.attempts, *view.repairs, *view.operations):

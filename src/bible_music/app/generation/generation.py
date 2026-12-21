@@ -16,6 +16,7 @@ from bible_music.domain.production_run import (
     Evidence,
     Generation,
     GenerationQuote,
+    RequestPrice,
     RunLimits,
     Status,
 )
@@ -75,6 +76,7 @@ class GeneratorSelection:
         self._preference = preference
         self._free = {generator.identity(): generator for generator in free}
         self._preparations = {item.identity(): item for item in preparations}
+        self._revised: GenerationQuote | None = None
         self._quoted = {item.identity(): item for item in quoted}
         if self._free.keys() & (self._preparations.keys() | self._quoted.keys()):
             raise ValueError("A previewed or quoted generator cannot also be free.")
@@ -88,12 +90,15 @@ class GeneratorSelection:
         provider = self._quoted.get(request.generator)
         if provider is not None:
             request.require_generator(provider.identity())
-            maximum = provider.maximum_mills(request, work.choices)
-            if maximum is not None:
-                return provider, GenerationQuote(request, work, maximum)
+            revised = self._revised
+            if revised and revised.request == request and revised.work == work:
+                return provider, revised
+            price = provider.preview_price(request, work.choices)
+            if price is not None:
+                return provider, GenerationQuote(request, work, price)
         label = self.label(request.generator)
         raise GenerationRejected(
-            f"{label} generation is unavailable. No price bound for this request."
+            f"{label} generation is unavailable. No price for this request."
         )
 
     def submission(
@@ -105,7 +110,7 @@ class GeneratorSelection:
             request = _prepare(generator, identity, approval)
             work = Generation(command.song, generator.performance_count())
             return _Submission(
-                GenerationQuote(request, work, 0),
+                GenerationQuote(request, work, RequestPrice(0)),
                 generator,
                 lambda run, operation: generator.submit(run, operation, request),
             )
@@ -117,6 +122,12 @@ class GeneratorSelection:
         provider, quote = self.quote(request, work)
         if _confirmation(quote) != command.confirmation:
             raise GenerationRejected("Request or price changed. Inspect the new offer.")
+        checked = provider.check_price(request, work.choices)
+        if checked is None:
+            raise GenerationRejected("Price check unavailable. Nothing submitted.")
+        if checked != quote.price:
+            self._revised = GenerationQuote(request, work, checked)
+            raise GenerationRejected("Price changed. Inspect the new offer.")
         return _Submission(
             quote,
             provider,
@@ -210,21 +221,21 @@ class GetGenerationOffer:
         identity = self._selection.current()
         preparer = self._selection.preparation(identity)
         confirmation = None
-        maximum = None
+        price = None
         preview = None
         count = 0
         unavailable = ""
         try:
             if preparer is None:
                 count = self._selection.free_generator(identity).performance_count()
-                maximum = 0
+                price = RequestPrice(0)
             else:
                 approval = _approved(self._approvals, query.song, query.approval)
                 request = _prepare(preparer, identity, approval)
                 work = Generation(query.song, preparer.performance_count())
                 preview = request_preview(request, work.choices)
                 _, quote = self._selection.quote(request, work)
-                maximum = quote.maximum_mills
+                price = quote.price
                 if run is not None:
                     run.require_capacity(quote)
                 confirmation = _confirmation(quote)
@@ -235,7 +246,7 @@ class GetGenerationOffer:
             run,
             query.song,
             count,
-            maximum,
+            price,
             self._reader.generations(query.song),
             unavailable,
             preview,
@@ -256,6 +267,8 @@ class ResumeGeneration:
 
     def __call__(self, command: ResumeGenerationCommand) -> GenerationProgressView:
         progress = self._records.progress(command.run_id, command.operation_id)
+        if not progress.outstanding:
+            return generation_progress(progress)
         open_recovery = self._recovery.get(progress.request.generator)
         if open_recovery is None:
             return generation_progress(

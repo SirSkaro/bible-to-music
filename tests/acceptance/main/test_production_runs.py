@@ -192,7 +192,7 @@ def test_five_accepted_performances_leave_no_room_for_another_pair_even_if_the_j
 ) -> None:
     production.request_performances("first", choices=5, maximum=700)
     production.accepted("first", job="job-41")
-    production.expect_budget(spent=0, reserved=700, available=300)
+    production.expect_budget(spent=700, reserved=0, available=300)
     production.expect_attempts(used=5, held=0, remaining=1)
     production.charged("first", cents=450)
     with pytest.raises(ValueError, match="attempts"):

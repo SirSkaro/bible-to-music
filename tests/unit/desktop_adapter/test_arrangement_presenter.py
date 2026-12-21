@@ -386,7 +386,7 @@ def test_exhaustion_explains_why_another_take_is_unavailable(editor: Editor) -> 
     assert (
         editor.view.offer
         == "Insufficient attempts. · 1 spoken performance · $1.25 maximum · 0 attempts remaining\n"
-        "Run · $5.00 cap · $1.25 settled · $2.00 reserved · $1.75 available"
+        "Run · $5.00 cap · $1.25 settled · $0.00 calculated · $2.00 reserved · $1.75 available"
     )
     assert not editor.view.generate_enabled
     editor.presenter.generate()
@@ -458,6 +458,7 @@ def test_a_producer_can_resume_the_selected_earlier_operation_even_at_the_attemp
     (operation,) = editor.view.operations
     assert "1 recording to retrieve" in operation.description
     assert "$1.75 settled" in operation.description
+    assert "$3.00 maximum" in operation.description
     assert "original" in operation.description and "revision 3" in operation.description
     assert operation.outstanding
     editor.presenter.resume(0)
@@ -550,7 +551,7 @@ def test_a_pair_requires_inspection_and_the_full_budget_before_authorization(
     assert not editor.view.speech_available
     editor.presenter.set_cap_cents(9)
     assert (
-        "Run · $0.09 cap · $0.00 settled · $0.00 reserved · $0.09 available"
+        "Run · $0.09 cap · $0.00 settled · $0.00 calculated · $0.00 reserved · $0.09 available"
         in editor.view.offer
     )
     assert not editor.view.generate_enabled
@@ -572,7 +573,7 @@ def test_a_pair_requires_inspection_and_the_full_budget_before_authorization(
     assert consent.attempts_per_song == 2
     assert consent.budget_mills == 140
     assert consent.confirmation == "inspected"
-    editor.offer = replace(editor.offer, confirmation="new", maximum_mills=95)
+    editor.offer = replace(editor.offer, confirmation="new", price_mills=95)
     failed("Price changed.")
     assert not editor.view.generate_enabled
     assert editor.view.generation_status == "Price changed."
@@ -604,7 +605,7 @@ def test_a_saved_run_keeps_its_exact_cap_and_outstanding_holds(editor: Editor) -
     editor.presenter.set_attempts(7)
     assert not editor.view.limits_editable and editor.view.attempts == 6
     assert (
-        "$0.195 cap · $0.045 settled · $0.06 reserved · $0.09 available"
+        "$0.195 cap · $0.045 settled · $0.00 calculated · $0.06 reserved · $0.09 available"
         in editor.view.offer
     )
     assert not editor.view.generate_enabled
@@ -635,3 +636,40 @@ def test_preview_alone_never_enables_submission(
         assert editor.view.generate_label == "Authorize 1 performance · up to $0.00"
     editor.presenter.generate()
     editor.gateway.generate.assert_not_called()
+
+
+def test_the_producer_inspects_an_estimate_and_can_see_a_later_shortfall(
+    editor: Editor,
+) -> None:
+    basis = b"estimate".decode()
+    editor.offer = Offer(
+        1, 45, None, request_preview="Solo", confirmation="solo", price_basis=basis
+    )
+    editor.open(JAZZ_CHORUS)
+    editor.presenter.set_cap_cents(5)
+    editor.presenter.inspect_request(True)
+    assert editor.view.generate_enabled
+    assert editor.view.generate_label == "Authorize 1 performance · $0.045 estimate"
+    assert "$0.045 estimate" in editor.view.offer
+    assert "maximum" not in editor.view.offer
+    assert "actual charge may differ" in editor.view.offer
+    assert "over budget" not in editor.view.offer
+    editor.offer = replace(
+        editor.offer, allowance=Allowance(3, 2, 50, 52, 0, 0, overrun_mills=2)
+    )
+    editor.open(JAZZ_CHORUS)
+    assert "$0.002 over budget" in editor.view.offer
+    assert not editor.view.generate_enabled
+    settled = replace(
+        completed_generation(()),
+        charge_mills=52,
+        price_basis=basis,
+        price_mills=45,
+    )
+    assert "$0.052 settled" in settled.description
+    assert "$0.045 estimate" in settled.description
+    accepted = replace(
+        settled, status=b"ACCEPTED".decode(), charge_mills=None, calculated_mills=45
+    )
+    assert "$0.045 calculated from the estimate" in accepted.description
+    assert "reserved" not in accepted.description
