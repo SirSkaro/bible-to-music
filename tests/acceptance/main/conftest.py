@@ -33,6 +33,36 @@ REPEATED_CHORUS_WITH_OMISSION = (
 )
 
 
+class LocalKeychain:
+    def __init__(self) -> None:
+        self.keys: dict[tuple[str, str], str] = {}
+        self.locked = False
+        self.lookups: list[str] = []
+
+    @property
+    def reads(self) -> int:
+        return len(self.lookups)
+
+    def get_password(self, service: str, username: str) -> str | None:
+        self.lookups.append(username)
+        if self.locked:
+            raise RuntimeError("Locked")
+        return self.keys.get((service, username))
+
+    def set_password(self, service: str, username: str, password: str) -> None:
+        self.keys[service, username] = password
+
+    def delete_password(self, service: str, username: str) -> None:
+        del self.keys[service, username]
+
+
+@pytest.fixture
+def local_keys(monkeypatch: pytest.MonkeyPatch) -> LocalKeychain:
+    keys = LocalKeychain()
+    monkeypatch.setattr("bible_music.main.desktop.system_keyring", lambda: keys)
+    return keys
+
+
 class RecordedListener:
     def __init__(
         self, repeated_chorus: tuple[ObservedWord, ...] = REPEATED_CHORUS_WITH_OMISSION

@@ -8,6 +8,7 @@ ORIGIN = "https://api.mureka.ai"
 
 class Exchanges:
     def __init__(self) -> None:
+        self.charges: dict[tuple[str, str], int] = {}
         self._expected: list[tuple[str, str, str | None, object]] = []
         self._received: list[tuple[str, str, str | None, object]] = []
         self._replies: list[tuple[int, bytes] | None] = []

@@ -2,7 +2,7 @@
 
 The [offline workbench futures round](futures.md) is complete. The [creative principles](creative-principles.md) guide the six cycles below. See [longer-term production opportunities](production-opportunities.md) for ideas still open for exploration.
 
-**Next offline change — [4.6.6c.2 · Desktop responsiveness and recovery](#466c2-desktop-responsiveness-and-recovery) · High.** The producer chose [fal with Mureka O2](generation-provider-comparison.md) for the first experiment. Live work still requires separate authorization.
+**Next decision — [4.6.6d · Bounded live exploration](#466d-bounded-live-exploration) · Extra High.** Agree on the scope and spend for [fal with Mureka O2](generation-provider-comparison.md) before using a credential or calling any endpoint. The installed desktop still submits speech only.
 
 ## At a glance
 
@@ -37,7 +37,8 @@ The [offline workbench futures round](futures.md) is complete. The [creative pri
 | Choose a sustainable way to generate lossless performances | [Research complete · 4.6.6a](generation-provider-comparison.md) · fal with O2 selected for trial |
 | Inspect an estimate and finish accepted work without a receipt | [Implemented offline · 4.6.6b](#466b-calculated-expenditure-and-price-estimates) |
 | Submit one private fal O2 request and retrieve its WAV through controlled HTTP | [Implemented offline · 4.6.6c.1](#466c1-fal-http-communication) |
-| Verify the selected provider live and prove the complete workflow | [Planned · 4.6.6c.2–4.7](#466-live-verification) · Live work requires separate authorization |
+| Keep the desktop responsive and recover an interrupted fal request across restarts | [Implemented offline · 4.6.6c.2](#466c2-desktop-responsiveness-and-recovery) |
+| Verify the selected provider live and prove the complete workflow | [Planned · 4.6.6d–4.7](#466-live-verification) · Live work requires separate authorization |
 | Coordinate generation, review, repair and ranking across restarts | [Planned · 5](#5-automated-production-and-review) |
 | Monitor a production run in the desktop workspace | [Planned · 6](#6-production-workspace-and-monitoring) |
 | Evaluate pronunciation and other rubric criteria with a targeted listener | [Needs labeled examples](#targeted-listening) |
@@ -302,8 +303,8 @@ Keep offline speech available throughout. Develop and verify 4.6.1–4.6.5 witho
 | 4.6.6a · Done | [Compare providers and models](generation-provider-comparison.md) using public evidence | Small–moderate | High |
 | 4.6.6b · Implemented | [Calculate expenditure](#466b-calculated-expenditure-and-price-estimates) from a whole-request estimate | Moderate | Extra High |
 | 4.6.6c.1 · Implemented | [Exercise fal HTTP communication offline](#466c1-fal-http-communication) with controlled exchanges | Moderate–large | High |
-| 4.6.6c.2 · Next | [Verify desktop responsiveness and recovery](#466c2-desktop-responsiveness-and-recovery) with slow and interrupted responses | Small–moderate | High |
-| 4.6.6d | [Explore the selected API](#466d-bounded-live-exploration) under separate authorization | Small–moderate, uncertain | Extra High |
+| 4.6.6c.2 · Implemented | [Verify desktop responsiveness and recovery](#466c2-desktop-responsiveness-and-recovery) with slow and interrupted responses | Small–moderate | High |
+| 4.6.6d · Next | [Explore the selected API](#466d-bounded-live-exploration) under separate authorization | Small–moderate, uncertain | Extra High |
 | 4.6.6e | [Enable the selected provider](#466e-enable-the-selected-provider) through the desktop | Depends on provider | Extra High |
 
 **From 4.4.** A generator gets the original run ID, operation ID and prepared request at submission. Reconciliation gets the saved progress, including any known job ID. Retrieval gets the progress and a stable result ID. Provider-specific URLs, credentials and job lookup details stay in the adapter. Supply a final result set only when it is stable. Check whether results can expire before that point. Revisit the contract if the provider requires incremental retrieval. Free speech and quoted generation use separate submission ports and share one ledger.
@@ -403,7 +404,7 @@ Keep the [cash comparison](generation-provider-comparison.md#cash-and-cost-per-k
 
 ###### 4.6.6b Calculated expenditure and price estimates
 
-**Implemented offline · Extra High reasoning.** The [desktop example](../tests/acceptance/main/test_settings.py) injects a [scripted fal submission](../tests/fixtures/fal.py) with a synthetic price exchange and inline WAV. The installed desktop still submits only speech. There is no fal key, HTTP client, account binding or queue integration in this slice. Start a fresh development workspace for the new price columns.
+**Implemented offline · Extra High reasoning.** The original example used a synthetic price and inline WAV. The [desktop example](../tests/acceptance/main/test_fal_generation.py) now exercises the same accounting through [controlled HTTP and Resume](#466c2-desktop-responsiveness-and-recovery). Start a fresh development workspace for the new price columns.
 
 | Producer action or evidence | What happens to the $1 run with one attempt |
 | --- | --- |
@@ -441,11 +442,20 @@ Keep the [cash comparison](generation-provider-comparison.md#cash-and-cost-per-k
 
 ###### 4.6.6c.2 Desktop responsiveness and recovery
 
-Reuse [FalExchanges](../tests/fixtures/fal_http.py) as the [test-only provider fixture](decisions/0014-acceptance-test-driven-development.md#test-fixtures-and-public-behavior). Supply it as `FalService.connect` to exercise Python’s HTTPS request serializer and response parser over an in-memory socket. Script `estimate`, `account`, `submit`, `completed` and `download` as needed. The `completed` helper already includes account and status reads. The download includes token exchange. Supply a bounded event wait in `before_reply` or a timeout exception as the reply. Keep the fixture across workspace opens and call `complete()` after the last action to catch missing or extra traffic. [ADR 0003](decisions/0003-replay-and-live-evaluation.md#controlled-provider-traffic)
+**Implemented offline · High reasoning · $0.** The [desktop scenarios](../tests/acceptance/main/test_fal_generation.py) run the production Qt editor, application, SQLite, WavPack and fal adapter. When explicitly given a `FalService`, the [composition root](../src/bible_music/main/desktop.py) binds submission to the workspace ledger and opens a fresh recovery adapter for each Resume. Only tests supply this service. The installed desktop still offers direct Mureka inspection and local speech generation.
 
-The [existing fal double](../tests/fixtures/fal.py) delivers inline. The HTTP adapter returns acceptance first. Use Resume for the result and download. Keep the [direct Mureka exchanges](../tests/fixtures/mureka.py) independent. Today [PassagesScenario](../tests/acceptance/main/passages_scenario.py) mixes producer actions with fixture methods such as `use_fal` and `expect_fal_activity`. Move provider setup and traffic assertions out of the producer protocol and [Qt driver](../tests/acceptance/main/qt_passages_driver.py) as those scenarios change. Keep choosing a generator, Generate and Resume on the producer side.
+| Producer experience | Independent evidence |
+| --- | --- |
+| Inspect a $0.045 estimate, encounter an incomplete price, then inspect and authorize $0.049 | Preview never reads the fal key. Only the newly authorized price reaches submission. Acceptance records $0.049 calculated before any recording arrives. Resume fetches the result and WAV. |
+| Click Generate again while the submission reply is held, then lose the reply | A second session already sees $0.045 reserved, $0.955 available and zero attempts left. After switching to speech and reopening, Resume keeps both holds. Exactly one submission across both sessions. No key lookup or speculative poll without a usable request ID. |
+| Click Resume again while the original download is held, then request close | Another session already sees one pending recording. The window closes after the truncated response. Reopen with speech selected and Resume the original fal job with a fresh token. One saved recording, one attempt and $0.045 calculated once. |
+| Lock the key store, reopen and audition | The desktop plays the exact WAV from SQLite with no key read or provider traffic. |
 
-[QtArrangementGateway](../src/bible_music/desktop_adapter/arrangement_gateway.py) already schedules Generate and Resume through [BackgroundGateway](../src/bible_music/desktop_adapter/background.py). Hold a reply until the desktop has processed another event. Exercise interrupted downloads, duplicate clicks, workspace close and restart. Check SQLite connection ownership and short transactions during the wait. After a lost submission reply, verify both the visible reservation and exactly one submission across Resume. Keep the installed desktop offline.
+**Why the second session matters.** While the worker waits, the [Qt driver](../tests/acceptance/main/qt_passages_driver.py) queues a repeated click and observes its delivery with the control disabled. A separate window writes a generator preference to the same workspace and reads progress before the reply is released. That checks both the commit point and writer availability through public behavior. The existing [background worker](../src/bible_music/desktop_adapter/background.py) and per-operation connection factories suffice. This example covers an orderly close and reopen. Process termination and network timeout guarantees remain outside its scope.
+
+**Test boundary.** The [provider fixture](../tests/fixtures/fal.py) scripts [FalExchanges](../tests/fixtures/fal_http.py) across workspace opens. The worker pauses only after the expected request matches. Unexpected or missing traffic fails the scenario. [Direct Mureka exchanges](../tests/fixtures/mureka.py) stay independent. Provider setup and traffic assertions live outside [PassagesScenario](../tests/acceptance/main/passages_scenario.py) and the driver. [ADR 0014](decisions/0014-acceptance-test-driven-development.md#test-fixtures-and-public-behavior) · [ADR 0003](decisions/0003-replay-and-live-evaluation.md#controlled-provider-traffic)
+
+**Handoff.** Tests supply a synthetic fal key through `SupplyKey`, map a known username to a stable account and assume zero read costs. The Settings key controls still manage direct Mureka only. Check the [open contract questions](#466c1-fal-http-communication) against authorized observations before enabling fal. Preserve the lost-reply and interrupted-download examples when replacing synthetic response shapes.
 
 ###### 4.6.6d Bounded live exploration
 

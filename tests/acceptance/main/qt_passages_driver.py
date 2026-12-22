@@ -4,7 +4,7 @@ from pathlib import Path
 from sqlite3 import Connection
 from threading import Event
 
-from PySide6.QtCore import QBuffer, QCoreApplication, QEvent, Qt
+from PySide6.QtCore import QBuffer, QCoreApplication, QEvent, Qt, QTimer
 from PySide6.QtMultimedia import QMediaPlayer
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (
@@ -35,8 +35,6 @@ from bible_music.domain.generation_request import (
 from bible_music.domain.production_run import Evidence, Status
 from bible_music.domain.take_review import ObservedWord
 from bible_music.main import desktop
-from tests.fixtures.fal import FalStudio
-from tests.fixtures.mureka import Exchanges
 
 from .conftest import RecordedListener
 
@@ -47,6 +45,9 @@ class QtPassagesDriver:
         database: Path,
         wait_until: Callable[[Callable[[], bool]], bool],
         monkeypatch: MonkeyPatch,
+        create_window: Callable[
+            [Path, RecordedListener | None], QWidget
+        ] = desktop.create_workspace_window,
     ) -> None:
         self._database = database
         self._wait_until = wait_until
@@ -56,27 +57,29 @@ class QtPassagesDriver:
         self._release = Event()
         self._release.set()
         self._started = Event()
-        self._fal: FalStudio | None = None
-        self._service: desktop.MurekaService | None = None
-        self._charges: dict[tuple[str, str], int] = {}
+        self._create_window = create_window
 
     def open_workspace(self) -> None:
-        self._window = desktop.create_workspace_window(
-            self._database,
-            self._listener,
-            mureka_service=self._service,
-            fal_submission=self._fal,
-        )
+        self._window = self._create_window(self._database, self._listener)
         self._window.show()
 
     def close(self) -> None:
+        if self._window is not None:
+            self._window.close()
+            self.wait_for_close()
+
+    def request_close_while_busy(self) -> None:
+        assert self._window is not None
+        assert not self._window.close()
+        assert self._window.isVisible()
+
+    def wait_for_close(self) -> None:
         window = self._window
-        if window is not None:
-            window.close()
-            assert self._wait_until(lambda: not window.isVisible())
-            self._window = None
-            window.deleteLater()
-            QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        assert window is not None
+        assert self._wait_until(lambda: not window.isVisible())
+        self._window = None
+        window.deleteLater()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
     def restart(self) -> None:
         self.close()
@@ -221,7 +224,9 @@ class QtPassagesDriver:
 
     @contextmanager
     def another_session(self) -> Iterator["QtPassagesDriver"]:
-        editor = QtPassagesDriver(self._database, self._wait_until, self._monkeypatch)
+        editor = QtPassagesDriver(
+            self._database, self._wait_until, self._monkeypatch, self._create_window
+        )
         editor.open_workspace()
         try:
             yield editor
@@ -596,8 +601,37 @@ class QtPassagesDriver:
         self._monkeypatch.setattr(desktop, "SpokenPerformance", Delayed)
 
     def request_performance(self) -> None:
+        self.start_generation()
+        self.wait_for_generation()
+
+    def start_generation(self) -> None:
         self._click("generateTake")
+
+    def wait_for_generation(self) -> None:
         assert self._wait_until(self._button("previewArrangement").isEnabled)
+
+    def try_generate_again(self) -> None:
+        self._repeat_click("generateTake")
+
+    def _repeat_click(self, name: str) -> None:
+        button = self._button(name)
+        assert not button.isEnabled()
+        processed = Event()
+
+        def click() -> None:
+            QTest.mouseClick(button, Qt.MouseButton.LeftButton)
+            processed.set()
+
+        QTimer.singleShot(0, click)
+        assert self._wait_until(processed.is_set)
+
+    def expect_no_attempts_left(self) -> None:
+        assert self._window is not None
+        offer = self._window.findChild(QLabel, "generationOffer")
+        assert offer.isVisible() and "0 attempts remaining" in offer.text(), (
+            offer.text()
+        )
+        assert not self._button("generateTake").isEnabled()
 
     def reopen_without_disk_space(self) -> None:
         connect = desktop.connect
@@ -623,8 +657,14 @@ class QtPassagesDriver:
         assert not self._window.findChild(QPushButton, "resumeGeneration").isVisible()
 
     def resume_generation(self) -> None:
+        self.start_resume()
+        self.wait_for_generation()
+
+    def start_resume(self) -> None:
         self._click("resumeGeneration")
-        assert self._wait_until(self._button("previewArrangement").isEnabled)
+
+    def try_resume_again(self) -> None:
+        self._repeat_click("resumeGeneration")
 
     def expect_saved_matching_review(self) -> None:
         assert self._window is not None
@@ -682,28 +722,11 @@ class QtPassagesDriver:
 
         self._monkeypatch.setattr(desktop, "speak", speak)
 
-    def use_mureka(self, exchanges: Exchanges) -> None:
-        self._service = desktop.MurekaService(
-            exchanges,
-            lambda request, count: 90,
-            lambda account, job: self._charges.get((account.account_id, job)),
-        )
-
-    def confirm_job_charge(self, account: str, job: str, mills: int) -> None:
-        self._charges[account, job] = mills
-
     def set_run_cap_cents(self, cap: int) -> None:
         assert self._window is not None
         field = self._window.findChild(QSpinBox, "runCapCents")
         assert field is not None and field.isVisible() and field.isEnabled()
         field.setValue(cap)
-
-    def use_fal(self, audio: bytes, estimates: tuple[str | None, ...]) -> None:
-        self._fal = FalStudio(audio, estimates)
-
-    def expect_fal_activity(self, *, checks: int, submissions: int) -> None:
-        assert self._fal is not None
-        assert (self._fal.checks, self._fal.submissions) == (checks, submissions)
 
     def inspect_estimate(self, amount: str) -> None:
         assert self._window is not None

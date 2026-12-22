@@ -186,7 +186,7 @@
         <mxCell id="dip-adapters" value="Adapters conform by method signature" style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=1;" parent="1" vertex="1">
           <mxGeometry x="1108" y="601" width="352" height="26" as="geometry" />
         </mxCell>
-        <mxCell id="dip-audio-detail" value="Artists propose cuts, arrangements and vocals. Only MurekaSubmission can send the O2 request." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
+        <mxCell id="dip-audio-detail" value="Artists propose cuts, arrangements and vocals. Only submission can purchase an O2 performance." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
           <mxGeometry x="1108" y="630" width="358" height="77" as="geometry" />
         </mxCell>
         <mxCell id="dip-storage-detail" value="SqliteProductionRuns tracks holds, accounts, jobs and results. SqliteTakeStore registers each result once." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
@@ -664,7 +664,7 @@
         <mxCell id="title" value="Settings and provenance" style="text;connectable=0;html=0;whiteSpace=wrap;spacing=0;verticalAlign=middle;align=left;strokeColor=none;fillColor=none;fontFamily=Helvetica;fontSize=38;fontStyle=1;fontColor=#193746;" parent="1" vertex="1">
           <mxGeometry x="60" y="25" width="1380" height="50" as="geometry" />
         </mxCell>
-        <mxCell id="subtitle" value="Cycle 4.6.6b  /  ADRs 0002 and 0022     ·     Scripted fal pricing and Mureka exchanges. The installed desktop submits speech locally." style="text;connectable=0;html=0;whiteSpace=wrap;spacing=0;verticalAlign=middle;align=left;strokeColor=none;fillColor=none;fontFamily=Helvetica;fontSize=19;fontStyle=0;fontColor=#193746;" parent="1" vertex="1">
+        <mxCell id="subtitle" value="Cycle 4.6.6c.2  /  ADRs 0002 and 0022     ·     Controlled fal and Mureka exchanges. The installed desktop submits speech locally." style="text;connectable=0;html=0;whiteSpace=wrap;spacing=0;verticalAlign=middle;align=left;strokeColor=none;fillColor=none;fontFamily=Helvetica;fontSize=19;fontStyle=0;fontColor=#193746;" parent="1" vertex="1">
           <mxGeometry x="62" y="82" width="1380" height="30" as="geometry" />
         </mxCell>
         <mxCell id="ports" value="Who can call Settings?     /     Arrows show calls through application ports" style="text;connectable=0;html=0;whiteSpace=wrap;spacing=0;verticalAlign=middle;align=left;strokeColor=none;fillColor=none;fontFamily=Helvetica;fontSize=23;fontStyle=1;fontColor=#193746;" parent="1" vertex="1">
@@ -679,7 +679,7 @@
         <mxCell id="workspace" value="storage_adapter&#10;Workspace SQLite&#10;Preferred generator, no secrets" style="rounded=1;arcSize=8;strokeWidth=1.5;html=0;whiteSpace=wrap;spacing=0;verticalAlign=middle;align=center;strokeColor=#6987AA;fillColor=#E5EEF8;fontFamily=Helvetica;fontSize=18;fontStyle=0;fontColor=#193746;" parent="1" vertex="1">
           <mxGeometry x="1040" y="200" width="400" height="96" as="geometry" />
         </mxCell>
-        <mxCell id="generator" value="generation_adapter  ·  Mureka&#10;Check the account with the key used&#10;to submit or poll. Preview needs no key." style="rounded=1;arcSize=8;strokeWidth=1.5;html=0;whiteSpace=wrap;spacing=0;verticalAlign=middle;align=center;strokeColor=#6987AA;fillColor=#E5EEF8;fontFamily=Helvetica;fontSize=18;fontStyle=0;fontColor=#193746;" parent="1" vertex="1">
+        <mxCell id="generator" value="generation_adapter  ·  fal and Mureka&#10;Check the account with the key used&#10;to submit or poll. Preview needs no key." style="rounded=1;arcSize=8;strokeWidth=1.5;html=0;whiteSpace=wrap;spacing=0;verticalAlign=middle;align=center;strokeColor=#6987AA;fillColor=#E5EEF8;fontFamily=Helvetica;fontSize=18;fontStyle=0;fontColor=#193746;" parent="1" vertex="1">
           <mxGeometry x="60" y="352" width="400" height="96" as="geometry" />
         </mxCell>
         <mxCell id="lookup" value="app/settings  ·  SupplyKey&#10;Supply one provider’s key directly.&#10;No management or submission authority." style="rounded=1;arcSize=8;strokeWidth=1.5;html=0;whiteSpace=wrap;spacing=0;verticalAlign=middle;align=center;strokeColor=#8474AA;fillColor=#EFEBF7;fontFamily=Helvetica;fontSize=18;fontStyle=0;fontColor=#193746;" parent="1" vertex="1">
@@ -721,7 +721,7 @@
         <mxCell id="resume" value="Resume  ·  app/generation&#10;Load the original operation and request.&#10;Ignore today’s preference." style="rounded=1;arcSize=8;strokeWidth=1.5;html=0;whiteSpace=wrap;spacing=0;verticalAlign=middle;align=center;strokeColor=#8474AA;fillColor=#EFEBF7;fontFamily=Helvetica;fontSize=18;fontStyle=0;fontColor=#193746;" parent="1" vertex="1">
           <mxGeometry x="60" y="742" width="400" height="96" as="geometry" />
         </mxCell>
-        <mxCell id="match" value="Domain  ·  Generation progress&#10;Require the original generator and&#10;its bound account for Mureka." style="rounded=1;arcSize=8;strokeWidth=1.5;html=0;whiteSpace=wrap;spacing=0;verticalAlign=middle;align=center;strokeColor=#73946E;fillColor=#E6F1E5;fontFamily=Helvetica;fontSize=18;fontStyle=0;fontColor=#193746;" parent="1" vertex="1">
+        <mxCell id="match" value="Domain  ·  Generation progress&#10;Require the original generator and&#10;its bound account for fal or Mureka." style="rounded=1;arcSize=8;strokeWidth=1.5;html=0;whiteSpace=wrap;spacing=0;verticalAlign=middle;align=center;strokeColor=#73946E;fillColor=#E6F1E5;fontFamily=Helvetica;fontSize=18;fontStyle=0;fontColor=#193746;" parent="1" vertex="1">
           <mxGeometry x="550" y="742" width="400" height="96" as="geometry" />
         </mxCell>
         <mxCell id="recovery" value="app/generation  ·  Recovery only&#10;Reconcile or retrieve the original results.&#10;Keep uncertain work on hold." style="rounded=1;arcSize=8;strokeWidth=1.5;html=0;whiteSpace=wrap;spacing=0;verticalAlign=middle;align=center;strokeColor=#8474AA;fillColor=#EFEBF7;fontFamily=Helvetica;fontSize=18;fontStyle=0;fontColor=#193746;" parent="1" vertex="1">

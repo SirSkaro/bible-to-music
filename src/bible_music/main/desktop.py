@@ -108,6 +108,8 @@ from bible_music.domain.offline_artist import OfflineArtist
 from bible_music.domain.scripture import SongPassage
 from bible_music.domain.scripture_parsing import GreedyScriptureParser
 from bible_music.generation_adapter.fal import FalPreparation
+from bible_music.generation_adapter.fal_generation import FalRecovery, FalSubmission
+from bible_music.generation_adapter.fal_http import FalService
 from bible_music.generation_adapter.mureka import MurekaPreparation
 from bible_music.generation_adapter.mureka_generation import (
     MurekaRecovery,
@@ -228,7 +230,7 @@ def create_workspace_window(
     database: Path,
     listener: Optional[BlindListener] = None,
     mureka_service: Optional[MurekaService] = None,
-    fal_submission: Optional[QuotedSubmission] = None,
+    fal_service: Optional[FalService] = None,
 ) -> PassagesWindow:
     connection = partial(connect, database)
     with connection() as opened:
@@ -263,11 +265,12 @@ def create_workspace_window(
         supply = partial(SupplyKey, credentials, mureka.provider)
         quoted = (MurekaSubmission(mureka_service, supply, ledger),)
         recovery[mureka] = partial(MurekaRecovery, mureka_service, supply)
-    if fal_submission is not None:
+    if fal_service is not None:
         fal = FalPreparation(OfflineVocalArtist())
         labels[fal.identity()] = "fal · Mureka O2"
         preparations += (fal,)
-        quoted += (fal_submission,)
+        quoted += (FalSubmission(fal_service, ledger),)
+        recovery[fal.identity()] = partial(FalRecovery, fal_service)
     preferences = GeneratorPreferences(
         SqlitePreferences(connection), labels, generator.identity()
     )

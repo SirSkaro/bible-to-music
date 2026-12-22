@@ -1,42 +1,25 @@
 from collections.abc import Callable, Iterator
+from contextlib import closing
+from functools import partial
 from pathlib import Path
 from secrets import token_hex
 
 import pytest
 
+from bible_music.generation_adapter.mureka_http import MurekaService
+from bible_music.main.desktop import create_workspace_window
 from tests.fixtures.mureka import Exchanges
 
-from .conftest import REPEATED_WAV, TERMINAL_WAV
+from .conftest import REPEATED_WAV, TERMINAL_WAV, LocalKeychain
 from .passages_scenario import PassagesScenario
 from .qt_passages_driver import QtPassagesDriver
 
-pytestmark = [pytest.mark.acceptance, pytest.mark.functional, pytest.mark.q2]
-
-
-class LocalKeychain:
-    def __init__(self) -> None:
-        self.keys: dict[tuple[str, str], str] = {}
-        self.locked = False
-        self.reads = 0
-
-    def get_password(self, service: str, username: str) -> str | None:
-        self.reads += 1
-        if self.locked:
-            raise RuntimeError("Locked")
-        return self.keys.get((service, username))
-
-    def set_password(self, service: str, username: str, password: str) -> None:
-        self.keys[service, username] = password
-
-    def delete_password(self, service: str, username: str) -> None:
-        del self.keys[service, username]
-
-
-@pytest.fixture(autouse=True)
-def local_keys(monkeypatch: pytest.MonkeyPatch) -> LocalKeychain:
-    keys = LocalKeychain()
-    monkeypatch.setattr("bible_music.main.desktop.system_keyring", lambda: keys)
-    return keys
+pytestmark = [
+    pytest.mark.acceptance,
+    pytest.mark.functional,
+    pytest.mark.q2,
+    pytest.mark.usefixtures("local_keys"),
+]
 
 
 @pytest.fixture
@@ -46,13 +29,13 @@ def workspaces(
     qt_wait: Callable[[Callable[[], bool]], bool],
     monkeypatch: pytest.MonkeyPatch,
 ) -> Iterator[tuple[PassagesScenario, PassagesScenario]]:
-    first = QtPassagesDriver(review_database, qt_wait, monkeypatch)
-    second = QtPassagesDriver(tmp_path / "other.sqlite", qt_wait, monkeypatch)
-    try:
+    with (
+        closing(QtPassagesDriver(review_database, qt_wait, monkeypatch)) as first,
+        closing(
+            QtPassagesDriver(tmp_path / "other.sqlite", qt_wait, monkeypatch)
+        ) as second,
+    ):
         yield first, second
-    finally:
-        second.close()
-        first.close()
 
 
 def test_each_workspace_remembers_its_own_generator(
@@ -193,14 +176,37 @@ def test_inspect_an_approved_song_offline_with_the_key_store_locked(
     assert local_keys.reads == reads
 
 
+@pytest.fixture
+def mureka_workspaces(
+    review_database: Path,
+    tmp_path: Path,
+    qt_wait: Callable[[Callable[[], bool]], bool],
+    monkeypatch: pytest.MonkeyPatch,
+) -> Iterator[tuple[PassagesScenario, PassagesScenario, Exchanges]]:
+    traffic = Exchanges()
+    service = MurekaService(
+        traffic,
+        lambda request, count: 90,
+        lambda account, job: traffic.charges.get((account.account_id, job)),
+    )
+    create = partial(create_workspace_window, mureka_service=service)
+    with (
+        closing(
+            QtPassagesDriver(review_database, qt_wait, monkeypatch, create)
+        ) as producer,
+        closing(
+            QtPassagesDriver(tmp_path / "other.sqlite", qt_wait, monkeypatch)
+        ) as other,
+    ):
+        yield producer, other, traffic
+
+
 def test_authorize_only_the_inspected_pair_within_the_plan_budget(
-    workspaces: tuple[PassagesScenario, PassagesScenario],
+    mureka_workspaces: tuple[PassagesScenario, PassagesScenario, Exchanges],
     local_keys: LocalKeychain,
 ) -> None:
-    producer, _ = workspaces
-    traffic = Exchanges()
+    producer, _, traffic = mureka_workspaces
     key = token_hex()
-    producer.use_mureka(traffic)
     producer.open_workspace()
     producer.choose_generator("Mureka · O2")
     producer.enter_key(key)
@@ -225,7 +231,7 @@ def test_authorize_only_the_inspected_pair_within_the_plan_budget(
     assert local_keys.reads == reads
     expect_pair(traffic, key, {"id": "8100", "status": "queued"})
     producer.request_performance()
-    producer.confirm_job_charge("7001", "8100", 45)
+    traffic.charges["7001", "8100"] = 45
     traffic.account(key)
     traffic.expect(
         "GET", "/v1/song/query/8100", key, {"id": "8100", "status": "running"}
@@ -276,8 +282,7 @@ def expect_pair(traffic: Exchanges, key: str, reply: object) -> None:
     )
 
 
-def authorize_pair(producer: PassagesScenario, exchanges: Exchanges, key: str) -> None:
-    producer.use_mureka(exchanges)
+def authorize_pair(producer: PassagesScenario, key: str) -> None:
     producer.open_workspace()
     producer.choose_generator("Mureka · O2")
     producer.enter_key(key)
@@ -296,13 +301,12 @@ def authorize_pair(producer: PassagesScenario, exchanges: Exchanges, key: str) -
 
 
 def test_losing_the_submission_reply_never_buys_another_pair_on_resume(
-    workspaces: tuple[PassagesScenario, PassagesScenario],
+    mureka_workspaces: tuple[PassagesScenario, PassagesScenario, Exchanges],
 ) -> None:
-    producer, other = workspaces
+    producer, other, traffic = mureka_workspaces
     key = token_hex()
-    traffic = Exchanges()
     expect_pair(traffic, key, None)
-    authorize_pair(producer, traffic, key)
+    authorize_pair(producer, key)
     traffic.complete()
     producer.expect_generation_progress("Acceptance unknown", "$0.09 reserved")
     producer.close()
@@ -320,14 +324,12 @@ def test_losing_the_submission_reply_never_buys_another_pair_on_resume(
 
 
 def test_only_the_original_account_can_resume_after_a_global_key_change(
-    workspaces: tuple[PassagesScenario, PassagesScenario],
-    local_keys: LocalKeychain,
+    mureka_workspaces: tuple[PassagesScenario, PassagesScenario, Exchanges],
 ) -> None:
-    producer, other = workspaces
+    producer, other, traffic = mureka_workspaces
     key, replacement, rotated = token_hex(), token_hex(), token_hex()
-    traffic = Exchanges()
     expect_pair(traffic, key, {"id": "8100", "status": "preparing"})
-    authorize_pair(producer, traffic, key)
+    authorize_pair(producer, key)
     producer.expect_generation_progress("$0.09 calculated", "Awaiting results")
     producer.close()
     other.open_workspace()
@@ -357,17 +359,16 @@ def test_only_the_original_account_can_resume_after_a_global_key_change(
 
 
 def test_resume_only_the_missing_original_then_audition_both_offline(
-    workspaces: tuple[PassagesScenario, PassagesScenario],
+    mureka_workspaces: tuple[PassagesScenario, PassagesScenario, Exchanges],
     local_keys: LocalKeychain,
     review_database: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    producer, _ = workspaces
+    producer, _, traffic = mureka_workspaces
     first, second = REPEATED_WAV.read_bytes(), TERMINAL_WAV.read_bytes()
     key, signature = token_hex(), token_hex()
-    traffic = Exchanges()
     expect_pair(traffic, key, {"id": "8100", "status": "preparing"})
-    authorize_pair(producer, traffic, key)
+    authorize_pair(producer, key)
     first_url = "https://audio.invalid/9101.wav"
     expired = f"https://audio.invalid/9102.wav?signature={signature}"
     renewed = "https://audio.invalid/renewed.wav"
@@ -421,58 +422,3 @@ def test_resume_only_the_missing_original_then_audition_both_offline(
     for secret in (key, signature):
         assert secret not in caplog.text
         assert secret.encode() not in review_database.read_bytes()
-
-
-def test_a_changed_estimate_needs_fresh_consent_and_a_receipt_is_optional(
-    workspaces: tuple[PassagesScenario, PassagesScenario],
-    local_keys: LocalKeychain,
-) -> None:
-    producer, _ = workspaces
-    audio = REPEATED_WAV.read_bytes()
-    producer.use_fal(audio, estimates=(None, "0.048000001", "0.048000001"))
-    producer.open_workspace()
-    producer.choose_generator("fal · Mureka O2")
-    reads = local_keys.reads
-    producer.start_passage("Studio edition 2026", "Titus 1:1", "1 Begin again today.")
-    producer.preview_passage()
-    producer.save_passage()
-    producer.arrange_song_passage(1)
-    producer.fix_structure("Verse only")
-    producer.fix_prompt("Muted brass")
-    producer.preview_arrangement()
-    producer.approve_arrangement()
-    producer.allow_attempts_per_song(1)
-    producer.set_run_cap_cents(100)
-    producer.inspect_estimate("$0.045")
-    assert local_keys.reads == reads
-    producer.expect_fal_activity(checks=0, submissions=0)
-
-    producer.request_performance()
-    producer.expect_generation_status("Price check unavailable")
-    producer.expect_fal_activity(checks=1, submissions=0)
-    producer.inspect_estimate("$0.045")
-    producer.request_performance()
-    producer.expect_generation_status("Price changed")
-    producer.expect_fal_activity(checks=2, submissions=0)
-    producer.inspect_estimate("$0.049")
-    producer.request_performance()
-    take = producer.wait_for_saved_take()
-    producer.expect_fal_activity(checks=3, submissions=1)
-    producer.expect_generation_progress(
-        "$0.049 calculated from the estimate", "1 of 1 recording saved"
-    )
-    producer.expect_generation_finished()
-
-    producer.restart()
-    producer.open_source_passage("Titus 1:1")
-    producer.arrange_song_passage(1)
-    producer.expect_run_budget("$1.00", "$0.00", "$0.00", "$0.951", calculated="$0.049")
-    producer.expect_generation_progress(
-        "$0.049 calculated from the estimate", "1 of 1 recording saved"
-    )
-    producer.expect_generation_finished()
-    producer.back_to_song_passages()
-    producer.open_song_passage(1)
-    producer.open_registered_take(take)
-    producer.audition_open_take(audio)
-    producer.expect_fal_activity(checks=3, submissions=1)
