@@ -1,0 +1,44 @@
+{
+  "method": "POST",
+  "url": "https://api.fal.ai/v1/models/pricing/estimate?expand=account_pricing",
+  "body": {
+    "items": [
+      {
+        "endpoint_id": "mureka/api/generate/song",
+        "input": {
+          "model": "mureka-o2",
+          "lyrics": "[Verse]\nA blue kite rises in the morning light\nA little silver bell rings out tonight",
+          "prompt": "Bright acoustic folk, fingerpicked guitar",
+          "gender": "female",
+          "output_format": "wav"
+        }
+      }
+    ]
+  },
+  "status": 200,
+  "reply": {
+    "currency": "USD",
+    "status": "partial",
+    "confidence": "unavailable",
+    "cost_subtotal": null,
+    "cost_discount": null,
+    "cost_total": null,
+    "pricing": "account",
+    "items": [
+      {
+        "index": 0,
+        "endpoint_id": "mureka/api/generate/song",
+        "count": 1,
+        "basis": "input",
+        "status": "unavailable",
+        "warnings": [],
+        "error": {"type": "endpoint_not_found"},
+        "cost_subtotal": null,
+        "cost_discount": null,
+        "cost_total": null,
+        "per_request": null,
+        "priced_as": null
+      }
+    ]
+  }
+}

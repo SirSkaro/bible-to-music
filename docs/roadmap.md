@@ -2,7 +2,7 @@
 
 The [offline workbench futures round](futures.md) is complete. The [creative principles](creative-principles.md) guide the six cycles below. See [longer-term production opportunities](production-opportunities.md) for ideas still open for exploration.
 
-**Next decision — [4.6.6d · Bounded live exploration](#466d-bounded-live-exploration) · Extra High.** Agree on the scope and spend for [fal with Mureka O2](generation-provider-comparison.md) before using a credential or calling any endpoint. The installed desktop still submits speech only.
+**Next decision — [4.6.6d · Bounded live exploration](#466d-bounded-live-exploration) · Extra High.** Resolve [fal estimate access](generation-provider-comparison.md#free-fal-checks) before funding. The installed desktop still submits speech only.
 
 ## At a glance
 
@@ -38,7 +38,7 @@ The [offline workbench futures round](futures.md) is complete. The [creative pri
 | Inspect an estimate and finish accepted work without a receipt | [Implemented offline · 4.6.6b](#466b-calculated-expenditure-and-price-estimates) |
 | Submit one private fal O2 request and retrieve its WAV through controlled HTTP | [Implemented offline · 4.6.6c.1](#466c1-fal-http-communication) |
 | Keep the desktop responsive and recover an interrupted fal request across restarts | [Implemented offline · 4.6.6c.2](#466c2-desktop-responsiveness-and-recovery) |
-| Verify the selected provider live and prove the complete workflow | [Planned · 4.6.6d–4.7](#466-live-verification) · Live work requires separate authorization |
+| Verify the selected provider live and prove the complete workflow | [In progress · 4.6.6d](#466d-bounded-live-exploration) · Free checks returned no usable quote |
 | Coordinate generation, review, repair and ranking across restarts | [Planned · 5](#5-automated-production-and-review) |
 | Monitor a production run in the desktop workspace | [Planned · 6](#6-production-workspace-and-monitoring) |
 | Evaluate pronunciation and other rubric criteria with a targeted listener | [Needs labeled examples](#targeted-listening) |
@@ -304,7 +304,7 @@ Keep offline speech available throughout. Develop and verify 4.6.1–4.6.5 witho
 | 4.6.6b · Implemented | [Calculate expenditure](#466b-calculated-expenditure-and-price-estimates) from a whole-request estimate | Moderate | Extra High |
 | 4.6.6c.1 · Implemented | [Exercise fal HTTP communication offline](#466c1-fal-http-communication) with controlled exchanges | Moderate–large | High |
 | 4.6.6c.2 · Implemented | [Verify desktop responsiveness and recovery](#466c2-desktop-responsiveness-and-recovery) with slow and interrupted responses | Small–moderate | High |
-| 4.6.6d · Next | [Explore the selected API](#466d-bounded-live-exploration) under separate authorization | Small–moderate, uncertain | Extra High |
+| 4.6.6d · In progress | [Explore the selected API](#466d-bounded-live-exploration) under separate authorization | Small–moderate, uncertain | Extra High |
 | 4.6.6e | [Enable the selected provider](#466e-enable-the-selected-provider) through the desktop | Depends on provider | Extra High |
 
 **From 4.4.** A generator gets the original run ID, operation ID and prepared request at submission. Reconciliation gets the saved progress, including any known job ID. Retrieval gets the progress and a stable result ID. Provider-specific URLs, credentials and job lookup details stay in the adapter. Supply a final result set only when it is stable. Check whether results can expire before that point. Revisit the contract if the provider requires incremental retrieval. Free speech and quoted generation use separate submission ports and share one ledger.
@@ -459,7 +459,9 @@ Keep the [cash comparison](generation-provider-comparison.md#cash-and-cost-per-k
 
 ###### 4.6.6d Bounded live exploration
 
-**Separate authorization required.** Roughly $1 in usage was discussed. No purchase, credential use or live request has been authorized. Agree on the provider, endpoints, material, maximum spend and stopping conditions first. Separate wallet funding from trial usage. Prefer a small experiment over a support inquiry. Never generate a song to test a connection.
+**21 December 2026 · Free checks only · $0 spent.** [Account, catalog and pricing observations](generation-provider-comparison.md#free-fal-checks) show a working account lookup and an O2 schema but no usable estimate. The [recorded response](../tests/fixtures/replays/fal/o2-unavailable.json) blocks a quote in offline replay. Check model permissions with a listed control route before funding.
+
+**Producer chose option A.** Free exploration first. Keep the $1 usage ceiling separate from wallet funding. Hold generation until the price, access, material and required read costs are resolved. Limit the first paid experiment to one performance and discuss further purchases with the producer. Never generate a song to test a connection.
 
 Try one performance if supported. Observe count, model, account, task and result identities, polling, charge evidence and original WAV fidelity. Check recovery after reopening, link renewal and key rotation where practical. Stop when the questions are answered or another action could exceed the agreed limit. Never replay an uncertain submission. A dashboard entry or balance change alone cannot identify one operation's debit.
 

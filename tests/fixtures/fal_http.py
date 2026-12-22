@@ -1,4 +1,4 @@
-"""Synthetic examples from docs/generation-provider-comparison.md, never live traffic."""
+"""Offline HTTP for synthetic examples and sanitized fal observations."""
 
 import json
 from collections.abc import Callable

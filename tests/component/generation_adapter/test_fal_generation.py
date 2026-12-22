@@ -1,3 +1,4 @@
+import json
 from dataclasses import replace
 from pathlib import Path
 from unittest.mock import Mock
@@ -99,6 +100,26 @@ def test_a_failed_price_check_never_retries_or_falls_back_to_list_price(
     traffic = FalExchanges()
     traffic.estimate(BODY, "0.045", status=status, reply=reply)
     assert FalSubmission(service_for(traffic), Mock()).check_price(REQUEST, 1) is None
+    traffic.complete()
+
+
+def test_fal_cannot_quote_o2_when_the_endpoint_is_unavailable() -> None:
+    """Sanitized 2026-12-21 estimate documented in docs/generation-provider-comparison.md."""
+    capture = Path(__file__).parents[2] / "fixtures/replays/fal/o2-unavailable.json"
+    exchange = json.loads(capture.read_text(encoding="utf-8"))
+    traffic = FalExchanges()
+    traffic.expect(**exchange)
+    request = replace(
+        REQUEST,
+        lyrics=(
+            "[Verse]\nA blue kite rises in the morning light\n"
+            "A little silver bell rings out tonight"
+        ),
+        prompt="Bright acoustic folk, fingerpicked guitar",
+        lead_vocal="female",
+    )
+    generator = FalSubmission(service_for(traffic), Mock())
+    assert generator.check_price(request, 1) is None
     traffic.complete()
 
 
