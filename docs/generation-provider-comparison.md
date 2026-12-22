@@ -2,7 +2,7 @@
 
 **20 December 2026 · [Cycle 4.6.6a](roadmap.md#466a-compare-providers-and-models) · $0 spent.** Public documentation only. No sign-in, key use, API calls, outreach, audio generation or listening. Prices are in US dollars. The producer selected fal with O2 for the first experiment. Live work requires separate authorization.
 
-**21 December update · [Free fal checks](#free-fal-checks).** Hold funding. The shared route still advertises O2, but the trial key obtained no usable price on any song route.
+**21 December update · [Free fal checks](#free-fal-checks).** Hold funding. Two keys produced no usable Mureka quote. The replacement key obtained a complete estimate for fal's documentation example on the same empty wallet.
 
 [Costs](#cash-and-cost-per-keeper) · [fal contract](#what-fal-would-have-to-prove) · [Other providers](#other-routes-to-o2) · [Other models](#if-o2-disappears) · [First experiment](#smallest-experiment-that-could-change-the-decision)
 
@@ -98,7 +98,23 @@ The producer observed a drift toward gospel with Scripture lyrics on other model
 
 The [sanitized O2 exchange](../tests/fixtures/replays/fal/o2-unavailable.json) preserves the exact synthetic input, method, URL, status and selected response fields. Omitted headers, timestamps and free-form error text. The [offline contract](../tests/component/generation_adapter/test_fal_generation.py) checks that the adapter sends this input and returns no quote. Successful estimates, submission and recovery examples remain synthetic.
 
-**Next diagnostic.** [fal documents two meanings](https://fal.ai/docs/documentation/model-apis/pricing) for `endpoint_not_found` — missing endpoint or inaccessible to the caller. The producer selected `mureka/` in the dashboard. [Model restrictions](https://fal.ai/docs/documentation/model-apis/authentication/key-based) are fixed at key creation. Prefix matching is unconfirmed. Compare the same free requests with a short-lived key explicitly allowing the listed `mureka/v9/generate/song` as a control and the shared route if selectable. Keep the wallet empty and other permissions unchanged. A successful control would narrow the access question. If only the control succeeds, resolve O2 access before funding. Do not infer that adding credit fixes access or silently switch models.
+### Replacement key with all models allowed
+
+**21 December 2026 Pacific · $0 spent.** The producer replaced the key configured with `mureka/` and selected all models. Other permissions were intended to be the same but were not independently compared. The account reported zero USD before and after. Repeated all six estimates using the original synthetic input. Each returned HTTP 200 with a partial response, unavailable item and null total. The item error distinguishes the two problems.
+
+| Free estimate | Original key | Replacement key |
+| --- | --- | --- |
+| Shared route, O2 account and public pricing, default model account pricing | `endpoint_not_found` | `endpoint_not_found` |
+| Versioned 8, 9 and 9.5, account pricing | `endpoint_not_found` | `not_supported` |
+| Shared O2 with explicit `num_outputs=1` | Untested | `endpoint_not_found` |
+| Versioned 9, public pricing | Untested | `not_supported` |
+| [Documented pricing example](https://fal.ai/docs/documentation/model-apis/pricing), `xai/tts/v1`, account pricing | Untested | Complete, exact, USD 0.000210000 for 14 characters. Estimate only. |
+
+All retained fields of the O2 account reply matched the [existing replay](../tests/fixtures/replays/fal/o2-unavailable.json). Keep the versioned routes and unrelated control out of O2 success fixtures. No generation took place. The shared route still had public metadata but no authenticated metadata, and its unit price still returned 404. Public catalog lookups for the speculative `o2`, `vO2` and `vo2` song paths returned 404.
+
+**Interpretation.** [fal's error definitions](https://fal.ai/docs/documentation/model-apis/pricing) distinguish unavailable endpoints from unsupported estimates. This account can obtain estimates while unfunded. The listed Mureka routes do not support request pricing. The shared endpoint may be absent or inaccessible to this account. Neither the schema nor a pricing error establishes whether O2 can actually run. The key change alone did not resolve it.
+
+**Decision before funding.** Confirm a supported O2 submission route for this account or evaluate [WaveSpeed](#other-routes-to-o2). Keep model choice explicit. If the provider confirms O2 access without request pricing, discuss accepting a published-rate estimate with the producer. Such a change would need explicit adapter policy and tests. The current adapter correctly withholds the quote. Do not turn an access failure into permission to spend.
 
 ## Smallest experiment that could change the decision
 

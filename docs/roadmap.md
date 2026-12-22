@@ -2,7 +2,7 @@
 
 The [offline workbench futures round](futures.md) is complete. The [creative principles](creative-principles.md) guide the six cycles below. See [longer-term production opportunities](production-opportunities.md) for ideas still open for exploration.
 
-**Next decision — [4.6.6d · Bounded live exploration](#466d-bounded-live-exploration) · Extra High.** Resolve [fal estimate access](generation-provider-comparison.md#free-fal-checks) before funding. The installed desktop still submits speech only.
+**Next decision — [4.6.6d · Bounded live exploration](#466d-bounded-live-exploration) · Extra High.** Confirm [O2 access through fal](generation-provider-comparison.md#replacement-key-with-all-models-allowed) or evaluate WaveSpeed before funding. The installed desktop still submits speech only.
 
 ## At a glance
 
@@ -459,7 +459,7 @@ Keep the [cash comparison](generation-provider-comparison.md#cash-and-cost-per-k
 
 ###### 4.6.6d Bounded live exploration
 
-**21 December 2026 · Free checks only · $0 spent.** [Account, catalog and pricing observations](generation-provider-comparison.md#free-fal-checks) show a working account lookup and an O2 schema but no usable estimate. The [recorded response](../tests/fixtures/replays/fal/o2-unavailable.json) blocks a quote in offline replay. Check model permissions with a listed control route before funding.
+**21 December 2026 · Free checks only · $0 spent.** The [replacement key](generation-provider-comparison.md#replacement-key-with-all-models-allowed) priced fal's example with an empty wallet. Versioned Mureka endpoints reported unsupported estimates. The shared O2 route still returned [endpoint_not_found](../tests/fixtures/replays/fal/o2-unavailable.json). Hold funding. Verify that fal can serve O2 before considering a published-rate policy. WaveSpeed remains the fallback.
 
 **Producer chose option A.** Free exploration first. Keep the $1 usage ceiling separate from wallet funding. Hold generation until the price, access, material and required read costs are resolved. Limit the first paid experiment to one performance and discuss further purchases with the producer. Never generate a song to test a connection.
 
