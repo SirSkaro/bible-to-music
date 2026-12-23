@@ -60,6 +60,14 @@ For new work, use the workspace preference. Explain an unavailable choice before
 
 ### Provider account identity
 
+**Decision for [4.6.6d.3](../roadmap.md#466d-bounded-live-exploration) · 23 December 2026 · Pending implementation.** Retire the account binding described below. We introduced it to distinguish key rotation from switching accounts before querying a saved job. The workbench serves individuals and families who manage their own provider access. They need to recover a particular purchase. They have no requirement to assign work to wallets, administer accounts or guarantee recovery after switching accounts.
+
+Keep one current credential per provider for the OS user. Let the adapter use it when authenticating. An adapter can naturally reuse an open connection or key, but the application will neither pin a credential from price check through submission nor detect key changes. Avoid account lookups, credential history and locks on Settings for this purpose. A producer changing keys during paid work risks a different wallet being charged or losing access. [Advice for the producer](../production-opportunities.md#recovery-after-a-credential-change)
+
+Preserve the exact inspected request, count, price and basis, atomic admission and one submission per operation. Recover the saved purchase through the original generator using current access. Check the returned evidence against known identities. An access failure or ambiguous absence proves neither rejection nor permanent loss. Keep the current progress and accounting intact. If a provider has ambiguous job identifiers, address that concrete limitation in its adapter before relying on those identifiers.
+
+**Current offline implementation.** The following describes the behavior to replace.
+
 The [provider account](../../src/bible_music/domain/generation_progress.py) is a domain value because it determines access to an operation. It pairs the provider with its account identifier. A credential reference alone cannot distinguish key rotation on account A from replacement with a key for account B while a workspace is closed. Speech needs no account. An admitted operation awaiting authentication has none yet.
 
 The [submission adapter](../../src/bible_music/generation_adapter/mureka_generation.py) checks the account after admission and commits it once against the exact reservation and prepared request before the POST. An interrupted submission cannot bind again. On Resume, open fresh access for the saved generator. A missing task ID precludes even an account lookup for Mureka. A different or uncertain account precludes the job query and download. A replacement key confirmed on A can access the original job. Preserve the hold and all prior evidence if access fails.

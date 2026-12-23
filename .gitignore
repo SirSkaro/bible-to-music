@@ -56,3 +56,6 @@ coverage.xml
 .DS_Store
 Thumbs.db
 /.idea/
+
+# Local OS keyring helper
+/scripts/credential

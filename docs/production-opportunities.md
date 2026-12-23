@@ -35,7 +35,7 @@ The current treatment includes approved text. A generator might work from lyrics
 
 | When this happens | Decision to revisit |
 | --- | --- |
-| An operation or charge depends on which account performed the work | Can we establish [account identity](mureka-api-contract.md#settings-and-account-identity) across key rotation? The [offline examples](roadmap.md#465-submission-and-recovery) bind a provider-scoped account. Confirm the identifier’s stability and access to historical jobs before relying on it live. Revisit multiple accounts or workspace-specific access when a producer actually needs different accounts. |
+| A producer needs to choose a wallet or attribute purchases across accounts | Revisit account identity only when that decision becomes necessary. See [recovery after a credential change](#recovery-after-a-credential-change). |
 | The producer needs to discover or compare capabilities across installed generators | Consider a provider catalog. Keep installation details in application wiring. Identify any production rules that depend on the catalog before moving those concepts into the domain. |
 | Enrolling, suspending or retiring a provider becomes a business decision with rules that must change together | Consider a provider aggregate. First identify the decision it owns and how historical references survive retirement. |
 | An artist and listener use the same provider, or the same model is offered by different services | Compare how each role identifies its work. Share identity values where equality means the same thing. Preserve separate artist, generator and listener contracts. |
@@ -64,11 +64,11 @@ Revisit editable rates if maintaining an adapter's built-in prices becomes a rec
 
 ## Recovery after a credential change
 
-**Can today's credential read this exact purchase?** [ADR 0022](decisions/0022-provider-settings-and-credentials.md#provider-account-identity) currently requires proof of the original account *before* querying a job. Keep that protection where it is established. For a personal workspace, investigate whether a provider can instead enforce access on a read of the original private job. This would allow a replacement key with the right permissions to recover it without maintaining a local history of every key.
+**Producer guidance.** Avoid switching provider accounts while a passage has work in flight. Replacing the key affects every workspace using that provider under this OS user. A submission could charge the newly selected account, and earlier recordings or receipts may become inaccessible online. Finish pending downloads first when possible. Saved recordings remain available locally.
 
-- Require evidence that the original provider scopes reads to the authorized organization, identifies the job unambiguously across accounts and cannot return a public or unrelated result for the same identifier. Verify the saved job, model and any known result identities before accepting evidence. Decide explicitly whether disclosing the job ID in a lookup with a replacement credential is acceptable. Stop on denied, ambiguous or mismatched access. Keep the original reservation or calculation and saved recordings. A missing job ID still precludes this approach.
-- A local credential ID or timestamp can describe changes the application observed. It cannot prove who owns a replacement key, especially after an external edit. Avoid inventing an account ID. Revisit durable account identity when the producer must select a wallet, attribute charges across accounts or satisfy a provider with account-local job numbers.
-- Within one submission, check the exact input and submit with the same short-lived access after consent and admission. Never persist the secret in a quote. A price change needs renewed consent under today's rules. This decision stands independently of what a later read requires. [WaveSpeed questions](wavespeed-o2-research.md#open-questions-before-installation)
+The [decision for 4.6.6d.3](decisions/0022-provider-settings-and-credentials.md#provider-account-identity) assumes a trusted individual or family. The production run limits spending and attempts. The workspace limits stored recordings. These limits do not isolate family members or manage access to external wallets. Keep the provider responsible for deciding whether a key can read a purchase.
+
+Use the saved generator and job with current access. Keep conflicting or unavailable evidence unresolved. Only revisit account tracking for a concrete purchasing or attribution decision. A provider that reuses job numbers may require a more precise purchase reference in its adapter.
 
 ## Reconcile a production run
 
