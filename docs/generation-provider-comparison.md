@@ -6,11 +6,13 @@
 
 **22 December update · [WaveSpeed research](wavespeed-o2-research.md).** Investigate WaveSpeed before funding fal. The producer received $1 in WaveSpeed trial credit and saw a $10 minimum in fal checkout. WaveSpeed O2 trial eligibility remains unverified.
 
+**23 December update · [WaveSpeed discovery](wavespeed-o2-research.md#authenticated-discovery).** The trial key obtained O2 estimates for one and two WAVs at $0.07 and $0.14 total. The balance stayed at $1.00. Await approval before attempting one purchase.
+
 [Costs](#cash-and-cost-per-keeper) · [fal contract](#what-fal-would-have-to-prove) · [Other providers](#other-routes-to-o2) · [Other models](#if-o2-disappears) · [First experiment](#smallest-experiment-that-could-change-the-decision)
 
 **Original trial choice · fal.** Its [Mureka Song Generation endpoint](https://fal.ai/models/mureka/api/generate/song/api) lists the same 4.5¢ per performance as direct Mureka, offers a single song with vocal gender direction and describes lossless WAV delivery. Its [tutorial](https://fal.ai/learn/tools/how-to-generate-ai-images-with-an-api) cites $1. Use the checkout figure for planning. The page heading says **Mureka 9.5**. Look under **Input → model** for `mureka-o2`. Omitting that field would buy the wrong model for 15¢. Omitting the lyrics would let O2 write its own words for 30¢.
 
-**WaveSpeed was the fallback.** It offers a single O2 song for 7¢. Its WAV provenance and account identity need stronger evidence and it lacks a documented gender control. **No route is ready to enable yet.** The most consequential gaps are recognizing the same account after a key change and retrieving the exact original after interruption. Changing hosts helps if one host drops O2. Losing O2 upstream could affect every host.
+**WaveSpeed is now the first purchase candidate.** It offers a single O2 song for 7¢ and lacks a documented gender control. **No route is ready to enable yet.** Verify trial access, WAV provenance and retrieval of the exact original after interruption. [ADR 0022](decisions/0022-provider-settings-and-credentials.md#provider-account-identity) leaves account choice to the producer. Changing hosts helps if one host drops O2. Losing O2 upstream could affect every host.
 
 ## Cash and cost per keeper
 

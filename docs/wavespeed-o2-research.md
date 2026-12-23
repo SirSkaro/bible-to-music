@@ -1,10 +1,27 @@
 # WaveSpeed as a third paid generator
 
-**22 December 2026 · [4.6.6d](roadmap.md#466d-bounded-live-exploration) · Public research · $0 spent.** No account access, inference or recording. This is a proposal. The producer has $1 in signup credit and saw a $10 minimum in fal checkout. [Earlier comparison and fal observations](generation-provider-comparison.md#free-fal-checks)
+**23 December 2026 · [4.6.6d.1](roadmap.md#466d-bounded-live-exploration) · Discovery complete · $0 spent.** WaveSpeed priced one O2 WAV at **$0.07** for the trial account. No inference or recording. [Authenticated observations](#authenticated-discovery) · [Earlier comparison and fal observations](generation-provider-comparison.md#free-fal-checks)
 
-**Investigate WaveSpeed before funding fal.** WaveSpeed publishes a [dedicated O2 operation](https://wavespeed.ai/docs/docs-api/mureka-ai/mureka-o2/generate-song). This removes the ambiguity of selecting O2 on a route whose default is another model. [Keys work before a top-up](https://wavespeed.ai/docs/api-authentication), but some models require a paid organization. [Trial eligibility](https://wavespeed.ai/docs/account-levels) for O2 remains open even if a price query works. [Prepaid credits never expire](https://wavespeed.ai/docs/how-pricing-works) and funding minima vary by payment method.
+**Try WaveSpeed before funding fal.** WaveSpeed publishes a [dedicated O2 operation](https://wavespeed.ai/docs/docs-api/mureka-ai/mureka-o2/generate-song). This removes the ambiguity of selecting O2 on a route whose default is another model. [Keys work before a top-up](https://wavespeed.ai/docs/api-authentication), but some models require a paid organization. [Trial eligibility](https://wavespeed.ai/docs/account-levels) for O2 remains open. [Prepaid credits never expire](https://wavespeed.ai/docs/how-pricing-works) and funding minima vary by payment method.
 
 At list, one O2 song costs **$0.070**. The trial could cover 14 if eligible. Compared with [fal's advertised $0.045 with lyrics](https://fal.ai/models/mureka/api/generate/song/api), the premium is $18.25 for 730 performances, about $0.57 per keeper at 32 keepers. At five performances per keeper for the same 32, the premium falls to $4. These are usage costs alone. A shared wallet can reduce unused funds, but every generation, review and repair still needs its own authority.
+
+## Authenticated discovery
+
+**23 December 2026 Pacific.** The producer authorized discovery only. All authenticated traffic went to `api.wavespeed.ai`. The [balance](https://wavespeed.ai/docs/check-balance) stayed at $1.00 before, between and after the checks. No submission, media access, top-up or credential changes. The inputs used synthetic lyrics, a style prompt and a dummy prediction UUID.
+
+| Check | Observed response | Consequence for the adapter |
+| --- | --- | --- |
+| [Catalog](https://wavespeed.ai/docs/list-models) | One exact match for `mureka-ai/mureka-o2/generate-song`, base price $0.07, dedicated POST path. No eligibility field on the entry. | Keep the route explicit. A catalog lookup need not be part of generation. |
+| [One WAV](../tests/fixtures/replays/wavespeed/o2-one-wav.json) and [two WAVs](../tests/fixtures/replays/wavespeed/o2-two-wavs.json) | HTTP 200 and body code 200. Matching model, USD, numeric `price` and `discounted_price` both $0.07 for one and $0.14 for two. `discount_rate` was 100 both times. | The payable amount covers the **whole request**. Multiplying by the song count again would reserve $0.28 for two. The estimate shows no discount. |
+| [Billing search](../tests/fixtures/replays/wavespeed/empty-billings.json) | Exact dummy UUID filter accepted. HTTP and body code 200, empty `items`, `page` 1, `has_more` false. | This key can search. An empty page supplies no settlement evidence. Check a real order and posting delay later. |
+| [Result lookup](../tests/fixtures/replays/wavespeed/missing-prediction.json) | Same dummy UUID. HTTP and body code 404, message only, no `data`. | Access to a real job remains untested. A missing lookup alone cannot establish a failed purchase, release a reservation or justify resubmission. |
+
+**Request shape.** Only `lyrics` is required. The catalog specifies integer `number_of_songs` from 1 to 3, default 1, and `output_format` of `mp3` (default), `wav` or `flac`. The other strings are `prompt`, `reference_id`, `vocal_id` and `melody_id`. There is no gender field. The 3,000 and 1,024 character limits appear in descriptions, without machine-readable `maxLength`. Validate the rendered text locally using the [published limits](https://wavespeed.ai/docs/docs-api/mureka-ai/mureka-o2/generate-song). Pricing success gives no evidence about Unicode counting or acceptance of the lyrics.
+
+**Cost and access limits.** [WaveSpeed pricing](https://wavespeed.ai/pricing) describes charges for generation. No balance change was visible for the discovery calls, including repeat checks. Successful polling and media retrieval remain unobserved. Neither the catalog nor the price response established whether trial credit can buy O2. [Key permissions](https://wavespeed.ai/docs/api-authentication) can also separate billing from prediction access. Avoid inferring either permission from the other.
+
+**Offline evidence.** The four linked JSON files preserve the observed methods, URLs, bodies, status codes and response fields. Headers are omitted. The prediction UUID was synthetic from the outset. Supply a fake bearer token through the [controlled transport](decisions/0003-replay-and-live-evaluation.md#controlled-provider-traffic) in 4.6.6d.4. Use the two-song quote as evidence for interpreting totals. Keep the first purchase at one song.
 
 ## One approved arrangement through WaveSpeed
 
@@ -18,7 +35,7 @@ At list, one O2 song costs **$0.070**. The trial could cover 14 if eligible. Com
 | Register | Check the actual shape of `outputs` and optional `details`. Require one unambiguous performance. If no song ID is supplied, the prediction can identify the sole choice within the operation. Save that result identity before download. Check that a refreshed link still represents the same choice. A second encoding does not earn a second take. |
 | Lost submission reply | [WaveSpeed warns against retrying](https://wavespeed.ai/docs/errors-retries-timeouts). Hold money and attempts. [History](https://wavespeed.ai/docs/predictions-api) can aid investigation. Repeated submissions of the same words and prompt are legitimate, so time and content cannot safely identify the operation. Resume cannot purchase another song. |
 
-This illustrative request uses synthetic words and omits authentication.
+This is the exact synthetic `input` used for the one-song price check. The pricing request wraps it alongside `model_id`. Submission would send this object directly.
 
 ```json
 {
@@ -31,7 +48,7 @@ This illustrative request uses synthetic words and omits authentication.
 
 ## What the producer can know about cost
 
-1. **List price.** Preview one song at $0.07. WAV has no documented premium. The effective rate, cost of required reads and trial restrictions need checking. The wallet balance and the production run's available budget answer different questions.
+1. **List price.** Preview one song at $0.07. The [published billing rules](https://wavespeed.ai/docs/docs-api/mureka-ai/mureka-o2/generate-song) price by song count regardless of output format. The wallet balance and the production run's available budget answer different questions.
 2. **Account estimate.** [POST /api/v3/model/price](https://wavespeed.ai/docs/pricing-api) with `model_id` equal to `mureka-ai/mureka-o2/generate-song` and the complete body above as `input`. Omitting input asks for a base price. An empty object can understate the cost. Check HTTP and application success, matching model, USD and a valid `discounted_price`. Zero is possible. A 100% payable rate means full price. Use exact decimals, include known mandatory read costs and round **up once** to mills. Unknown costs block submission. The server prices again at submission. Changed terms require inspection and fresh authorization.
 3. **Accepted work.** Count the estimate against the run as calculated expenditure. A provider accepting one choice uses one attempt. Delivery can finish independently of billing. A zero account estimate still goes through quoted submission and consent. Paying out of signup credits can consume their value.
 4. **Confirmed net cost.** [Search billings](https://wavespeed.ai/docs/check-billings) by exact prediction UUID, including both deductions and refunds. Read all pages, verify the prediction and model, deduplicate matching billing UUIDs and investigate conflicting records. Both kinds have positive amounts, precise to $0.000001. Subtract refunds from deductions. A receipt may lag. An empty result cannot prove zero. A first debit can be provisional. [Eligible failures can produce a separate refund](https://wavespeed.ai/docs/refund-policy).
@@ -56,8 +73,8 @@ The [production run](../src/bible_music/domain/production_run.py) already suppor
 
 ## Smallest experiment and offline follow-through
 
-1. With separate authorization, check account access, [model schema](https://wavespeed.ai/docs/list-models), read costs and prices for one and two WAV songs using synthetic words. Expect $0.07 and $0.14 before discounts. Check eligibility independently. No inference during discovery.
-2. With explicit approval for the material and spend, submit one song once. Record the prediction ID privately, interrupt, reopen and read the same prediction. Inspect format and billing. Stop on a missing reply or unexpected terms. No second purchase to test failure, refunds or retries. Strip secrets, private inputs and links from replays.
+1. **Done.** [Discovery](#authenticated-discovery) established the route, estimates and billing search access.
+2. **Awaiting approval.** Propose the exact synthetic input above, one WAV, one submission and a $0.07 estimate from trial credit. The API offers no documented hard price cap on this request. Confirm the producer accepts that [pricing is recalculated at submission](https://wavespeed.ai/docs/pricing-api). Recheck the full input first. Stop on changed terms, a paid-account requirement or an uncertain reply. Never top up or repeat the purchase. Save an accepted prediction ID privately before interrupting. Reopen, read the same job and compare model, output identity, WAV bytes and billing by prediction. Check the balance for unexpected fees. Strip secrets, private inputs and links from replays.
 3. Exercise exact HTTP traffic through a dedicated fixture like the [fal examples](../tests/component/generation_adapter/test_fal_generation.py). Check length boundaries, unchanged prompt, missing gender field, changed discount, denied access, partial replies, repeated billing pages, wrong task, unexpected outputs and truncated media at the lowest applicable scope.
 4. Demonstrate one [desktop scenario](../tests/acceptance/main/test_fal_generation.py) with a pending download, a changed generator preference and successful recovery after reopening. Assert one submission, one attempt and one locally playable take while the receipt is delayed. Keep production wiring separate from controlled provider exchanges.
 

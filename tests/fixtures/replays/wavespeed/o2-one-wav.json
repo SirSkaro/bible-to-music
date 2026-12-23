@@ -1,0 +1,25 @@
+{
+  "method": "POST",
+  "url": "https://api.wavespeed.ai/api/v3/model/price",
+  "body": {
+    "model_id": "mureka-ai/mureka-o2/generate-song",
+    "input": {
+      "lyrics": "[Verse]\nThe dawn lights the valley",
+      "prompt": "Bright acoustic folk",
+      "number_of_songs": 1,
+      "output_format": "wav"
+    }
+  },
+  "status": 200,
+  "reply": {
+    "code": 200,
+    "message": "success",
+    "data": {
+      "model_id": "mureka-ai/mureka-o2/generate-song",
+      "price": 0.07,
+      "discounted_price": 0.07,
+      "discount_rate": 100,
+      "currency": "USD"
+    }
+  }
+}

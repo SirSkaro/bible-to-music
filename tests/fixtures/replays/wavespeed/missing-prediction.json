@@ -1,0 +1,10 @@
+{
+  "method": "GET",
+  "url": "https://api.wavespeed.ai/api/v3/predictions/00000000-0000-4000-8000-000000000001/result",
+  "body": null,
+  "status": 404,
+  "reply": {
+    "code": 404,
+    "message": "Prediction not found."
+  }
+}

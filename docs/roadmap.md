@@ -2,7 +2,7 @@
 
 The [offline workbench futures round](futures.md) is complete. The [creative principles](creative-principles.md) guide the six cycles below. See [longer-term production opportunities](production-opportunities.md) for ideas still open for exploration.
 
-**Next proposed step — [4.6.6d.1 · WaveSpeed discovery](#466d-bounded-live-exploration) · High.** Check access and pricing before any inference. Hold fal funding. The installed desktop still submits speech only.
+**Next proposed step — [4.6.6d.2 · One WaveSpeed O2 purchase](#466d-bounded-live-exploration) · Extra High.** Await producer approval of the [synthetic input and spend](wavespeed-o2-research.md#smallest-experiment-and-offline-follow-through). One WAV was quoted at $0.07. Hold fal funding. The installed desktop still submits speech only.
 
 ## At a glance
 
@@ -34,11 +34,11 @@ The [offline workbench futures round](futures.md) is complete. The [creative pri
 | Inspect a prepared Mureka request before spending | [Implemented offline · 4.6.3](#463-prepare-a-mureka-request) |
 | Authorize a bounded request with an exact fractional charge | [Implemented offline · 4.6.4](#464-paid-generation-authority) |
 | Verify paid generation and recovery against controlled HTTP | [Implemented offline · 4.6.5](#465-submission-and-recovery) |
-| Choose a sustainable way to generate lossless performances | [Research complete · 4.6.6a](generation-provider-comparison.md) · fal with O2 selected for trial |
+| Choose a sustainable way to generate lossless performances | [Research complete · 4.6.6a](generation-provider-comparison.md) · WaveSpeed O2 next after inconclusive fal pricing |
 | Inspect an estimate and finish accepted work without a receipt | [Implemented offline · 4.6.6b](#466b-calculated-expenditure-and-price-estimates) |
 | Submit one private fal O2 request and retrieve its WAV through controlled HTTP | [Implemented offline · 4.6.6c.1](#466c1-fal-http-communication) |
 | Keep the desktop responsive and recover an interrupted fal request across restarts | [Implemented offline · 4.6.6c.2](#466c2-desktop-responsiveness-and-recovery) |
-| Verify the selected provider live and prove the complete workflow | [In progress · 4.6.6d](#466d-bounded-live-exploration) · No usable fal quote, WaveSpeed discovery proposed |
+| Verify the selected provider live and prove the complete workflow | [In progress · 4.6.6d](#466d-bounded-live-exploration) · WaveSpeed quotes verified, no purchase yet |
 | Coordinate generation, review, repair and ranking across restarts | [Planned · 5](#5-automated-production-and-review) |
 | Monitor a production run in the desktop workspace | [Planned · 6](#6-production-workspace-and-monitoring) |
 | Evaluate pronunciation and other rubric criteria with a targeted listener | [Needs labeled examples](#targeted-listening) |
@@ -463,11 +463,13 @@ Keep the [cash comparison](generation-provider-comparison.md#cash-and-cost-per-k
 
 **22 December 2026 · [WaveSpeed research](wavespeed-o2-research.md) · $0 spent.** The producer has $1 in WaveSpeed signup credit. A dedicated O2 route lists $0.07 for one WAV. Check trial eligibility, purchase identity, media privacy, original encoding and actual billing before selecting a live implementation. No WaveSpeed credential or credit used.
 
-**Proposed sequence after the fal checks.** Keep the earlier $1 fal usage ceiling separate from wallet funding. The earlier fal authorization does not extend to WaveSpeed. Signup credit has value. Get separate approval for authenticated discovery and for any inference, including material and spending limit. Never generate a song to test a connection.
+**23 December 2026 · [Authenticated WaveSpeed discovery](wavespeed-o2-research.md#authenticated-discovery) · $0 spent.** The dedicated O2 route quoted $0.07 for one WAV and $0.14 total for two. A filtered billing search succeeded. A dummy prediction lookup returned 404. The balance stayed at $1.00. Four sanitized HTTP exchanges are ready for offline tests. Trial eligibility, successful retrieval, WAV provenance and actual billing remain open.
+
+**Before 4.6.6d.2.** Discovery authorization ends here. Ask for approval of the material and spending limit for one submission. Signup credit has value. WaveSpeed recalculates the price at submission. Stop if terms change or a top-up is required. The earlier $1 fal authorization is separate. Never generate a song to test a connection.
 
 | Step | Evidence to leave for the next step | Effort | Reasoning |
 | --- | --- | --- | --- |
-| 4.6.6d.1 · Discover WaveSpeed | Check the dedicated O2 schema, trial restrictions, access scope, required read costs, billing permissions and one vs two WAV prices with synthetic input. Record what remains unknown. No submission. | Small | High |
+| 4.6.6d.1 · Done | [Discover WaveSpeed](wavespeed-o2-research.md#authenticated-discovery) with synthetic input. Catalog, access, read costs and one vs two WAV estimates checked without inference. | Small | High |
 | 4.6.6d.2 · Observe one purchase if authorized | Submit once. Save the job privately, reopen, read the same prediction and inspect model, count, result identity, WAV, link privacy, renewal, expiry, billing events and posting delay. Stop on uncertain acceptance. Never replay the POST. | Small–moderate, uncertain | Extra High |
 | 4.6.6d.3 · Remove account tracking | Apply [ADR 0022](decisions/0022-provider-settings-and-credentials.md#provider-account-identity). Preserve purchase identity, exact quote checks and one submission. Use current credentials for recovery. No separate credential continuity slice. | Moderate | Extra High |
 | 4.6.6d.4 · Third paid adapter | If viable, share only proven O2 rendering rules. Exercise preparation, pricing, submission and recovery through sanitized HTTP exchanges. Keep provider limits, transport and optional vocal controls independent. | Moderate | High |
