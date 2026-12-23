@@ -2,7 +2,7 @@
 
 The [offline workbench futures round](futures.md) is complete. The [creative principles](creative-principles.md) guide the six cycles below. See [longer-term production opportunities](production-opportunities.md) for ideas still open for exploration.
 
-**Next decision — [4.6.6d · Bounded live exploration](#466d-bounded-live-exploration) · Extra High.** Consider the [WaveSpeed O2 findings](wavespeed-o2-research.md) before funding fal. The installed desktop still submits speech only.
+**Next proposed step — [4.6.6d.1 · WaveSpeed discovery](#466d-bounded-live-exploration) · High.** Check access and pricing before any inference. Hold fal funding. The installed desktop still submits speech only.
 
 ## At a glance
 
@@ -38,7 +38,7 @@ The [offline workbench futures round](futures.md) is complete. The [creative pri
 | Inspect an estimate and finish accepted work without a receipt | [Implemented offline · 4.6.6b](#466b-calculated-expenditure-and-price-estimates) |
 | Submit one private fal O2 request and retrieve its WAV through controlled HTTP | [Implemented offline · 4.6.6c.1](#466c1-fal-http-communication) |
 | Keep the desktop responsive and recover an interrupted fal request across restarts | [Implemented offline · 4.6.6c.2](#466c2-desktop-responsiveness-and-recovery) |
-| Verify the selected provider live and prove the complete workflow | [In progress · 4.6.6d](#466d-bounded-live-exploration) · Free checks returned no usable quote |
+| Verify the selected provider live and prove the complete workflow | [In progress · 4.6.6d](#466d-bounded-live-exploration) · No usable fal quote, WaveSpeed discovery proposed |
 | Coordinate generation, review, repair and ranking across restarts | [Planned · 5](#5-automated-production-and-review) |
 | Monitor a production run in the desktop workspace | [Planned · 6](#6-production-workspace-and-monitoring) |
 | Evaluate pronunciation and other rubric criteria with a targeted listener | [Needs labeled examples](#targeted-listening) |
@@ -304,7 +304,7 @@ Keep offline speech available throughout. Develop and verify 4.6.1–4.6.5 witho
 | 4.6.6b · Implemented | [Calculate expenditure](#466b-calculated-expenditure-and-price-estimates) from a whole-request estimate | Moderate | Extra High |
 | 4.6.6c.1 · Implemented | [Exercise fal HTTP communication offline](#466c1-fal-http-communication) with controlled exchanges | Moderate–large | High |
 | 4.6.6c.2 · Implemented | [Verify desktop responsiveness and recovery](#466c2-desktop-responsiveness-and-recovery) with slow and interrupted responses | Small–moderate | High |
-| 4.6.6d · In progress | [Explore the selected API](#466d-bounded-live-exploration) under separate authorization | Small–moderate, uncertain | Extra High |
+| 4.6.6d · In progress | [Explore the selected API and prove the adapter offline](#466d-bounded-live-exploration) | See individual steps | High–Extra High |
 | 4.6.6e | [Enable the selected provider](#466e-enable-the-selected-provider) through the desktop | Depends on provider | Extra High |
 
 **From 4.4.** A generator gets the original run ID, operation ID and prepared request at submission. Reconciliation gets the saved progress, including any known job ID. Retrieval gets the progress and a stable result ID. Provider-specific URLs, credentials and job lookup details stay in the adapter. Supply a final result set only when it is stable. Check whether results can expire before that point. Revisit the contract if the provider requires incremental retrieval. Free speech and quoted generation use separate submission ports and share one ledger.
@@ -463,9 +463,23 @@ Keep the [cash comparison](generation-provider-comparison.md#cash-and-cost-per-k
 
 **22 December 2026 · [WaveSpeed research](wavespeed-o2-research.md) · $0 spent.** The producer has $1 in WaveSpeed signup credit. A dedicated O2 route lists $0.07 for one WAV. Check trial eligibility, account identity, media privacy, original encoding and actual billing before selecting a live implementation. No WaveSpeed credential or credit used.
 
-**Producer chose option A.** Free exploration first. Keep the $1 usage ceiling separate from wallet funding. Hold generation until the price, access, material and required read costs are resolved. Limit the first paid experiment to one performance and discuss further purchases with the producer. Never generate a song to test a connection.
+**Proposed sequence after the fal checks.** Keep the earlier $1 fal usage ceiling separate from wallet funding. The earlier fal authorization does not extend to WaveSpeed. Signup credit has value. Get separate approval for authenticated discovery and for any inference, including material and spending limit. Never generate a song to test a connection.
 
-Try one performance if supported. Observe count, model, account, task and result identities, polling, charge evidence and original WAV fidelity. Check recovery after reopening, link renewal and key rotation where practical. Stop when the questions are answered or another action could exceed the agreed limit. Never replay an uncertain submission. A dashboard entry or balance change alone cannot identify one operation's debit.
+| Step | Evidence to leave for the next step | Effort | Reasoning |
+| --- | --- | --- | --- |
+| 4.6.6d.1 · Discover WaveSpeed | Check the dedicated O2 schema, trial restrictions, access scope, required read costs, billing permissions and one vs two WAV prices with synthetic input. Record what remains unknown. No submission. | Small | High |
+| 4.6.6d.2 · Observe one purchase if authorized | Submit once. Save the job privately, reopen, read the same prediction and inspect model, count, result identity, WAV, link privacy, renewal, expiry, billing events and posting delay. Stop on uncertain acceptance. Never replay the POST. | Small–moderate, uncertain | Extra High |
+| 4.6.6d.3 · Review recovery and pricing | Decide what proves access to a saved job. Check whether evidence permits a narrower rule than [ADR 0022](decisions/0022-provider-settings-and-credentials.md#provider-account-identity). Keep checked pricing and submission on one credential. Record the decision before changing contracts. | Moderate | Extra High |
+| 4.6.6d.4 · Third paid adapter | If viable, share only proven O2 rendering rules. Exercise preparation, pricing, submission and recovery through sanitized HTTP exchanges. Keep provider limits, transport and optional vocal controls independent. | Moderate | High |
+| 4.6.6d.5 · Desktop demonstration | Exercise Settings, request preview, one admission, interrupted retrieval, switching generators, reopening and local audition. Demonstrate an unavailable receipt without a second purchase. Keep live installation separate. | Moderate | High |
+
+**Independent proposed slice · Exact USD amounts · Moderate–large · Extra High.** Schedule before integrating a third price path. It can proceed offline even if trial access fails. [fal billing](https://fal.ai/docs/platform-apis/v1/models/billing-events) reports billionths of a dollar and [WaveSpeed billing](https://wavespeed.ai/docs/check-billings) reports millionths. The producer needs exact totals and a visible explanation for any difference between a request price, the amount reserved and a final charge. The current [whole-mill contract](decisions/0002-replaceable-workflow-steps.md#offline-accounting-contract) remains in force until this change.
+
+- Try one immutable USD value in integer billionths throughout the domain. Convert decimal provider amounts exactly at the edge. Sum required costs before any rounding. Reserve the exact complete estimate by default. If the producer wants a conservative allowance beyond it, show both amounts and explain the rule. Preserve estimate versus guaranteed maximum. Never round a receipt to make it fit.
+- Keep cap entry in whole cents. Use exact comparisons for consent, admission, settlement and overruns. Show enough digits to explain the decision, including very small nonzero amounts. Wallet funding, promotional credit and a run's expenditure answer different questions. Establish how the provider bills before assuming it rounds each transaction to cents.
+- Replay the [existing fal price change](#466b-calculated-expenditure-and-price-estimates). With $1 available and a complete $0.048000001 estimate, exact reservation leaves $0.951999999. A final $0.048 charge frees $0.000000001. Check repeat settlement, concurrent holds, restart and a one-billionth shortfall. Cover artist work, generation, listening and repair. Update the model, glossary, accounting decision, commands, views, desktop and SQLite together. Use a fresh development workspace and verify storage range.
+
+**Decisions to keep separate.** A [credential change](production-opportunities.md#recovery-after-a-credential-change) raises an access question even if the price never changes. Investigate whether an authorized read of a private, globally identifiable purchase suffices. Preserve today's account checks until the evidence supports a decision. Keep [producer-directed reconciliation](production-opportunities.md#reconcile-a-production-run) independent of delivery and [model discovery](production-opportunities.md#settings-for-several-models) independent of request validation. Neither feature is required to demonstrate O2.
 
 Record dated observations separately from assumptions. Turn sanitized exchanges into offline contract tests. Replace identifiers and exclude credentials, signed URLs and private material. Keep all live traffic outside verification and mutation suites.
 
