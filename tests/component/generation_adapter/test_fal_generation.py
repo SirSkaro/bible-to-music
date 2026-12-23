@@ -9,11 +9,7 @@ from bible_music.app.generation.errors import GenerationRejected, RecoveryFailed
 from bible_music.app.settings.credentials import SupplyKey
 from bible_music.app.settings.errors import CredentialUnavailable
 from bible_music.domain.arrangement import ArrangementRevision
-from bible_music.domain.generation_progress import (
-    GenerationProgress,
-    GenerationReport,
-    ProviderAccount,
-)
+from bible_music.domain.generation_progress import GenerationProgress, GenerationReport
 from bible_music.domain.generation_request import GenerationRequest, GeneratorIdentity
 from bible_music.domain.production_run import (
     Evidence,
@@ -34,6 +30,7 @@ from bible_music.generation_adapter.fal_generation import FalRecovery, FalSubmis
 from bible_music.generation_adapter.fal_http import FalService
 from tests.fixtures.fal_http import (
     ROUTES,
+    STATUS,
     WAV_FILE,
     FalExchanges,
 )
@@ -53,7 +50,6 @@ SONG = SongPassage(PassagePlanRevision("plan", "1"), ScriptureRange("test", 0, 2
 QUOTE = GenerationQuote(
     REQUEST, Generation(SONG, 1), RequestPrice(45, PriceBasis.ESTIMATE)
 )
-ACCOUNT = ProviderAccount("fal", "owner-1")
 JOB = Evidence(Status.ACCEPTED, "job-1")
 BODY = {
     "model": "mureka-o2",
@@ -72,7 +68,6 @@ def test_only_the_authorized_check_discloses_the_song_for_account_pricing() -> N
         traffic,
         lambda receive: SupplyKey(keys, "fal", receive),
         reads_usd="0",
-        identify={"studio": "owner-1", "elsewhere": "owner-2"}.get,
     )
     generator = FalSubmission(service, Mock())
     assert generator.preview_price(REQUEST, 1) == RequestPrice(45, PriceBasis.ESTIMATE)
@@ -130,7 +125,6 @@ def service_for(traffic: FalExchanges, key: str = "test-key") -> FalService:
         traffic,
         lambda receive: SupplyKey(keys, "fal", receive),
         reads_usd="0",
-        identify={"studio": "owner-1", "elsewhere": "owner-2"}.get,
     )
 
 
@@ -143,14 +137,13 @@ def test_missing_or_unsafe_keys_stop_before_disclosing_the_input(key: str) -> No
     traffic.complete()
 
 
-def test_queue_acceptance_binds_the_admitted_song_before_the_private_post() -> None:
+def test_only_the_admitted_quote_can_start_a_private_submission() -> None:
     traffic = FalExchanges()
-    traffic.account()
     ledger = Mock()
     traffic.submit(
         BODY,
-        before_reply=lambda: ledger.bind_account.assert_called_once_with(
-            "run", "op", QUOTE, ACCOUNT
+        before_reply=lambda: ledger.begin_submission.assert_called_once_with(
+            "run", "op", QUOTE
         ),
     )
     generator = FalSubmission(service_for(traffic), ledger)
@@ -158,14 +151,12 @@ def test_queue_acceptance_binds_the_admitted_song_before_the_private_post() -> N
     traffic.complete()
 
 
-@pytest.mark.parametrize("username", [None, 42, "", "unknown"])
-def test_an_unconfirmed_account_cannot_spend(username: object) -> None:
+def test_refused_submission_cannot_reach_the_queue() -> None:
     traffic = FalExchanges()
-    traffic.account(username)
     ledger = Mock()
-    with pytest.raises(GenerationRejected, match="account"):
+    ledger.begin_submission.side_effect = ValueError("Already submitted")
+    with pytest.raises(ValueError, match="Already submitted"):
         FalSubmission(service_for(traffic), ledger).submit_quoted("run", "op", QUOTE)
-    ledger.bind_account.assert_not_called()
     traffic.complete()
 
 
@@ -188,7 +179,7 @@ def test_submission_requires_an_estimate_for_one_supported_request(
 
 def progress(job: Evidence = JOB) -> GenerationProgress:
     operation = PaidOperation(Reservation("op", QUOTE.price, QUOTE.work), job)
-    return GenerationProgress("run", REQUEST, operation, account=ACCOUNT)
+    return GenerationProgress("run", REQUEST, operation)
 
 
 @pytest.mark.parametrize(
@@ -212,7 +203,6 @@ def test_interrupted_or_untrusted_submission_stays_reserved_across_resume(
     status: int, reply: object
 ) -> None:
     traffic = FalExchanges()
-    traffic.account()
     traffic.submit(BODY, status=status, reply=reply)
     generator = FalSubmission(service_for(traffic), Mock())
     report, recordings = generator.submit_quoted("run", "op", QUOTE)
@@ -225,11 +215,10 @@ def test_interrupted_or_untrusted_submission_stays_reserved_across_resume(
 
 
 @pytest.mark.parametrize("state", ["IN_QUEUE", "IN_PROGRESS"])
-def test_a_rotated_key_on_the_original_account_can_check_a_pending_job_once(
+def test_the_current_key_can_check_a_pending_job_once(
     state: str,
 ) -> None:
     traffic = FalExchanges()
-    traffic.account(key="replacement")
     traffic.poll(state, key="replacement")
     recovery = FalRecovery(service_for(traffic, "replacement"))
     assert recovery.identity() == REQUEST.generator
@@ -237,10 +226,11 @@ def test_a_rotated_key_on_the_original_account_can_check_a_pending_job_once(
     traffic.complete()
 
 
-def test_replacement_account_never_receives_a_job_lookup() -> None:
+@pytest.mark.parametrize("status", [401, 403, 404])
+def test_denied_or_missing_job_cannot_end_recovery(status: int) -> None:
     traffic = FalExchanges()
-    traffic.account("elsewhere")
-    with pytest.raises(RecoveryFailed, match="original fal account"):
+    traffic.expect("GET", STATUS, ROUTES | {"status": "COMPLETED"}, status=status)
+    with pytest.raises(RecoveryFailed, match="queue"):
         FalRecovery(service_for(traffic)).reconcile(progress())
     traffic.complete()
 
@@ -259,7 +249,6 @@ def test_a_mismatched_queue_report_cannot_redirect_the_result_read(
     change: dict[str, str],
 ) -> None:
     traffic = FalExchanges()
-    traffic.account()
     traffic.poll(**change)
     with pytest.raises(RecoveryFailed, match="queue"):
         FalRecovery(service_for(traffic)).reconcile(progress())
@@ -297,11 +286,9 @@ def test_missing_or_unreadable_result_metadata_leaves_the_original_outstanding(
     traffic.complete()
 
 
-def test_resume_requires_the_bound_account_before_contacting_fal() -> None:
+def test_resume_skips_a_finished_job() -> None:
     traffic = FalExchanges()
     recovery = FalRecovery(service_for(traffic))
-    with pytest.raises(RecoveryFailed, match="account"):
-        recovery.reconcile(replace(progress(), account=None))
     assert recovery.reconcile(
         progress().advance(GenerationReport(None, ()))
     ) == GenerationReport(None)
@@ -379,21 +366,14 @@ def test_no_api_key_or_invalid_bearer_reaches_the_download_host(token: object) -
 @pytest.mark.parametrize(("size", "allowed"), [(1_048_576, True), (1_048_577, False)])
 def test_json_limit_is_enforced_on_the_wire(size: int, allowed: bool) -> None:
     traffic = FalExchanges()
-    traffic.expect(
-        "GET",
-        "https://api.fal.ai/v1/account/billing",
-        b'{"username":"studio"}'.ljust(size),
-    )
+    queued = json.dumps(ROUTES | {"status": "IN_QUEUE"}).encode()
+    traffic.submit(BODY, reply=queued.ljust(size))
     submission = FalSubmission(service_for(traffic), Mock())
-    if allowed:
-        traffic.submit(BODY)
-        assert submission.submit_quoted("run", "op", QUOTE) == (
-            GenerationReport(JOB),
-            (),
-        )
-    else:
-        with pytest.raises(GenerationRejected, match="limit"):
-            submission.submit_quoted("run", "op", QUOTE)
+    expected = JOB if allowed else Evidence(Status.UNCERTAIN)
+    assert submission.submit_quoted("run", "op", QUOTE) == (
+        GenerationReport(expected),
+        (),
+    )
     traffic.complete()
 
 

@@ -4,12 +4,8 @@ from typing import Optional, cast
 from urllib.parse import quote as path_segment
 
 from bible_music.app.generation.errors import GenerationRejected, RecoveryFailed
-from bible_music.app.generation.ports.outbound import GenerationAccounts
-from bible_music.domain.generation_progress import (
-    GenerationProgress,
-    GenerationReport,
-    ProviderAccount,
-)
+from bible_music.app.generation.ports.outbound import SubmissionAuthority
+from bible_music.domain.generation_progress import GenerationProgress, GenerationReport
 from bible_music.domain.generation_request import (
     GeneratedPerformance,
     GenerationRequest,
@@ -24,7 +20,7 @@ from bible_music.domain.production_run import (
 )
 
 from .mureka import O2
-from .mureka_http import MurekaService, Session, Supply, authenticate, download
+from .mureka_http import MurekaService, Session, Supply, download, open_session
 
 
 def _results(task: dict[str, object], expected: int) -> dict[str, object]:
@@ -68,12 +64,12 @@ def _poll(
 
 
 def _settlement(
-    service: MurekaService, account: ProviderAccount, job: str, previous: Evidence
+    service: MurekaService, job: str, previous: Evidence
 ) -> Optional[Evidence]:
     if previous.status.final:
         return None
     try:
-        charge = service.confirmed_charge(account, job)
+        charge = service.confirmed_charge(job)
     except RecoveryFailed:
         # The original recordings can still be available while billing is offline.
         return None
@@ -87,7 +83,6 @@ def _origin(progress: GenerationProgress) -> tuple[object, ...]:
     return (
         progress.run_id,
         operation.reservation.operation_id,
-        progress.account,
         operation.evidence.job_id,
     )
 
@@ -114,16 +109,10 @@ class MurekaRecovery:
             raise RecoveryFailed(
                 "No Mureka task ID. Keep the reservation and do not resubmit."
             )
-        if progress.account is None:
-            raise RecoveryFailed("Cannot establish the original Mureka account.")
-        session, account = authenticate(self._service, self._supply)
-        if progress.account != account:
-            raise RecoveryFailed("Restore the original Mureka account to resume.")
+        session = open_session(self._service, self._supply)
         evidence = None
         if progress.needs_report:
-            evidence = _settlement(
-                self._service, account, job, progress.operation.evidence
-            )
+            evidence = _settlement(self._service, job, progress.operation.evidence)
         try:
             links = _poll(session, job, progress)
         except RecoveryFailed:
@@ -148,11 +137,11 @@ class MurekaRecovery:
 
 class MurekaSubmission:
     def __init__(
-        self, service: MurekaService, supply: Supply, accounts: GenerationAccounts
+        self, service: MurekaService, supply: Supply, authority: SubmissionAuthority
     ) -> None:
         self._service = service
         self._supply = supply
-        self._accounts = accounts
+        self._authority = authority
 
     def identity(self) -> GeneratorIdentity:
         return O2
@@ -174,10 +163,9 @@ class MurekaSubmission:
         if self.check_price(request, quote.work.choices) != quote.price:
             raise GenerationRejected("Mureka price changed. Inspect the new offer.")
         try:
-            session, account = authenticate(self._service, self._supply)
+            session = open_session(self._service, self._supply)
         except RecoveryFailed as error:
             raise GenerationRejected(str(error)) from error
-        self._accounts.bind_account(run_id, operation_id, quote, account)
         body = {
             "model": request.generator.model,
             "lyrics": request.lyrics,
@@ -186,6 +174,7 @@ class MurekaSubmission:
             "n": quote.work.choices,
             "stream": False,
         }
+        self._authority.begin_submission(run_id, operation_id, quote)
         try:
             task = session.request("/v1/song/generate", body)
             job = task.get("id")

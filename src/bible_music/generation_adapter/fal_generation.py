@@ -1,7 +1,7 @@
 """Only an admitted submission can buy a song. A recovery reads one job."""
 
 from bible_music.app.generation.errors import GenerationRejected, RecoveryFailed
-from bible_music.app.generation.ports.outbound import GenerationAccounts
+from bible_music.app.generation.ports.outbound import SubmissionAuthority
 from bible_music.domain.generation_progress import GenerationProgress, GenerationReport
 from bible_music.domain.generation_request import (
     GeneratedPerformance,
@@ -19,24 +19,28 @@ from .fal_http import FalService, Session, request_id
 from .fal_recording import Original
 
 
+def _submission_inputs(quote: GenerationQuote) -> dict[str, str]:
+    match quote.price.basis, song_inputs(quote.request, quote.work.choices):
+        case PriceBasis.ESTIMATE, dict() as inputs:
+            return inputs
+    raise GenerationRejected("Expect an estimate for one fal O2 performance.")
+
+
 class FalSubmission(FalPricing):
-    def __init__(self, service: FalService, accounts: GenerationAccounts) -> None:
+    def __init__(self, service: FalService, authority: SubmissionAuthority) -> None:
         super().__init__(service.estimate)
         self._service = service
-        self._accounts = accounts
+        self._authority = authority
 
     def submit_quoted(
         self, run_id: str, operation_id: str, quote: GenerationQuote
     ) -> tuple[GenerationReport, tuple[GeneratedPerformance, ...]]:
-        inputs = song_inputs(quote.request, quote.work.choices)
-        if inputs is None or quote.price.basis is not PriceBasis.ESTIMATE:
-            raise GenerationRejected("Expect an estimate for one fal O2 performance.")
+        inputs = _submission_inputs(quote)
         try:
             session = self._service.session()
-            account = session.account()
         except RecoveryFailed as error:
             raise GenerationRejected(str(error)) from error
-        self._accounts.bind_account(run_id, operation_id, quote, account)
+        self._authority.begin_submission(run_id, operation_id, quote)
         try:
             evidence = Evidence(Status.ACCEPTED, session.submit(inputs))
         except RecoveryFailed:
@@ -59,12 +63,8 @@ class FalRecovery:
         self._original = None
         if not progress.outstanding:
             return GenerationReport(None)
-        if progress.account is None:
-            raise RecoveryFailed("Cannot establish the original fal account.")
         job = request_id(progress.operation.evidence.job_id)
         session = self._service.session()
-        if session.account() != progress.account:
-            raise RecoveryFailed("Restore the original fal account.")
         if not session.completed(job):
             return GenerationReport(None)
         result = session.result(job)

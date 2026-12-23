@@ -135,7 +135,8 @@ class SettingsDialog(QDialog):
     def _show_key(self, view: KeyStatusView) -> None:
         self._key_error.clear()
         self._status.setText(
-            "Configured locally · Account unverified"
+            "Configured locally. Avoid switching accounts while work is pending. "
+            "You could charge a different wallet or lose access to earlier jobs."
             if view.configured
             else "No key configured"
         )

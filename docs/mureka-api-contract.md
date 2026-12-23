@@ -13,15 +13,15 @@ The [API platform](https://platform.mureka.ai/docs/en/faq.html) bills separately
 
 ## What remains open
 
-**Planning update · 2026-12-20.** This note describes direct Mureka and the current offline implementation. The producer chose [fal with O2](generation-provider-comparison.md) for the first experiment. Its queue, one-song output, pricing evidence and account access differ from this direct contract. The middle column below describes current safeguards. The producer has proposed [calculated expenditure](roadmap.md#466b-calculated-expenditure-and-price-estimates) for future live use even when a task-specific receipt is unavailable.
+**Planning update · 2026-12-23.** This note describes direct Mureka. [fal](generation-provider-comparison.md) and [WaveSpeed](wavespeed-o2-research.md) offer separate routes to O2. Their pricing, job and recording contracts differ. The table describes the current offline safeguards for direct Mureka.
 
 | Decision | Safe behavior today | Evidence that would change it |
 | --- | --- | --- |
 | 4.6.2 · Check a credential | Show local availability only. No documented sandbox or explicit free billing or task lookup found. | Published or written confirmation of a free read and its conditions, followed by a separately authorized check. |
 | 4.6.3 · Choose the smallest batch | Use explicit counts in offline examples. Never silently accept the default. | Confirm the O2 minimum, whether `n=1` is honored and whether more than requested can be generated or charged. |
 | 4.6.4 · Admit paid work | Block spending without a bound for the entire request and any necessary reads. | Applicable rate and effective period, billable quantity, rounding unit and timing, extras and any applicable taxes. Confirm free polling or bound its cost. |
-| 4.6.4 · Settle work | Hold unresolved funds even after saving every recording. | Task-specific final debit or a documented rule that determines it, including partial delivery, failure and credits. |
-| 4.6.5 · Resume with another key | Keep outstanding work if the original account cannot be established. | Confirm the account identifier persists across key rotation and the new key can access the original task. |
+| 4.6.4 · Settle work | Count accepted work at the whole price until a task-specific receipt replaces [calculated expenditure](roadmap.md#466b-calculated-expenditure-and-price-estimates). | Task-specific final debit or a documented rule that determines it, including partial delivery, failure and credits. |
+| 4.6.6d.3 · Resume with another key | Query the saved task with current access. Preserve prior evidence if denied or missing. | If task IDs can be reused across accounts, establish how to distinguish purchases before relying on this route. |
 | 4.6.5 · Recover a lost submission reply | Preserve the hold. Never submit again on Resume. | Documented lookup by caller identity or provider reconciliation of the original request. |
 | 4.6.5 · Recover a missing original | Retrieve available originals promptly. Retain uncertainty after a link failure. | Confirm O2 WAV availability, final result identity and completeness, task retention, link expiry origin and renewal terms. |
 
@@ -33,7 +33,7 @@ Prefer public documentation and a [separately authorized experiment](roadmap.md#
 
 **Local.** Follow [ADR 0022](decisions/0022-provider-settings-and-credentials.md). Saving a global key, selecting a workspace generator and opening a workspace make no requests. A configured key can still be invalid. A provider balance grants no authority to spend.
 
-The [offline adapter](../src/bible_music/generation_adapter/mureka_http.py) exercises the assumption that integer `account_id` identifies the account across key changes. Verify this before live use. Bind the provider and account to the original operation before submission. Use the key checked for that action even if Settings changes in between. A changed or missing account must prevent polling under the replacement credential. Preserve the original job, reservation and local audio across changes in any workspace. Keep the bearer token out of SQLite, logs and recording downloads.
+The [offline adapter](../src/bible_music/generation_adapter/mureka_http.py) uses the current key without a billing lookup. The [workbench](decisions/0022-provider-settings-and-credentials.md#provider-account-identity) saves no account identifier. Preserve the original job, reservation and local audio across changes in any workspace. Keep the bearer token out of SQLite, logs and recording downloads.
 
 ## Preparing the approved arrangement
 
@@ -68,7 +68,7 @@ Only a sequential Lead part is supported. An echo, overlap or other voice blocks
 
 These are **synthetic** examples for [controlled HTTP](decisions/0003-replay-and-live-evaluation.md#controlled-provider-traffic). Use the API origin above with `Authorization: Bearer synthetic-test-key` and JSON content type for the POST. Fail unexpected traffic. Each case runs independently unless it explicitly continues the same task.
 
-**Account lookup.** A future `GET /v1/account/billing` returning HTTP 200 could have this body. It is outside the Settings scenario.
+**Account lookup.** A `GET /v1/account/billing` returning HTTP 200 could have this body. This reference example plays no part in Settings, submission or recovery.
 
 ```json
 {
@@ -129,11 +129,11 @@ These are **synthetic** examples for [controlled HTTP](decisions/0003-replay-and
 
 ## Offline implementation · 4.6.5
 
-[Scripted exchanges](../tests/fixtures/mureka.py) verify the HTTP method, absolute destination, authorization and JSON body of each standard-library request. The [client](../src/bible_music/generation_adapter/mureka_http.py) has no default transport. Each exchange returns a status and bytes or interrupts the call. Unexpected traffic fails the example. Account lookup takes place only after admission or when checking a known task. The key and temporary download links stay in memory.
+[Scripted exchanges](../tests/fixtures/mureka.py) verify the HTTP method, absolute destination, authorization and JSON body of each standard-library request. The [client](../src/bible_music/generation_adapter/mureka_http.py) has no default transport. Each exchange returns a status and bytes or interrupts the call. Unexpected traffic fails the example. The key and temporary download links stay in memory.
 
-[Submission](../src/bible_music/generation_adapter/mureka_generation.py) records the string task ID first. Resume uses a fresh account check and at most one task query for all missing recordings. A receipt can accompany a task check. Once every result is accounted for, recovery is complete even without one. The adapter treats a successful poll with exactly the requested number of distinct song IDs as a final set in these examples. It can refresh URLs for that set. A missing WAV, broken link, invalid set or failed task leaves the affected evidence unresolved. Confirm finality and retention before relying on this sequence live.
+[Submission](../src/bible_music/generation_adapter/mureka_generation.py) checks the exact admitted quote and records uncertainty before sending. Save a returned string task ID immediately. Resume uses the current key and at most one task query for all missing recordings. A receipt can accompany a task check. Once every result is accounted for, recovery is complete even without one. The adapter treats a successful poll with exactly the requested number of distinct song IDs as a final set in these examples. It can refresh URLs for that set. A missing WAV, broken link, invalid set or failed task leaves the affected evidence unresolved. Confirm finality and retention before relying on this sequence live.
 
-[Desktop examples](../tests/acceptance/main/test_settings.py) exercise interruption through restart. [Adapter cases](../tests/component/generation_adapter/test_mureka_generation.py) exercise the response variants. These cases supply all prices, account evidence and charges locally. The example IDs, keys and URLs carry no live authority.
+[Desktop examples](../tests/acceptance/main/test_settings.py) exercise interruption through restart. [Adapter cases](../tests/component/generation_adapter/test_mureka_generation.py) exercise the response variants. These cases supply all prices and task-specific charges locally. The example IDs, keys and URLs carry no live authority.
 
 ## Interpreting replies and interruptions
 

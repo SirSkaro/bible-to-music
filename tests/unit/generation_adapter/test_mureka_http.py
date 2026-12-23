@@ -10,7 +10,7 @@ from tests.fixtures.mureka import Exchanges
 pytestmark = [pytest.mark.unit, pytest.mark.q1]
 
 
-def test_an_authenticated_session_cannot_expose_or_exchange_its_checked_key() -> None:
+def test_a_session_keeps_its_key_private_and_immutable() -> None:
     service = MurekaService(Mock(), Mock(), Mock())
     session = Session(service, "synthetic-credential")
     assert "synthetic-credential" not in repr(session)

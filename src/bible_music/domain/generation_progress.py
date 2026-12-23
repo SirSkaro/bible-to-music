@@ -4,7 +4,7 @@ from dataclasses import dataclass, replace
 from typing import Self
 
 from .generation_request import GenerationRequest
-from .production_run import Evidence, Generation, PaidOperation, Status
+from .production_run import Evidence, Generation, GenerationQuote, PaidOperation, Status
 
 
 @dataclass(frozen=True)
@@ -29,34 +29,13 @@ class Recording:
 
 
 @dataclass(frozen=True)
-class ProviderAccount:
-    provider: str
-    account_id: str
-
-    def __post_init__(self) -> None:
-        if not self.provider.strip() or not self.account_id.strip():
-            raise ValueError("Identify the provider and account.")
-
-
-@dataclass(frozen=True)
 class GenerationProgress:
     run_id: str
     request: GenerationRequest
     operation: PaidOperation
     recordings: tuple[Recording, ...] | None = None
-    account: ProviderAccount | None = None
-
-    def bind_account(self, account: ProviderAccount) -> Self:
-        if (
-            self.account is not None
-            or self.operation.evidence.status is not Status.RESERVED
-        ):
-            raise ValueError("Only a fresh reservation can bind an account.")
-        return replace(self, account=account)
 
     def __post_init__(self) -> None:
-        if self.account and self.account.provider != self.request.generator.provider:
-            raise ValueError("The account belongs to a different provider.")
         work = self.operation.reservation.work
         if not isinstance(work, Generation):
             raise ValueError("Progress requires a generation operation.")
@@ -65,6 +44,19 @@ class GenerationProgress:
                 raise ValueError("Only accepted work can report recordings.")
             if len(self.recordings) > work.choices:
                 raise ValueError("Results exceed the requested choices.")
+
+    def begin_submission(self, quote: GenerationQuote) -> Self:
+        """Allow one submission and hold its cost and attempts until acceptance is known."""
+        reservation = self.operation.reservation
+        if (
+            self.request != quote.request
+            or reservation.work != quote.work
+            or reservation.price != quote.price
+        ):
+            raise ValueError("The quote differs from the admitted request.")
+        if self.operation.evidence.status is not Status.RESERVED:
+            raise ValueError("Only a fresh reservation can begin submission.")
+        return self.advance(GenerationReport(Evidence(Status.UNCERTAIN)))
 
     @property
     def pending(self) -> tuple[str, ...]:

@@ -1,0 +1,36 @@
+{
+  "method": "POST",
+  "url": "https://api.wavespeed.ai/api/v3/mureka-ai/mureka-o2/generate-song",
+  "body": {
+    "lyrics": "[Verse]\nThe dawn lights the valley",
+    "prompt": "Bright acoustic folk",
+    "number_of_songs": 1,
+    "output_format": "wav"
+  },
+  "status": 200,
+  "reply": {
+    "code": 200,
+    "message": "success",
+    "data": {
+      "id": "00000000000040008000000000000002",
+      "model": "mureka-ai/mureka-o2/generate-song",
+      "input": {
+        "lyrics": "[Verse]\nThe dawn lights the valley",
+        "prompt": "Bright acoustic folk",
+        "number_of_songs": 1,
+        "output_format": "wav"
+      },
+      "outputs": [],
+      "urls": {
+        "get": "https://api.wavespeed.ai/api/v3/predictions/00000000000040008000000000000002/result"
+      },
+      "status": "created",
+      "created_at": "2026-01-01T00:00:00.000Z",
+      "code": 0,
+      "error": "",
+      "timings": {
+        "inference": 0
+      }
+    }
+  }
+}

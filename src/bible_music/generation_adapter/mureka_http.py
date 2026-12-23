@@ -11,10 +11,7 @@ from bible_music.app.generation.errors import RecoveryFailed
 from bible_music.app.settings.commands import SupplyKeyCommand
 from bible_music.app.settings.errors import CredentialUnavailable
 from bible_music.app.settings.ports.inbound import SupplyKeyPort
-from bible_music.domain.generation_progress import ProviderAccount
 from bible_music.domain.generation_request import GenerationRequest
-
-from .mureka import O2
 
 _ORIGIN = "https://api.mureka.ai"
 type Supply = Callable[[Callable[[str], None]], SupplyKeyPort]
@@ -24,7 +21,7 @@ type Supply = Callable[[Callable[[str], None]], SupplyKeyPort]
 class MurekaService:
     exchange: Callable[[Request], tuple[int, bytes]]
     maximum: Callable[[GenerationRequest, int], Optional[int]]
-    confirmed_charge: Callable[[ProviderAccount, str], Optional[int]]
+    confirmed_charge: Callable[[str], Optional[int]]
 
 
 @dataclass(frozen=True)
@@ -58,9 +55,7 @@ class Session:
         raise RecoveryFailed("Mureka returned no usable reply.")
 
 
-def authenticate(
-    service: MurekaService, supply: Supply
-) -> tuple[Session, ProviderAccount]:
+def open_session(service: MurekaService, supply: Supply) -> Session:
     keys: list[str] = []
     try:
         supply(keys.append)(SupplyKeyCommand())
@@ -68,11 +63,7 @@ def authenticate(
         pass
     if not keys:
         raise RecoveryFailed("Restore access to the Mureka key in Settings.")
-    session = Session(service, keys[0])
-    account = session.request("/v1/account/billing").get("account_id")
-    if type(account) is not int:
-        raise RecoveryFailed("Could not confirm the Mureka account.")
-    return session, ProviderAccount(O2.provider, str(account))
+    return Session(service, keys[0])
 
 
 def download(service: MurekaService, url: object) -> bytes:

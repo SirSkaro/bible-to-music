@@ -11,7 +11,6 @@ from unittest.mock import Mock
 WAV_URL = "https://v3b.fal.media/files/b/sample/original.wav"
 WAV_FILE = {"url": WAV_URL, "content_type": "audio/wav"}
 TOKEN = "https://rest.fal.ai/storage/auth/token?storage_type=fal-cdn-v3"
-ACCOUNT = "https://api.fal.ai/v1/account/billing"
 SUBMIT = "https://queue.fal.run/mureka/api/generate/song"
 RESULT = "https://queue.fal.run/mureka/api/requests/job-1"
 STATUS = RESULT + "/status"
@@ -73,9 +72,6 @@ class FalExchanges:
             body={"items": [{"endpoint_id": ENDPOINT, "input": body}]},
         )
 
-    def account(self, username: object = "studio", *, key: str = "test-key") -> None:
-        self.expect("GET", ACCOUNT, {"username": username}, authorization=f"Key {key}")
-
     def submit(
         self,
         body: dict[str, str],
@@ -109,7 +105,6 @@ class FalExchanges:
         )
 
     def completed(self, reply: object, *, status: int = 200) -> None:
-        self.account()
         self.poll()
         self.expect("GET", RESULT, reply, status=status)
 

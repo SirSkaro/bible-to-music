@@ -46,7 +46,6 @@ class FalStudio:
             self._traffic,
             partial(SupplyKey, credentials, "fal"),
             reads_usd="0",
-            identify={"studio": "owner-1"}.get,
         )
 
     def incomplete_estimate(self) -> None:
@@ -57,14 +56,12 @@ class FalStudio:
 
     def accept(self, price: str) -> None:
         self.estimate(price)
-        self._traffic.account()
         self._traffic.submit(SONG)
 
     @contextmanager
     def lose_submission_reply(self) -> Iterator[HeldReply]:
         reply = HeldReply()
         self.estimate("0.045")
-        self._traffic.account()
         self._traffic.submit(SONG, reply=TimeoutError(), before_reply=reply.pause)
         try:
             yield reply

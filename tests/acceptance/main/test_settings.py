@@ -119,7 +119,7 @@ def test_a_key_is_shared_even_when_another_workspace_is_closed(
     second.close()
     first.restart()
     first.choose_generator("Mureka · O2")
-    first.expect_key_status("Configured locally")
+    first.expect_key_status("Avoid switching accounts")
     first.enter_key(replacement, confirm=False)
     first.remove_key(confirm=False)
     assert list(local_keys.keys.values()) == [original]
@@ -187,7 +187,7 @@ def mureka_workspaces(
     service = MurekaService(
         traffic,
         lambda request, count: 90,
-        lambda account, job: traffic.charges.get((account.account_id, job)),
+        traffic.charges.get,
     )
     create = partial(create_workspace_window, mureka_service=service)
     with (
@@ -231,8 +231,7 @@ def test_authorize_only_the_inspected_pair_within_the_plan_budget(
     assert local_keys.reads == reads
     expect_pair(traffic, key, {"id": "8100", "status": "queued"})
     producer.request_performance()
-    traffic.charges["7001", "8100"] = 45
-    traffic.account(key)
+    traffic.charges["8100"] = 45
     traffic.expect(
         "GET", "/v1/song/query/8100", key, {"id": "8100", "status": "running"}
     )
@@ -265,7 +264,6 @@ def test_authorize_only_the_inspected_pair_within_the_plan_budget(
 
 
 def expect_pair(traffic: Exchanges, key: str, reply: object) -> None:
-    traffic.account(key)
     traffic.expect(
         "POST",
         "/v1/song/generate",
@@ -323,7 +321,7 @@ def test_losing_the_submission_reply_never_buys_another_pair_on_resume(
     traffic.complete()
 
 
-def test_only_the_original_account_can_resume_after_a_global_key_change(
+def test_resume_checks_the_saved_task_with_the_current_key_after_access_fails(
     mureka_workspaces: tuple[PassagesScenario, PassagesScenario, Exchanges],
 ) -> None:
     producer, other, traffic = mureka_workspaces
@@ -338,18 +336,17 @@ def test_only_the_original_account_can_resume_after_a_global_key_change(
     producer.choose_generator("macOS speech")
     producer.open_source_passage("Titus 1:1")
     producer.arrange_song_passage(1)
-    traffic.account(replacement, 7002)
+    traffic.expect("GET", "/v1/song/query/8100", replacement, {}, status=401)
     producer.resume_generation()
-    producer.expect_generation_status("original Mureka account")
+    producer.expect_generation_status("Mureka authentication failed")
     producer.expect_run_budget("$0.09", "$0.00", "$0.00", "$0.00", calculated="$0.09")
     traffic.complete()
-    traffic.expect("GET", "/v1/account/billing", replacement, {})
+    traffic.expect("GET", "/v1/song/query/8100", replacement, {}, status=404)
     producer.resume_generation()
-    producer.expect_generation_status("confirm the Mureka account")
+    producer.expect_generation_status("no usable reply")
     producer.expect_generation_progress("$0.09 calculated", "Awaiting results")
     traffic.complete()
     other.enter_key(rotated)
-    traffic.account(rotated)
     traffic.expect(
         "GET", "/v1/song/query/8100", rotated, {"id": "8100", "status": "running"}
     )
@@ -374,7 +371,6 @@ def test_resume_only_the_missing_original_then_audition_both_offline(
     renewed = "https://audio.invalid/renewed.wav"
     a = {"id": "9101", "wav_url": first_url}
     b = {"id": "9102", "wav_url": expired}
-    traffic.account(key)
     traffic.expect(
         "GET",
         "/v1/song/query/8100",
@@ -392,7 +388,6 @@ def test_resume_only_the_missing_original_then_audition_both_offline(
     producer.restart()
     producer.open_source_passage("Titus 1:1")
     producer.arrange_song_passage(1)
-    traffic.account(key)
     traffic.expect(
         "GET",
         "/v1/song/query/8100",

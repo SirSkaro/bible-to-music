@@ -1,0 +1,27 @@
+{
+  "method": "GET",
+  "url": "https://api.wavespeed.ai/api/v3/predictions/00000000000040008000000000000002/result",
+  "body": null,
+  "status": 200,
+  "reply": {
+    "code": 200,
+    "message": "success",
+    "data": {
+      "id": "00000000000040008000000000000002",
+      "model": "mureka-ai/mureka-o2/generate-song",
+      "outputs": [
+        "https://d2h7xmz5gqybh9.cloudfront.net/output/000000000000-00000000-0000-4000-8000-000000000003.wav"
+      ],
+      "urls": {
+        "get": "https://api.wavespeed.ai/api/v3/predictions/00000000000040008000000000000002/result"
+      },
+      "status": "completed",
+      "created_at": "2026-01-01T00:00:00.000123456Z",
+      "code": 0,
+      "error": "",
+      "timings": {
+        "inference": 29981
+      }
+    }
+  }
+}

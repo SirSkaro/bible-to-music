@@ -1,11 +1,7 @@
 from typing import Optional, Protocol
 
 from bible_music.domain.arrangement import Arrangement
-from bible_music.domain.generation_progress import (
-    GenerationProgress,
-    GenerationReport,
-    ProviderAccount,
-)
+from bible_music.domain.generation_progress import GenerationProgress, GenerationReport
 from bible_music.domain.generation_request import (
     GeneratedPerformance,
     GenerationRequest,
@@ -59,15 +55,11 @@ class GenerationRecovery(RecordingRetrieval, Protocol):
         ...
 
 
-class GenerationAccounts(Protocol):
-    def bind_account(
-        self,
-        run_id: str,
-        operation_id: str,
-        quote: GenerationQuote,
-        account: ProviderAccount,
+class SubmissionAuthority(Protocol):
+    def begin_submission(
+        self, run_id: str, operation_id: str, quote: GenerationQuote
     ) -> None:
-        """Commit the original account once before sending this admitted request."""
+        """Commit uncertainty once for the exact admitted quote before sending."""
         ...
 
 

@@ -8,13 +8,10 @@ ORIGIN = "https://api.mureka.ai"
 
 class Exchanges:
     def __init__(self) -> None:
-        self.charges: dict[tuple[str, str], int] = {}
+        self.charges: dict[str, int] = {}
         self._expected: list[tuple[str, str, str | None, object]] = []
         self._received: list[tuple[str, str, str | None, object]] = []
         self._replies: list[tuple[int, bytes] | None] = []
-
-    def account(self, key: str, account: int = 7001) -> None:
-        self.expect("GET", "/v1/account/billing", key, {"account_id": account})
 
     def expect(
         self,

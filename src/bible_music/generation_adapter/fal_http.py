@@ -14,7 +14,6 @@ from bible_music.app.generation.errors import RecoveryFailed
 from bible_music.app.settings.commands import SupplyKeyCommand
 from bible_music.app.settings.errors import CredentialUnavailable
 from bible_music.app.settings.ports.inbound import SupplyKeyPort
-from bible_music.domain.generation_progress import ProviderAccount
 
 from .fal import FalEstimate
 from .fal_recording import Original, require_wav
@@ -30,12 +29,9 @@ def _tls() -> SSLContext:
 
 @dataclass(frozen=True)
 class FalService:
-    """Composition supplies read costs and trusted account identity evidence."""
-
     connect: Callable[..., HTTPSConnection]
     supply: Callable[[Callable[[str], None]], SupplyKeyPort]
     reads_usd: str | None
-    identify: Callable[[str], str | None]
 
     def session(self) -> "Session":
         keys: list[str] = []
@@ -65,16 +61,6 @@ class Session:
             _ESTIMATE, {"items": [{"endpoint_id": ENDPOINT, "input": inputs}]}
         )
         return estimated_total(reply)
-
-    def account(self) -> ProviderAccount:
-        username = self._request("https://api.fal.ai/v1/account/billing").get(
-            "username"
-        )
-        if isinstance(username, str) and username.strip():
-            identity = self.service.identify(username)
-            if identity:
-                return ProviderAccount("fal", identity)
-        raise RecoveryFailed("Could not establish the fal account.")
 
     def submit(self, inputs: dict[str, str]) -> str:
         reply = self._request(

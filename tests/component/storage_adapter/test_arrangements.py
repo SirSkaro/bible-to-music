@@ -843,18 +843,15 @@ def test_paid_admission_rechecks_budget_slots_and_recording_room_together(
     assert (all_held.spent_mills, all_held.reserved_mills) == (45, 89)
 
 
-def test_bind_an_account_once_to_the_exact_admitted_pair_before_sending(
+def test_only_the_exact_admitted_pair_can_begin_submission_once_across_reopening(
     connection: Connection, store: SqliteArrangementStore, terminal: Arrangement
 ) -> None:
-    from bible_music.domain.generation_progress import ProviderAccount
-
     store.save_arrangement(terminal)
     ledger = SqliteProductionRuns(lambda: nullcontext(connection))
     quote = GenerationQuote(rendered(terminal), Generation(SONG, 2), RequestPrice(90))
     limits = RunLimits(180, 4, 0)
     run = ledger.admit(quote, limits, "pair")
     ledger.admit(quote, limits, "other")
-    account = ProviderAccount(quote.request.generator.provider, "7001")
     for changed in (
         replace(quote, price=RequestPrice(91)),
         replace(quote, price=RequestPrice(90, PriceBasis.ESTIMATE)),
@@ -862,13 +859,18 @@ def test_bind_an_account_once_to_the_exact_admitted_pair_before_sending(
         replace(quote, request=replace(quote.request, lyrics="Other words")),
     ):
         with pytest.raises(ValueError, match="quote"):
-            ledger.bind_account(run.run_id, "pair", changed, account)
-    ledger.bind_account(run.run_id, "pair", quote, account)
+            ledger.begin_submission(run.run_id, "pair", changed)
+    ledger.begin_submission(run.run_id, "pair", quote)
+
     reopened = SqliteProductionRuns(lambda: nullcontext(connection))
-    assert reopened.progress(run.run_id, "other").account is None
-    assert reopened.progress(run.run_id, "pair").account == account
+    assert reopened.progress(run.run_id, "other").operation.evidence == Evidence(
+        Status.RESERVED
+    )
+    pending = reopened.progress(run.run_id, "pair")
+    assert pending.operation.evidence == Evidence(Status.UNCERTAIN)
+    assert pending.request == quote.request and pending.outstanding
     with pytest.raises(ValueError, match="fresh reservation"):
-        reopened.bind_account(
-            run.run_id, "pair", quote, replace(account, account_id="7002")
-        )
-    assert reopened.progress(run.run_id, "pair").account == account
+        reopened.begin_submission(run.run_id, "pair", quote)
+    assert reopened.progress(run.run_id, "pair") == pending
+    assert reopened.get(run.run_id).reserved_mills == 180
+    assert reopened.get(run.run_id).attempts[SONG].held == 4

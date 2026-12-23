@@ -19,7 +19,7 @@ The [creative principles](docs/creative-principles.md) explain how the producer 
 
 One main run workspace should show the current passage, artist controls, selected QA model, progress, outstanding costs and remaining attempts alongside the audition queue. The producer sets one dollar cap for the run and a full-generation attempt limit for each song passage. Each billable operation reserves its full price before submission. Acceptance counts that amount as calculated expenditure until a receipt confirms the debit. A restart reconciles the original operation before more money is committed. [Production workflow and decision points](docs/workflows/production.md)
 
-**[Settings](docs/decisions/0022-provider-settings-and-credentials.md)** saves a workspace’s preferred generator and manages the Mureka API key for the current OS user. Generation stays offline. Mureka · O2 offers an offline request preview with submission disabled. No key is needed to try the workbench or run the tests. [Scripted HTTP examples](docs/roadmap.md#465-submission-and-recovery) exercise submission, key rotation and interrupted downloads offline. Use a fresh development workspace for the current price and account records.
+**[Settings](docs/decisions/0022-provider-settings-and-credentials.md)** saves a workspace’s preferred generator and manages the Mureka API key for the current OS user. Generation stays offline. Mureka · O2 offers an offline request preview with submission disabled. No key is needed to try the workbench or run the tests. [Scripted HTTP examples](docs/roadmap.md#465-submission-and-recovery) exercise submission, key rotation and interrupted downloads offline. Use a fresh development workspace for the current generation schema.
 
 ## The domain model
 
@@ -76,7 +76,9 @@ With Mureka selected, approve or reopen an arrangement and choose **Request prev
 
 **Save key…**, **Replace key…** and **Remove key…** take effect immediately across all workspaces for this OS user, including closed ones. **Configured locally** says only that a key is stored. Settings never contacts Mureka. If the OS store is unavailable, restore access and reopen Settings. A failed replacement can leave no key on macOS. Keep a separate secure copy. [OS backends and limitations](docs/decisions/0022-provider-settings-and-credentials.md#credential-handling)
 
-Use a **fresh development workspace** after this schema change. Older databases are left untouched. [Workspace policy](docs/decisions/0010-local-sqlite-persistence.md#development-schema-policy)
+[Avoid switching provider accounts](docs/production-opportunities.md#recovery-after-a-credential-change) while work is pending. The scripted generation examples use the current key to recover a saved job. Changing accounts can charge a different wallet or interrupt recovery. Local playback needs no key.
+
+Generation requests no longer store an account ID. Open a **fresh development workspace** for this schema. Older databases remain untouched. [Workspace policy](docs/decisions/0010-local-sqlite-persistence.md#development-schema-policy)
 
 Set **Run cap (US cents)** and **Attempts per song in this plan** on the approved arrangement. The first admission fixes both limits for the plan revision. Each song has its own attempts. All songs share the budget. The cap defaults to zero. The display separates calculated expenditure, settled charges, reservations and available funds down to $0.001. [Controlled examples](docs/workflows/production.md#authorize-a-quoted-request-offline) exercise a maximum for a direct Mureka pair and an estimate for one fal O2 performance. Only the examples install paid submission.
 
