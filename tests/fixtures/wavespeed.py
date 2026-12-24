@@ -1,0 +1,100 @@
+"""Controlled WaveSpeed exchanges for the desktop, using sanitized O2 observations."""
+
+from collections.abc import Iterator
+from contextlib import contextmanager
+from decimal import Decimal
+from functools import partial
+from threading import Event, get_ident
+
+from bible_music.app.settings.credentials import SupplyKey
+from bible_music.credential_adapter.credentials import SystemCredentials
+from bible_music.generation_adapter.wavespeed_http import WaveSpeedService
+
+from .wavespeed_http import WaveSpeedExchanges, capture
+
+
+class HeldReply:
+    def __init__(self) -> None:
+        self._caller = get_ident()
+        self._requested = Event()
+        self._released = Event()
+
+    def pause(self) -> None:
+        assert get_ident() != self._caller, "Provider exchange blocked the desktop"
+        self._requested.set()
+        assert self._released.wait(15), "Desktop did not release the reply"
+
+    def wait_for_request(self) -> None:
+        assert self._requested.wait(2), "Provider did not receive the request"
+
+    def release(self) -> None:
+        self._released.set()
+
+
+class WaveSpeedStudio:
+    def __init__(self, credentials: SystemCredentials) -> None:
+        self._credentials = credentials
+        self._key = "test-key"
+        credentials.save_key("wavespeed", self._key)
+        self._traffic = WaveSpeedExchanges()
+        self.service = WaveSpeedService(
+            self._traffic,
+            partial(SupplyKey, credentials, "wavespeed"),
+            reads_usd=Decimal(0),
+        )
+
+    def incomplete_estimate(self) -> None:
+        self._traffic.replay("o2-one-wav", reply={"code": 200, "data": {}})
+
+    def half_price_estimate(self) -> None:
+        reply = capture("o2-one-wav")["reply"]
+        reply["data"].update(discounted_price=0.035, discount_rate=50)
+        self._traffic.replay("o2-one-wav", reply=reply)
+
+    def list_price_estimate(self) -> None:
+        self._traffic.replay("o2-one-wav")
+
+    def accept(self) -> None:
+        self._traffic.replay("o2-created")
+
+    @contextmanager
+    def lose_submission_reply(self) -> Iterator[HeldReply]:
+        reply = HeldReply()
+        self._traffic.replay(
+            "o2-created", reply=TimeoutError(), before_reply=reply.pause
+        )
+        try:
+            yield reply
+        finally:
+            reply.release()
+
+    def replace_key(self) -> None:
+        self._key = "replacement-key"
+        self._credentials.save_key("wavespeed", self._key)
+
+    def _report_completion(self) -> str:
+        self._traffic.replay("o2-completed", key=self._key)
+        return capture("o2-completed")["reply"]["data"]["outputs"][0]
+
+    @contextmanager
+    def interrupt_download(self) -> Iterator[HeldReply]:
+        reply = HeldReply()
+        url = self._report_completion()
+        self._traffic.expect(
+            "GET",
+            url,
+            b"RIFF",
+            declared_length=512,
+            before_reply=reply.pause,
+        )
+        try:
+            yield reply
+        finally:
+            reply.release()
+
+    def deliver(self, audio: bytes) -> None:
+        url = self._report_completion()
+        self._traffic.expect("GET", url, audio)
+
+    def complete(self) -> None:
+        self._traffic.complete()

@@ -22,6 +22,14 @@ For example, the provider receives a generation request, but the reply is lost. 
 
 Reuse the [controlled exchanges from ADR 0003](0003-replay-and-live-evaluation.md#controlled-provider-traffic) in adapter component tests and selected desktop scenarios. Keep HTTP details in the exchange scripts. Give acceptance examples only the provider vocabulary they need. Synchronize on observed events with bounded waits so tests can hold and release replies deterministically. Automated scenarios run offline, without real credentials or charges.
 
+## Choosing a representative adapter
+
+**Decision for 4.6.6d.5 · Revisit before enabling another paid provider.** When several implementations of a port promise the same behavior, run the shared desktop scenarios once with a representative implementation. Use [WaveSpeed](../../tests/acceptance/main/test_wavespeed_generation.py) for single-performance estimates and recovery. It is the selected route and we have sanitized examples of a real purchase. Keep [direct Mureka](../../tests/acceptance/main/test_settings.py) examples for distinct promises such as a two-performance maximum and partial delivery.
+
+Keep protocol evidence for each implementation at the adapter boundary. For example, [fal](../../tests/component/generation_adapter/test_fal_generation.py) needs a temporary download token and [WaveSpeed](../../tests/component/generation_adapter/test_wavespeed_generation.py) must omit credentials from the media request. A [composition test](../../tests/unit/main/test_desktop_entrypoint.py) checks that both routes can coexist. A passing WaveSpeed scenario alone says nothing about fal's end-to-end wiring.
+
+This keeps the [functional portfolio](0012-test-scope-and-quadrants.md) small as providers and artist strategies multiply. Reconsider running the same scenarios against several fixture configurations if a wiring defect escapes, a second production route needs equal assurance, or a producer promise depends on the pairing. Start with the affected combinations. Keep setup in fixtures and the producer's actions independent of the selected transport.
+
 ## Rationale and verification
 
 **Reason.** An example should fail on the behavior it specifies. The review-and-restart scenario exercises reviewing a take and reopening the persisted findings as part of one durability promise. The workspace relocation scenario moves the closed database and then auditions and exports the saved recording. A storage component test reads an independently seeded record, which catches a decoding error even when the writer makes the same mistake. [Take review scenarios](../../tests/acceptance/main/test_take_review.py) · [Storage component tests](../../tests/component/storage_adapter/test_take_reviews.py)

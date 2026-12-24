@@ -664,7 +664,7 @@
         <mxCell id="title" value="Settings and provenance" style="text;connectable=0;html=0;whiteSpace=wrap;spacing=0;verticalAlign=middle;align=left;strokeColor=none;fillColor=none;fontFamily=Helvetica;fontSize=38;fontStyle=1;fontColor=#193746;" parent="1" vertex="1">
           <mxGeometry x="60" y="25" width="1380" height="50" as="geometry" />
         </mxCell>
-        <mxCell id="subtitle" value="Cycle 4.6.6d.4  /  ADRs 0002 and 0022     ·     Controlled WaveSpeed, fal and Mureka exchanges. The installed desktop submits speech locally." style="text;connectable=0;html=0;whiteSpace=wrap;spacing=0;verticalAlign=middle;align=left;strokeColor=none;fillColor=none;fontFamily=Helvetica;fontSize=19;fontStyle=0;fontColor=#193746;" parent="1" vertex="1">
+        <mxCell id="subtitle" value="Cycle 4.6.6d.5  /  ADRs 0002 and 0022     ·     Controlled WaveSpeed, fal and Mureka exchanges. The installed desktop submits speech locally." style="text;connectable=0;html=0;whiteSpace=wrap;spacing=0;verticalAlign=middle;align=left;strokeColor=none;fillColor=none;fontFamily=Helvetica;fontSize=19;fontStyle=0;fontColor=#193746;" parent="1" vertex="1">
           <mxGeometry x="62" y="82" width="1380" height="30" as="geometry" />
         </mxCell>
         <mxCell id="ports" value="Who can call Settings?     /     Arrows show calls through application ports" style="text;connectable=0;html=0;whiteSpace=wrap;spacing=0;verticalAlign=middle;align=left;strokeColor=none;fillColor=none;fontFamily=Helvetica;fontSize=23;fontStyle=1;fontColor=#193746;" parent="1" vertex="1">

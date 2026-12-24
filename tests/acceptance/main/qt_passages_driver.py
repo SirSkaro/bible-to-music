@@ -728,10 +728,12 @@ class QtPassagesDriver:
         assert field is not None and field.isVisible() and field.isEnabled()
         field.setValue(cap)
 
-    def inspect_estimate(self, amount: str) -> None:
+    def inspect_estimate(
+        self, amount: str, *, generator: str, settings: str, prompt: str, lyrics: str
+    ) -> None:
         assert self._window is not None
         assert not self._button("generateTake").isEnabled()
-        self.inspect_request()
+        preview = self._request_text()
         text = self._window.findChild(QLabel, "generationOffer").text()
         assert "1 attempt remaining" in text and f"{amount} estimate" in text, text
         assert "actual charge may differ" in text
@@ -740,17 +742,21 @@ class QtPassagesDriver:
             self._button("generateTake").text()
             == f"Authorize 1 performance · {amount} estimate"
         )
-        preview = self._window.findChild(QPlainTextEdit, "requestPreview").toPlainText()
-        assert "fal · song · mureka-o2 · 1 performance" in preview
-        assert "WAV" in preview and "[Verse]\nBegin again today." in preview
+        assert f"{generator} · 1 performance" in preview, preview
+        assert settings in preview and prompt in preview and lyrics in preview, preview
 
     def inspect_request(self) -> None:
+        preview = self._request_text()
+        assert "Muted brass" in preview
+        assert "Vocal preference · female" in preview
+
+    def _request_text(self) -> str:
         assert self._window is not None
         tabs = self._window.findChild(QTabWidget, "arrangementDetails")
         tabs.setCurrentIndex(1)
         preview = self._window.findChild(QPlainTextEdit, "requestPreview")
-        assert preview.isVisible() and "Muted brass" in preview.toPlainText()
-        assert "Vocal preference · female" in preview.toPlainText()
+        assert preview.isVisible()
+        return preview.toPlainText()
 
     def expect_pair_offer(self, *, remaining: int, enabled: bool) -> None:
         assert self._window is not None

@@ -112,7 +112,7 @@ The [production run](../src/bible_music/domain/production_run.py) already suppor
 1. **Done.** [Discovery](#authenticated-discovery) established the route, estimates and billing search access.
 2. **Done.** [One approved purchase](#one-live-purchase) established trial access, early billing and recovery of one WAV. The $0.07 estimate matched this debit. [Pricing is recalculated at submission](https://wavespeed.ai/docs/pricing-api). Keep the estimate distinct from a guaranteed maximum.
 3. **Done.** [Controlled HTTP](#offline-adapter) covers the purchase and retrieval contract. Exercise repeated billing pages with the future reconciliation feature.
-4. Demonstrate one [desktop scenario](../tests/acceptance/main/test_fal_generation.py) with a pending download, a changed generator preference and successful recovery after reopening. Assert one submission, one attempt and one locally playable take while the receipt is delayed. Keep production wiring separate from controlled provider exchanges.
+4. **Done.** The [desktop scenarios](../tests/acceptance/main/test_wavespeed_generation.py) replay sanitized exchanges with a synthetic key and WAV. A discount, lost submission reply, truncated download and replacement key are scripted variations. [Recovery after reopening](roadmap.md#466d5-wavespeed-in-the-offline-desktop) yields one playable take for one submission and one attempt without settlement evidence. The installed desktop still submits speech only.
 
 ## Other work through one account
 

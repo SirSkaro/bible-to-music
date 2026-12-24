@@ -117,6 +117,12 @@ from bible_music.generation_adapter.mureka_generation import (
 )
 from bible_music.generation_adapter.mureka_http import MurekaService
 from bible_music.generation_adapter.speech import SpokenPerformance, speak
+from bible_music.generation_adapter.wavespeed import WaveSpeedPreparation
+from bible_music.generation_adapter.wavespeed_generation import (
+    WaveSpeedRecovery,
+    WaveSpeedSubmission,
+)
+from bible_music.generation_adapter.wavespeed_http import WaveSpeedService
 from bible_music.listener_adapter.runtime import MODEL_DIRECTORY, load_whisper
 from bible_music.listener_adapter.whisper import WhisperListener
 from bible_music.scripture_adapter.catalog import ScriptureReferenceIndex
@@ -231,6 +237,7 @@ def create_workspace_window(
     listener: Optional[BlindListener] = None,
     mureka_service: Optional[MurekaService] = None,
     fal_service: Optional[FalService] = None,
+    wavespeed_service: Optional[WaveSpeedService] = None,
 ) -> PassagesWindow:
     connection = partial(connect, database)
     with connection() as opened:
@@ -271,6 +278,12 @@ def create_workspace_window(
         preparations += (fal,)
         quoted += (FalSubmission(fal_service, ledger),)
         recovery[fal.identity()] = partial(FalRecovery, fal_service)
+    if wavespeed_service is not None:
+        wavespeed = WaveSpeedPreparation()
+        labels[wavespeed.identity()] = "WaveSpeed · Mureka O2"
+        preparations += (wavespeed,)
+        quoted += (WaveSpeedSubmission(wavespeed_service, ledger),)
+        recovery[wavespeed.identity()] = partial(WaveSpeedRecovery, wavespeed_service)
     preferences = GeneratorPreferences(
         SqlitePreferences(connection), labels, generator.identity()
     )

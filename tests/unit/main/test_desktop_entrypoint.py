@@ -246,18 +246,35 @@ def test_the_workspace_can_switch_generators_without_opening_the_keychain() -> N
         recovery = resume.call_args.args[1]
         assert {identity.provider for identity in recovery} == {"apple"}
 
-        service = Mock()
-        desktop.create_workspace_window(Path("studio.sqlite"), fal_service=service)
+        fal_service = Mock()
+        wavespeed_service = Mock()
+        desktop.create_workspace_window(
+            Path("studio.sqlite"),
+            fal_service=fal_service,
+            wavespeed_service=wavespeed_service,
+        )
         studio = window.call_args.kwargs["settings"]
-        *_, fal = studio.inspect(InspectPreferencesQuery()).choices
+        *_, fal, wavespeed = studio.inspect(InspectPreferencesQuery()).choices
         assert (fal.provider, fal.model, fal.label) == (
             "fal",
             "mureka-o2",
             "fal · Mureka O2",
         )
+        assert (wavespeed.provider, wavespeed.model, wavespeed.label) == (
+            "wavespeed",
+            "mureka-o2",
+            "WaveSpeed · Mureka O2",
+        )
         recovery = resume.call_args.args[1]
-        assert {identity.provider for identity in recovery} == {"apple", "fal"}
+        assert {identity.provider for identity in recovery} == {
+            "apple",
+            "fal",
+            "wavespeed",
+        }
         for identity, open_recovery in recovery.items():
             assert open_recovery().identity() == identity
-        assert not service.mock_calls
+            if identity.provider in {"fal", "wavespeed"}:
+                assert open_recovery() is not open_recovery()
+        assert not wavespeed_service.mock_calls
+        assert not fal_service.mock_calls
         keychain.assert_not_called()
