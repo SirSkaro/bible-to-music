@@ -34,6 +34,7 @@ from bible_music.domain.generation_request import (
 )
 from bible_music.domain.production_run import Evidence, Status
 from bible_music.domain.take_review import ObservedWord
+from bible_music.domain.usd import ZERO_USD
 from bible_music.main import desktop
 
 from .conftest import RecordedListener
@@ -544,7 +545,7 @@ class QtPassagesDriver:
                 assert not submissions
                 submissions.append((run_id, operation_id))
                 return GenerationReport(
-                    Evidence(Status.SETTLED, "job", 0), ("a", "b")
+                    Evidence(Status.SETTLED, "job", ZERO_USD), ("a", "b")
                 ), ()
 
             def retrieve(self, progress: GenerationProgress, result_id: str) -> bytes:

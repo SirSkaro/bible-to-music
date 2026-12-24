@@ -12,6 +12,7 @@ from bible_music.domain.scripture import (
     ScriptureRange,
     SongPassage,
 )
+from bible_music.domain.usd import USD
 from bible_music.generation_adapter.wavespeed import (
     WaveSpeedPreparation,
     estimate,
@@ -95,21 +96,21 @@ def test_an_unsupported_direction_cannot_be_priced_or_silently_dropped(
 
 
 @pytest.mark.parametrize(
-    ("amount", "reads", "mills"),
+    ("amount", "reads", "billionths"),
     [
         (0, Decimal(0), 0),
-        (Decimal("0.07"), Decimal("0.001"), 71),
-        (Decimal("0.069999"), Decimal("0.000001"), 70),
-        (Decimal("0.069999"), Decimal("0.000002"), 71),
+        (Decimal("0.07"), Decimal("0.001"), 71_000_000),
+        (Decimal("0.069999"), Decimal("0.000001"), 70_000_000),
+        (Decimal("0.069999"), Decimal("0.000002"), 70_001_000),
         (Decimal("0.000000001"), Decimal(0), 1),
-        (1, Decimal(0), 1000),
-        (Decimal("1e15"), Decimal(0), 1_000_000_000_000_000_000),
+        (1, Decimal(0), 1_000_000_000),
+        (Decimal("1e9"), Decimal(0), 1_000_000_000_000_000_000),
     ],
 )
-def test_reserve_the_whole_estimate_rounding_up_once(
-    amount: Decimal | int, reads: Decimal, mills: int
+def test_include_required_reads_in_the_exact_estimate(
+    amount: Decimal | int, reads: Decimal, billionths: int
 ) -> None:
-    assert estimate(amount, reads) == RequestPrice(mills, PriceBasis.ESTIMATE)
+    assert estimate(amount, reads) == RequestPrice(USD(billionths), PriceBasis.ESTIMATE)
 
 
 @pytest.mark.parametrize(
@@ -124,6 +125,7 @@ def test_reserve_the_whole_estimate_rounding_up_once(
         Decimal("Infinity"),
         Decimal("1e-10"),
         Decimal("1e90"),
+        Decimal("1e15"),
     ],
 )
 def test_unknown_or_invalid_components_cannot_establish_a_price(amount: object) -> None:
@@ -147,8 +149,12 @@ def test_the_same_rendered_limits_apply_to_the_serialized_request() -> None:
 
 
 def test_the_complete_reservation_must_fit_the_ledger() -> None:
-    highest = Decimal("9223372036854775.807")
+    highest = Decimal("9223372036.854775807")
     assert estimate(highest, 0) == RequestPrice(
-        9_223_372_036_854_775_807, PriceBasis.ESTIMATE
+        USD(9_223_372_036_854_775_807), PriceBasis.ESTIMATE
     )
-    assert estimate(highest, Decimal("0.000001")) is None
+    assert estimate(highest, Decimal("0.000000001")) is None
+
+
+def test_two_unsupported_price_components_cannot_mask_each_other() -> None:
+    assert estimate(Decimal("0.0700000001"), Decimal("0.0000000009")) is None

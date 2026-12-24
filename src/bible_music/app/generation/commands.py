@@ -2,6 +2,7 @@ from dataclasses import dataclass
 
 from bible_music.domain.arrangement import ArrangementRevision
 from bible_music.domain.scripture import SongPassage
+from bible_music.domain.usd import USD, ZERO_USD
 
 
 @dataclass(frozen=True)
@@ -10,7 +11,7 @@ class GenerateTakesCommand:
     song: SongPassage
     attempts_per_song: int
     operation_id: str
-    budget_mills: int = 0
+    budget: USD = ZERO_USD
     confirmation: str | None = None
 
 

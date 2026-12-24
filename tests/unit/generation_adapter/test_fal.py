@@ -3,6 +3,7 @@ from unittest.mock import Mock
 
 import pytest
 
+from bible_music.app.generation.errors import GenerationRejected
 from bible_music.domain.arrangement import Arrangement, LyricPlacement
 from bible_music.domain.generation_request import GenerationRequest, GeneratorIdentity
 from bible_music.domain.production_run import PriceBasis, RequestPrice
@@ -11,7 +12,8 @@ from bible_music.domain.scripture import (
     ScriptureRange,
     SongPassage,
 )
-from bible_music.generation_adapter.fal import FalEstimate, FalPreparation, FalPricing
+from bible_music.domain.usd import USD
+from bible_music.generation_adapter.fal import FalPreparation, FalPricing
 from tests.fixtures.treatments import VERSE_ONLY
 
 pytestmark = [pytest.mark.unit, pytest.mark.q1]
@@ -40,11 +42,15 @@ def test_one_fal_song_has_a_local_price_and_an_explicit_check_for_the_same_wav()
     )
     assert preparation.performance_count() == 1
     assert request.settings == "Vocal preference · male · WAV"
-    estimate = Mock(return_value=FalEstimate("0.045000000", "0", complete=True))
-    pricing = FalPricing(estimate)
-    assert pricing.preview_price(request, 1) == RequestPrice(45, PriceBasis.ESTIMATE)
+    estimate = Mock(return_value="0.045000000")
+    pricing = FalPricing(estimate, reads_usd="0")
+    assert pricing.preview_price(request, 1) == RequestPrice(
+        USD(45_000_000), PriceBasis.ESTIMATE
+    )
     estimate.assert_not_called()
-    assert pricing.check_price(request, 1) == RequestPrice(45, PriceBasis.ESTIMATE)
+    assert pricing.check_price(request, 1) == RequestPrice(
+        USD(45_000_000), PriceBasis.ESTIMATE
+    )
     estimate.assert_called_once_with(
         {
             "model": "mureka-o2",
@@ -64,51 +70,51 @@ def song_request() -> GenerationRequest:
 
 
 @pytest.mark.parametrize(
-    ("generation", "reads", "mills"),
+    ("generation", "reads", "billionths"),
     [
-        ("0.045", "0.001", 46),
+        ("0.045", "0.001", 46_000_000),
         ("0.000000001", "0", 1),
-        ("0.044999999", "0.000000001", 45),
-        ("0.045999999", "0.000000002", 47),
+        ("0.044999999", "0.000000001", 45_000_000),
+        ("0.045999999", "0.000000002", 46_000_001),
         ("0.000000000", "0", 0),
     ],
 )
-def test_round_up_once_after_including_all_required_reads(
-    song_request: GenerationRequest, generation: str, reads: str, mills: int
+def test_include_required_reads_in_the_exact_estimate(
+    song_request: GenerationRequest, generation: str, reads: str, billionths: int
 ) -> None:
-    price = FalPricing(lambda _: FalEstimate(generation, reads, complete=True))
+    price = FalPricing(lambda _: generation, reads_usd=reads)
     assert price.check_price(song_request, 1) == RequestPrice(
-        mills, PriceBasis.ESTIMATE
+        USD(billionths), PriceBasis.ESTIMATE
     )
 
 
 @pytest.mark.parametrize(
-    "evidence",
+    ("generation", "reads"),
     [
-        FalEstimate(None, "0", True),
-        FalEstimate("0.045", None, True),
-        FalEstimate("0.045", "0", False),
-        FalEstimate("-0.0001", "0.001", True),
-        FalEstimate("0.045", "-0.001", True),
-        FalEstimate("0.0000000001", "0", True),
-        FalEstimate("NaN", "0", True),
-        FalEstimate("Infinity", "0", True),
-        FalEstimate("n/a", "0", True),
-        FalEstimate("1e99999", "0", True),
-        FalEstimate("9" * 5000, "0", True),
+        (None, "0"),
+        ("0.045", None),
+        ("-0.0001", "0.001"),
+        ("0.045", "-0.001"),
+        ("0.0000000001", "0"),
+        ("9223372036.854775807", "0.000000001"),
+        ("NaN", "0"),
+        ("Infinity", "0"),
+        ("n/a", "0"),
+        ("1e99999", "0"),
+        ("9" * 5000, "0"),
     ],
 )
 def test_incomplete_or_invalid_pricing_cannot_authorize_work(
-    song_request: GenerationRequest, evidence: FalEstimate
+    song_request: GenerationRequest, generation: str | None, reads: str | None
 ) -> None:
-    assert FalPricing(lambda _: evidence).check_price(song_request, 1) is None
+    assert FalPricing(lambda _: generation, reads).check_price(song_request, 1) is None
 
 
 def test_a_price_for_one_o2_song_never_applies_to_a_different_request(
     song_request: GenerationRequest,
 ) -> None:
     exchange = Mock()
-    pricing = FalPricing(exchange)
+    pricing = FalPricing(exchange, reads_usd="0")
     assert pricing.identity() == song_request.generator
     for request, count in (
         (song_request, 2),
@@ -125,4 +131,41 @@ def test_a_price_for_one_o2_song_never_applies_to_a_different_request(
     ):
         assert pricing.preview_price(request, count) is None
         assert pricing.check_price(request, count) is None
+    exchange.assert_not_called()
+
+
+def test_fal_prices_the_full_input_up_to_its_own_rendered_limits() -> None:
+    artist = Mock()
+    artist.lead_vocal.return_value = "female"
+    fal = FalPreparation(artist)
+    prompt = "É" * 1024
+    word = "a" * 4989
+    approval = replace(
+        APPROVAL,
+        treatment=replace(VERSE_ONLY, prompt=prompt),
+        lyrics=replace(APPROVAL.lyrics, scripture_words=("Go", word)),
+    )
+    request = fal.prepare(approval)
+    assert request.prompt == prompt
+    assert request.lyrics == f"[Verse]\nGo {word}"
+    with pytest.raises(GenerationRejected, match=r"lyrics.*5001.*5000"):
+        fal.prepare(
+            replace(
+                approval,
+                lyrics=replace(approval.lyrics, scripture_words=("Go", word + "!")),
+            )
+        )
+    with pytest.raises(GenerationRejected, match=r"prompt.*1025.*1024"):
+        fal.prepare(
+            replace(approval, treatment=replace(VERSE_ONLY, prompt=prompt + " "))
+        )
+
+
+def test_unknown_read_costs_block_even_the_local_offer(
+    song_request: GenerationRequest,
+) -> None:
+    exchange = Mock()
+    pricing = FalPricing(exchange, reads_usd=None)
+    assert pricing.preview_price(song_request, 1) is None
+    assert pricing.check_price(song_request, 1) is None
     exchange.assert_not_called()

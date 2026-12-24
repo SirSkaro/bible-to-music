@@ -32,6 +32,7 @@ from bible_music.domain.production_run import (
 )
 from bible_music.domain.scripture import PassagePlanRevision, SongPassage
 from bible_music.domain.take import AudioRevisionRef
+from bible_music.domain.usd import USD
 
 from ._song_passage import SONG_PASSAGE_FILTER, song_passage_from_row, song_passage_key
 from .arrangements import latest_approval
@@ -192,12 +193,12 @@ def _save_evidence(
 ) -> None:
     confirmed = operation.evidence
     connection.execute(
-        """UPDATE paid_operations SET status = ?, job_id = ?, charge_mills = ?
+        """UPDATE paid_operations SET status = ?, job_id = ?, charge_billionths = ?
            WHERE run_id = ? AND operation_id = ?""",
         (
             confirmed.status.name,
             confirmed.job_id,
-            confirmed.charge_mills,
+            confirmed.charge.billionths if confirmed.charge is not None else None,
             run_id,
             operation.reservation.operation_id,
         ),
@@ -259,11 +260,11 @@ def _generations(
 def _add(connection: Connection, run: ProductionRun) -> None:
     connection.execute(
         """INSERT INTO production_runs
-           (run_id, budget_mills, attempts_per_song, repairs_per_take)
+           (run_id, budget_billionths, attempts_per_song, repairs_per_take)
            VALUES (?, ?, ?, ?)""",
         (
             run.run_id,
-            run.limits.budget_mills,
+            run.limits.budget.billionths,
             run.limits.attempts_per_song,
             run.limits.repairs_per_take,
         ),
@@ -291,7 +292,7 @@ def _offline_run(
 def _read_run(connection: Connection, run_id: str) -> ProductionRun:
     rows = connection.execute(
         """
-        SELECT r.budget_mills, r.attempts_per_song, r.repairs_per_take, op.*
+        SELECT r.budget_billionths, r.attempts_per_song, r.repairs_per_take, op.*
         FROM production_runs AS r
         LEFT JOIN paid_operations AS op USING (run_id)
         WHERE r.run_id = ? ORDER BY op.position
@@ -310,7 +311,9 @@ def _read_run(connection: Connection, run_id: str) -> ProductionRun:
     return ProductionRun.reconstitute(
         run_id,
         RunLimits(
-            first["budget_mills"], first["attempts_per_song"], first["repairs_per_take"]
+            USD(first["budget_billionths"]),
+            first["attempts_per_song"],
+            first["repairs_per_take"],
         ),
         operations,
     )
@@ -318,11 +321,16 @@ def _read_run(connection: Connection, run_id: str) -> ProductionRun:
 
 def _operation(row: Row) -> PaidOperation:
     work = _work(row)
-    evidence = Evidence(Status[row["status"]], row["job_id"], row["charge_mills"])
+    charge = row["charge_billionths"]
+    evidence = Evidence(
+        Status[row["status"]],
+        row["job_id"],
+        USD(charge) if charge is not None else None,
+    )
     return PaidOperation(
         Reservation(
             row["operation_id"],
-            RequestPrice(row["price_mills"], PriceBasis(row["price_basis"])),
+            RequestPrice(USD(row["price_billionths"]), PriceBasis(row["price_basis"])),
             work,
         ),
         evidence,
@@ -348,13 +356,13 @@ def _insert_reservation(
             take, revision = parent.take_id, parent.revision
     connection.execute(
         """INSERT INTO paid_operations
-           (run_id, operation_id, price_mills, price_basis, kind, plan_id, plan_revision, edition,
+           (run_id, operation_id, price_billionths, price_basis, kind, plan_id, plan_revision, edition,
             source_start, source_stop, choices, take_id, audio_revision)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (
             run_id,
             request.operation_id,
-            request.price.mills,
+            request.price.amount.billionths,
             request.price.basis.value,
             kind,
             *song,

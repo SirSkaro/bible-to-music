@@ -6,6 +6,7 @@ from secrets import token_hex
 
 import pytest
 
+from bible_music.domain.usd import USD
 from bible_music.generation_adapter.mureka_http import MurekaService
 from bible_music.main.desktop import create_workspace_window
 from tests.fixtures.mureka import Exchanges
@@ -186,7 +187,7 @@ def mureka_workspaces(
     traffic = Exchanges()
     service = MurekaService(
         traffic,
-        lambda request, count: 90,
+        lambda request, count: USD(90_000_000),
         traffic.charges.get,
     )
     create = partial(create_workspace_window, mureka_service=service)
@@ -231,7 +232,7 @@ def test_authorize_only_the_inspected_pair_within_the_plan_budget(
     assert local_keys.reads == reads
     expect_pair(traffic, key, {"id": "8100", "status": "queued"})
     producer.request_performance()
-    traffic.charges["8100"] = 45
+    traffic.charges["8100"] = USD(45_000_000)
     traffic.expect(
         "GET", "/v1/song/query/8100", key, {"id": "8100", "status": "running"}
     )

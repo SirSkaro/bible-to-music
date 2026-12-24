@@ -39,6 +39,7 @@ from bible_music.domain.creative_direction import (
     ProducerBrief,
 )
 from bible_music.domain.scripture import SongPassage
+from bible_music.domain.usd import USD
 
 from .arrangement_presenter import (
     Allowance,
@@ -95,22 +96,24 @@ class QtArrangementGateway(BackgroundGateway):
             saved = view.allowance
             return Offer(
                 view.preview.performances if view.preview else view.performances,
-                view.price_mills,
+                view.price_billionths,
                 Allowance(
                     saved.attempts_per_song,
                     saved.remaining,
-                    saved.budget_mills,
-                    saved.settled_mills,
-                    saved.reserved_mills,
-                    saved.available_mills,
-                    saved.calculated_mills,
-                    saved.overrun_mills,
+                    saved.budget_billionths,
+                    saved.settled_billionths,
+                    saved.reserved_billionths,
+                    saved.available_billionths,
+                    saved.calculated_billionths,
+                    saved.overrun_billionths,
                 )
                 if saved
                 else None,
                 tuple(map(_operation, view.operations)),
                 view.unavailable,
-                _preview_text(view.preview, view.price_mills) if view.preview else "",
+                _preview_text(view.preview, view.price_billionths)
+                if view.preview
+                else "",
                 view.confirmation,
                 view.price_basis,
             )
@@ -131,7 +134,7 @@ class QtArrangementGateway(BackgroundGateway):
             song,
             consent.attempts_per_song,
             uuid4().hex,
-            consent.budget_mills,
+            USD(consent.budget_billionths),
             consent.confirmation,
         )
 
@@ -189,9 +192,11 @@ class QtArrangementGateway(BackgroundGateway):
         self._perform(lambda: _present(self._approve(command)), saved, failed)
 
 
-def _preview_text(view: RequestPreviewView, price_mills: Optional[int]) -> str:
+def _preview_text(view: RequestPreviewView, price_billionths: Optional[int]) -> str:
     notice = (
-        "Offline preview only." if price_mills is None else "Review before authorizing."
+        "Offline preview only."
+        if price_billionths is None
+        else "Review before authorizing."
     )
     noun = "performance" if view.performances == 1 else "performances"
     prompt = f"Prompt\n{view.prompt}\n\n" if view.prompt is not None else ""
@@ -212,15 +217,15 @@ def _operation(view: GenerationProgressView) -> GenerationResult:
         view.revision,
         view.performances,
         view.status,
-        view.held_mills,
-        view.charge_mills,
+        view.held_billionths,
+        view.charge_billionths,
         view.awaiting_results,
         len(view.pending),
         view.take_ids,
         view.failures,
         view.outstanding,
-        view.calculated_mills,
-        view.price_mills,
+        view.calculated_billionths,
+        view.price_billionths,
         view.price_basis,
     )
 

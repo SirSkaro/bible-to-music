@@ -379,7 +379,11 @@ def test_generation_uses_the_displayed_approval_and_refreshes_the_allowance(
 
 
 def test_exhaustion_explains_why_another_take_is_unavailable(editor: Editor) -> None:
-    editor.offer = Offer(1, 1250, Allowance(2, 0, 5000, 1250, 2000, 1750))
+    editor.offer = Offer(
+        1,
+        1_250_000_000,
+        Allowance(2, 0, 5_000_000_000, 1_250_000_000, 2_000_000_000, 1_750_000_000),
+    )
     editor.open(JAZZ_CHORUS)
     editor.presenter.set_attempts(9)
     assert editor.view.attempts == 2
@@ -396,7 +400,9 @@ def test_exhaustion_explains_why_another_take_is_unavailable(editor: Editor) -> 
 def test_failed_allowance_refresh_keeps_the_result_and_blocks_another_request(
     editor: Editor,
 ) -> None:
-    editor.offer = Offer(1, 45, None, request_preview="Solo", confirmation="first")
+    editor.offer = Offer(
+        1, 45_000_000, None, request_preview="Solo", confirmation="first"
+    )
     editor.open(JAZZ_CHORUS)
     editor.presenter.set_cap_cents(5)
     editor.presenter.inspect_request(True)
@@ -481,8 +487,8 @@ def test_pending_work_does_not_claim_the_attempt_was_used_or_the_money_spent() -
     held = replace(
         completed_generation(()),
         status="UNCERTAIN",
-        charge_mills=None,
-        held_mills=2600,
+        charge_billionths=None,
+        held_billionths=2_600_000_000,
         awaiting_results=True,
         outstanding=True,
     )
@@ -491,7 +497,7 @@ def test_pending_work_does_not_claim_the_attempt_was_used_or_the_money_spent() -
     refused = replace(
         held,
         status=b"REJECTED".decode(),
-        held_mills=0,
+        held_billionths=0,
         awaiting_results=False,
         outstanding=False,
     )
@@ -544,7 +550,9 @@ def test_unavailable_generator_keeps_the_remaining_attempts_visible(
 def test_a_pair_requires_inspection_and_the_full_budget_before_authorization(
     editor: Editor,
 ) -> None:
-    editor.offer = Offer(2, 90, None, request_preview="Pair", confirmation="inspected")
+    editor.offer = Offer(
+        2, 90_000_000, None, request_preview="Pair", confirmation="inspected"
+    )
     editor.open(JAZZ_CHORUS)
     assert not editor.view.inspecting
     assert not editor.view.generate_enabled
@@ -571,9 +579,11 @@ def test_a_pair_requires_inspection_and_the_full_budget_before_authorization(
     editor.presenter.generate()
     _, _, consent, _, failed = editor.gateway.generate.call_args.args
     assert consent.attempts_per_song == 2
-    assert consent.budget_mills == 140
+    assert consent.budget_billionths == 140_000_000
     assert consent.confirmation == "inspected"
-    editor.offer = replace(editor.offer, confirmation="new", price_mills=95)
+    editor.offer = replace(
+        editor.offer, confirmation="new", price_billionths=95_000_000
+    )
     failed("Price changed.")
     assert not editor.view.generate_enabled
     assert editor.view.generation_status == "Price changed."
@@ -583,7 +593,9 @@ def test_a_pair_requires_inspection_and_the_full_budget_before_authorization(
 
 
 def test_editing_the_prompt_withdraws_the_inspected_request(editor: Editor) -> None:
-    editor.offer = Offer(2, 90, None, request_preview="Pair", confirmation="inspected")
+    editor.offer = Offer(
+        2, 90_000_000, None, request_preview="Pair", confirmation="inspected"
+    )
     editor.open(JAZZ_CHORUS)
     editor.presenter.set_cap_cents(9)
     editor.presenter.inspect_request(True)
@@ -598,8 +610,10 @@ def test_editing_the_prompt_withdraws_the_inspected_request(editor: Editor) -> N
 
 
 def test_a_saved_run_keeps_its_exact_cap_and_outstanding_holds(editor: Editor) -> None:
-    saved = Allowance(6, 2, 195, 45, 60, 90)
-    editor.offer = Offer(2, 90, saved, request_preview="Pair", confirmation="last")
+    saved = Allowance(6, 2, 195_000_000, 45_000_000, 60_000_000, 90_000_000)
+    editor.offer = Offer(
+        2, 90_000_000, saved, request_preview="Pair", confirmation="last"
+    )
     editor.open(JAZZ_CHORUS)
     editor.presenter.set_cap_cents(200)
     editor.presenter.set_attempts(7)
@@ -613,7 +627,7 @@ def test_a_saved_run_keeps_its_exact_cap_and_outstanding_holds(editor: Editor) -
     assert editor.view.generate_enabled
     editor.presenter.generate()
     assert editor.gateway.generate.call_args.args[2] == GenerationConsent(
-        6, 195, "last"
+        6, 195_000_000, "last"
     )
     editor.presenter.set_cap_cents(300)
     editor.presenter.inspect_request(False)
@@ -643,7 +657,12 @@ def test_the_producer_inspects_an_estimate_and_can_see_a_later_shortfall(
 ) -> None:
     basis = b"estimate".decode()
     editor.offer = Offer(
-        1, 45, None, request_preview="Solo", confirmation="solo", price_basis=basis
+        1,
+        45_000_000,
+        None,
+        request_preview="Solo",
+        confirmation="solo",
+        price_basis=basis,
     )
     editor.open(JAZZ_CHORUS)
     editor.presenter.set_cap_cents(5)
@@ -655,21 +674,52 @@ def test_the_producer_inspects_an_estimate_and_can_see_a_later_shortfall(
     assert "actual charge may differ" in editor.view.offer
     assert "over budget" not in editor.view.offer
     editor.offer = replace(
-        editor.offer, allowance=Allowance(3, 2, 50, 52, 0, 0, overrun_mills=2)
+        editor.offer,
+        allowance=Allowance(
+            3, 2, 50_000_000, 52_000_000, 0, 0, overrun_billionths=2_000_000
+        ),
     )
     editor.open(JAZZ_CHORUS)
     assert "$0.002 over budget" in editor.view.offer
     assert not editor.view.generate_enabled
     settled = replace(
         completed_generation(()),
-        charge_mills=52,
+        charge_billionths=52_000_000,
         price_basis=basis,
-        price_mills=45,
+        price_billionths=45_000_000,
     )
     assert "$0.052 settled" in settled.description
     assert "$0.045 estimate" in settled.description
     accepted = replace(
-        settled, status=b"ACCEPTED".decode(), charge_mills=None, calculated_mills=45
+        settled,
+        status=b"ACCEPTED".decode(),
+        charge_billionths=None,
+        calculated_billionths=45_000_000,
     )
     assert "$0.045 calculated from the estimate" in accepted.description
     assert "reserved" not in accepted.description
+
+
+def test_one_billionth_changes_what_the_producer_can_authorize(editor: Editor) -> None:
+    editor.offer = Offer(
+        1,
+        48_000_001,
+        Allowance(2, 1, 1_000_000_000, 952_000_000, 0, 48_000_000),
+        request_preview="Solo",
+        confirmation="solo",
+        price_basis="estimate",
+    )
+    editor.open(JAZZ_CHORUS)
+    editor.presenter.inspect_request(True)
+    assert "$0.048000001 estimate" in editor.view.offer
+    assert "$0.048 available" in editor.view.offer
+    assert "Insufficient run budget" in editor.view.offer
+    assert not editor.view.generate_enabled
+    editor.offer = replace(
+        editor.offer,
+        allowance=Allowance(
+            2, 1, 1_000_000_000, 1_000_000_001, 0, 0, overrun_billionths=1
+        ),
+    )
+    editor.open(JAZZ_CHORUS)
+    assert "$0.000000001 over budget" in editor.view.offer

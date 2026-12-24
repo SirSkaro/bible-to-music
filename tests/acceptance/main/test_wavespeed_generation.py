@@ -80,17 +80,23 @@ def test_a_changed_estimate_needs_fresh_consent_and_a_receipt_is_optional(
     wavespeed.complete()
 
     inspect_estimate(producer, "$0.07")
-    wavespeed.half_price_estimate()
+    wavespeed.discounted_estimate(0.035)
     producer.request_performance()
     producer.expect_generation_status("Price changed")
     wavespeed.complete()
 
     inspect_estimate(producer, "$0.035")
-    wavespeed.half_price_estimate()
+    wavespeed.discounted_estimate(0.034999999)
+    producer.request_performance()
+    producer.expect_generation_status("Price changed")
+    wavespeed.complete()
+
+    inspect_estimate(producer, "$0.034999999")
+    wavespeed.discounted_estimate(0.034999999)
     wavespeed.accept()
     producer.request_performance()
     producer.expect_generation_progress(
-        "$0.035 calculated from the estimate", "Awaiting results"
+        "$0.034999999 calculated from the estimate", "Awaiting results"
     )
     wavespeed.complete()
 
@@ -99,7 +105,7 @@ def test_a_changed_estimate_needs_fresh_consent_and_a_receipt_is_optional(
     take = producer.wait_for_saved_take()
     wavespeed.complete()
     producer.expect_generation_progress(
-        "$0.035 calculated from the estimate", "1 of 1 recording saved"
+        "$0.034999999 calculated from the estimate", "1 of 1 recording saved"
     )
     producer.expect_generation_finished()
 
@@ -108,9 +114,11 @@ def test_a_changed_estimate_needs_fresh_consent_and_a_receipt_is_optional(
     producer.restart()
     producer.open_source_passage("Titus 1:1")
     producer.arrange_song_passage(1)
-    producer.expect_run_budget("$1.00", "$0.00", "$0.00", "$0.965", calculated="$0.035")
+    producer.expect_run_budget(
+        "$1.00", "$0.00", "$0.00", "$0.965000001", calculated="$0.034999999"
+    )
     producer.expect_generation_progress(
-        "$0.035 calculated from the estimate", "1 of 1 recording saved"
+        "$0.034999999 calculated from the estimate", "1 of 1 recording saved"
     )
     producer.expect_generation_finished()
     producer.back_to_song_passages()

@@ -2,11 +2,12 @@ from dataclasses import dataclass
 
 from bible_music.domain.scripture import SongPassage
 from bible_music.domain.take import AudioRevisionRef
+from bible_music.domain.usd import USD
 
 
 @dataclass(frozen=True)
 class StartProductionRunCommand:
-    budget_mills: int
+    budget: USD
     attempts_per_song: int
     repairs_per_take: int
 
@@ -15,7 +16,7 @@ class StartProductionRunCommand:
 class ReserveGenerationCommand:
     run_id: str
     operation_id: str
-    maximum_mills: int | None
+    maximum: USD | None
     song: SongPassage
     choices: int
 
@@ -31,7 +32,7 @@ class ConfirmAcceptanceCommand:
 class SettleOperationCommand:
     run_id: str
     operation_id: str
-    charge_mills: int
+    charge: USD
 
 
 @dataclass(frozen=True)
@@ -50,14 +51,14 @@ class ConfirmRejectionCommand:
 class ReserveArtistCommand:
     run_id: str
     operation_id: str
-    maximum_mills: int | None
+    maximum: USD | None
 
 
 @dataclass(frozen=True)
 class ReserveListeningCommand:
     run_id: str
     operation_id: str
-    maximum_mills: int | None
+    maximum: USD | None
     audio: AudioRevisionRef
 
 
@@ -65,5 +66,5 @@ class ReserveListeningCommand:
 class ReserveRegionRepairCommand:
     run_id: str
     operation_id: str
-    maximum_mills: int | None
+    maximum: USD | None
     parent: AudioRevisionRef

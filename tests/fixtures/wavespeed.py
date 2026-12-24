@@ -46,9 +46,11 @@ class WaveSpeedStudio:
     def incomplete_estimate(self) -> None:
         self._traffic.replay("o2-one-wav", reply={"code": 200, "data": {}})
 
-    def half_price_estimate(self) -> None:
+    def discounted_estimate(self, amount: float) -> None:
         reply = capture("o2-one-wav")["reply"]
-        reply["data"].update(discounted_price=0.035, discount_rate=50)
+        # Only the payable total is scripted. The captured rate belongs to the list price.
+        del reply["data"]["discount_rate"]
+        reply["data"]["discounted_price"] = amount
         self._traffic.replay("o2-one-wav", reply=reply)
 
     def list_price_estimate(self) -> None:

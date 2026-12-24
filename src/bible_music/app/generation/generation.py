@@ -22,6 +22,7 @@ from bible_music.domain.production_run import (
 )
 from bible_music.domain.scripture import SongPassage
 from bible_music.domain.take import Take
+from bible_music.domain.usd import ZERO_USD
 
 from .commands import GenerateTakesCommand, ResumeGenerationCommand
 from .errors import (
@@ -110,7 +111,7 @@ class GeneratorSelection:
             request = _prepare(generator, identity, approval)
             work = Generation(command.song, generator.performance_count())
             return _Submission(
-                GenerationQuote(request, work, RequestPrice(0)),
+                GenerationQuote(request, work, RequestPrice(ZERO_USD)),
                 generator,
                 lambda run, operation: generator.submit(run, operation, request),
             )
@@ -164,7 +165,7 @@ class GenerateTakes:
         self._takes = takes
 
     def __call__(self, command: GenerateTakesCommand) -> GenerationProgressView:
-        limits = RunLimits(command.budget_mills, command.attempts_per_song, 0)
+        limits = RunLimits(command.budget, command.attempts_per_song, 0)
         approval = _approved(self._approvals, command.song, command.approval)
         submission = self._selection.submission(command, approval)
         run = self._ledger.admit(submission.quote, limits, command.operation_id)
@@ -228,7 +229,7 @@ class GetGenerationOffer:
         try:
             if preparer is None:
                 count = self._selection.free_generator(identity).performance_count()
-                price = RequestPrice(0)
+                price = RequestPrice(ZERO_USD)
             else:
                 approval = _approved(self._approvals, query.song, query.approval)
                 request = _prepare(preparer, identity, approval)

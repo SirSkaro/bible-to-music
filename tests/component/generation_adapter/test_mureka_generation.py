@@ -24,6 +24,7 @@ from bible_music.domain.scripture import (
     ScriptureRange,
     SongPassage,
 )
+from bible_music.domain.usd import USD
 from bible_music.generation_adapter.mureka_generation import (
     MurekaRecovery,
     MurekaSubmission,
@@ -43,7 +44,7 @@ REQUEST = GenerationRequest(
     "male",
 )
 SONG = SongPassage(PassagePlanRevision("plan", "1"), ScriptureRange("test", 0, 2))
-QUOTE = GenerationQuote(REQUEST, Generation(SONG, 3), RequestPrice(135))
+QUOTE = GenerationQuote(REQUEST, Generation(SONG, 3), RequestPrice(USD(135_000_000)))
 BODY = {
     "model": "mureka-o2",
     "prompt": "  Écho\n ",
@@ -77,11 +78,13 @@ def test_the_current_key_sends_the_admitted_quote_and_saves_the_task_identity() 
     )
     supply = Mock(wraps=supply_key)
     ledger = Mock()
-    service = MurekaService(traffic, lambda request, count: 45 * count, Mock())
+    service = MurekaService(
+        traffic, lambda request, count: USD(45_000_000 * count), Mock()
+    )
     generator = MurekaSubmission(service, supply, ledger)
     assert generator.identity() == O2
-    assert generator.preview_price(REQUEST, 3) == RequestPrice(135)
-    assert generator.check_price(REQUEST, 3) == RequestPrice(135)
+    assert generator.preview_price(REQUEST, 3) == RequestPrice(USD(135_000_000))
+    assert generator.check_price(REQUEST, 3) == RequestPrice(USD(135_000_000))
     assert generator.submit_quoted("run", "pair", QUOTE) == (GenerationReport(JOB), ())
     supply.assert_called_once()
     ledger.begin_submission.assert_called_once_with("run", "pair", QUOTE)
@@ -107,7 +110,7 @@ def test_no_submission_error_or_unusable_reply_can_release_the_hold(
 ) -> None:
     traffic = Exchanges()
     traffic.expect("POST", "/v1/song/generate", KEY, reply, body=BODY, status=status)
-    service = MurekaService(traffic, lambda request, count: 135, Mock())
+    service = MurekaService(traffic, lambda request, count: USD(135_000_000), Mock())
     generator = MurekaSubmission(service, supply_key, Mock())
     assert generator.submit_quoted("run", "pair", QUOTE) == (
         GenerationReport(Evidence(Status.UNCERTAIN)),
@@ -142,7 +145,7 @@ def test_failed_task_lookup_leaves_the_original_outstanding_without_leaking_the_
 HELD = GenerationProgress(
     "run",
     REQUEST,
-    PaidOperation(Reservation("pair", RequestPrice(135), QUOTE.work)),
+    PaidOperation(Reservation("pair", RequestPrice(USD(135_000_000)), QUOTE.work)),
 )
 ACCEPTED = HELD.advance(GenerationReport(JOB))
 SUCCESS = {
@@ -157,7 +160,7 @@ SUCCESS = {
 POLL = "/v1/song/query/08100"
 
 
-def recovery(traffic: Exchanges, charge: int | None = None) -> MurekaRecovery:
+def recovery(traffic: Exchanges, charge: USD | None = None) -> MurekaRecovery:
     service = MurekaService(traffic, Mock(), lambda job: charge)
     return MurekaRecovery(service, supply_key)
 
@@ -168,10 +171,10 @@ def test_partial_results_are_provisional_even_if_the_charge_is_known(
 ) -> None:
     traffic = Exchanges()
     traffic.expect("GET", POLL, KEY, dict(SUCCESS, status=status))
-    generator = recovery(traffic, 45)
+    generator = recovery(traffic, USD(45_000_000))
     assert generator.identity() == O2
     assert generator.reconcile(ACCEPTED) == GenerationReport(
-        Evidence(Status.SETTLED, "08100", 45)
+        Evidence(Status.SETTLED, "08100", USD(45_000_000))
     )
     traffic.complete()
 
@@ -237,10 +240,12 @@ def test_a_fresh_settlement_survives_a_failed_poll_and_a_zero_price_still_needs_
     traffic.expect("GET", POLL, KEY, None)
     free = replace(
         ACCEPTED,
-        operation=PaidOperation(Reservation("pair", RequestPrice(0), QUOTE.work), JOB),
+        operation=PaidOperation(
+            Reservation("pair", RequestPrice(USD(0)), QUOTE.work), JOB
+        ),
     )
-    assert recovery(traffic, 0).reconcile(free) == GenerationReport(
-        Evidence(Status.SETTLED, "08100", 0)
+    assert recovery(traffic, USD(0)).reconcile(free) == GenerationReport(
+        Evidence(Status.SETTLED, "08100", USD(0))
     )
     traffic.complete()
 
@@ -296,7 +301,7 @@ def test_a_finished_job_requires_no_further_access_or_settlement() -> None:
             Recording("c", "three"),
         ),
     )
-    assert recovery(traffic, 45).reconcile(known) == GenerationReport(None)
+    assert recovery(traffic, USD(45_000_000)).reconcile(known) == GenerationReport(None)
     traffic.complete()
 
 
@@ -307,7 +312,7 @@ def test_a_removed_or_locked_key_never_reuses_a_previous_credential() -> None:
     supply = Mock(
         return_value=Mock(side_effect=[KeyStatusView(False), CredentialUnavailable()])
     )
-    service = MurekaService(traffic, Mock(return_value=135), Mock())
+    service = MurekaService(traffic, Mock(return_value=USD(135_000_000)), Mock())
     with pytest.raises(GenerationRejected, match="key"):
         MurekaSubmission(service, supply, Mock()).submit_quoted("run", "pair", QUOTE)
     with pytest.raises(RecoveryFailed, match="key"):
@@ -320,7 +325,9 @@ def test_a_preview_cannot_replace_a_missing_original_after_settlement() -> None:
     choices = [{"id": name, "url": "https://preview.invalid/"} for name in "abc"]
     traffic.expect("GET", POLL, KEY, dict(SUCCESS, choices=choices))
     paid = ACCEPTED.advance(
-        GenerationReport(Evidence(Status.SETTLED, "08100", 45), ("a", "b", "c"))
+        GenerationReport(
+            Evidence(Status.SETTLED, "08100", USD(45_000_000)), ("a", "b", "c")
+        )
     )
     with pytest.raises(RecoveryFailed, match="fresh link"):
         recovery(traffic).retrieve(paid, "a")
@@ -331,7 +338,7 @@ def test_an_interrupted_write_before_submission_cannot_send_the_request() -> Non
     traffic = Exchanges()
     ledger = Mock()
     ledger.begin_submission.side_effect = InterruptedError("Workspace closed")
-    service = MurekaService(traffic, Mock(return_value=135), Mock())
+    service = MurekaService(traffic, Mock(return_value=USD(135_000_000)), Mock())
     with pytest.raises(InterruptedError):
         MurekaSubmission(service, supply_key, ledger).submit_quoted(
             "run", "pair", QUOTE
@@ -341,7 +348,7 @@ def test_an_interrupted_write_before_submission_cannot_send_the_request() -> Non
 
 def test_a_replaced_or_withdrawn_price_before_sending_does_not_start_work() -> None:
     traffic = Exchanges()
-    for price in (None, 134, 136):
+    for price in (None, USD(134_999_999), USD(135_000_001)):
         service = MurekaService(traffic, Mock(return_value=price), Mock())
         with pytest.raises(GenerationRejected, match="price"):
             MurekaSubmission(service, Mock(), Mock()).submit_quoted(
@@ -356,7 +363,9 @@ def test_independent_charge_lookup_failure_leaves_confirmed_originals_retrievabl
     traffic = Exchanges()
     duplicate = {"id": "a", "wav_url": "https://audio.invalid/first.wav"}
     choices = [duplicate, duplicate, {"id": "b"}, {"id": "c"}]
-    traffic.expect("GET", POLL, KEY, dict(SUCCESS, choices=choices, charge_mills=0))
+    traffic.expect(
+        "GET", POLL, KEY, dict(SUCCESS, choices=choices, charge_billionths=0)
+    )
     traffic.expect("GET", "https://audio.invalid/first.wav", None, b"original")
     unavailable = Mock(side_effect=RecoveryFailed("No settlement evidence."))
     service = MurekaService(traffic, Mock(), unavailable)

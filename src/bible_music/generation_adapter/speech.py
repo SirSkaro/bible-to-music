@@ -20,6 +20,7 @@ from bible_music.domain.generation_request import (
     GeneratorIdentity,
 )
 from bible_music.domain.production_run import Evidence, Status
+from bible_music.domain.usd import ZERO_USD
 
 _GENERATOR = GeneratorIdentity("apple", "macOS speech")
 _FILE_FORMAT = "WAVE"
@@ -27,7 +28,7 @@ _DATA_FORMAT = "LEI16@22050"
 
 
 def _free_performance() -> Evidence:
-    return Evidence(Status.SETTLED, charge_mills=0)
+    return Evidence(Status.SETTLED, charge=ZERO_USD)
 
 
 class SpokenPerformance:

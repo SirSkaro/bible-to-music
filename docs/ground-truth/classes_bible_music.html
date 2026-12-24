@@ -307,9 +307,6 @@
           class ExportWavView {
           }
           style ExportWavView fill:#99DDFF
-          class FalEstimate {
-          }
-          style FalEstimate fill:#EE8866
           class FalPreparation {
           }
           style FalPreparation fill:#EE8866
@@ -1432,6 +1429,9 @@
           class Treatment {
           }
           style Treatment fill:#EEDD88
+          class USD {
+          }
+          style USD fill:#EEDD88
           class UnsupportedSchemaVersion {
           }
           style UnsupportedSchemaVersion fill:#99DDFF
@@ -1789,6 +1789,11 @@
           AuditionWindow --> TimeSpan : timing
           AuditionWindow --> TimingPrecision : precision
           WordTiming --> TimingPrecision : precision
+          GenerateTakesCommand --> USD : budget
+          SettleOperationCommand --> USD : charge
+          StartProductionRunCommand --> USD : budget
+          RequestPrice --> USD : amount
+          RunLimits --> USD : budget
           Session --> FalService : service
           Session --> MurekaService : service
           Session --> WaveSpeedService : service

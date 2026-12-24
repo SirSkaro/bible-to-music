@@ -424,6 +424,9 @@
           class take_review {
           }
           style take_review fill:#EEDD88
+          class usd {
+          }
+          style usd fill:#EEDD88
           class generation_adapter {
           }
           style generation_adapter fill:#EE8866
@@ -457,6 +460,9 @@
           class pcm {
           }
           style pcm fill:#EE8866
+          class pricing {
+          }
+          style pricing fill:#EE8866
           class speech {
           }
           style speech fill:#EE8866
@@ -566,6 +572,7 @@
           deletion_impact --> scripture
           commands --> arrangement
           commands --> scripture
+          commands --> usd
           errors --> production_run
           generation --> commands
           generation --> errors
@@ -579,6 +586,7 @@
           generation --> production_run
           generation --> scripture
           generation --> take
+          generation --> usd
           generation --> generation_progress
           generation --> generation_request
           generation --> production_run
@@ -650,6 +658,7 @@
           views --> views
           commands --> scripture
           commands --> take
+          commands --> usd
           run --> song_passage_view
           run --> views
           run --> production_run
@@ -660,6 +669,7 @@
           runs --> queries
           runs --> views
           runs --> production_run
+          runs --> usd
           views --> view_validation
           views --> views
           commands --> generation_request
@@ -807,6 +817,7 @@
           arrangement_gateway --> arrangement
           arrangement_gateway --> creative_direction
           arrangement_gateway --> scripture
+          arrangement_gateway --> usd
           arranging --> arrangement_presenter
           arranging --> creative_direction
           arranging --> scripture
@@ -891,6 +902,7 @@
           production_run --> recording_storage
           production_run --> scripture
           production_run --> take
+          production_run --> usd
           recording_storage --> scripture
           rubric_review --> arrangement
           rubric_review --> scripture
@@ -907,6 +919,7 @@
           fal --> generation_request
           fal --> production_run
           fal --> o2
+          fal --> pricing
           fal_generation --> errors
           fal_generation --> outbound
           fal_generation --> generation_progress
@@ -919,7 +932,6 @@
           fal_http --> commands
           fal_http --> errors
           fal_http --> inbound
-          fal_http --> fal
           fal_http --> fal_recording
           fal_http --> https
           fal_http --> pcm
@@ -941,19 +953,24 @@
           mureka_http --> errors
           mureka_http --> inbound
           mureka_http --> generation_request
+          mureka_http --> usd
           o2 --> errors
           o2 --> outbound
           o2 --> arrangement
           pcm --> errors
+          pricing --> production_run
+          pricing --> usd
           speech --> errors
           speech --> arrangement
           speech --> generation_progress
           speech --> generation_request
           speech --> production_run
+          speech --> usd
           wavespeed --> arrangement
           wavespeed --> generation_request
           wavespeed --> production_run
           wavespeed --> o2
+          wavespeed --> pricing
           wavespeed_generation --> errors
           wavespeed_generation --> outbound
           wavespeed_generation --> generation_progress
@@ -1088,6 +1105,7 @@
           production_runs --> production_run
           production_runs --> scripture
           production_runs --> take
+          production_runs --> usd
           production_runs --> _song_passage
           production_runs --> arrangements
           production_runs --> preferences

@@ -70,8 +70,8 @@ The [production run](../../src/bible_music/domain/production_run.py) grants fund
 
 | Action | Required | If blocked | Enforced by |
 | --- | --- | --- | --- |
-| Start a run | Start with an empty ledger. Specify nonnegative whole numbers for the budget in US mills ($0.001 each), attempts per song passage and region repairs per take. | Supply all limits. Zero is a valid limit. Reopen an existing run by its identity to retain its limits and usage. | Run limits and production run |
-| Reserve any operation | Use a fresh operation ID within the run and a whole-request price that fits the budget after calculated expenditure, settled charges and outstanding holds. | Obtain a price or wait for holds to resolve. Reconcile an existing ID even after a crash. A rejected ID cannot grant a second submission. | Production run and [reservation writer](../../src/bible_music/storage_adapter/production_runs.py) |
+| Start a run | Start with an empty ledger. Specify a nonnegative [exact USD](ubiquitous-language.md#running-production) budget and whole counts for attempts per song passage and region repairs per take. Enter the desktop cap in whole cents. | Supply all limits. Zero is a valid limit. Reopen an existing run by its identity to retain its limits and usage. | Run limits and production run |
+| Reserve any operation | Use a fresh operation ID within the run and a whole-request price that fits the budget after calculated expenditure, settled charges and outstanding holds. | Even a one-billionth shortfall blocks the request. Obtain a complete price or wait for holds to resolve. Reconcile an existing ID even after a crash. A rejected ID cannot grant a second submission. | Production run and [reservation writer](../../src/bible_music/storage_adapter/production_runs.py) |
 | Reserve artist work | An artist can propose boundaries before a plan exists. Only the common funding and identity conditions apply. | Resolve the price or budget issue. Artist work consumes no generation or repair slots. | Production run |
 | Reserve listening | Identify the exact take and audio revision and meet the common funding conditions. | Supply the revision reference or resolve the funding issue. Listening consumes no generation or repair slots. | Production run |
 | Reserve full performances | Name an exact song passage on the same plan revision as other generation in this run. Reserve one attempt per choice, at least one, with [recording capacity](#workspace-and-recordings). | If the full count cannot fit after used and held attempts, wait for a release or work with the available takes. No partial grant. | Production run |
@@ -88,7 +88,7 @@ The [paid operation](../../src/bible_music/domain/production_run.py) applies evi
 | Accepted, charge unknown | Count the full price once as calculated expenditure. | Consume every slot even if no usable audio arrives. | Check the job and retrieve known results. A timeout or rejection cannot undo acceptance. |
 | Settled, including immediate or zero-cost settlement | Replace any calculation with the confirmed debit. Release any excess. | Keep every slot consumed. | Resolve missing results. Record a debit above an estimate in full. Show any overrun and block new paid work beyond the available amount. A debit above a promised maximum conflicts with the contract. |
 
-A final accounting outcome can be repeated unchanged. Deleting a take, saving another approval and restarting the workbench never restore spent attempts. [Worked accounting example](../workflows/production.md#reserve-work-and-reconcile-charges)
+A final accounting outcome can be repeated unchanged. A receipt must be exactly representable. If recording it fails, the previous evidence still governs the run. Deleting a take, saving another approval and restarting the workbench never restore spent attempts. [Worked accounting example](../workflows/production.md#reserve-work-and-reconcile-charges)
 
 ## Generate and recover
 

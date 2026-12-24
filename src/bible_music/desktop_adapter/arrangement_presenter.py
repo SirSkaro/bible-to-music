@@ -42,29 +42,32 @@ class Arrangement(NamedTuple):
     brief: Brief
 
 
-def _usd(mills: int) -> str:
-    dollars, fraction = divmod(mills, 1000)
-    return f"${dollars}.{fraction:03d}".removesuffix("0")
+def _usd(billionths: int) -> str:
+    dollars, fraction = divmod(billionths, 1_000_000_000)
+    digits = f"{fraction:09d}".rstrip("0").ljust(2, "0")
+    return f"${dollars}.{digits}"
 
 
 class Allowance(NamedTuple):
     limit: int
     remaining: int
-    budget_mills: int
-    settled_mills: int
-    reserved_mills: int
-    available_mills: int
-    calculated_mills: int = 0
-    overrun_mills: int = 0
+    budget_billionths: int
+    settled_billionths: int
+    reserved_billionths: int
+    available_billionths: int
+    calculated_billionths: int = 0
+    overrun_billionths: int = 0
 
     def describe(self) -> str:
         shortfall = (
-            f" · {_usd(self.overrun_mills)} over budget" if self.overrun_mills else ""
+            f" · {_usd(self.overrun_billionths)} over budget"
+            if self.overrun_billionths
+            else ""
         )
         return (
-            f"Run · {_usd(self.budget_mills)} cap · {_usd(self.settled_mills)} settled"
-            f" · {_usd(self.calculated_mills)} calculated"
-            f" · {_usd(self.reserved_mills)} reserved · {_usd(self.available_mills)} available{shortfall}"
+            f"Run · {_usd(self.budget_billionths)} cap · {_usd(self.settled_billionths)} settled"
+            f" · {_usd(self.calculated_billionths)} calculated"
+            f" · {_usd(self.reserved_billionths)} reserved · {_usd(self.available_billionths)} available{shortfall}"
         )
 
 
@@ -75,15 +78,15 @@ class GenerationResult(NamedTuple):
     revision: str
     performances: int
     status: str
-    held_mills: int
-    charge_mills: Optional[int]
+    held_billionths: int
+    charge_billionths: Optional[int]
     awaiting_results: bool
     pending: int
     take_ids: tuple[str, ...]
     failures: tuple[str, ...]
     outstanding: bool
-    calculated_mills: int
-    price_mills: int
+    calculated_billionths: int
+    price_billionths: int
     price_basis: str
 
     @property
@@ -94,16 +97,14 @@ class GenerationResult(NamedTuple):
     def _billing(self) -> str:
         if self.status == "REJECTED":
             return "Rejected · reservation released"
-        if self.charge_mills is not None:
+        if self.charge_billionths is not None:
             return (
-                f"{_usd(self.charge_mills)} settled · "
-                f"{_usd(self.price_mills)} {self.price_basis}"
+                f"{_usd(self.charge_billionths)} settled · "
+                f"{_usd(self.price_billionths)} {self.price_basis}"
             )
         if self.status == "ACCEPTED":
-            return (
-                f"{_usd(self.calculated_mills)} calculated from the {self.price_basis}"
-            )
-        return f"Acceptance unknown · {_usd(self.held_mills)} reserved"
+            return f"{_usd(self.calculated_billionths)} calculated from the {self.price_basis}"
+        return f"Acceptance unknown · {_usd(self.held_billionths)} reserved"
 
     def _recordings(self) -> str:
         if self.awaiting_results:
@@ -135,13 +136,13 @@ class GenerationResult(NamedTuple):
 
 class GenerationConsent(NamedTuple):
     attempts_per_song: int
-    budget_mills: int
+    budget_billionths: int
     confirmation: Optional[str]
 
 
 class Offer(NamedTuple):
     performances: int
-    price_mills: Optional[int]
+    price_billionths: Optional[int]
     allowance: Optional[Allowance]
     operations: tuple[GenerationResult, ...] = ()
     unavailable: str = ""
@@ -152,20 +153,20 @@ class Offer(NamedTuple):
     def refusal(self, allowance: Allowance, inspecting: bool) -> str:
         if self.unavailable:
             return self.unavailable
-        if self.price_mills is None or not self.performances:
+        if self.price_billionths is None or not self.performances:
             return "Generation unavailable."
         if self.performances > allowance.remaining:
             return "Insufficient attempts."
-        if self.price_mills > allowance.available_mills:
+        if self.price_billionths > allowance.available_billionths:
             return "Insufficient run budget."
         if self.request_preview and not (inspecting and self.confirmation):
             return "Open Request preview to authorize"
         return ""
 
     def action(self) -> str:
-        if self.request_preview and self.price_mills is not None:
+        if self.request_preview and self.price_billionths is not None:
             noun = "performance" if self.performances == 1 else "performances"
-            price = _usd(self.price_mills)
+            price = _usd(self.price_billionths)
             terms = (
                 f"{price} estimate"
                 if self.price_basis == "estimate"
@@ -188,8 +189,8 @@ class Offer(NamedTuple):
             details.append(f"{self.performances} {kind}{noun}")
             details.append(
                 "Maximum unknown"
-                if self.price_mills is None
-                else f"{_usd(self.price_mills)} {self.price_basis}"
+                if self.price_billionths is None
+                else f"{_usd(self.price_billionths)} {self.price_basis}"
             )
             if self.price_basis == "estimate":
                 details.append("The actual charge may differ")
@@ -341,7 +342,7 @@ class _State[Song](NamedTuple):
     def allowance(self) -> Allowance:
         if self.offer and self.offer.allowance:
             return self.offer.allowance
-        budget = self.proposed_cap_cents * 10
+        budget = 10_000_000 * self.proposed_cap_cents
         return Allowance(self.attempts, self.attempts, budget, 0, 0, budget)
 
     @property
@@ -468,7 +469,9 @@ class ArrangementPresenter[Song]:
             state.song,
             state.approval,
             GenerationConsent(
-                view.attempts, state.allowance().budget_mills, state.offer.confirmation
+                view.attempts,
+                state.allowance().budget_billionths,
+                state.offer.confirmation,
             ),
             self._generated,
             self._generation_done,

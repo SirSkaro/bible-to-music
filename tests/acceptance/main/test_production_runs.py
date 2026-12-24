@@ -25,6 +25,7 @@ from bible_music.domain.scripture import (
     SongPassage,
 )
 from bible_music.domain.take import AudioRevisionRef
+from bible_music.domain.usd import USD
 from bible_music.main.production import production_runs
 from bible_music.storage_adapter.recording_storage import SqliteRecordingStorage
 from bible_music.storage_adapter.sqlite import connect
@@ -77,20 +78,24 @@ class OfflineProduction:
         self.runs = production_runs(database)
         self.run = self.runs.start(
             StartProductionRunCommand(
-                budget_mills=10_000, attempts_per_song=6, repairs_per_take=1
+                budget=USD(10_000_000_000), attempts_per_song=6, repairs_per_take=1
             )
         )
 
     def request_performances(self, operation: str, choices: int, maximum: int) -> None:
         self.run = self.runs.reserve_generation(
             ReserveGenerationCommand(
-                self.run.run_id, operation, 10 * maximum, self.song, choices
+                self.run.run_id,
+                operation,
+                USD(maximum * 10_000_000),
+                self.song,
+                choices,
             )
         )
 
     def request_proposal(self, operation: str, maximum: int) -> None:
         self.run = self.runs.reserve_artist(
-            ReserveArtistCommand(self.run.run_id, operation, 10 * maximum)
+            ReserveArtistCommand(self.run.run_id, operation, USD(maximum * 10_000_000))
         )
 
     def allow_recording_room(self, bytes_remaining: int) -> None:
@@ -101,13 +106,17 @@ class OfflineProduction:
     def request_listen(self, operation: str, maximum: int) -> None:
         audio = AudioRevisionRef("repeated-chorus", "original")
         self.run = self.runs.reserve_listening(
-            ReserveListeningCommand(self.run.run_id, operation, 10 * maximum, audio)
+            ReserveListeningCommand(
+                self.run.run_id, operation, USD(maximum * 10_000_000), audio
+            )
         )
 
     def request_repair(self, operation: str, maximum: int) -> None:
         parent = AudioRevisionRef("repeated-chorus", "original")
         self.run = self.runs.reserve_region_repair(
-            ReserveRegionRepairCommand(self.run.run_id, operation, 10 * maximum, parent)
+            ReserveRegionRepairCommand(
+                self.run.run_id, operation, USD(maximum * 10_000_000), parent
+            )
         )
 
     def race_for_pair(self, maximum: int, reason: str) -> None:
@@ -115,7 +124,7 @@ class OfflineProduction:
 
         def request(operation: str) -> str | None:
             command = ReserveGenerationCommand(
-                self.run.run_id, operation, 10 * maximum, self.song, 2
+                self.run.run_id, operation, USD(maximum * 10_000_000), self.song, 2
             )
             start.wait(timeout=5)
             try:
@@ -137,7 +146,7 @@ class OfflineProduction:
 
     def charged(self, operation: str, cents: int) -> None:
         self.run = self.runs.settle(
-            SettleOperationCommand(self.run.run_id, operation, 10 * cents)
+            SettleOperationCommand(self.run.run_id, operation, USD(cents * 10_000_000))
         )
 
     def timeout(self, operation: str) -> None:
@@ -161,10 +170,10 @@ class OfflineProduction:
         self.run = self.runs.get(GetProductionRunQuery(self.run.run_id))
 
     def expect_budget(self, *, spent: int, reserved: int, available: int) -> None:
-        assert self.run.budget_mills == 10_000
-        assert self.run.spent_mills == 10 * spent
-        assert self.run.reserved_mills == 10 * reserved
-        assert self.run.available_mills == 10 * available
+        assert self.run.budget_billionths == 10_000_000_000
+        assert self.run.spent_billionths == 10_000_000 * spent
+        assert self.run.reserved_billionths == 10_000_000 * reserved
+        assert self.run.available_billionths == 10_000_000 * available
 
     def expect_attempts(self, *, used: int, held: int, remaining: int) -> None:
         (attempts,) = self.run.attempts

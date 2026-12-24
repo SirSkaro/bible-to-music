@@ -55,6 +55,7 @@ from bible_music.domain.scripture import (
     ScriptureRange,
     SongPassage,
 )
+from bible_music.domain.usd import USD
 from tests.fixtures.arrangement_presentations import JAZZ_CHORUS, SHARED_REFRAIN
 
 pytestmark = [pytest.mark.component, pytest.mark.q2]
@@ -571,15 +572,15 @@ def test_the_producer_selects_an_outstanding_request_after_a_different_approval(
         (),
         (),
         True,
-        calculated_mills=3000,
-        price_mills=3000,
+        calculated_billionths=3_000_000_000,
+        price_billionths=3_000_000_000,
         price_basis="estimate",
     )
     settled = replace(
         pending,
         status="SETTLED",
-        calculated_mills=0,
-        charge_mills=1750,
+        calculated_billionths=0,
+        charge_billionths=1_750_000_000,
         outstanding=False,
         awaiting_results=False,
         take_ids=("a", "b"),
@@ -589,10 +590,16 @@ def test_the_producer_selects_an_outstanding_request_after_a_different_approval(
     )
     actions.offer.side_effect = [
         GenerationOfferView(
-            1, 0, AllowanceView(4, 0, 5000, 0, 0, 2000, 3000), (pending, newer)
+            1,
+            0,
+            AllowanceView(4, 0, 5_000_000_000, 0, 0, 2_000_000_000, 3_000_000_000),
+            (pending, newer),
         ),
         GenerationOfferView(
-            1, 0, AllowanceView(4, 0, 5000, 1750, 0, 3250), (settled, newer)
+            1,
+            0,
+            AllowanceView(4, 0, 5_000_000_000, 1_750_000_000, 0, 3_250_000_000),
+            (settled, newer),
         ),
     ]
     actions.resume.return_value = settled
@@ -748,7 +755,7 @@ def test_a_single_performance_preview_can_omit_model_and_prompt(
     assert not editor.findChild(QPushButton, "generateTake").isEnabled()
 
 
-def test_the_largest_cap_in_cents_displays_without_overflow_in_mills(
+def test_the_largest_cap_in_cents_displays_without_overflow_in_billionths(
     song_editor: SongEditor,
 ) -> None:
     song_editor.open(JAZZ_CHORUS)
@@ -762,7 +769,9 @@ def test_the_largest_cap_in_cents_displays_without_overflow_in_mills(
 def test_an_unsubmitted_cap_and_inspection_do_not_follow_the_next_song(
     song_editor: SongEditor,
 ) -> None:
-    song_editor.offer = Offer(2, 90, None, request_preview="Pair", confirmation="first")
+    song_editor.offer = Offer(
+        2, 90_000_000, None, request_preview="Pair", confirmation="first"
+    )
     song_editor.open(JAZZ_CHORUS)
     editor = song_editor.editor
     tabs = editor.findChild(QTabWidget, "arrangementDetails")
@@ -798,10 +807,12 @@ def test_authorizing_a_quote_keeps_the_initial_limits_and_requires_review_on_cha
         "Quiet acoustic guitar",
         "We sing with joy.",
     )
-    first = GenerationOfferView(2, 90, None, preview=preview, confirmation="pair")
+    first = GenerationOfferView(
+        2, 90_000_000, None, preview=preview, confirmation="pair"
+    )
     actions.offer.side_effect = [
         first,
-        replace(first, price_mills=95, confirmation="revised"),
+        replace(first, price_billionths=95_000_000, confirmation="revised"),
     ]
     actions.generate.side_effect = ValueError("Request or price changed.")
     editor.show()
@@ -829,7 +840,7 @@ def test_authorizing_a_quote_keeps_the_initial_limits_and_requires_review_on_cha
     button.click()
     assert qt_wait(editor.isEnabled)
     command = actions.generate.call_args.args[0]
-    assert command.confirmation == "pair" and command.budget_mills == 1250
+    assert command.confirmation == "pair" and command.budget == USD(1_250_000_000)
     assert command.song == SONG and command.approval == ArrangementRevision(
         "fifth", "1"
     )

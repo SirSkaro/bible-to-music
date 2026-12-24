@@ -3,12 +3,14 @@
 import json
 from urllib.request import Request
 
+from bible_music.domain.usd import USD
+
 ORIGIN = "https://api.mureka.ai"
 
 
 class Exchanges:
     def __init__(self) -> None:
-        self.charges: dict[str, int] = {}
+        self.charges: dict[str, USD] = {}
         self._expected: list[tuple[str, str, str | None, object]] = []
         self._received: list[tuple[str, str, str | None, object]] = []
         self._replies: list[tuple[int, bytes] | None] = []

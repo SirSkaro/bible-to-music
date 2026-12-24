@@ -58,7 +58,7 @@ Set **Run cap (US cents)** and **Attempts per song in this plan** before the fir
 
 Open **Request preview**. With both slots available and enough budget, the controlled example offers **Authorize 2 performances · up to $0.09**. Confirming applies to that request alone. Changed input, count, price or pricing basis requires fresh inspection. The display separates the cap, calculated expenditure, settled spend, outstanding reservations and remaining funds. A $0.14 cap less a $0.045 settlement and a $0.09 hold leaves $0.005. The example uses a synthetic key and controlled settlement evidence.
 
-In the [scripted WaveSpeed example](../../tests/acceptance/main/test_wavespeed_generation.py) select **WaveSpeed · Mureka O2**. Inspect one WAV with the approved lyrics and prompt and no separate vocal preference. The desktop offers **Authorize 1 performance · $0.07 estimate**. The actual charge may differ. Preview stays local. Only authorization permits a free price check using those inputs. An incomplete price stops the request. Even a discount to $0.035 requires opening **Request preview** and authorizing again. With a $1 cap the accepted request leaves $0.035 calculated, $0.00 settled, $0.00 reserved and $0.965 available. Choose **Resume generation** to retrieve the WAV. Audition the saved recording after restart without a receipt or key.
+In the [scripted WaveSpeed example](../../tests/acceptance/main/test_wavespeed_generation.py) select **WaveSpeed · Mureka O2**. Inspect one WAV with the approved lyrics and prompt and no separate vocal preference. The desktop offers **Authorize 1 performance · $0.07 estimate**. The actual charge may differ. Preview stays local. Only authorization permits a free price check using those inputs. An incomplete price stops the request. The first discount to $0.035 requires opening **Request preview** and authorizing again. A further drop to $0.034999999 needs the same review, even though it differs by only one billionth. Until the price matches, no attempt or funds are held. With a $1 cap the accepted request leaves $0.034999999 calculated, $0.00 settled, $0.00 reserved and $0.965000001 available. Choose **Resume generation** to retrieve the WAV. Audition the saved recording after restart without a receipt or key.
 
 In the [interruption examples](../roadmap.md#466d5-wavespeed-in-the-offline-desktop), a lost submission reply leaves the attempt and estimated cost reserved. Without a usable request ID, Resume explains why it cannot check the job. If the download breaks after acceptance, reopen the workspace and use **Resume generation** to retrieve the pending recording, even after switching to speech. Closing waits for the current operation to finish.
 
@@ -131,7 +131,7 @@ Reserve before **every billable step** in this flow, including artist proposals 
 
 ## Reserve work and reconcile charges
 
-The [offline run interface](../../src/bible_music/main/production.py) takes a budget in integer US mills ($0.001 each), an attempt limit for each song passage and a repair limit for each take. Zero is a valid limit. These commands use a maximum. [Quoted generation](#authorize-a-quoted-request-offline) also accepts a whole-request estimate. The offline artist, local Whisper and importing an existing repair remain free and independent of this interface.
+The [offline run interface](../../src/bible_music/main/production.py) takes a budget in [exact USD](../decisions/0002-replaceable-workflow-steps.md#offline-accounting-contract), an attempt limit for each song passage and a repair limit for each take. Zero is a valid limit. These commands use a maximum. [Quoted generation](#authorize-a-quoted-request-offline) also accepts a whole-request estimate. The offline artist, local Whisper and importing an existing repair remain free and independent of this interface.
 
 In the [worked examples](../../tests/acceptance/main/test_production_runs.py), the producer allows $10 and six attempts per song passage. Reserving a pair at a maximum total price of $3 leaves $7 available and four attempts open for this song. A different song still has all six attempts. Changing the arrangement for the first song gives it no extra slots.
 
@@ -162,20 +162,21 @@ from bible_music.app.production_runs.commands import (
 )
 from bible_music.app.production_runs.queries import GetProductionRunQuery
 from bible_music.domain.scripture import PassagePlanRevision, ScriptureRange, SongPassage
+from bible_music.domain.usd import USD
 from bible_music.main.production import production_runs
 
 with TemporaryDirectory() as directory:
     workspace = Path(directory) / "production.sqlite"
     runs = production_runs(workspace)
     run = runs.start(StartProductionRunCommand(
-        budget_mills=10_000, attempts_per_song=6, repairs_per_take=1
+        budget=USD(10_000_000_000), attempts_per_song=6, repairs_per_take=1
     ))
     song = SongPassage(PassagePlanRevision("example", "1"), ScriptureRange("demo", 0, 6))
-    runs.reserve_generation(ReserveGenerationCommand(run.run_id, "pair", 3_000, song, 2))
+    runs.reserve_generation(ReserveGenerationCommand(run.run_id, "pair", USD(3_000_000_000), song, 2))
     runs.timeout(ReportTimeoutCommand(run.run_id, "pair"))
 
     reopened = production_runs(workspace).get(GetProductionRunQuery(run.run_id))
-    assert reopened.available_mills == 7_000
+    assert reopened.available_billionths == 7_000_000_000
     assert reopened.attempts[0].remaining == 4
     assert reopened.operations[0].status == "UNCERTAIN"
 ```

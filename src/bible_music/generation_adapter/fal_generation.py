@@ -28,7 +28,7 @@ def _submission_inputs(quote: GenerationQuote) -> dict[str, str]:
 
 class FalSubmission(FalPricing):
     def __init__(self, service: FalService, authority: SubmissionAuthority) -> None:
-        super().__init__(service.estimate)
+        super().__init__(service.estimate, service.reads_usd)
         self._service = service
         self._authority = authority
 

@@ -384,10 +384,11 @@ BEGIN
     DO UPDATE SET position = excluded.position;
 END;
 
--- A production run owns the history of reservations. Totals derive from this ledger.
+-- A production run owns the history of reservations. USD columns store billionths.
+-- Derive totals from the ledger so individual entries alone need to fit signed 64-bit integers.
 CREATE TABLE production_runs (
     run_id TEXT PRIMARY KEY NOT NULL,
-    budget_mills INTEGER NOT NULL CHECK (budget_mills >= 0),
+    budget_billionths INTEGER NOT NULL CHECK (budget_billionths >= 0),
     attempts_per_song INTEGER NOT NULL CHECK (attempts_per_song >= 0),
     repairs_per_take INTEGER NOT NULL CHECK (repairs_per_take >= 0)
 ) STRICT;
@@ -396,11 +397,11 @@ CREATE TABLE paid_operations (
     position INTEGER PRIMARY KEY,
     run_id TEXT NOT NULL REFERENCES production_runs (run_id),
     operation_id TEXT NOT NULL,
-    price_mills INTEGER NOT NULL CHECK (price_mills >= 0),
+    price_billionths INTEGER NOT NULL CHECK (price_billionths >= 0),
     price_basis TEXT NOT NULL CHECK (price_basis IN ('maximum', 'estimate')),
     status TEXT NOT NULL DEFAULT 'RESERVED' CHECK (status IN ('RESERVED', 'UNCERTAIN', 'ACCEPTED', 'SETTLED', 'REJECTED')),
     job_id TEXT,
-    charge_mills INTEGER CHECK (charge_mills >= 0 AND (price_basis = 'estimate' OR charge_mills <= price_mills)),
+    charge_billionths INTEGER CHECK (charge_billionths >= 0 AND (price_basis = 'estimate' OR charge_billionths <= price_billionths)),
     kind TEXT NOT NULL CHECK (kind IN ('generation', 'artist', 'listening', 'region_repair')),
     plan_id TEXT,
     plan_revision TEXT,
@@ -419,7 +420,7 @@ CREATE TABLE paid_operations (
     CHECK ((kind IN ('listening', 'region_repair')) = (take_id IS NOT NULL)),
     CHECK ((kind IN ('listening', 'region_repair')) = (audio_revision IS NOT NULL)),
     CHECK (job_id IS NULL OR status IN ('ACCEPTED', 'SETTLED')),
-    CHECK ((status = 'SETTLED') = (charge_mills IS NOT NULL)),
+    CHECK ((status = 'SETTLED') = (charge_billionths IS NOT NULL)),
     UNIQUE (run_id, operation_id)
 ) STRICT;
 

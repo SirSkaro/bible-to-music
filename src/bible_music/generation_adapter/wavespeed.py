@@ -2,13 +2,13 @@
 
 from decimal import Decimal
 from fractions import Fraction
-from math import ceil
 
 from bible_music.domain.arrangement import Arrangement
 from bible_music.domain.generation_request import GenerationRequest, GeneratorIdentity
-from bible_music.domain.production_run import PriceBasis, RequestPrice
+from bible_music.domain.production_run import RequestPrice
 
 from .o2 import render_lyrics
+from .pricing import usd_estimate
 
 LYRIC_LIMIT = 3000
 PROMPT_LIMIT = 1024
@@ -58,17 +58,10 @@ def _dollars(value: object) -> Fraction | None:
         value = Decimal(value)
     if not isinstance(value, Decimal) or not value.is_finite() or value < 0:
         return None
-    if -9 <= value.as_tuple().exponent <= 15:
+    if -9 <= value.as_tuple().exponent <= 9:
         return Fraction(value)
     return None
 
 
 def estimate(generation: object, reads: object) -> RequestPrice | None:
-    price = _dollars(generation)
-    required = _dollars(reads)
-    if price is None or required is None:
-        return None
-    mills = ceil((price + required) * 1000)
-    if mills > 2**63 - 1:
-        return None
-    return RequestPrice(mills, PriceBasis.ESTIMATE)
+    return usd_estimate(_dollars(generation), _dollars(reads))

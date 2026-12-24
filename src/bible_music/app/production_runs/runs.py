@@ -13,6 +13,7 @@ from bible_music.domain.production_run import (
     RunLimits,
     Status,
 )
+from bible_music.domain.usd import USD
 
 from .commands import (
     ConfirmAcceptanceCommand,
@@ -37,7 +38,7 @@ class StartProductionRun:
 
     def __call__(self, command: StartProductionRunCommand) -> ProductionRunView:
         limits = RunLimits(
-            command.budget_mills, command.attempts_per_song, command.repairs_per_take
+            command.budget, command.attempts_per_song, command.repairs_per_take
         )
         run = ProductionRun.create(limits)
         self._writer.add(run)
@@ -57,7 +58,7 @@ class _Reserve:
         self._reservations = reservations
 
     def _reserve(
-        self, run_id: str, operation_id: str, maximum: int | None, work: BillableWork
+        self, run_id: str, operation_id: str, maximum: USD | None, work: BillableWork
     ) -> ProductionRunView:
         if maximum is None:
             raise ValueError("A capped run requires a known maximum charge.")
@@ -69,14 +70,14 @@ class ReserveGeneration(_Reserve):
     def __call__(self, command: ReserveGenerationCommand) -> ProductionRunView:
         work = Generation(command.song, command.choices)
         return self._reserve(
-            command.run_id, command.operation_id, command.maximum_mills, work
+            command.run_id, command.operation_id, command.maximum, work
         )
 
 
 class ReserveArtist(_Reserve):
     def __call__(self, command: ReserveArtistCommand) -> ProductionRunView:
         return self._reserve(
-            command.run_id, command.operation_id, command.maximum_mills, ArtistRequest()
+            command.run_id, command.operation_id, command.maximum, ArtistRequest()
         )
 
 
@@ -85,7 +86,7 @@ class ReserveListening(_Reserve):
         return self._reserve(
             command.run_id,
             command.operation_id,
-            command.maximum_mills,
+            command.maximum,
             Listening(command.audio),
         )
 
@@ -95,7 +96,7 @@ class ReserveRegionRepair(_Reserve):
         return self._reserve(
             command.run_id,
             command.operation_id,
-            command.maximum_mills,
+            command.maximum,
             RegionRepair(command.parent),
         )
 
@@ -137,5 +138,5 @@ class ConfirmAcceptance(_Reconcile):
 
 class SettleOperation(_Reconcile):
     def __call__(self, command: SettleOperationCommand) -> ProductionRunView:
-        evidence = Evidence(Status.SETTLED, charge_mills=command.charge_mills)
+        evidence = Evidence(Status.SETTLED, charge=command.charge)
         return self._record(command.run_id, command.operation_id, evidence)

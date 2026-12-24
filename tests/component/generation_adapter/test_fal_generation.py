@@ -26,6 +26,7 @@ from bible_music.domain.scripture import (
     ScriptureRange,
     SongPassage,
 )
+from bible_music.domain.usd import USD
 from bible_music.generation_adapter.fal_generation import FalRecovery, FalSubmission
 from bible_music.generation_adapter.fal_http import FalService
 from tests.fixtures.fal_http import (
@@ -48,7 +49,7 @@ REQUEST = GenerationRequest(
 )
 SONG = SongPassage(PassagePlanRevision("plan", "1"), ScriptureRange("test", 0, 2))
 QUOTE = GenerationQuote(
-    REQUEST, Generation(SONG, 1), RequestPrice(45, PriceBasis.ESTIMATE)
+    REQUEST, Generation(SONG, 1), RequestPrice(USD(45_000_000), PriceBasis.ESTIMATE)
 )
 JOB = Evidence(Status.ACCEPTED, "job-1")
 BODY = {
@@ -70,10 +71,14 @@ def test_only_the_authorized_check_discloses_the_song_for_account_pricing() -> N
         reads_usd="0",
     )
     generator = FalSubmission(service, Mock())
-    assert generator.preview_price(REQUEST, 1) == RequestPrice(45, PriceBasis.ESTIMATE)
+    assert generator.preview_price(REQUEST, 1) == RequestPrice(
+        USD(45_000_000), PriceBasis.ESTIMATE
+    )
     keys.read_key.assert_not_called()
     traffic.estimate(BODY, "0.048000001")
-    assert generator.check_price(REQUEST, 1) == RequestPrice(49, PriceBasis.ESTIMATE)
+    assert generator.check_price(REQUEST, 1) == RequestPrice(
+        USD(48_000_001), PriceBasis.ESTIMATE
+    )
     keys.read_key.assert_called_once_with("fal")
     traffic.complete()
 
@@ -164,7 +169,7 @@ def test_refused_submission_cannot_reach_the_queue() -> None:
     "quote",
     [
         replace(QUOTE, work=Generation(SONG, 2)),
-        replace(QUOTE, price=RequestPrice(45)),
+        replace(QUOTE, price=RequestPrice(USD(45_000_000))),
         replace(QUOTE, request=replace(REQUEST, prompt=None)),
     ],
 )
@@ -208,7 +213,7 @@ def test_interrupted_or_untrusted_submission_stays_reserved_across_resume(
     report, recordings = generator.submit_quoted("run", "op", QUOTE)
     assert (report, recordings) == (GenerationReport(Evidence(Status.UNCERTAIN)), ())
     uncertain = progress(Evidence(Status.UNCERTAIN))
-    assert uncertain.operation.held_mills == 45
+    assert uncertain.operation.held == USD(45_000_000)
     with pytest.raises(RecoveryFailed, match="request ID"):
         FalRecovery(service_for(traffic)).reconcile(uncertain)
     traffic.complete()
@@ -273,7 +278,7 @@ def test_a_confirmed_failed_result_finishes_at_the_calculated_cost(
     assert report == GenerationReport(None, ())
     finished = progress().advance(report)
     assert not finished.outstanding
-    assert finished.operation.calculated_mills == 45
+    assert finished.operation.calculated == USD(45_000_000)
     traffic.complete()
 
 
@@ -463,4 +468,16 @@ def test_late_cancellation_cannot_retract_an_identified_song() -> None:
     pending = progress().advance(GenerationReport(None, ("one",)))
     with pytest.raises(RecoveryFailed, match="conflict"):
         FalRecovery(service_for(traffic)).reconcile(pending)
+    traffic.complete()
+
+
+def test_the_local_offer_and_authorized_check_include_the_same_required_reads() -> None:
+    traffic = FalExchanges()
+    service = replace(service_for(traffic), reads_usd="0.000000001")
+    generator = FalSubmission(service, Mock())
+    expected = RequestPrice(USD(45_000_001), PriceBasis.ESTIMATE)
+    assert generator.preview_price(REQUEST, 1) == expected
+    traffic.complete()
+    traffic.estimate(BODY, "0.045")
+    assert generator.check_price(REQUEST, 1) == expected
     traffic.complete()

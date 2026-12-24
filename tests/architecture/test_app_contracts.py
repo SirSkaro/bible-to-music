@@ -42,6 +42,7 @@ from bible_music.domain.scripture import (
     SongPassage,
 )
 from bible_music.domain.take import AudioRevisionRef, Take
+from bible_music.domain.usd import USD
 
 APPLICATIONS = (
     arranging_app,
@@ -71,6 +72,7 @@ REQUEST_DOMAIN_VALUES = frozenset(
         SongBoundaryPolicy,
         SongPassage,
         SongPassageRetention,
+        USD,
     }
 )
 

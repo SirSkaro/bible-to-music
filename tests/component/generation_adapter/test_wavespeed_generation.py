@@ -28,6 +28,7 @@ from bible_music.domain.scripture import (
     ScriptureRange,
     SongPassage,
 )
+from bible_music.domain.usd import USD
 from bible_music.generation_adapter.wavespeed_generation import (
     WaveSpeedRecovery,
     WaveSpeedSubmission,
@@ -44,7 +45,7 @@ REQUEST = GenerationRequest(
     "Bright acoustic folk",
     "WAV · No separate vocal preference",
 )
-PRICE = RequestPrice(70, PriceBasis.ESTIMATE)
+PRICE = RequestPrice(USD(70_000_000), PriceBasis.ESTIMATE)
 
 
 def test_inspection_is_local_and_only_authorization_discloses_the_song_for_pricing() -> (
@@ -87,12 +88,12 @@ def test_a_second_choice_has_no_offer_even_if_the_service_can_price_two() -> Non
 def test_changed_discount_is_an_estimate_even_if_the_payable_total_is_zero() -> None:
     traffic = WaveSpeedExchanges()
     generator = WaveSpeedSubmission(service_for(traffic), Mock())
-    for price, mills in [(0.035, 35), (0, 0), (0.070001, 71)]:
+    for price, billionths in [(0.035, 35_000_000), (0, 0), (0.070001, 70_001_000)]:
         traffic.replay(
             "o2-one-wav", reply=reply_with("o2-one-wav", discounted_price=price)
         )
         assert generator.check_price(REQUEST, 1) == RequestPrice(
-            mills, PriceBasis.ESTIMATE
+            USD(billionths), PriceBasis.ESTIMATE
         )
     traffic.complete()
 
@@ -187,7 +188,7 @@ def test_unconfirmed_submission_keeps_the_original_hold(
 @pytest.mark.parametrize(
     "quote",
     [
-        replace(QUOTE, price=RequestPrice(70)),
+        replace(QUOTE, price=RequestPrice(USD(70_000_000))),
         replace(QUOTE, work=Generation(SONG, 2)),
         replace(QUOTE, request=replace(REQUEST, lead_vocal="male")),
     ],
@@ -279,7 +280,7 @@ def test_the_prediction_identifies_one_result_before_its_credential_free_downloa
     report = recovery.reconcile(progress())
     assert report == GenerationReport(None, (PREDICTION,))
     known = progress().advance(report)
-    assert known.operation.calculated_mills == 70
+    assert known.operation.calculated == USD(70_000_000)
     audio = RECORDING.read_bytes()
     traffic.expect("GET", MEDIA, audio)
     assert recovery.retrieve(known, PREDICTION) == audio

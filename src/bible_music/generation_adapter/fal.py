@@ -1,17 +1,16 @@
 """Prepare one fal O2 song and price the same input sent to the queue."""
 
 from collections.abc import Callable
-from dataclasses import dataclass
 from fractions import Fraction
-from math import ceil
 from re import fullmatch
 
 from bible_music.app.generation.ports.outbound import VocalArtist
 from bible_music.domain.arrangement import Arrangement
 from bible_music.domain.generation_request import GenerationRequest, GeneratorIdentity
-from bible_music.domain.production_run import PriceBasis, RequestPrice
+from bible_music.domain.production_run import RequestPrice
 
 from .o2 import render_lyrics, vocal_preference
+from .pricing import usd_estimate
 
 FAL_O2 = GeneratorIdentity("fal", "song", "mureka-o2")
 
@@ -39,15 +38,6 @@ class FalPreparation:
         )
 
 
-@dataclass(frozen=True)
-class FalEstimate:
-    """Interpreted pricing evidence, including all required reads for this job."""
-
-    generation_usd: str | None
-    reads_usd: str | None
-    complete: bool
-
-
 def song_inputs(request: GenerationRequest, performances: int) -> dict[str, str] | None:
     if request.generator != FAL_O2 or performances != 1:
         return None
@@ -72,8 +62,11 @@ def _dollars(amount: str | None) -> Fraction | None:
 
 
 class FalPricing:
-    def __init__(self, estimate: Callable[[dict[str, str]], FalEstimate]) -> None:
+    def __init__(
+        self, estimate: Callable[[dict[str, str]], str | None], reads_usd: str | None
+    ) -> None:
         self._estimate = estimate
+        self._reads = _dollars(reads_usd)
 
     def identity(self) -> GeneratorIdentity:
         return FAL_O2
@@ -83,17 +76,12 @@ class FalPricing:
     ) -> RequestPrice | None:
         if song_inputs(request, performances) is None:
             return None
-        return RequestPrice(45, PriceBasis.ESTIMATE)
+        return usd_estimate(_dollars("0.045"), self._reads)
 
     def check_price(
         self, request: GenerationRequest, performances: int
     ) -> RequestPrice | None:
         inputs = song_inputs(request, performances)
-        if inputs is None:
+        if inputs is None or self._reads is None:
             return None
-        estimate = self._estimate(inputs)
-        generation = _dollars(estimate.generation_usd)
-        reads = _dollars(estimate.reads_usd)
-        if not estimate.complete or generation is None or reads is None:
-            return None
-        return RequestPrice(ceil((generation + reads) * 1000), PriceBasis.ESTIMATE)
+        return usd_estimate(_dollars(self._estimate(inputs)), self._reads)

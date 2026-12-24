@@ -33,6 +33,7 @@ from bible_music.domain.scripture import (
     ScriptureRange,
     SongPassage,
 )
+from bible_music.domain.usd import USD
 
 pytestmark = [pytest.mark.unit, pytest.mark.q2]
 SONG = SongPassage(PassagePlanRevision("plan", "1"), ScriptureRange("test", 0, 2))
@@ -54,9 +55,9 @@ COMMAND = ResumeGenerationCommand("run", "pair")
 HELD = GenerationProgress(
     "run",
     REQUEST,
-    PaidOperation(Reservation("pair", RequestPrice(3000), Generation(SONG, 2))),
+    PaidOperation(Reservation("pair", RequestPrice(USD(3_000)), Generation(SONG, 2))),
 )
-SETTLED = Evidence(Status.SETTLED, "job", 1750)
+SETTLED = Evidence(Status.SETTLED, "job", USD(1_750))
 SAVED = (Recording("first", "one"), Recording("second", "two"))
 
 
@@ -82,7 +83,7 @@ def test_recover_only_the_missing_recording_even_when_the_operation_is_settled()
     assert take.original_audio.sha256 == sha256(b"second audio").hexdigest()
     assert audio == GeneratedPerformance("second", b"second audio")
     assert result.take_ids == ("one", "two")
-    assert result.charge_mills == 1750
+    assert result.charge_billionths == 1750
     assert not result.outstanding
 
 
@@ -106,9 +107,9 @@ def test_reconcile_a_missing_submission_reply_under_its_original_identity(
     recovery.retrieve.assert_not_called()
     assert result.status == "ACCEPTED"
     assert result.awaiting_results and result.outstanding
-    assert result.charge_mills is None and result.held_mills == 0
-    assert result.calculated_mills == 3000
-    assert (result.price_mills, result.price_basis) == (3000, "maximum")
+    assert result.charge_billionths is None and result.held_billionths == 0
+    assert result.calculated_billionths == 3000
+    assert (result.price_billionths, result.price_basis) == (3000, "maximum")
 
 
 def test_finished_work_never_requires_a_billing_lookup() -> None:
@@ -121,7 +122,7 @@ def test_finished_work_never_requires_a_billing_lookup() -> None:
     records.progress.return_value = known
     resume = ResumeGeneration(records, route(recovery), takes)
     result = resume(COMMAND)
-    assert result.calculated_mills == 3000 and result.charge_mills is None
+    assert result.calculated_billionths == 3000 and result.charge_billionths is None
     assert not result.outstanding
     assert resume(COMMAND) == result
     assert ResumeGeneration(records, {}, takes)(COMMAND) == result
@@ -142,7 +143,7 @@ def test_a_missing_receipt_does_not_delay_retrieval_after_a_temporary_failure() 
     recovery.retrieve.side_effect = [RecoveryFailed("Try again."), b"second"]
     result = ResumeGeneration(records, route(recovery), takes)(COMMAND)
     assert result.take_ids == ("two",) and result.pending == ("first",)
-    assert result.calculated_mills == 3000 and result.charge_mills is None
+    assert result.calculated_billionths == 3000 and result.charge_billionths is None
     assert result.failures == ("Try again.",)
     recovery.reconcile.assert_not_called()
     assert result.outstanding and not result.awaiting_results
@@ -185,7 +186,7 @@ def test_the_progress_projection_distinguishes_rejection_from_unresolved_accepta
         HELD.advance(GenerationReport(Evidence(Status.REJECTED)))
     )
     assert not declined.awaiting_results and not declined.outstanding
-    assert declined.status == "REJECTED" and declined.held_mills == 0
+    assert declined.status == "REJECTED" and declined.held_billionths == 0
 
 
 def test_resume_names_and_projects_an_immutable_operation() -> None:
@@ -203,7 +204,7 @@ def test_a_temporary_check_failure_leaves_an_unknown_submission_outstanding() ->
     result = ResumeGeneration(records, route(recovery), takes)(COMMAND)
     assert result.failures == ("Check again later.",)
     assert result.status == "RESERVED" and result.awaiting_results
-    assert result.held_mills == 3000 and not result.take_ids
+    assert result.held_billionths == 3000 and not result.take_ids
     records.record_progress.assert_not_called()
     recovery.submit.assert_not_called()
     recovery.retrieve.assert_not_called()
@@ -240,7 +241,7 @@ def test_missing_or_mismatched_generator_keeps_the_original_hold(
     different.identity.return_value = replace(REQUEST.generator, provider="other")
     key = REQUEST.generator if miswired else different.identity()
     result = ResumeGeneration(records, {key: lambda: different}, takes)(COMMAND)
-    assert result.outstanding and result.held_mills == 3000
+    assert result.outstanding and result.held_billionths == 3000
     assert "original generator" in result.failures[0]
     different.reconcile.assert_not_called()
     different.retrieve.assert_not_called()
@@ -262,4 +263,4 @@ def test_each_resume_opens_fresh_access_to_the_original_job() -> None:
         records, {REQUEST.generator: Mock(side_effect=[first, rotated])}, takes
     )
     assert resume(COMMAND).failures == ("Restore access.",)
-    assert resume(COMMAND).charge_mills == 1750
+    assert resume(COMMAND).charge_billionths == 1750

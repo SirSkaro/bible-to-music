@@ -11,7 +11,6 @@ from bible_music.app.settings.commands import SupplyKeyCommand
 from bible_music.app.settings.errors import CredentialUnavailable
 from bible_music.app.settings.ports.inbound import SupplyKeyPort
 
-from .fal import FalEstimate
 from .fal_recording import Original
 from .https import exchange
 from .pcm import require_wav
@@ -36,12 +35,11 @@ class FalService:
             raise RecoveryFailed("Restore access to the fal key in Settings.")
         return Session(self, keys[0])
 
-    def estimate(self, inputs: dict[str, str]) -> FalEstimate:
+    def estimate(self, inputs: dict[str, str]) -> str | None:
         try:
-            total = self.session().estimate(inputs)
+            return self.session().estimate(inputs)
         except RecoveryFailed:
-            total = None
-        return FalEstimate(total, self.reads_usd, complete=total is not None)
+            return None
 
 
 @dataclass(frozen=True)

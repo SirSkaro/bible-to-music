@@ -12,6 +12,7 @@ from bible_music.app.settings.commands import SupplyKeyCommand
 from bible_music.app.settings.errors import CredentialUnavailable
 from bible_music.app.settings.ports.inbound import SupplyKeyPort
 from bible_music.domain.generation_request import GenerationRequest
+from bible_music.domain.usd import USD
 
 _ORIGIN = "https://api.mureka.ai"
 type Supply = Callable[[Callable[[str], None]], SupplyKeyPort]
@@ -20,8 +21,8 @@ type Supply = Callable[[Callable[[str], None]], SupplyKeyPort]
 @dataclass(frozen=True)
 class MurekaService:
     exchange: Callable[[Request], tuple[int, bytes]]
-    maximum: Callable[[GenerationRequest, int], Optional[int]]
-    confirmed_charge: Callable[[str], Optional[int]]
+    maximum: Callable[[GenerationRequest, int], Optional[USD]]
+    confirmed_charge: Callable[[str], Optional[USD]]
 
 
 @dataclass(frozen=True)

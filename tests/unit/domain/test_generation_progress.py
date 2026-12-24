@@ -24,6 +24,7 @@ from bible_music.domain.scripture import (
     ScriptureRange,
     SongPassage,
 )
+from bible_music.domain.usd import USD
 
 pytestmark = [pytest.mark.unit, pytest.mark.q2]
 SONG = SongPassage(PassagePlanRevision("plan", "1"), ScriptureRange("test", 0, 2))
@@ -37,10 +38,10 @@ REQUEST = GenerationRequest(
 PAIR = GenerationProgress(
     "run",
     REQUEST,
-    PaidOperation(Reservation("pair", RequestPrice(300), Generation(SONG, 2))),
+    PaidOperation(Reservation("pair", RequestPrice(USD(300)), Generation(SONG, 2))),
 )
-SETTLED = Evidence(Status.SETTLED, "job", 175)
-QUOTE = GenerationQuote(REQUEST, Generation(SONG, 2), RequestPrice(300))
+SETTLED = Evidence(Status.SETTLED, "job", USD(175))
+QUOTE = GenerationQuote(REQUEST, Generation(SONG, 2), RequestPrice(USD(300)))
 
 
 def test_a_settled_pair_can_still_have_a_recording_to_retrieve() -> None:
@@ -99,17 +100,17 @@ def test_a_receipt_is_optional_after_saving_or_losing_every_original() -> None:
     )
     assert finished.pending == ()
     assert not finished.outstanding and not finished.needs_report
-    assert finished.operation.held_mills == 0
-    assert finished.operation.calculated_mills == 300
-    assert finished.operation.evidence.charge_mills is None
+    assert finished.operation.held == USD(0)
+    assert finished.operation.calculated == USD(300)
+    assert finished.operation.evidence.charge is None
     settled = finished.advance(
-        GenerationReport(Evidence(Status.SETTLED, charge_mills=175))
+        GenerationReport(Evidence(Status.SETTLED, charge=USD(175)))
     )
     assert settled.operation.evidence == SETTLED
     assert settled.recordings == finished.recordings
     assert not settled.outstanding
     with pytest.raises(ValueError, match="Conflicting provider job"):
-        finished.advance(GenerationReport(Evidence(Status.SETTLED, "other", 175)))
+        finished.advance(GenerationReport(Evidence(Status.SETTLED, "other", USD(175))))
 
 
 def test_a_different_kind_of_billable_work_cannot_describe_generation() -> None:
@@ -119,7 +120,7 @@ def test_a_different_kind_of_billable_work_cannot_describe_generation() -> None:
         replace(
             PAIR,
             operation=PaidOperation(
-                Reservation("artist", RequestPrice(0), ArtistRequest())
+                Reservation("artist", RequestPrice(USD(0)), ArtistRequest())
             ),
         )
 
@@ -153,7 +154,7 @@ def test_a_reloaded_request_can_begin_submission_on_the_same_terms() -> None:
     reloaded = replace(PAIR, request=replace(REQUEST))
     sending = reloaded.begin_submission(QUOTE)
     assert sending.operation.evidence == Evidence(Status.UNCERTAIN)
-    assert sending.operation.held_mills == 300
+    assert sending.operation.held == USD(300)
     assert sending.needs_report
     assert sending.advance(GenerationReport(SETTLED)) == PAIR.advance(
         GenerationReport(SETTLED)
@@ -163,8 +164,8 @@ def test_a_reloaded_request_can_begin_submission_on_the_same_terms() -> None:
 @pytest.mark.parametrize(
     "changed",
     [
-        replace(QUOTE, price=RequestPrice(299)),
-        replace(QUOTE, price=RequestPrice(300, PriceBasis.ESTIMATE)),
+        replace(QUOTE, price=RequestPrice(USD(299))),
+        replace(QUOTE, price=RequestPrice(USD(300), PriceBasis.ESTIMATE)),
         replace(QUOTE, work=Generation(SONG, 1)),
         replace(QUOTE, request=replace(REQUEST, lyrics="Other words")),
     ],
@@ -196,7 +197,7 @@ def test_an_accepted_pair_costs_the_full_price_even_when_fewer_recordings_arrive
     job = PAIR.advance(GenerationReport(Evidence(Status.ACCEPTED, "job")))
     assert job.needs_report and job.outstanding
     results = job.advance(GenerationReport(None, final))
-    assert results.operation.calculated_mills == 300
-    assert results.operation.held_mills == 0
+    assert results.operation.calculated == USD(300)
+    assert results.operation.held == USD(0)
     assert results.pending == final and results.outstanding == bool(final)
     assert not results.needs_report

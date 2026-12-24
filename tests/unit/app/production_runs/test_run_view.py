@@ -34,6 +34,7 @@ from bible_music.domain.scripture import (
     SongPassage,
 )
 from bible_music.domain.take import AudioRevisionRef
+from bible_music.domain.usd import USD
 
 pytestmark = [pytest.mark.unit, pytest.mark.q1]
 
@@ -43,30 +44,34 @@ AUDIO = AudioRevisionRef("take", "child")
 
 def test_the_run_exposes_every_reservation_and_exact_recovery_target() -> None:
     space = WorkspaceRecordingStorage(RecordingLimit(1000), 300, ())
-    run = ProductionRun.create(RunLimits(1000, 6, 2))
+    run = ProductionRun.create(RunLimits(USD(1_000), 6, 2))
     for request in (
-        Reservation("plan", RequestPrice(100), ArtistRequest()),
+        Reservation("plan", RequestPrice(USD(100)), ArtistRequest()),
         Reservation(
-            "pair", RequestPrice(400, PriceBasis.ESTIMATE), Generation(SONG, 2)
+            "pair", RequestPrice(USD(400), PriceBasis.ESTIMATE), Generation(SONG, 2)
         ),
-        Reservation("listen", RequestPrice(25), Listening(AUDIO)),
-        Reservation("edit", RequestPrice(75), RegionRepair(AUDIO)),
+        Reservation("listen", RequestPrice(USD(25)), Listening(AUDIO)),
+        Reservation("edit", RequestPrice(USD(75)), RegionRepair(AUDIO)),
     ):
         run = run.reserve(request, space)
-    run = run.record("plan", Evidence(Status.SETTLED, charge_mills=40))
+    run = run.record("plan", Evidence(Status.SETTLED, charge=USD(40)))
     run = run.record("pair", Evidence(Status.ACCEPTED, "job-9"))
     run = run.record("edit", Evidence(Status.UNCERTAIN))
 
     view = to_run_view(run)
     song = SongPassageView("plan", "2", "edition", 3, 8)
     audio = TakeAudioReferenceView("take", "child")
-    assert (view.spent_mills, view.reserved_mills, view.available_mills) == (
+    assert (
+        view.spent_billionths,
+        view.reserved_billionths,
+        view.available_billionths,
+    ) == (
         440,
         100,
         460,
     )
-    assert (view.calculated_mills, view.settled_mills) == (400, 40)
-    assert view.overrun_mills == 0
+    assert (view.calculated_billionths, view.settled_billionths) == (400, 40)
+    assert view.overrun_billionths == 0
     assert view.attempts == (SongAttemptsView(song, 2, 0, 4),)
     assert view.repairs == (TakeRepairsView("take", 0, 1, 1),)
     assert view.operations == (
@@ -112,15 +117,15 @@ def test_the_run_exposes_every_reservation_and_exact_recovery_target() -> None:
 @pytest.mark.parametrize(
     "request_value",
     [
-        commands.StartProductionRunCommand(1000, 6, 1),
-        commands.ReserveArtistCommand("run", "operation", 200),
-        commands.ReserveGenerationCommand("run", "operation", 200, SONG, 2),
-        commands.ReserveListeningCommand("run", "operation", 200, AUDIO),
-        commands.ReserveRegionRepairCommand("run", "operation", 200, AUDIO),
+        commands.StartProductionRunCommand(USD(1000), 6, 1),
+        commands.ReserveArtistCommand("run", "operation", USD(200)),
+        commands.ReserveGenerationCommand("run", "operation", USD(200), SONG, 2),
+        commands.ReserveListeningCommand("run", "operation", USD(200), AUDIO),
+        commands.ReserveRegionRepairCommand("run", "operation", USD(200), AUDIO),
         commands.ConfirmAcceptanceCommand("run", "operation", "job"),
         commands.ReportTimeoutCommand("run", "operation"),
         commands.ConfirmRejectionCommand("run", "operation"),
-        commands.SettleOperationCommand("run", "operation", 175),
+        commands.SettleOperationCommand("run", "operation", USD(175)),
         GetProductionRunQuery("run"),
     ],
 )

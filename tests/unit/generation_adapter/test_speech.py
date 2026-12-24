@@ -31,6 +31,7 @@ from bible_music.domain.scripture import (
     ScriptureRange,
     SongPassage,
 )
+from bible_music.domain.usd import USD
 from bible_music.generation_adapter.speech import SpokenPerformance, speak
 from tests.fixtures.treatments import REPEATED_CHORUS
 
@@ -68,13 +69,13 @@ def test_voice_receives_only_the_arranged_lines_including_the_repeated_chorus() 
     assert generator.performance_count() == 1
     report, inline = generator.submit("run", "one", request)
     assert report == GenerationReport(
-        Evidence(Status.SETTLED, charge_mills=0), ("speech",)
+        Evidence(Status.SETTLED, charge=USD(0)), ("speech",)
     )
     assert inline == (GeneratedPerformance("speech", b"recording"),)
     held = GenerationProgress(
         "run",
         replace(request, generator=replace(generator.identity())),
-        PaidOperation(Reservation("one", RequestPrice(0), Generation(song, 1))),
+        PaidOperation(Reservation("one", RequestPrice(USD(0)), Generation(song, 1))),
     )
     with pytest.raises(RecoveryFailed, match="acceptance"):
         generator.reconcile(held)
@@ -122,7 +123,7 @@ def test_unavailable_voice_and_failed_render_have_different_attempt_costs(
     with pytest.raises(expected) as failure_info:
         speak("Begin")
     if isinstance(failure_info.value, GenerationFailed):
-        assert failure_info.value.evidence == Evidence(Status.SETTLED, charge_mills=0)
+        assert failure_info.value.evidence == Evidence(Status.SETTLED, charge=USD(0))
 
 
 def test_an_unreadable_output_is_not_a_recording(
