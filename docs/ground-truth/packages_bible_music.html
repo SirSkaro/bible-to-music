@@ -439,6 +439,9 @@
           class fal_recording {
           }
           style fal_recording fill:#EE8866
+          class https {
+          }
+          style https fill:#EE8866
           class mureka {
           }
           style mureka fill:#EE8866
@@ -448,9 +451,24 @@
           class mureka_http {
           }
           style mureka_http fill:#EE8866
+          class o2 {
+          }
+          style o2 fill:#EE8866
+          class pcm {
+          }
+          style pcm fill:#EE8866
           class speech {
           }
           style speech fill:#EE8866
+          class wavespeed {
+          }
+          style wavespeed fill:#EE8866
+          class wavespeed_generation {
+          }
+          style wavespeed_generation fill:#EE8866
+          class wavespeed_http {
+          }
+          style wavespeed_http fill:#EE8866
           class listener_adapter {
           }
           style listener_adapter fill:#FFAABB
@@ -888,7 +906,7 @@
           fal --> arrangement
           fal --> generation_request
           fal --> production_run
-          fal --> mureka
+          fal --> o2
           fal_generation --> errors
           fal_generation --> outbound
           fal_generation --> generation_progress
@@ -903,11 +921,14 @@
           fal_http --> inbound
           fal_http --> fal
           fal_http --> fal_recording
+          fal_http --> https
+          fal_http --> pcm
           fal_recording --> errors
-          mureka --> errors
+          https --> errors
           mureka --> outbound
           mureka --> arrangement
           mureka --> generation_request
+          mureka --> o2
           mureka_generation --> errors
           mureka_generation --> outbound
           mureka_generation --> generation_progress
@@ -920,11 +941,33 @@
           mureka_http --> errors
           mureka_http --> inbound
           mureka_http --> generation_request
+          o2 --> errors
+          o2 --> outbound
+          o2 --> arrangement
+          pcm --> errors
           speech --> errors
           speech --> arrangement
           speech --> generation_progress
           speech --> generation_request
           speech --> production_run
+          wavespeed --> arrangement
+          wavespeed --> generation_request
+          wavespeed --> production_run
+          wavespeed --> o2
+          wavespeed_generation --> errors
+          wavespeed_generation --> outbound
+          wavespeed_generation --> generation_progress
+          wavespeed_generation --> generation_request
+          wavespeed_generation --> production_run
+          wavespeed_generation --> wavespeed
+          wavespeed_generation --> wavespeed_http
+          wavespeed_http --> errors
+          wavespeed_http --> commands
+          wavespeed_http --> errors
+          wavespeed_http --> inbound
+          wavespeed_http --> generation_progress
+          wavespeed_http --> https
+          wavespeed_http --> pcm
           runtime --> whisper
           whisper --> lyric_words
           whisper --> take_review

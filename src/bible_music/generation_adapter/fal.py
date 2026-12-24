@@ -1,7 +1,7 @@
 """Prepare one fal O2 song and price the same input sent to the queue."""
 
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from fractions import Fraction
 from math import ceil
 from re import fullmatch
@@ -11,14 +11,14 @@ from bible_music.domain.arrangement import Arrangement
 from bible_music.domain.generation_request import GenerationRequest, GeneratorIdentity
 from bible_music.domain.production_run import PriceBasis, RequestPrice
 
-from .mureka import MurekaPreparation
+from .o2 import render_lyrics, vocal_preference
 
 FAL_O2 = GeneratorIdentity("fal", "song", "mureka-o2")
 
 
 class FalPreparation:
     def __init__(self, artist: VocalArtist) -> None:
-        self._o2 = MurekaPreparation(artist)
+        self._artist = artist
 
     def identity(self) -> GeneratorIdentity:
         return FAL_O2
@@ -27,8 +27,16 @@ class FalPreparation:
         return 1
 
     def prepare(self, approval: Arrangement) -> GenerationRequest:
-        request = self._o2.prepare(approval)
-        return replace(request, generator=FAL_O2, settings=request.settings + " · WAV")
+        lyrics = render_lyrics(approval, lyric_limit=5000, prompt_limit=1024)
+        vocal = vocal_preference(approval, self._artist)
+        return GenerationRequest(
+            approval.revision,
+            FAL_O2,
+            lyrics,
+            approval.treatment.prompt,
+            f"Vocal preference · {vocal} · WAV",
+            lead_vocal=vocal,
+        )
 
 
 @dataclass(frozen=True)

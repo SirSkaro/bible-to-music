@@ -103,7 +103,7 @@ def test_fal_cannot_quote_o2_when_the_endpoint_is_unavailable() -> None:
     capture = Path(__file__).parents[2] / "fixtures/replays/fal/o2-unavailable.json"
     exchange = json.loads(capture.read_text(encoding="utf-8"))
     traffic = FalExchanges()
-    traffic.expect(**exchange)
+    traffic.expect(**exchange, authorization="Key test-key")
     request = replace(
         REQUEST,
         lyrics=(
@@ -229,7 +229,13 @@ def test_the_current_key_can_check_a_pending_job_once(
 @pytest.mark.parametrize("status", [401, 403, 404])
 def test_denied_or_missing_job_cannot_end_recovery(status: int) -> None:
     traffic = FalExchanges()
-    traffic.expect("GET", STATUS, ROUTES | {"status": "COMPLETED"}, status=status)
+    traffic.expect(
+        "GET",
+        STATUS,
+        ROUTES | {"status": "COMPLETED"},
+        status=status,
+        authorization="Key test-key",
+    )
     with pytest.raises(RecoveryFailed, match="queue"):
         FalRecovery(service_for(traffic)).reconcile(progress())
     traffic.complete()

@@ -1,8 +1,6 @@
 """One fal result may describe the same performance in several formats."""
 
-import wave
 from dataclasses import dataclass, field
-from io import BytesIO
 from re import fullmatch
 from typing import Self
 
@@ -55,20 +53,3 @@ class Original:
                 ):
                     return url
         raise RecoveryFailed("No trusted fal WAV link.")
-
-
-def require_wav(raw: bytes) -> None:
-    try:
-        if int.from_bytes(raw[4:8], "little") + 8 == len(raw):
-            with wave.open(BytesIO(raw)) as audio:
-                frames = audio.getnframes()
-                if frames:
-                    audio.setpos(frames - 1)
-                    if (
-                        len(audio.readframes(1))
-                        == audio.getsampwidth() * audio.getnchannels()
-                    ):
-                        return
-    except (EOFError, RuntimeError, wave.Error):
-        pass
-    raise RecoveryFailed("fal media is not a complete PCM WAV.")

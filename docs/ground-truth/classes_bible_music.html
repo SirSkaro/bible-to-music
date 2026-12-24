@@ -796,6 +796,9 @@
           class PlannedSongPassage {
           }
           style PlannedSongPassage fill:#EEDD88
+          class Prediction {
+          }
+          style Prediction fill:#EE8866
           class PreferenceError {
           }
           style PreferenceError fill:#99DDFF
@@ -1189,6 +1192,9 @@
           class Session {
           }
           style Session fill:#EE8866
+          class Session {
+          }
+          style Session fill:#EE8866
           class SetRecordingLimit {
           }
           style SetRecordingLimit fill:#99DDFF
@@ -1456,6 +1462,18 @@
           class WavPackCodec {
           }
           style WavPackCodec fill:#99DDFF
+          class WaveSpeedPreparation {
+          }
+          style WaveSpeedPreparation fill:#EE8866
+          class WaveSpeedRecovery {
+          }
+          style WaveSpeedRecovery fill:#EE8866
+          class WaveSpeedService {
+          }
+          style WaveSpeedService fill:#EE8866
+          class WaveSpeedSubmission {
+          }
+          style WaveSpeedSubmission fill:#EE8866
           class WhisperListener {
           }
           style WhisperListener fill:#FFAABB
@@ -1684,6 +1702,7 @@
           KeeperSelection --> FinalistEntry : keeper
           KeeperSelection --> FinalistList : shortlist
           SongPassageCleanupImpact --> KeeperSelection : saved_selection
+          Prediction --> GenerationReport : report
           GenerationProgress --> GenerationRequest : request
           GenerationQuote --> GenerationRequest : request
           SelectGeneratorCommand --> GeneratorIdentity : generator
@@ -1772,6 +1791,7 @@
           WordTiming --> TimingPrecision : precision
           Session --> FalService : service
           Session --> MurekaService : service
+          Session --> WaveSpeedService : service
           GeneratorIdentity --o GeneratorPreferences : choices
           PassagePlanPreview --o InvalidPassagePlan : preview
           Evidence --o GenerationFailed : evidence

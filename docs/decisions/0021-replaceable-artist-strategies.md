@@ -25,7 +25,9 @@ The two ports provide interface segregation. A new boundary strategy can use dis
 
 ### Vocal preference during request preparation
 
-[Cycle 4.6.3](../roadmap.md#463-prepare-a-mureka-request) uses a separate [VocalArtist](../../src/bible_music/app/generation/ports/outbound.py) port for a request-level lead preference. The [offline vocal artist](../../src/bible_music/artist_adapter/vocals.py) reads the approved song. It has no authority to change its words, prompt or voice assignments. The composition root injects it into Mureka preparation. Neither adapter imports the other. Speech has no dependency on a vocal preference.
+[Cycle 4.6.3](../roadmap.md#463-prepare-a-mureka-request) uses a separate [VocalArtist](../../src/bible_music/app/generation/ports/outbound.py) port for a request-level lead preference. The [offline vocal artist](../../src/bible_music/artist_adapter/vocals.py) reads the approved song. It has no authority to change its words, prompt or voice assignments. Direct Mureka and fal receive the artist through that port. Neither adapter imports the other.
+
+[WaveSpeed O2](../../src/bible_music/generation_adapter/wavespeed.py) uses the same [section renderer](../../src/bible_music/generation_adapter/o2.py) but offers no independent vocal preference. Leave that field absent. Preserve a singer described in the approved prompt and reject unsupported line assignments. Speech also needs no vocal artist. The generator determines which controls it can honor.
 
 Automatic inspection requires a local, repeatable, side-effect-free strategy. A future paid or nondeterministic choice needs its own authority and a saved decision before reuse. Reopening a song must never silently commission new artist work.
 

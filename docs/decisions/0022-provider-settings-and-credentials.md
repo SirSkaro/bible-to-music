@@ -72,6 +72,8 @@ The [direct Mureka adapter](../../src/bible_music/generation_adapter/mureka_gene
 
 The [fal adapter](../../src/bible_music/generation_adapter/fal_generation.py) still requests the price available to the current key. That price is a term of the quote. A billing username adds no authority to submit or recover. Retrieve a private recording with a separate, temporary CDN token.
 
+The [WaveSpeed client](../../src/bible_music/generation_adapter/wavespeed_http.py) uses the current key on the fixed API origin for a price check, a submission or a prediction lookup. Each action resolves access independently. Build the lookup path from the saved prediction ID. The separate media connection carries no credentials. Treat the link itself as sensitive and keep it out of saved state and diagnostics. [Offline examples](../../tests/component/generation_adapter/test_wavespeed_generation.py) · [Exposure before live installation](../wavespeed-o2-research.md#open-questions-before-installation)
+
 Revisit [account identity](../production-opportunities.md#provider-identity-and-production-history) if the producer needs to choose or attribute spending to a wallet.
 
 ## Verification

@@ -2,13 +2,9 @@
 
 import json
 from collections.abc import Callable
-from contextlib import closing
 from dataclasses import dataclass, field
-from functools import cache
-from http.client import HTTPException, HTTPResponse, HTTPSConnection
+from http.client import HTTPSConnection
 from re import fullmatch
-from ssl import SSLContext, create_default_context
-from urllib.parse import urlsplit
 
 from bible_music.app.generation.errors import RecoveryFailed
 from bible_music.app.settings.commands import SupplyKeyCommand
@@ -16,15 +12,12 @@ from bible_music.app.settings.errors import CredentialUnavailable
 from bible_music.app.settings.ports.inbound import SupplyKeyPort
 
 from .fal import FalEstimate
-from .fal_recording import Original, require_wav
+from .fal_recording import Original
+from .https import exchange
+from .pcm import require_wav
 
 ENDPOINT = "mureka/api/generate/song"
 _ESTIMATE = "https://api.fal.ai/v1/models/pricing/estimate?expand=account_pricing"
-
-
-@cache
-def _tls() -> SSLContext:
-    return create_default_context()
 
 
 @dataclass(frozen=True)
@@ -111,8 +104,12 @@ class Session:
             or not fullmatch(r"[!-~]+", token)
         ):
             raise RecoveryFailed("No usable fal CDN token.")
-        status, raw = self._exchange(
-            url, {"Authorization": f"Bearer {token}"}, None, 134_217_728
+        status, raw = exchange(
+            self.service.connect,
+            url,
+            {"Authorization": f"Bearer {token}"},
+            None,
+            134_217_728,
         )
         if status != 200:
             raise RecoveryFailed("fal media unavailable.")
@@ -135,7 +132,7 @@ class Session:
         if body is not None:
             headers["Content-Type"] = "application/json"
             data = json.dumps(body).encode()
-        status, raw = self._exchange(url, headers, data, 1_048_576)
+        status, raw = exchange(self.service.connect, url, headers, data, 1_048_576)
         try:
             reply = json.loads(raw)
             if isinstance(reply, dict):
@@ -143,22 +140,6 @@ class Session:
         except (ValueError, RecursionError):
             pass
         raise RecoveryFailed("No usable fal reply.")
-
-    def _exchange(
-        self, url: str, headers: dict[str, str], data: bytes | None, limit: int
-    ) -> tuple[int, bytes]:
-        target = urlsplit(url)
-        path = target.path + ("?" + target.query if target.query else "")
-        try:
-            with closing(
-                self.service.connect(target.netloc, timeout=30, context=_tls())
-            ) as connection:
-                connection.request("POST" if data else "GET", path, data, headers)
-                with connection.getresponse() as response:
-                    return response.status, read_limited(response, limit)
-        except (HTTPException, OSError, ValueError):
-            pass
-        raise RecoveryFailed("fal communication interrupted.")
 
 
 def estimated_total(reply: dict[str, object]) -> str | None:
@@ -206,15 +187,3 @@ def validate_routes(job: str, reply: dict[str, object]) -> None:
         or reply.get("status_url") != result + "/status"
     ):
         raise RecoveryFailed("Unrecognized fal queue routes.")
-
-
-def read_limited(response: HTTPResponse, limit: int) -> bytes:
-    length = response.length
-    if length is not None and length > limit:
-        raise RecoveryFailed("fal reply exceeds the size limit.")
-    raw = response.read(limit + 1)
-    if len(raw) > limit:
-        raise RecoveryFailed("fal reply exceeds the size limit.")
-    if length is not None and len(raw) != length:
-        raise RecoveryFailed("fal communication interrupted.")
-    return raw
