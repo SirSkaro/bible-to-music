@@ -1,6 +1,26 @@
 # Bible Music futures roadmap
 
-**The futures round for [offline arrangement](roadmap.md#1-creative-direction-and-arrangement) is complete.** Resume the feature roadmap with [artist-proposed song boundaries](roadmap.md#2-artist-proposed-song-boundaries). The producer’s pins and ending policy still apply to every proposed cut, including the final endpoint.
+**Next — [F10. Admit generation through one application contract](#f10-admit-generation-through-one-application-contract) · Extra High.** Work through F10–F18 one cycle at a time after [exact USD](roadmap.md#exact-usd-amounts). Then return to the producer for the [live enablement decision](roadmap.md#466e-enable-the-selected-provider). Keep this round offline. The installed desktop still submits speech only.
+
+## Generation and production runs
+
+| Cycle | Design question | Priority | Effort | Reasoning | Status |
+| --- | --- | --- | --- | --- | --- |
+| [F10](#f10-admit-generation-through-one-application-contract) | Can a generation operation outlive the information needed to finish it? | High | Moderate | Extra High | Next |
+| [F11](#f11-check-recording-integrity-at-the-right-boundary) | How do we know we received a complete recording? | High | Small–moderate | High | Planned |
+| [F12](#f12-separate-financial-and-generation-evidence) | Which facts can arrive independently or conflict? | High | Moderate–large | Extra High | Planned |
+| [F13](#f13-distinguish-offers-history-and-recovery) | What may the producer start, inspect or resume? | High | Moderate | Extra High | Planned |
+| [F14](#f14-consolidate-quoted-submission-policy) | Who consumes permission to submit exactly once? | High | Moderate | Extra High | Planned |
+| [F15](#f15-distill-production-accounting) | Which calculations belong together in a run balance? | Medium | Small–moderate | High | Planned |
+| [F16](#f16-separate-arrangement-and-generation-presentation) | Can generation presentation change independently of creative direction? | High | Moderate | High | Planned |
+| [F17](#f17-check-generator-composition) | Which combinations of capabilities are valid at startup? | Medium | Small–moderate | High | Planned |
+| [F18](#f18-improve-test-vocabulary-isolation-and-cost) | What is the least expensive convincing example of each promise? | High | Moderate | High | Throughout, then review |
+
+Start with the [working agreement](#working-agreement), [ADR 0023](decisions/0023-generation-authority-and-evidence.md) and [verification and handoff](#verification-and-handoff). F10 defines the unit of work for F12. F12 informs F14 and F15. Settle F13 before splitting the presenter in F16 and F14 before simplifying wiring in F17. Apply F18 to each touched example while its intent is clear. The [tooling sidequest](#tooling-sidequest-change-by-component) is independent.
+
+## Offline arrangement
+
+The [first round](roadmap.md#1-creative-direction-and-arrangement) is complete. Its evidence and decisions follow.
 
 | Cycle | Design question | Priority | Status |
 | --- | --- | --- | --- |
@@ -203,6 +223,102 @@ The [storage adapter](../pyproject.toml) ships one [schema](../src/bible_music/s
 **Verification.** All 1,042 tests passed, including 710 unit, 195 component and 26 functional examples. Lint, the portfolio and all nine architecture contracts passed. The refreshed module map was unchanged. Storage confirmed 803/810 kills in 139 seconds. Every file met its floor. History was enabled, but changing packaged SQL and build metadata invalidated earlier results. All 810 verdicts were fresh.
 
 The initializer went from 23/25 to 24/25 with the extra trigger example. The remaining mutation removes the cache of reference definitions. That makes SQLite rebuild the reference on each reopen and leaves behavior unchanged.
+
+## F10. Admit generation through one application contract
+
+**Why two paths exist.** The history supports an explanation in terms of the features available at each step. It gives no evidence that the producer wanted to set aside attempts for an unspecified future performance.
+
+| Revision | What changed |
+| --- | --- |
+| `c557cbe` · 3 | The [headless interface](../src/bible_music/main/production.py) proved limits, contention and restart before a generator existed. `ReserveGeneration` names a run, operation, exact song passage, choice count and maximum. That is enough to do the arithmetic. Its [worked example](workflows/production.md#inspect-a-reservation-offline) deliberately uses a synthetic song. |
+| `b26e97a` · 4.1 | Speech needed the latest approval and a run associated with the saved plan. The new `admit` transaction checked both and reused the same reservation logic. The original command remained callable with any run ID. |
+| `f4f131f` · 4.2 through `2eb142e` · 4.4 | Admission began saving the prepared request. Multiple results and Resume came to depend on that record. The older command could still write a generation operation without one. |
+| `7262697` · 4.6.6b | An accepted job can finish without a receipt. [Deletion](../src/bible_music/storage_adapter/production_deletion.py) rightly checks whether results are known. A missing request also looks like unknown results, even after settlement. |
+
+**Reproduce before changing the contracts.** In a temporary SQLite workspace admit one real approved request, record acceptance and a known empty result set. Verify deletion can be previewed. On that same run call `reserve_generation` for another operation and settle it at $0.07. Reopen. The run shows two operations and no holds. Generation history shows only the first. Resume on the second reports “Generation request unavailable.” Deletion raises `OutstandingGeneration`. This requires combining two public paths. The ordinary desktop uses admission throughout.
+
+**Direction.** Retire the standalone generation command, inbound port and wiring if the caller audit still finds only tests and the example. Keep [ProductionRun](../src/bible_music/domain/production_run.py) able to decide capacity without lyrics, credentials or a generator. Give the [general reservation port](../src/bible_music/app/production_runs/ports/outbound.py) and its [writer](../src/bible_music/storage_adapter/production_runs.py) a contract that cannot persist generation by itself. Keep artist work before a plan, listening and region repair. Check whether `offline_run` actually means the run for a saved plan revision. See [dedicated business contracts](decisions/0020-dedicated-business-contracts.md).
+
+**Preserve the producer’s budget.** Trace how an already started run with artist spending participates in generation. Today `admit` finds or creates a run by plan, while the old command takes an explicit run ID. Prove that earlier spending and holds still compete with generation in the same run. Silently starting a second budget would invalidate the example. Avoid a new public planning workflow just for fixture setup.
+
+**Exit evidence.** Start with the mixed-path failure. Retain a positive regression proving every new generation on an active plan is reachable after restart and finished work allows deletion. Check rollback, a competing last pair of attempts, a competing last $3, and stale approval. A deleted plan deliberately leaves financial history after its requests are removed. Preserve that distinction and the guard for genuinely outstanding work. Keep the promises of the [seven headless examples](../tests/acceptance/main/test_production_runs.py) at the cheapest useful scope. Replace the runnable example, then update [authority](domain/conditional-authority.md#reserve-work), [ADR 0002](decisions/0002-replaceable-workflow-steps.md#offline-accounting-contract) and affected contracts.
+
+## F11. Check recording integrity at the right boundary
+
+**Start with the missed frame.** In the [WaveSpeed replay](../tests/component/generation_adapter/test_wavespeed_generation.py) change the 91,200-byte PCM data chunk to declare 91,199 bytes and replace the last byte with a RIFF pad. The container length remains correct. With two bytes per frame, [generation](../src/bible_music/generation_adapter/pcm.py) reads the last whole frame and overlooks half a frame. The review reproduced a saved take with no pending results, even after a byte-exact WavPack round trip. [Repair](../src/bible_music/storage_adapter/wav_import.py) rejects that input. Existing [truncation tests](../tests/unit/generation_adapter/test_pcm.py) cover a payload shorter than its declaration.
+
+Prove an incomplete download leaves the result pending, permits a later valid retrieval and registers one take. Exercise zero rate, invalid frame alignment, valid odd-sized chunks with padding and extra metadata at the lowest useful scope. Keep provider errors recoverable. Preserve the producer’s exact bytes and the [codec guarantee](decisions/0017-lossless-wavpack-storage.md).
+
+**Test the case for sharing.** Generation expects a complete PCM original. Repair measures the duration of a local mix and can support RF64 and floating point. Storage verifies faithful restoration. Keep their formats, error handling and decisions independent. Begin with a local correction. If both readers demonstrably need the same chunk or frame arithmetic, consider sharing just those facts. Compare the maintenance cost with a new dependency and record the outcome in [ADR 0023](decisions/0023-generation-authority-and-evidence.md#recording-integrity). Keep adapters independent and WAV parsing outside the domain.
+
+## F12. Separate financial and generation evidence
+
+The [paid operation](../src/bible_music/domain/production_run.py) currently makes a settled status final for the whole evidence record. Settle $0.07 without a job ID and later provide the same receipt with the first job ID. The second report fails. In the [controlled Mureka example](../tests/component/generation_adapter/test_mureka_generation.py), a $0.135000001 receipt against a $0.135 maximum stops [progress](../src/bible_music/domain/generation_progress.py) from recording three independently identified results for the already accepted job. These are separate probes.
+
+Write a transition table first. Distinguish permission to send, acceptance, job identity, the financial outcome, the final set of results and the fate of each recording. Ask what a new fact can establish, supplement, repeat or contradict. Keep the production run responsible for granting money and attempts together. Separate identities alone would be insufficient reason to introduce a new aggregate.
+
+- Preserve known jobs and confirmed debits. Allow compatible late facts and idempotent replay. An accepted job cannot become rejected or uncertain. A lower receipt can free money. An overrun against an estimate counts in full and protects other holds.
+- Exercise the [proposed conflict policy](decisions/0023-generation-authority-and-evidence.md#conflicting-evidence) with the controlled Mureka example before finalizing it. Check the reverse case too. A failed task read cannot erase a valid debit. Keep overlapping writes atomic and distinguish a policy conflict from a transaction failure.
+- Distinguish unknown results from a known empty set. Deduplicate a repeated report, reject contradictory identities and keep reconstituted progress free of duplicate recordings and blank permanent-loss reasons. A missing receipt alone blocks neither playback nor deletion.
+
+Update the model, glossary, [workflow](workflows/production.md#reserve-work-and-reconcile-charges) and recovery decisions together. Keep [producer-directed financial reconciliation](production-opportunities.md#reconcile-a-production-run) separate.
+
+## F13. Distinguish offers, history and recovery
+
+**Three questions.** What can I start now? What happened to earlier requests? What can I do about unfinished work? [GetGenerationOffer](../src/bible_music/app/generation/generation.py) currently ties them to current generator selection. An unreadable preference can hide history. A two-choice preview can have a price but report zero performances when capacity is short. The [gateway](../src/bible_music/desktop_adapter/arrangement_gateway.py) knows which count wins and the [presenter](../src/bible_music/desktop_adapter/arrangement_presenter.py) repeats eligibility rules.
+
+Expose proposed count separately from permission and refusal. Distinguish free generation, inspection alone and a quoted request explicitly. Let the run decide capacity, the application coordinate available capabilities and the presenter handle draft edits and wording. Preserve inspection when funds or attempts are short. Recheck at admission.
+
+Give history a read contract independent of the new offer. Keep Resume as a separate command. The domain can identify outstanding work. The application can determine whether the original recovery implementation is present. Only that implementation can establish what it can retrieve now. A completed take belongs in history. A lost reply without a job ID may be outstanding indefinitely. Avoid credential reads or polling just to list history. Introduce a separate availability query only if a caller needs one.
+
+**Coherence example.** Interleave a first admission during preparation, consuming the last attempt and $0.07. The current reader can show no run allowance alongside history with a hold and offer confirmation. Submission still fails safely, but can make a needless price check. Read related local facts from a coherent snapshot without holding a transaction across external work. Exercise stale offers, failed preferences and recovery after switching generators.
+
+## F14. Consolidate quoted submission policy
+
+Compare [WaveSpeed](../src/bible_music/generation_adapter/wavespeed_generation.py), [fal](../src/bible_music/generation_adapter/fal_generation.py) and [direct Mureka](../src/bible_music/generation_adapter/mureka_generation.py). Each coordinates local validation and access, consumes submission authority, then sends once. [GenerateTakes](../src/bible_music/app/generation/generation.py) already records rejection. The repeated decision is when an attempt to send becomes possible and what an ambiguous reply can prove.
+
+Try a small application coordinator with injected provider behavior. Keep payloads, credentials, provider-specific evidence and transport failures in each adapter. Preserve the [guard](decisions/0011-port-contracts.md) even for repeated or concurrent calls to the quoted contract. An unguarded public send method would reopen the defect. Verify mismatched quotes, inaccessible credentials, crash after commit, lost reply, explicit rejection, duplicate calls and Resume with controlled exchanges. No network inside a write transaction.
+
+Share approval, admission, attempts, recording capacity and registration with offline speech. A known zero price still requires capacity. A missing price never means free. Keep the remote purchase safeguards specific to operations needing them. Revise [ADR 0002](decisions/0002-replaceable-workflow-steps.md#generation-recovery) and ADR 0011 when ownership changes.
+
+## F15. Distill production accounting
+
+Explore a run balance value derived from the [ledger](../src/bible_music/domain/production_run.py). Keep the cap, reservations, calculated expenditure and settled charges distinct. Derive spent, available and overrun. Keep admission and slot policy on the run. A useful extraction lets arithmetic examples express the amounts directly, leaving a few run examples to prove the right entries contribute once. Avoid cached totals or another persisted source of truth.
+
+Trace the signed 64-bit limit from [pricing](../src/bible_music/generation_adapter/pricing.py) to [SQLite](decisions/0010-local-sqlite-persistence.md#persisted-state). Decide where representability of a single stored amount is enforced without teaching providers a storage layout. Withhold unusable quotes before spending, reject unrepresentable receipts atomically and preserve sums larger than one column. Retain exact billionths, zero versus absent and [competing holds](roadmap.md#exact-usd-amounts).
+
+## F16. Separate arrangement and generation presentation
+
+The [arrangement presenter](../src/bible_music/desktop_adapter/arrangement_presenter.py) changes for creative direction, pricing, consent, progress, recovery and close behavior. The same window coordinates all of them. Start with independent generation presentation values and formatting, then test whether generation state can be exercised without constructing a creative brief. Prefer named mappings where long positional lists obscure meaning.
+
+Keep one coherent editor lifecycle under [ADR 0018](decisions/0018-reactive-desktop-presenters.md). Preserve busy state, GUI-thread completion, invalidation on edits, close during a download, errors and subscription disposal. Let focused tests justify any presenter composition. Keep Qt widgets humble. Explore an advisory signal for growing responsibilities in the [tooling sidequest](#tooling-sidequest-change-by-component).
+
+## F17. Check generator composition
+
+Trace labels, preparation, free execution, quoted submission and recovery from [desktop wiring](../src/bible_music/main/desktop.py) to [GeneratorSelection](../src/bible_music/app/generation/generation.py). Parallel collections can disagree and dictionary construction can silently overwrite an identity. Group capabilities where they are assembled. Check identities and required pairings at composition time. Preserve deliberate inspection-only configurations and recovery of saved work after preference changes. A duplicate identity or mismatched submitter should fail before any credential or provider access.
+
+Exercise valid speech, inspection-only Mureka and injected paid configurations through [composition tests](../tests/unit/main/test_desktop_entrypoint.py). Keep recovery clients independent of submission. Defer model discovery, account tracking and a plugin framework.
+
+## F18. Improve test vocabulary, isolation and cost
+
+Apply these checks while working F10–F17. Finish by reviewing the surviving mutations and the cost of a local change.
+
+- [Quote tests](../tests/unit/app/generation/test_generation.py) reuse one request object. A mutation replacing value equality with object identity survived. Have preparation return a fresh equal request each time. Trigger a price revision, reinspect and prove the revised price is shown and can be authorized. Keep examples for a changed price, basis and request. Prefer a small port double when it makes these differences clearer.
+- Separate the [storage examples](../tests/component/storage_adapter/test_arrangements.py) for admission, progress, registration and deletion where their setup or reasons to fail differ. Share the minimum approved-song fixture. Check how [mutation history](../scripts/_verification/mutation_cache.py) invalidates previous kills before and after. Record fresh and cached counts for a representative change.
+- Try an exact dollar-string helper for ordinary monetary examples. Keep integer billionths visible for precision, mapping and range tests. Avoid floating point.
+- Preserve [WaveSpeed as the representative desktop scenario](decisions/0014-acceptance-test-driven-development.md#choosing-a-representative-adapter), the distinct multi-result case and provider-specific HTTP component examples. Revisit permutations before enabling a second paid provider. Keep restart sequences together when continuity is the promise.
+
+## Tooling sidequest. Change by component
+
+**Optional · Small–moderate · High.** Complement [ADR 0015](decisions/0015-observed-module-dependencies-for-futures-reviews.md) with a local Git report. The module map shows which files import each other. A change history shows which components actually changed together. Begin with a table of commits and counts by top-level component under `src/bible_music`. Include commit subject, a range summary and a way to inspect paths. Separate tests, schema, documentation and generated output. Count distinct paths in a range separately from the sum of per-commit touches. State the merge and rename conventions.
+
+| Baseline range | Distinct production Python paths | Observation |
+| --- | --- | --- |
+| `9ca7601..ec2e3cc` · fal | 5 | Four generation adapter files and desktop composition |
+| `ac7cc70..31ccf71` · WaveSpeed | 11 | Ten generation adapter files including shared O2, HTTPS and PCM work, plus desktop composition |
+| `31ccf71..9a95a80` · exact USD | 20 | Domain 2, application 8, desktop 2, generation 7, storage 1. The SQL schema and 24 test files changed too. |
+
+Reproduce these endpoint comparisons with `git diff --name-only START END -- src/bible_music` and count Python files. Both provider changes left domain, application, desktop adapter and storage untouched. The monetary change crossed those boundaries for a business reason. Use the distinction to investigate coupling. Consider a heat map or advisory report for frequently changed presenters, collaborator counts and size trends. Check concrete findings against known cases before proposing any lint gate. A line count cannot establish a violation of single responsibility.
 
 ## Verification and handoff
 

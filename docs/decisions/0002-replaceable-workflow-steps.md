@@ -10,6 +10,8 @@
 
 ## Offline accounting contract
 
+[ADR 0023](0023-generation-authority-and-evidence.md) records why the standalone generation command described here is scheduled for retirement in [F10](../futures.md#f10-admit-generation-through-one-application-contract). The run still decides capacity for every kind of work.
+
 The [production run](../../src/bible_music/domain/production_run.py) owns admission and evidence transitions. [Dedicated commands](../../src/bible_music/app/production_runs/commands.py) distinguish artist work, generation for an exact song passage, listening to an exact audio revision and a region repair of an existing take. All four share one reservation contract once the work is specified. A provider can supply price and job facts without deciding the producer’s limits. The [SQLite adapter](0010-local-sqlite-persistence.md#persisted-state) serializes competing writers.
 
 Use one immutable [USD value](../../src/bible_music/domain/usd.py) for money throughout the domain and in [commands](0011-port-contracts.md). It holds a nonnegative integer number of billionths of a US dollar. A run adds and compares amounts in this unit. Only the positive difference between the cap and committed funds is available. The opposite difference is the overrun. The desktop accepts a cap in whole cents and displays two to nine decimal places without rounding.
