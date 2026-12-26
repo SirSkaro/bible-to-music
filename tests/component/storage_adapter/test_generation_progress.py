@@ -66,6 +66,32 @@ def pair(ledger: SqliteProductionRuns) -> tuple[str, str]:
     return key
 
 
+def test_reading_an_unfunded_song_leaves_the_plan_unlinked(
+    ledger: SqliteProductionRuns,
+) -> None:
+    assert ledger.generation_snapshot(SONG) == (None, ())
+    assert ledger.run_for_plan(SONG.plan_revision) is None
+
+
+def test_the_editor_reads_the_run_and_song_history_in_one_short_snapshot(
+    connection: Connection, ledger: SqliteProductionRuns, pair: tuple[str, str]
+) -> None:
+    observed: list[bool] = []
+
+    def observe_read(statement: str) -> None:
+        if statement.lstrip().startswith("SELECT"):
+            observed.append(connection.in_transaction)
+
+    connection.set_trace_callback(observe_read)
+    run, history = ledger.generation_snapshot(SONG)
+    connection.set_trace_callback(None)
+
+    assert observed and all(observed)
+    assert not connection.in_transaction
+    assert run == ledger.get(pair[0])
+    assert history == (ledger.progress(*pair),)
+
+
 def test_an_overlapping_report_cannot_replace_a_debit_or_block_the_final_set(
     connection: Connection, ledger: SqliteProductionRuns, pair: tuple[str, str]
 ) -> None:

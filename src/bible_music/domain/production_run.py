@@ -29,6 +29,9 @@ class RunLimits:
         _require_count(self.attempts_per_song, "Attempts per song passage")
         _require_count(self.repairs_per_take, "Repairs per take")
 
+    def require_capacity(self, quote: "GenerationQuote") -> None:
+        _require_capacity(quote, self.attempts_per_song, self.budget)
+
 
 @dataclass(frozen=True)
 class Usage:
@@ -93,6 +96,13 @@ class GenerationQuote:
             )
         if not isinstance(self.price, RequestPrice):
             raise ValueError("A known request price is required.")
+
+
+def _require_capacity(quote: GenerationQuote, remaining: int, available: USD) -> None:
+    if quote.work.choices > remaining:
+        raise ValueError("Insufficient attempts for this song passage.")
+    if quote.price.amount > available:
+        raise ValueError("Insufficient run budget.")
 
 
 @dataclass(frozen=True)
@@ -338,10 +348,9 @@ class ProductionRun:
 
     def require_capacity(self, quote: GenerationQuote) -> None:
         """Explain a shortfall at inspection. Only reserve can grant authority."""
-        if quote.work.choices > self.remaining_attempts(quote.work.song):
-            raise ValueError("Insufficient attempts for this song passage.")
-        if quote.price.amount > self.available:
-            raise ValueError("Insufficient run budget.")
+        _require_capacity(
+            quote, self.remaining_attempts(quote.work.song), self.available
+        )
 
     @property
     def repairs(self) -> dict[str, Usage]:

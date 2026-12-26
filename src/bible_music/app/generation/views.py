@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from enum import StrEnum
 
 from bible_music.app.view_validation import View
 
@@ -37,25 +38,53 @@ class GenerationProgressView(View):
 
 
 @dataclass(frozen=True)
+class GenerationHistoryEntryView(View):
+    progress: GenerationProgressView
+    can_resume: bool
+
+
+@dataclass(frozen=True)
+class GenerationHistoryView(View):
+    entries: tuple[GenerationHistoryEntryView, ...]
+
+
+@dataclass(frozen=True)
 class RequestPreviewView(View):
     arrangement_id: str
     revision: str
     provider: str
     engine: str
     model: str | None
-    performances: int
     settings: str
     prompt: str | None
     lyrics: str
 
 
+class OfferKind(StrEnum):
+    FREE = "free"
+    INSPECTION_ONLY = "inspection only"
+    QUOTED = "quoted"
+    UNAVAILABLE = "unavailable"
+
+
 @dataclass(frozen=True)
 class GenerationOfferView(View):
+    kind: OfferKind
     performances: int
     price_billionths: int | None
     allowance: AllowanceView | None
-    operations: tuple[GenerationProgressView, ...] = ()
-    unavailable: str = ""
+    refusal: str | None = None
     preview: RequestPreviewView | None = None
     confirmation: str | None = None
     price_basis: str = "maximum"
+
+    @property
+    def eligible(self) -> bool:
+        """The saved run permits this proposal. New limits still need consent."""
+        return self.refusal is None
+
+
+@dataclass(frozen=True)
+class GenerationInspectionView(View):
+    offer: GenerationOfferView
+    history: GenerationHistoryView

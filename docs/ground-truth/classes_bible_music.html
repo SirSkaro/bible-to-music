@@ -382,6 +382,24 @@
           class GenerationFailed {
           }
           style GenerationFailed fill:#99DDFF
+          class GenerationHistoryEntryView {
+          }
+          style GenerationHistoryEntryView fill:#99DDFF
+          class GenerationHistoryQuery {
+          }
+          style GenerationHistoryQuery fill:#99DDFF
+          class GenerationHistoryReader {
+          }
+          style GenerationHistoryReader fill:#99DDFF
+          class GenerationHistoryView {
+          }
+          style GenerationHistoryView fill:#99DDFF
+          class GenerationInspection {
+          }
+          style GenerationInspection fill:#AAAA00
+          class GenerationInspectionView {
+          }
+          style GenerationInspectionView fill:#99DDFF
           class GenerationLedger {
           }
           style GenerationLedger fill:#99DDFF
@@ -418,6 +436,9 @@
           class GenerationResult {
           }
           style GenerationResult fill:#AAAA00
+          class GenerationSnapshotReader {
+          }
+          style GenerationSnapshotReader fill:#99DDFF
           class GenerationView {
           }
           style GenerationView fill:#99DDFF
@@ -463,6 +484,12 @@
           class GetFinalistsQuery {
           }
           style GetFinalistsQuery fill:#99DDFF
+          class GetGenerationHistory {
+          }
+          style GetGenerationHistory fill:#99DDFF
+          class GetGenerationHistoryPort {
+          }
+          style GetGenerationHistoryPort fill:#99DDFF
           class GetGenerationOffer {
           }
           style GetGenerationOffer fill:#99DDFF
@@ -517,6 +544,15 @@
           class GreedyScriptureParser {
           }
           style GreedyScriptureParser fill:#EEDD88
+          class InspectGeneration {
+          }
+          style InspectGeneration fill:#99DDFF
+          class InspectGenerationPort {
+          }
+          style InspectGenerationPort fill:#99DDFF
+          class InspectGenerationQuery {
+          }
+          style InspectGenerationQuery fill:#99DDFF
           class InspectKey {
           }
           style InspectKey fill:#99DDFF
@@ -679,6 +715,9 @@
           class Offer {
           }
           style Offer fill:#AAAA00
+          class OfferKind {
+          }
+          style OfferKind fill:#99DDFF
           class OfflineArtist {
           }
           style OfflineArtist fill:#EEDD88
@@ -1507,6 +1546,9 @@
           class _MatchedWord {
           }
           style _MatchedWord fill:#EEDD88
+          class _Proposal {
+          }
+          style _Proposal fill:#99DDFF
           class _Reconcile {
           }
           style _Reconcile fill:#99DDFF
@@ -1543,11 +1585,15 @@
           LatestArrangementView --|> View
           PlacementView --|> View
           GenerationLedger --|> GenerationRecords
+          GenerationLedger --|> PlanRunReader
           GenerationRecovery --|> RecordingRetrieval
           PerformanceGenerator --|> RecordingRetrieval
           PerformanceGenerator --|> RequestPreparation
           QuotedSubmission --|> RecordingRetrieval
           AllowanceView --|> View
+          GenerationHistoryEntryView --|> View
+          GenerationHistoryView --|> View
+          GenerationInspectionView --|> View
           GenerationOfferView --|> View
           GenerationProgressView --|> View
           RequestPreviewView --|> View
@@ -1617,6 +1663,11 @@
           BriefView --> DirectionView : genre
           BriefView --> DirectionView : prompt
           _Submission --> RecordingRetrieval : recordings
+          GenerationInspectionView --> GenerationHistoryView : history
+          GenerationInspectionView --> GenerationOfferView : offer
+          GenerationHistoryEntryView --> GenerationProgressView : progress
+          _Proposal --> OfferKind : kind
+          GenerationOfferView --> OfferKind : kind
           PassagePlanDeletionActions --> DeletePassagePlanPort : delete
           PassagePlanDeletionActions --> PreviewPassagePlanDeletionPort : preview
           BoundaryConflictView --> BoundaryConflictKindView : kind
@@ -1672,6 +1723,7 @@
           _State --> _ScreenPhase : phase
           GenerateTakesCommand --> ArrangementRevision : approval
           GenerationOfferQuery --> ArrangementRevision : approval
+          InspectGenerationQuery --> ArrangementRevision : approval
           Arrangement --> ArrangementRevision : revision
           GenerationRequest --> ArrangementRevision : approval
           RubricReview --> ArrangementRevision : arrangement_revision
@@ -1736,7 +1788,9 @@
           PreviewArrangementCommand --> SongPassage : song
           LatestArrangementQuery --> SongPassage : song
           GenerateTakesCommand --> SongPassage : song
+          GenerationHistoryQuery --> SongPassage : song
           GenerationOfferQuery --> SongPassage : song
+          InspectGenerationQuery --> SongPassage : song
           ChooseKeeperCommand --> SongPassage : song_passage
           CleanUpSongPassageCommand --> SongPassage : song_passage
           ExportKeeperCommand --> SongPassage : song_passage

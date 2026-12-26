@@ -19,7 +19,7 @@ from bible_music.app.arranging.arranging import (
 from bible_music.app.generation.generation import (
     GenerateTakes,
     GeneratorSelection,
-    GetGenerationOffer,
+    InspectGeneration,
     ResumeGeneration,
 )
 from bible_music.app.generation.ports.outbound import (
@@ -293,7 +293,7 @@ def create_workspace_window(
         PreviewArrangement(arrangements, OfflineArtist(), preview),
         ApproveArrangement(arrangements, preview),
         LatestArrangement(arrangements),
-        GetGenerationOffer(ledger, selection, arrangements),
+        InspectGeneration(ledger, selection, arrangements, recovery.keys()),
         GenerateTakes(arrangements, ledger, selection, generated_takes),
         ResumeGeneration(ledger, recovery, generated_takes),
     )

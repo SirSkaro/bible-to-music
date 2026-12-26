@@ -89,13 +89,17 @@ class GenerationResult(NamedTuple):
     price_billionths: int
     price_basis: str
     disputed_charge_billionths: Optional[int] = None
+    can_resume: bool = False
 
     @property
     def description(self) -> str:
         approval = f"Arrangement {self.arrangement_id} · revision {self.revision}"
-        return self._with_receipt_warning(
+        summary = self._with_receipt_warning(
             f"{approval} · {self._billing()} · {self._recordings()}"
         )
+        if self.outstanding and not self.can_resume:
+            return f"{summary} · Restore the original generator to resume."
+        return summary
 
     def _with_receipt_warning(self, summary: str) -> str:
         disputed = self.disputed_charge_billionths
@@ -150,30 +154,32 @@ class GenerationConsent(NamedTuple):
 
 
 class Offer(NamedTuple):
+    kind: str
     performances: int
     price_billionths: Optional[int]
     allowance: Optional[Allowance]
-    operations: tuple[GenerationResult, ...] = ()
-    unavailable: str = ""
+    refusal: Optional[str] = None
     request_preview: str = ""
     confirmation: Optional[str] = None
     price_basis: str = "maximum"
 
-    def refusal(self, allowance: Allowance, inspecting: bool) -> str:
-        if self.unavailable:
-            return self.unavailable
-        if self.price_billionths is None or not self.performances:
-            return "Generation unavailable."
-        if self.performances > allowance.remaining:
-            return "Insufficient attempts."
-        if self.price_billionths > allowance.available_billionths:
-            return "Insufficient run budget."
-        if self.request_preview and not (inspecting and self.confirmation):
+    def restriction(self, allowance: Allowance, inspecting: bool) -> str:
+        if self.refusal is not None:
+            return self.refusal
+        if self.allowance is None:
+            if self.performances > allowance.remaining:
+                return "Insufficient attempts."
+            if (
+                self.price_billionths is not None
+                and self.price_billionths > allowance.available_billionths
+            ):
+                return "Insufficient run budget."
+        if self.kind == "quoted" and not inspecting:
             return "Open Request preview to authorize"
         return ""
 
     def action(self) -> str:
-        if self.request_preview and self.price_billionths is not None:
+        if self.kind == "quoted" and self.price_billionths is not None:
             noun = "performance" if self.performances == 1 else "performances"
             price = _usd(self.price_billionths)
             terms = (
@@ -190,11 +196,11 @@ class Offer(NamedTuple):
         noun = "performance" if self.performances == 1 else "performances"
         unit = "attempt" if allowance.remaining == 1 else "attempts"
         details = []
-        reason = self.refusal(allowance, inspecting)
+        reason = self.restriction(allowance, inspecting)
         if reason:
             details.append(reason)
         if self.performances:
-            kind = "" if self.request_preview else "spoken "
+            kind = "spoken " if self.kind == "free" else ""
             details.append(f"{self.performances} {kind}{noun}")
             details.append(
                 "Maximum unknown"
@@ -207,12 +213,17 @@ class Offer(NamedTuple):
         return " · ".join(details) + "\n" + allowance.describe()
 
 
+class GenerationInspection(NamedTuple):
+    offer: Offer
+    operations: tuple[GenerationResult, ...]
+
+
 class ArrangementGateway[Song](Protocol):
-    def offer(
+    def inspect_generation(
         self,
         song: Song,
         approval: Arrangement,
-        loaded: Callable[[Offer], None],
+        loaded: Callable[[GenerationInspection], None],
         failed: Callable[[str], None],
     ) -> None: ...
 
@@ -340,6 +351,7 @@ class _State[Song](NamedTuple):
     closing: bool = False
     approval: Optional[Arrangement] = None
     offer: Optional[Offer] = None
+    operations: tuple[GenerationResult, ...] = ()
     attempts: int = 3
     proposed_cap_cents: int = 0
     inspecting: bool = False
@@ -376,13 +388,11 @@ class _State[Song](NamedTuple):
             self.offer.action() if self.offer else "",
             self.offer is not None
             and not self.busy
-            and not self.offer.refusal(current, self.inspecting),
+            and not self.offer.restriction(current, self.inspecting),
             self.generation_status,
-            self.offer.operations if self.offer else (),
+            self.operations,
             self.offer.request_preview if self.offer else "",
-            self.offer is not None
-            and not self.offer.unavailable
-            and not self.offer.request_preview,
+            self.offer is not None and self.offer.kind == "free",
             self.proposed_cap_cents,
             self.inspecting,
         )
@@ -446,7 +456,7 @@ class ArrangementPresenter[Song]:
             approval=approval,
             description=_describe("Approved", approval),
         )
-        self._refresh_offer(state)
+        self._refresh_generation(state)
 
     def set_attempts(self, attempts: int) -> None:
         state = self._state.value
@@ -488,11 +498,11 @@ class ArrangementPresenter[Song]:
 
     def resume(self, index: int) -> None:
         state = self._state.value
-        operations = state.view().operations
+        operations = state.operations
         if state.busy or not 0 <= index < len(operations):
             return
         operation = operations[index]
-        if not operation.outstanding:
+        if not operation.can_resume:
             return
         self._state.on_next(replace(state, busy=True, generation_status="Resuming…"))
         self._gateway.resume(
@@ -508,24 +518,30 @@ class ArrangementPresenter[Song]:
         self._generation_done(result.describe())
 
     def _generation_done(self, status: str) -> None:
-        self._refresh_offer(replace(self._state.value, generation_status=status))
+        self._refresh_generation(replace(self._state.value, generation_status=status))
 
-    def _refresh_offer(self, state: _State[Song]) -> None:
+    def _refresh_generation(self, state: _State[Song]) -> None:
         self._state.on_next(state)
         # Only an approval or a generation result can trigger this lookup.
-        self._gateway.offer(
+        self._gateway.inspect_generation(
             cast(Song, state.song),
             cast(Arrangement, state.approval),
-            self._offered,
-            self._offer_failed,
+            self._inspected,
+            self._inspection_failed,
         )
 
-    def _offered(self, offer: Offer) -> None:
+    def _inspected(self, inspection: GenerationInspection) -> None:
         self._state.on_next(
-            replace(self._state.value, busy=False, offer=offer, inspecting=False)
+            replace(
+                self._state.value,
+                busy=False,
+                offer=inspection.offer,
+                operations=inspection.operations,
+                inspecting=False,
+            )
         )
 
-    def _offer_failed(self, reason: str) -> None:
+    def _inspection_failed(self, reason: str) -> None:
         state = self._state.value
         message = f"{state.generation_status} {reason}".strip()
         self._state.on_next(
@@ -533,6 +549,7 @@ class ArrangementPresenter[Song]:
                 state,
                 busy=False,
                 offer=None,
+                operations=(),
                 inspecting=False,
                 generation_status=message,
             )
@@ -550,7 +567,7 @@ class ArrangementPresenter[Song]:
 
     def _loaded(self, approval: Optional[Arrangement]) -> None:
         if approval:
-            self._refresh_offer(
+            self._refresh_generation(
                 replace(
                     self._state.value,
                     approval=approval,

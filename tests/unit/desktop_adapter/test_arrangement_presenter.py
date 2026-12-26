@@ -12,6 +12,8 @@ from bible_music.desktop_adapter.arrangement_presenter import (
     Brief,
     Direction,
     GenerationConsent,
+    GenerationInspection,
+    GenerationResult,
     Offer,
     Placement,
 )
@@ -30,9 +32,12 @@ SONG = "Song passage 2"
 class Editor:
     def __init__(self) -> None:
         self.gateway = Mock(spec_set=ArrangementGateway)
-        self.offer = Offer(1, 0, None)
-        self.gateway.offer.side_effect = lambda song, approval, loaded, failed: loaded(
-            self.offer
+        self.offer = Offer("free", 1, 0, None)
+        self.operations: tuple[GenerationResult, ...] = ()
+        self.gateway.inspect_generation.side_effect = (
+            lambda song, approval, loaded, failed: loaded(
+                GenerationInspection(self.offer, self.operations)
+            )
         )
         self.presenter = ArrangementPresenter[str](self.gateway)
         self.views: list[ArrangementVm] = []
@@ -365,7 +370,7 @@ def test_generation_uses_the_displayed_approval_and_refreshes_the_allowance(
     editor.gateway.generate.assert_called_once()
     song, approval, limit, saved, _ = editor.gateway.generate.call_args.args
     assert (song, approval, limit) == (SONG, JAZZ_CHORUS, GenerationConsent(5, 0, None))
-    editor.offer = Offer(1, 0, Allowance(5, 4, 0, 0, 0, 0))
+    editor.offer = Offer("free", 1, 0, Allowance(5, 4, 0, 0, 0, 0))
     saved(completed_generation(("spoken",)))
     assert editor.view.generation_status == "Saved take spoken"
     assert editor.view.generate_enabled and not editor.view.limits_editable
@@ -380,16 +385,18 @@ def test_generation_uses_the_displayed_approval_and_refreshes_the_allowance(
 
 def test_exhaustion_explains_why_another_take_is_unavailable(editor: Editor) -> None:
     editor.offer = Offer(
+        "free",
         1,
-        1_250_000_000,
+        0,
         Allowance(2, 0, 5_000_000_000, 1_250_000_000, 2_000_000_000, 1_750_000_000),
+        refusal="Insufficient attempts.",
     )
     editor.open(JAZZ_CHORUS)
     editor.presenter.set_attempts(9)
     assert editor.view.attempts == 2
     assert (
         editor.view.offer
-        == "Insufficient attempts. · 1 spoken performance · $1.25 maximum · 0 attempts remaining\n"
+        == "Insufficient attempts. · 1 spoken performance · $0.00 maximum · 0 attempts remaining\n"
         "Run · $5.00 cap · $1.25 settled · $0.00 calculated · $2.00 reserved · $1.75 available"
     )
     assert not editor.view.generate_enabled
@@ -401,7 +408,7 @@ def test_failed_allowance_refresh_keeps_the_result_and_blocks_another_request(
     editor: Editor,
 ) -> None:
     editor.offer = Offer(
-        1, 45_000_000, None, request_preview="Solo", confirmation="first"
+        "quoted", 1, 45_000_000, None, request_preview="Solo", confirmation="first"
     )
     editor.open(JAZZ_CHORUS)
     editor.presenter.set_cap_cents(5)
@@ -409,8 +416,8 @@ def test_failed_allowance_refresh_keeps_the_result_and_blocks_another_request(
     editor.presenter.generate()
     editor.presenter.set_attempts(8)
     assert editor.view.attempts == 3
-    editor.gateway.offer.side_effect = lambda song, approval, loaded, failed: failed(
-        "Run unavailable."
+    editor.gateway.inspect_generation.side_effect = (
+        lambda song, approval, loaded, failed: failed("Run unavailable.")
     )
     editor.gateway.generate.call_args.args[3](completed_generation(("song",)))
     assert editor.view.generation_status == "Saved take song Run unavailable."
@@ -433,7 +440,7 @@ def test_failed_allowance_refresh_keeps_the_result_and_blocks_another_request(
 def test_one_request_uses_both_attempts_even_when_recordings_are_missing(
     editor: Editor, takes: tuple[str, ...], status: str
 ) -> None:
-    editor.offer = Offer(2, 0, None)
+    editor.offer = Offer("free", 2, 0, None)
     editor.open(JAZZ_CHORUS)
     assert "2 spoken performances" in editor.view.offer
     editor.presenter.set_attempts(1)
@@ -441,7 +448,9 @@ def test_one_request_uses_both_attempts_even_when_recordings_are_missing(
     editor.presenter.set_attempts(2)
     assert editor.view.generate_enabled
     editor.presenter.generate()
-    editor.offer = Offer(2, 0, Allowance(2, 0, 0, 0, 0, 0))
+    editor.offer = Offer(
+        "free", 2, 0, Allowance(2, 0, 0, 0, 0, 0), refusal="Insufficient attempts."
+    )
     editor.gateway.generate.call_args.args[3](completed_generation(takes, 2))
     assert editor.view.generation_status == status
     assert not editor.view.generate_enabled
@@ -457,8 +466,13 @@ def test_no_usable_audio_after_one_accepted_attempt(editor: Editor) -> None:
 def test_a_producer_can_resume_the_selected_earlier_operation_even_at_the_attempt_limit(
     editor: Editor,
 ) -> None:
-    partial = replace(completed_generation(("one",), 2), pending=1, outstanding=True)
-    editor.offer = Offer(1, 0, Allowance(2, 0, 0, 0, 0, 0), (partial,))
+    partial = replace(
+        completed_generation(("one",), 2), pending=1, outstanding=True, can_resume=True
+    )
+    editor.offer = Offer(
+        "free", 1, 0, Allowance(2, 0, 0, 0, 0, 0), refusal="Insufficient attempts."
+    )
+    editor.operations = (partial,)
     editor.open(JAZZ_CHORUS)
     assert not editor.view.generate_enabled
     (operation,) = editor.view.operations
@@ -474,7 +488,7 @@ def test_a_producer_can_resume_the_selected_earlier_operation_even_at_the_attemp
     run, operation_id, saved, _ = editor.gateway.resume.call_args.args
     assert (run, operation_id) == ("run", "operation")
     result = completed_generation(("one", "two"), 2)
-    editor.offer = replace(editor.offer, operations=(result,))
+    editor.operations = (result,)
     saved(result)
     assert not editor.view.busy
     assert editor.view.generation_status == "Saved takes one, two"
@@ -513,8 +527,13 @@ def test_pending_work_does_not_claim_the_attempt_was_used_or_the_money_spent() -
 
 def test_invalid_selection_cannot_resume_another_operation(editor: Editor) -> None:
     editor.presenter.resume(0)
-    pending = replace(completed_generation(()), pending=1, outstanding=True)
-    editor.offer = Offer(1, 0, Allowance(1, 0, 0, 0, 0, 0), (pending,))
+    pending = replace(
+        completed_generation(()), pending=1, outstanding=True, can_resume=True
+    )
+    editor.offer = Offer(
+        "free", 1, 0, Allowance(1, 0, 0, 0, 0, 0), refusal="Insufficient attempts."
+    )
+    editor.operations = (pending,)
     editor.open(JAZZ_CHORUS)
     editor.presenter.resume(-1)
     editor.presenter.resume(1)
@@ -525,9 +544,14 @@ def test_invalid_selection_cannot_resume_another_operation(editor: Editor) -> No
 def test_resume_targets_the_selected_request_when_several_are_outstanding(
     editor: Editor,
 ) -> None:
-    first = replace(completed_generation(()), pending=1, outstanding=True)
+    first = replace(
+        completed_generation(()), pending=1, outstanding=True, can_resume=True
+    )
     second = replace(first, operation_id="next")
-    editor.offer = Offer(1, 0, Allowance(2, 0, 0, 0, 0, 0), (first, second))
+    editor.offer = Offer(
+        "free", 1, 0, Allowance(2, 0, 0, 0, 0, 0), refusal="Insufficient attempts."
+    )
+    editor.operations = (first, second)
     editor.open(JAZZ_CHORUS)
     editor.presenter.resume(1)
     editor.gateway.resume.assert_called_once()
@@ -538,7 +562,11 @@ def test_unavailable_generator_keeps_the_remaining_attempts_visible(
     editor: Editor,
 ) -> None:
     editor.offer = Offer(
-        0, 0, Allowance(3, 1, 0, 0, 0, 0), unavailable="Choose another generator."
+        "unavailable",
+        0,
+        None,
+        Allowance(3, 1, 0, 0, 0, 0),
+        refusal="Choose another generator.",
     )
     editor.open(JAZZ_CHORUS)
     assert "Choose another generator. · 1 attempt remaining" in editor.view.offer
@@ -551,7 +579,7 @@ def test_a_pair_requires_inspection_and_the_full_budget_before_authorization(
     editor: Editor,
 ) -> None:
     editor.offer = Offer(
-        2, 90_000_000, None, request_preview="Pair", confirmation="inspected"
+        "quoted", 2, 90_000_000, None, request_preview="Pair", confirmation="inspected"
     )
     editor.open(JAZZ_CHORUS)
     assert not editor.view.inspecting
@@ -594,7 +622,7 @@ def test_a_pair_requires_inspection_and_the_full_budget_before_authorization(
 
 def test_editing_the_prompt_withdraws_the_inspected_request(editor: Editor) -> None:
     editor.offer = Offer(
-        2, 90_000_000, None, request_preview="Pair", confirmation="inspected"
+        "quoted", 2, 90_000_000, None, request_preview="Pair", confirmation="inspected"
     )
     editor.open(JAZZ_CHORUS)
     editor.presenter.set_cap_cents(9)
@@ -612,7 +640,7 @@ def test_editing_the_prompt_withdraws_the_inspected_request(editor: Editor) -> N
 def test_a_saved_run_keeps_its_exact_cap_and_outstanding_holds(editor: Editor) -> None:
     saved = Allowance(6, 2, 195_000_000, 45_000_000, 60_000_000, 90_000_000)
     editor.offer = Offer(
-        2, 90_000_000, saved, request_preview="Pair", confirmation="last"
+        "quoted", 2, 90_000_000, saved, request_preview="Pair", confirmation="last"
     )
     editor.open(JAZZ_CHORUS)
     editor.presenter.set_cap_cents(200)
@@ -634,22 +662,41 @@ def test_a_saved_run_keeps_its_exact_cap_and_outstanding_holds(editor: Editor) -
     assert editor.view.inspecting and "$0.195 cap" in editor.view.offer
 
 
-@pytest.mark.parametrize(("price", "confirmation"), [(None, "old"), (0, None)])
-def test_preview_alone_never_enables_submission(
-    editor: Editor, price: int | None, confirmation: str | None
-) -> None:
+def test_inspection_alone_never_enables_submission(editor: Editor) -> None:
     editor.offer = Offer(
-        1, price, None, request_preview="Solo", confirmation=confirmation
+        "inspection only", 1, None, None, refusal="Preview only", request_preview="Solo"
     )
     editor.open(JAZZ_CHORUS)
     editor.presenter.inspect_request(True)
+    assert "Maximum unknown" in editor.view.offer
     assert not editor.view.generate_enabled
-    if price is None:
-        assert "Maximum unknown" in editor.view.offer
-    else:
-        assert editor.view.generate_label == "Authorize 1 performance · up to $0.00"
     editor.presenter.generate()
     editor.gateway.generate.assert_not_called()
+
+
+def test_a_zero_quote_still_requires_inspection(editor: Editor) -> None:
+    editor.offer = Offer(
+        "quoted", 1, 0, None, request_preview="Solo", confirmation="zero"
+    )
+    editor.open(JAZZ_CHORUS)
+    assert editor.view.generate_label == "Authorize 1 performance · up to $0.00"
+    assert not editor.view.generate_enabled
+    editor.presenter.inspect_request(True)
+    assert editor.view.generate_enabled
+    editor.presenter.generate()
+    assert editor.gateway.generate.call_args.args[2] == GenerationConsent(3, 0, "zero")
+
+
+def test_an_outstanding_request_without_a_recovery_route_stays_visible(
+    editor: Editor,
+) -> None:
+    editor.operations = (
+        replace(completed_generation(()), pending=1, outstanding=True),
+    )
+    editor.open(JAZZ_CHORUS)
+    assert "Restore the original generator" in editor.view.operations[0].description
+    editor.presenter.resume(0)
+    editor.gateway.resume.assert_not_called()
 
 
 def test_the_producer_inspects_an_estimate_and_can_see_a_later_shortfall(
@@ -657,6 +704,7 @@ def test_the_producer_inspects_an_estimate_and_can_see_a_later_shortfall(
 ) -> None:
     basis = b"estimate".decode()
     editor.offer = Offer(
+        "quoted",
         1,
         45_000_000,
         None,
@@ -675,6 +723,8 @@ def test_the_producer_inspects_an_estimate_and_can_see_a_later_shortfall(
     assert "over budget" not in editor.view.offer
     editor.offer = replace(
         editor.offer,
+        refusal="Insufficient run budget.",
+        confirmation=None,
         allowance=Allowance(
             3, 2, 50_000_000, 52_000_000, 0, 0, overrun_billionths=2_000_000
         ),
@@ -702,11 +752,12 @@ def test_the_producer_inspects_an_estimate_and_can_see_a_later_shortfall(
 
 def test_one_billionth_changes_what_the_producer_can_authorize(editor: Editor) -> None:
     editor.offer = Offer(
+        "quoted",
         1,
         48_000_001,
         Allowance(2, 1, 1_000_000_000, 952_000_000, 0, 48_000_000),
         request_preview="Solo",
-        confirmation="solo",
+        refusal="Insufficient run budget.",
         price_basis="estimate",
     )
     editor.open(JAZZ_CHORUS)
@@ -717,6 +768,8 @@ def test_one_billionth_changes_what_the_producer_can_authorize(editor: Editor) -
     assert not editor.view.generate_enabled
     editor.offer = replace(
         editor.offer,
+        refusal="Insufficient run budget.",
+        confirmation=None,
         allowance=Allowance(
             2, 1, 1_000_000_000, 1_000_000_001, 0, 0, overrun_billionths=1
         ),

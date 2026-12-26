@@ -657,6 +657,13 @@ class QtPassagesDriver:
         assert self._window is not None
         assert not self._window.findChild(QPushButton, "resumeGeneration").isVisible()
 
+    def expect_resume_unavailable(self) -> None:
+        assert self._window is not None
+        selected = self._window.findChild(QComboBox, "generationOperation")
+        assert "Outstanding" in selected.currentText()
+        self.expect_generation_progress("Restore the original generator")
+        assert not self._window.findChild(QPushButton, "resumeGeneration").isVisible()
+
     def resume_generation(self) -> None:
         self.start_resume()
         self.wait_for_generation()

@@ -430,6 +430,15 @@ def test_a_generation_quote_requires_a_known_nonnegative_total() -> None:
         GenerationQuote(REQUEST, pair, RequestPrice(None))
 
 
+def test_initial_limits_can_assess_an_exact_quote_before_a_run_exists() -> None:
+    quote = GenerationQuote(REQUEST, Generation(SONG, 2), RequestPrice(USD(90)))
+    RunLimits(USD(90), 2, 0).require_capacity(quote)
+    with pytest.raises(ValueError, match="budget"):
+        RunLimits(USD(89), 2, 0).require_capacity(quote)
+    with pytest.raises(ValueError, match="attempts"):
+        RunLimits(USD(90), 1, 0).require_capacity(quote)
+
+
 def test_an_inspected_quote_must_fit_both_remaining_allowances() -> None:
     run = ProductionRun.create(LIMITS).reserve(PAIR, SPACE)
     run.require_capacity(

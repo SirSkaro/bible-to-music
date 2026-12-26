@@ -56,7 +56,7 @@ Opening a workspace, selecting a generator and saving a key make no provider cal
 
 ## Recovering work after a settings change
 
-For new work, use the workspace preference. Explain an unavailable choice before admission and never silently substitute another generator. For **Resume**, load the original operation and its saved request even when the producer now prefers another generator. If the original generator is unavailable, keep the operation and reservation intact. Removing a credential preserves every saved recording. The producer can still audition them locally. [Recovery decision](0002-replaceable-workflow-steps.md#generation-recovery)
+For new work, use the workspace preference. Explain an unavailable choice before admission and never silently substitute another generator. An unreadable preference still permits [history and recovery](0023-generation-authority-and-evidence.md#offers-history-and-recovery). For **Resume**, load the original operation and its saved request even when the producer now prefers another generator. If the original generator is unavailable, keep the operation and reservation intact. Removing a credential preserves every saved recording. The producer can still audition them locally. [Recovery decision](0002-replaceable-workflow-steps.md#generation-recovery)
 
 ### Provider account identity
 

@@ -7,22 +7,22 @@ from bible_music.domain.scripture import SongPassage
 
 from ..views import (
     AllowanceView,
+    GenerationHistoryEntryView,
+    GenerationHistoryView,
     GenerationOfferView,
     GenerationProgressView,
+    OfferKind,
     RequestPreviewView,
 )
 
 
-def request_preview(
-    request: GenerationRequest, performances: int
-) -> RequestPreviewView:
+def request_preview(request: GenerationRequest) -> RequestPreviewView:
     return RequestPreviewView(
         request.approval.arrangement_id,
         request.approval.revision,
         request.generator.provider,
         request.generator.engine,
         request.generator.model,
-        performances,
         request.settings,
         request.prompt,
         request.lyrics,
@@ -34,8 +34,8 @@ def generation_offer(
     song: SongPassage,
     performances: int,
     price: RequestPrice | None,
-    operations: tuple[GenerationProgress, ...],
-    unavailable: str = "",
+    kind: OfferKind,
+    refusal: str | None,
     preview: RequestPreviewView | None = None,
     confirmation: str | None = None,
 ) -> GenerationOfferView:
@@ -52,14 +52,25 @@ def generation_offer(
             run.overrun.billionths,
         )
     return GenerationOfferView(
+        kind,
         performances,
         price.amount.billionths if price else None,
         allowance,
-        tuple(map(generation_progress, operations)),
-        unavailable,
+        refusal,
         preview,
         confirmation,
         price.basis.value if price else "",
+    )
+
+
+def generation_history(
+    entries: tuple[tuple[GenerationProgress, bool], ...],
+) -> GenerationHistoryView:
+    return GenerationHistoryView(
+        tuple(
+            GenerationHistoryEntryView(generation_progress(progress), can_resume)
+            for progress, can_resume in entries
+        )
     )
 
 

@@ -23,11 +23,15 @@ from bible_music.app.generation.commands import (
 from bible_music.app.generation.errors import GenerationFailed, GenerationRejected
 from bible_music.app.generation.ports.inbound import (
     GenerateTakesPort,
-    GetGenerationOfferPort,
+    InspectGenerationPort,
     ResumeGenerationPort,
 )
-from bible_music.app.generation.queries import GenerationOfferQuery
-from bible_music.app.generation.views import GenerationProgressView, RequestPreviewView
+from bible_music.app.generation.queries import InspectGenerationQuery
+from bible_music.app.generation.views import (
+    GenerationProgressView,
+    OfferKind,
+    RequestPreviewView,
+)
 from bible_music.app.production_runs.errors import ProductionRunStorageError
 from bible_music.app.settings.errors import PreferenceError
 from bible_music.app.take_review.errors import TakeReviewStorageError
@@ -46,6 +50,7 @@ from .arrangement_presenter import (
     Arrangement,
     Brief,
     GenerationConsent,
+    GenerationInspection,
     GenerationResult,
     Offer,
     Placement,
@@ -60,7 +65,7 @@ class QtArrangementGateway(BackgroundGateway):
         preview: PreviewArrangementPort,
         approve: ApproveArrangementPort,
         latest: LatestArrangementPort,
-        offer: GetGenerationOfferPort,
+        inspect_generation: InspectGenerationPort,
         generate: GenerateTakesPort,
         resume: ResumeGenerationPort,
     ) -> None:
@@ -79,23 +84,27 @@ class QtArrangementGateway(BackgroundGateway):
         self._preview = preview
         self._approve = approve
         self._latest = latest
-        self._offer = offer
+        self._inspect_generation = inspect_generation
         self._generate = generate
         self._resume = resume
 
-    def offer(
+    def inspect_generation(
         self,
         song: SongPassage,
         approval: Arrangement,
-        loaded: Callable[[Offer], None],
+        loaded: Callable[[GenerationInspection], None],
         failed: Callable[[str], None],
     ) -> None:
-        def read() -> Offer:
+        def read() -> GenerationInspection:
             revision = ArrangementRevision(approval.arrangement_id, approval.revision)
-            view = self._offer(GenerationOfferQuery(song, revision))
+            inspection = self._inspect_generation(
+                InspectGenerationQuery(song, revision)
+            )
+            view = inspection.offer
             saved = view.allowance
-            return Offer(
-                view.preview.performances if view.preview else view.performances,
+            offer = Offer(
+                view.kind.value,
+                view.performances,
                 view.price_billionths,
                 Allowance(
                     saved.attempts_per_song,
@@ -109,13 +118,19 @@ class QtArrangementGateway(BackgroundGateway):
                 )
                 if saved
                 else None,
-                tuple(map(_operation, view.operations)),
-                view.unavailable,
-                _preview_text(view.preview, view.price_billionths)
+                None if view.eligible else view.refusal or "Generation unavailable.",
+                _preview_text(view.preview, view.performances, view.kind)
                 if view.preview
                 else "",
                 view.confirmation,
                 view.price_basis,
+            )
+            return GenerationInspection(
+                offer,
+                tuple(
+                    _operation(entry.progress, entry.can_resume)
+                    for entry in inspection.history.entries
+                ),
             )
 
         self._perform(read, loaded, failed)
@@ -192,24 +207,26 @@ class QtArrangementGateway(BackgroundGateway):
         self._perform(lambda: _present(self._approve(command)), saved, failed)
 
 
-def _preview_text(view: RequestPreviewView, price_billionths: Optional[int]) -> str:
+def _preview_text(view: RequestPreviewView, performances: int, kind: OfferKind) -> str:
     notice = (
         "Offline preview only."
-        if price_billionths is None
+        if kind is OfferKind.INSPECTION_ONLY
         else "Review before authorizing."
     )
-    noun = "performance" if view.performances == 1 else "performances"
+    noun = "performance" if performances == 1 else "performances"
     prompt = f"Prompt\n{view.prompt}\n\n" if view.prompt is not None else ""
     return (
         f"Approved arrangement · {view.arrangement_id} · revision {view.revision}\n"
         f"{view.provider} · {view.engine} · {view.model + ' · ' if view.model else ''}"
-        f"{view.performances} {noun}\n{view.settings}\n"
+        f"{performances} {noun}\n{view.settings}\n"
         f"{notice} Nothing submitted or reserved.\n\n"
         f"{prompt}Lyrics\n{view.lyrics}"
     )
 
 
-def _operation(view: GenerationProgressView) -> GenerationResult:
+def _operation(
+    view: GenerationProgressView, can_resume: bool = False
+) -> GenerationResult:
     return GenerationResult(
         view.run_id,
         view.operation_id,
@@ -228,6 +245,7 @@ def _operation(view: GenerationProgressView) -> GenerationResult:
         view.price_billionths,
         view.price_basis,
         view.disputed_charge_billionths,
+        can_resume,
     )
 
 

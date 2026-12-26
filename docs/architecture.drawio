@@ -180,7 +180,7 @@
         <mxCell id="dip-app" value="app owns the outbound protocols" style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=1;" parent="1" vertex="1">
           <mxGeometry x="1108" y="472" width="352" height="25" as="geometry" />
         </mxCell>
-        <mxCell id="dip-app-detail" value="Generation owns admission, submission and recovery ports. Settings supplies a key for one provider." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
+        <mxCell id="dip-app-detail" value="Generation owns offer, history, admission, submission and recovery ports. Settings supplies the current provider key." style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=0;" parent="1" vertex="1">
           <mxGeometry x="1108" y="500" width="352" height="86" as="geometry" />
         </mxCell>
         <mxCell id="dip-adapters" value="Adapters conform by method signature" style="text;html=0;strokeColor=none;fillColor=none;verticalAlign=middle;whiteSpace=wrap;spacing=0;fontFamily=Helvetica;connectable=0;align=left;fontColor=#193746;fontSize=16;fontStyle=1;" parent="1" vertex="1">
@@ -709,7 +709,7 @@
         <mxCell id="steps" value="Which generator can perform the work?     /     Read each decision from left to right" style="text;connectable=0;html=0;whiteSpace=wrap;spacing=0;verticalAlign=middle;align=left;strokeColor=none;fillColor=none;fontFamily=Helvetica;fontSize=23;fontStyle=1;fontColor=#193746;" parent="1" vertex="1">
           <mxGeometry x="60" y="536" width="1380" height="34" as="geometry" />
         </mxCell>
-        <mxCell id="new" value="Prepare  ·  app/generation&#10;Preview the request and price locally.&#10;Check price only with consent." style="rounded=1;arcSize=8;strokeWidth=1.5;html=0;whiteSpace=wrap;spacing=0;verticalAlign=middle;align=center;strokeColor=#8474AA;fillColor=#EFEBF7;fontFamily=Helvetica;fontSize=18;fontStyle=0;fontColor=#193746;" parent="1" vertex="1">
+        <mxCell id="new" value="Offer  ·  app/generation&#10;Preview the request and price locally.&#10;Check price with consent and capacity." style="rounded=1;arcSize=8;strokeWidth=1.5;html=0;whiteSpace=wrap;spacing=0;verticalAlign=middle;align=center;strokeColor=#8474AA;fillColor=#EFEBF7;fontFamily=Helvetica;fontSize=18;fontStyle=0;fontColor=#193746;" parent="1" vertex="1">
           <mxGeometry x="60" y="595" width="400" height="96" as="geometry" />
         </mxCell>
         <mxCell id="request" value="Domain  ·  Generation quote&#10;Bind the exact prepared request,&#10;song, count, price and basis." style="rounded=1;arcSize=8;strokeWidth=1.5;html=0;whiteSpace=wrap;spacing=0;verticalAlign=middle;align=center;strokeColor=#73946E;fillColor=#E6F1E5;fontFamily=Helvetica;fontSize=18;fontStyle=0;fontColor=#193746;" parent="1" vertex="1">
@@ -718,7 +718,7 @@
         <mxCell id="admission" value="Domain  ·  Production run&#10;Reserve price and attempts together.&#10;Count both on acceptance." style="rounded=1;arcSize=8;strokeWidth=1.5;html=0;whiteSpace=wrap;spacing=0;verticalAlign=middle;align=center;strokeColor=#73946E;fillColor=#E6F1E5;fontFamily=Helvetica;fontSize=18;fontStyle=0;fontColor=#193746;" parent="1" vertex="1">
           <mxGeometry x="1040" y="595" width="400" height="96" as="geometry" />
         </mxCell>
-        <mxCell id="resume" value="Resume  ·  app/generation&#10;Load the original operation and request.&#10;Ignore today’s preference." style="rounded=1;arcSize=8;strokeWidth=1.5;html=0;whiteSpace=wrap;spacing=0;verticalAlign=middle;align=center;strokeColor=#8474AA;fillColor=#EFEBF7;fontFamily=Helvetica;fontSize=18;fontStyle=0;fontColor=#193746;" parent="1" vertex="1">
+        <mxCell id="resume" value="History and Resume  ·  app/generation&#10;List saved work without provider calls.&#10;Resume through the original generator." style="rounded=1;arcSize=8;strokeWidth=1.5;html=0;whiteSpace=wrap;spacing=0;verticalAlign=middle;align=center;strokeColor=#8474AA;fillColor=#EFEBF7;fontFamily=Helvetica;fontSize=18;fontStyle=0;fontColor=#193746;" parent="1" vertex="1">
           <mxGeometry x="60" y="742" width="400" height="96" as="geometry" />
         </mxCell>
         <mxCell id="match" value="Domain  ·  Generation progress&#10;Keep the original generator, job&#10;and known result identities." style="rounded=1;arcSize=8;strokeWidth=1.5;html=0;whiteSpace=wrap;spacing=0;verticalAlign=middle;align=center;strokeColor=#73946E;fillColor=#E6F1E5;fontFamily=Helvetica;fontSize=18;fontStyle=0;fontColor=#193746;" parent="1" vertex="1">

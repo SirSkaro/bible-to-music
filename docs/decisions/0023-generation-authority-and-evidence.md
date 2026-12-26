@@ -1,6 +1,6 @@
 # ADR 0023 · Separate generation authority from evidence of its outcome
 
-**Status.** [F10](../futures.md#f10-admit-generation-through-one-application-contract) implements a single generation admission path. [F11](../futures.md#f11-check-recording-integrity-at-the-right-boundary) implements the recording checks below. [F12](../futures.md#f12-separate-financial-and-generation-evidence) implements the [evidence transitions](#evidence-transitions) below.
+**Status.** [F10](../futures.md#f10-admit-generation-through-one-application-contract) implements a single generation admission path. [F11](../futures.md#f11-check-recording-integrity-at-the-right-boundary) implements the recording checks below. [F12](../futures.md#f12-separate-financial-and-generation-evidence) implements the [evidence transitions](#evidence-transitions) below. [F13](../futures.md#f13-distinguish-offers-history-and-recovery) separates [offers, history and recovery](#offers-history-and-recovery).
 
 ## Context
 
@@ -26,6 +26,17 @@ Keep **one operation identity within the production run**. The [run](../../src/b
 **One run per plan revision.** The first [admission](0010-local-sqlite-persistence.md#offline-generation) can use a named run that paid for artist work before a song existed. The [offer and command](0011-port-contracts.md) must agree about that choice. The run keeps its existing limits, charges and holds. Without a named run the plan acquires its own at first admission. Future requests use that association across changes of generator, arrangement and desktop session.
 
 **Scope of history.** A completed operation remains in history. An outstanding operation may lack a provider job ID or a working recovery adapter. Neither condition grants another purchase. Listing history must work without checking credentials or pricing a new request. After deliberate [deletion of a finished plan](0010-local-sqlite-persistence.md#offline-generation), the ledger retains its financial history even though requests and recordings have been removed.
+
+## Offers, history and recovery
+
+| Question | Who answers | Limits of the answer |
+| --- | --- | --- |
+| What is proposed? | The application identifies free generation, inspection only, a quoted request or an unavailable generator. | A quoted pair still proposes two performances when only one attempt remains. The preview has no second count. An unknown price never permits free generation. |
+| Does it fit? | The production run checks the whole price and all slots. Before the first admission, the proposed run limits can answer the same question. | A refusal preserves the preview and known terms. A valid quote for zero still requires inspection and confirmation. The producer can edit proposed limits. Admission rechecks current authority. |
+| What happened? | The [history query](../../src/bible_music/app/generation/generation.py) lists operations for the exact song across approvals and generators. | It needs no current approval, preference, price, credential or provider contact. |
+| Can I try to resume? | Generation progress identifies outstanding work. The application checks for a recovery implementation for the saved generator. | An installed implementation may lack a usable job ID or access. Only Resume opens it. A missing implementation leaves work outstanding and the plan protected. |
+
+**One coherent read.** Suppose another session admits the first request during preparation and takes the last attempt and $0.07. The [editor query](0011-port-contracts.md) reads the run and history together after preparation. It must show the hold, zero remaining attempts and a refusal together. An independent history reader can skip preparation entirely. The snapshot ends before price checks, recovery or admission. A later competing hold can invalidate an offer. Check again before a provider price lookup and at admission.
 
 ## Evidence transitions
 

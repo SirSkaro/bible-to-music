@@ -63,7 +63,15 @@ class SubmissionAuthority(Protocol):
         ...
 
 
-class GenerationLedger(GenerationRecords, Protocol):
+class PlanRunReader(Protocol):
+    def run_for_plan(
+        self, plan: PassagePlanRevision, *, run_id: Optional[str] = None
+    ) -> Optional[ProductionRun]:
+        """Inspect the plan's run or the named planning budget without linking it."""
+        ...
+
+
+class GenerationLedger(GenerationRecords, PlanRunReader, Protocol):
     def admit(
         self,
         quote: GenerationQuote,
@@ -135,11 +143,13 @@ class TakeRegistration(Protocol):
         ...
 
 
-class PlanRunReader(Protocol):
+class GenerationHistoryReader(Protocol):
     def generations(self, song: SongPassage) -> tuple[GenerationProgress, ...]: ...
 
-    def run_for_plan(
-        self, plan: PassagePlanRevision, *, run_id: Optional[str] = None
-    ) -> Optional[ProductionRun]:
-        """Inspect the plan's run or the named planning budget without linking it."""
+
+class GenerationSnapshotReader(Protocol):
+    def generation_snapshot(
+        self, song: SongPassage
+    ) -> tuple[Optional[ProductionRun], tuple[GenerationProgress, ...]]:
+        """Read the plan's run and this song's operations at the same instant."""
         ...

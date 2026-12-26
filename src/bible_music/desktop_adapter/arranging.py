@@ -293,7 +293,7 @@ class ArrangementEditor(QWidget):
         operation = self._operations.itemData(index)
         self._progress.setText(operation.description if operation else "")
         self._progress.setVisible(bool(operation))
-        self._resume.setVisible(bool(operation and operation.outstanding))
+        self._resume.setVisible(bool(operation and operation.can_resume))
 
     def _restore(self, fields: Directions) -> None:
         with ExitStack() as blockers:

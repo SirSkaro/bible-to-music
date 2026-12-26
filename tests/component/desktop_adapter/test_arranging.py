@@ -26,11 +26,15 @@ from bible_music.app.arranging.views import (
     PlacementView,
 )
 from bible_music.app.generation.commands import ResumeGenerationCommand
-from bible_music.app.generation.queries import GenerationOfferQuery
+from bible_music.app.generation.queries import InspectGenerationQuery
 from bible_music.app.generation.views import (
     AllowanceView,
+    GenerationHistoryEntryView,
+    GenerationHistoryView,
+    GenerationInspectionView,
     GenerationOfferView,
     GenerationProgressView,
+    OfferKind,
     RequestPreviewView,
 )
 from bible_music.desktop_adapter.arrangement_gateway import QtArrangementGateway
@@ -39,6 +43,7 @@ from bible_music.desktop_adapter.arrangement_presenter import (
     ArrangementGateway,
     ArrangementPresenter,
     ArrangementVm,
+    GenerationInspection,
     Offer,
 )
 from bible_music.desktop_adapter.arranging import ArrangementEditor
@@ -82,18 +87,44 @@ FOLK_CHORUS = ArrangementView(
 )
 
 
+def inspection(
+    offer: GenerationOfferView, *operations: GenerationProgressView
+) -> GenerationInspectionView:
+    return GenerationInspectionView(
+        offer,
+        GenerationHistoryView(
+            tuple(
+                GenerationHistoryEntryView(item, item.outstanding)
+                for item in operations
+            )
+        ),
+    )
+
+
+def speech(
+    count: int,
+    allowance: AllowanceView | None = None,
+    operations: tuple[GenerationProgressView, ...] = (),
+    *,
+    refusal: str | None = None,
+) -> GenerationInspectionView:
+    return inspection(
+        GenerationOfferView(OfferKind.FREE, count, 0, allowance, refusal), *operations
+    )
+
+
 @pytest.fixture
 def connected_editor(qt_app: QApplication) -> Iterator[tuple[ArrangementEditor, Mock]]:
     actions = Mock()
     actions.latest.return_value = LatestArrangementView(None)
     actions.preview.return_value = FOLK_CHORUS
     actions.approve.return_value = FOLK_CHORUS
-    actions.offer.return_value = GenerationOfferView(1, 0, None)
+    actions.inspect_generation.return_value = speech(1)
     gateway = QtArrangementGateway(
         actions.preview,
         actions.approve,
         actions.latest,
-        actions.offer,
+        actions.inspect_generation,
         actions.generate,
         actions.resume,
     )
@@ -249,9 +280,11 @@ class SongEditor:
 
     def __init__(self) -> None:
         self.gateway = Mock(spec_set=ArrangementGateway)
-        self.offer = Offer(1, 0, None)
-        self.gateway.offer.side_effect = lambda song, approval, loaded, failed: loaded(
-            self.offer
+        self.offer = Offer("free", 1, 0, None)
+        self.gateway.inspect_generation.side_effect = (
+            lambda song, approval, loaded, failed: loaded(
+                GenerationInspection(self.offer, ())
+            )
         )
         self.presenter = ArrangementPresenter[SongPassage](self.gateway)
         self.editor = ArrangementEditor(self.presenter)
@@ -481,9 +514,14 @@ def test_reopening_an_approval_resumes_the_saved_run_and_can_exhaust_it(
         replace(latest, operation_id=f"earlier-{i}", take_ids=(f"take-{i}",))
         for i in range(7)
     )
-    actions.offer.side_effect = [
-        GenerationOfferView(1, 0, AllowanceView(8, 1, 0, 0, 0, 0), previous),
-        GenerationOfferView(1, 0, AllowanceView(8, 0, 0, 0, 0, 0), (*previous, latest)),
+    actions.inspect_generation.side_effect = [
+        speech(1, AllowanceView(8, 1, 0, 0, 0, 0), previous),
+        speech(
+            1,
+            AllowanceView(8, 0, 0, 0, 0, 0),
+            (*previous, latest),
+            refusal="Insufficient attempts.",
+        ),
     ]
     actions.generate.return_value = latest
     editor.open_song(SONG, "Song passage 2", "We sing with joy.")
@@ -491,8 +529,8 @@ def test_reopening_an_approval_resumes_the_saved_run_and_can_exhaust_it(
     selector = editor.findChild(QComboBox, "generationOperation")
     assert selector.currentText() == "Finished · Request earlier-6"
     selector.setCurrentIndex(2)
-    actions.offer.assert_called_once_with(
-        GenerationOfferQuery(SONG, ArrangementRevision("fifth", "1"))
+    actions.inspect_generation.assert_called_once_with(
+        InspectGenerationQuery(SONG, ArrangementRevision("fifth", "1"))
     )
     button = editor.findChild(QPushButton, "generateTake")
     limit = editor.findChild(QSpinBox, "attemptsPerSong")
@@ -516,9 +554,9 @@ def test_a_pair_shows_the_saved_take_and_explains_the_missing_recording(
 ) -> None:
     editor, actions = connected_editor
     actions.latest.return_value = LatestArrangementView(FOLK_CHORUS)
-    actions.offer.side_effect = [
-        GenerationOfferView(2, 0, None),
-        GenerationOfferView(2, 0, AllowanceView(3, 1, 0, 0, 0, 0)),
+    actions.inspect_generation.side_effect = [
+        speech(2),
+        speech(2, AllowanceView(3, 1, 0, 0, 0, 0), refusal="Insufficient attempts."),
     ]
     actions.generate.return_value = GenerationProgressView(
         "run",
@@ -588,18 +626,18 @@ def test_the_producer_selects_an_outstanding_request_after_a_different_approval(
     newer = replace(
         settled, operation_id="recent", arrangement_id="fifth", take_ids=("c", "d")
     )
-    actions.offer.side_effect = [
-        GenerationOfferView(
+    actions.inspect_generation.side_effect = [
+        speech(
             1,
-            0,
             AllowanceView(4, 0, 5_000_000_000, 0, 0, 2_000_000_000, 3_000_000_000),
             (pending, newer),
+            refusal="Insufficient attempts.",
         ),
-        GenerationOfferView(
+        speech(
             1,
-            0,
             AllowanceView(4, 0, 5_000_000_000, 1_750_000_000, 0, 3_250_000_000),
             (settled, newer),
+            refusal="Insufficient attempts.",
         ),
     ]
     actions.resume.return_value = settled
@@ -653,9 +691,19 @@ def test_resume_keeps_the_selected_request_when_other_jobs_are_still_pending(
     )
     other = replace(first, operation_id="second", arrangement_id="later")
     done = replace(first, pending=(), take_ids=("a", "b"), outstanding=False)
-    actions.offer.side_effect = [
-        GenerationOfferView(1, 0, AllowanceView(4, 0, 0, 0, 0, 0), (first, other)),
-        GenerationOfferView(1, 0, AllowanceView(4, 0, 0, 0, 0, 0), (done, other)),
+    actions.inspect_generation.side_effect = [
+        speech(
+            1,
+            AllowanceView(4, 0, 0, 0, 0, 0),
+            (first, other),
+            refusal="Insufficient attempts.",
+        ),
+        speech(
+            1,
+            AllowanceView(4, 0, 0, 0, 0, 0),
+            (done, other),
+            refusal="Insufficient attempts.",
+        ),
     ]
     actions.resume.return_value = done
     editor.open_song(SONG, "Song passage 2", "We sing with joy.")
@@ -689,15 +737,19 @@ def test_approved_input_is_read_only_and_disappears_on_edit_or_conflict(
         "studio",
         "song",
         "quartet",
-        2,
         "Solo",
         "  Piano\nonly.  ",
         "[Verse]\nWe sing",
     )
     offer = GenerationOfferView(
-        0, None, None, unavailable="Preview only", preview=preview
+        OfferKind.INSPECTION_ONLY,
+        2,
+        None,
+        None,
+        refusal="Preview only",
+        preview=preview,
     )
-    actions.offer.return_value = offer
+    actions.inspect_generation.return_value = inspection(offer)
     editor.show()
     editor.open_song(SONG, "Song passage 2", "We sing with joy.")
     assert qt_wait(editor.isEnabled)
@@ -720,8 +772,10 @@ def test_approved_input_is_read_only_and_disappears_on_edit_or_conflict(
     editor.findChild(QPlainTextEdit, "promptDirection").setPlainText("New direction")
     assert not tabs.isTabVisible(1) and not request.toPlainText()
     assert not tabs.tabBar().isVisible()
-    actions.offer.return_value = replace(
-        offer, preview=None, unavailable="Unsupported <voice>"
+    actions.inspect_generation.return_value = inspection(
+        GenerationOfferView(
+            OfferKind.UNAVAILABLE, 0, None, None, refusal="Unsupported <voice>"
+        )
     )
     editor.open_song(SONG, "Song passage 2", "We sing with joy.")
     assert qt_wait(editor.isEnabled)
@@ -737,14 +791,17 @@ def test_a_single_performance_preview_can_omit_model_and_prompt(
 ) -> None:
     editor, actions = connected_editor
     actions.latest.return_value = LatestArrangementView(FOLK_CHORUS)
-    actions.offer.return_value = GenerationOfferView(
-        0,
-        None,
-        AllowanceView(2, 0, 0, 0, 0, 0),
-        unavailable="Preview only",
-        preview=RequestPreviewView(
-            "fifth", "1", "studio", "voice", None, 1, "Solo", None, "We sing"
-        ),
+    actions.inspect_generation.return_value = inspection(
+        GenerationOfferView(
+            OfferKind.INSPECTION_ONLY,
+            1,
+            None,
+            AllowanceView(2, 0, 0, 0, 0, 0),
+            refusal="Preview only",
+            preview=RequestPreviewView(
+                "fifth", "1", "studio", "voice", None, "Solo", None, "We sing"
+            ),
+        )
     )
     editor.open_song(SONG, "Song passage 2", "We sing with joy.")
     assert qt_wait(editor.isEnabled)
@@ -770,7 +827,7 @@ def test_an_unsubmitted_cap_and_inspection_do_not_follow_the_next_song(
     song_editor: SongEditor,
 ) -> None:
     song_editor.offer = Offer(
-        2, 90_000_000, None, request_preview="Pair", confirmation="first"
+        "quoted", 2, 90_000_000, None, request_preview="Pair", confirmation="first"
     )
     song_editor.open(JAZZ_CHORUS)
     editor = song_editor.editor
@@ -802,17 +859,16 @@ def test_authorizing_a_quote_keeps_the_initial_limits_and_requires_review_on_cha
         "studio",
         "song",
         "quartet",
-        2,
         "Solo",
         "Quiet acoustic guitar",
         "We sing with joy.",
     )
     first = GenerationOfferView(
-        2, 90_000_000, None, preview=preview, confirmation="pair"
+        OfferKind.QUOTED, 2, 90_000_000, None, preview=preview, confirmation="pair"
     )
-    actions.offer.side_effect = [
-        first,
-        replace(first, price_billionths=95_000_000, confirmation="revised"),
+    actions.inspect_generation.side_effect = [
+        inspection(first),
+        inspection(replace(first, price_billionths=95_000_000, confirmation="revised")),
     ]
     actions.generate.side_effect = ValueError("Request or price changed.")
     editor.show()

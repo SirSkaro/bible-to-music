@@ -1,10 +1,11 @@
 """Inspect and admit full performances against the plan’s bounded run."""
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Container, Mapping
 from dataclasses import astuple, dataclass
 from hashlib import sha256
 from json import dumps
 
+from bible_music.app.settings.errors import PreferenceError
 from bible_music.domain.arrangement import Arrangement, ArrangementRevision
 from bible_music.domain.generation_progress import GenerationProgress, GenerationReport
 from bible_music.domain.generation_request import (
@@ -16,6 +17,7 @@ from bible_music.domain.production_run import (
     Evidence,
     Generation,
     GenerationQuote,
+    ProductionRun,
     RequestPrice,
     RunLimits,
     Status,
@@ -32,12 +34,19 @@ from .errors import (
     RecoveryFailed,
     RegistrationFailed,
 )
-from .mapping.generation import generation_offer, generation_progress, request_preview
+from .mapping.generation import (
+    generation_history,
+    generation_offer,
+    generation_progress,
+    request_preview,
+)
 from .ports.outbound import (
     ApprovedArrangementReader,
+    GenerationHistoryReader,
     GenerationLedger,
     GenerationRecords,
     GenerationRecovery,
+    GenerationSnapshotReader,
     GeneratorPreference,
     PerformanceGenerator,
     PlanRunReader,
@@ -46,8 +55,19 @@ from .ports.outbound import (
     RequestPreparation,
     TakeRegistration,
 )
-from .queries import GenerationOfferQuery
-from .views import GenerationOfferView, GenerationProgressView
+from .queries import (
+    GenerationHistoryQuery,
+    GenerationOfferQuery,
+    InspectGenerationQuery,
+)
+from .views import (
+    GenerationHistoryView,
+    GenerationInspectionView,
+    GenerationOfferView,
+    GenerationProgressView,
+    OfferKind,
+    RequestPreviewView,
+)
 
 
 def _confirmation(quote: GenerationQuote, run_id: str | None) -> str:
@@ -62,6 +82,7 @@ class _Submission:
     submit: Callable[
         [str, str], tuple[GenerationReport, tuple[GeneratedPerformance, ...]]
     ]
+    check_price: Callable[[], None] | None = None
 
 
 class GeneratorSelection:
@@ -108,8 +129,7 @@ class GeneratorSelection:
         identity = self.current()
         if command.confirmation is None:
             generator = self.free_generator(identity)
-            request = _prepare(generator, identity, approval)
-            work = Generation(command.song, generator.performance_count())
+            request, work = _prepare(generator, identity, approval, command.song)
             return _Submission(
                 GenerationQuote(request, work, RequestPrice(ZERO_USD)),
                 generator,
@@ -118,24 +138,26 @@ class GeneratorSelection:
         preparer = self.preparation(identity)
         if preparer is None:
             raise GenerationRejected("Generator changed. Inspect the new offer.")
-        request = _prepare(preparer, identity, approval)
-        work = Generation(command.song, preparer.performance_count())
+        request, work = _prepare(preparer, identity, approval, command.song)
         provider, quote = self.quote(request, work)
         if _confirmation(quote, command.run_id) != command.confirmation:
             raise GenerationRejected(
                 "Request, run or price changed. Inspect the new offer."
             )
-        checked = provider.check_price(request, work.choices)
-        if checked is None:
-            raise GenerationRejected("Price check unavailable. Nothing submitted.")
-        if checked != quote.price:
-            self._revised = GenerationQuote(request, work, checked)
-            raise GenerationRejected("Price changed. Inspect the new offer.")
         return _Submission(
             quote,
             provider,
             lambda run, operation: provider.submit_quoted(run, operation, quote),
+            lambda: self._check_price(provider, quote),
         )
+
+    def _check_price(self, provider: QuotedSubmission, quote: GenerationQuote) -> None:
+        checked = provider.check_price(quote.request, quote.work.choices)
+        if checked is None:
+            raise GenerationRejected("Price check unavailable. Nothing submitted.")
+        if checked != quote.price:
+            self._revised = GenerationQuote(quote.request, quote.work, checked)
+            raise GenerationRejected("Price changed. Inspect the new offer.")
 
     def current(self) -> GeneratorIdentity:
         return self._preference.current()
@@ -170,6 +192,13 @@ class GenerateTakes:
         limits = RunLimits(command.budget, command.attempts_per_song, 0)
         approval = _approved(self._approvals, command.song, command.approval)
         submission = self._selection.submission(command, approval)
+        if submission.check_price is not None:
+            current = self._ledger.run_for_plan(
+                plan=command.song.plan_revision, run_id=command.run_id
+            )
+            capacity = current if current is not None else limits
+            capacity.require_capacity(submission.quote)
+            submission.check_price()
         run = self._ledger.admit(
             submission.quote,
             limits,
@@ -205,12 +234,100 @@ def _approved(
 
 
 def _prepare(
-    preparer: RequestPreparation, identity: GeneratorIdentity, approval: Arrangement
-) -> GenerationRequest:
+    preparer: RequestPreparation,
+    identity: GeneratorIdentity,
+    approval: Arrangement,
+    song: SongPassage,
+) -> tuple[GenerationRequest, Generation]:
     request = preparer.prepare(approval)
     request.require_generator(identity)
     request.require_approval(approval)
-    return request
+    return request, Generation(song, preparer.performance_count())
+
+
+class GetGenerationHistory:
+    def __init__(
+        self, reader: GenerationHistoryReader, recovery: Container[GeneratorIdentity]
+    ) -> None:
+        self._reader = reader
+        self._recovery = recovery
+
+    def __call__(self, query: GenerationHistoryQuery) -> GenerationHistoryView:
+        return _history(self._reader.generations(query.song), self._recovery)
+
+
+def _history(
+    operations: tuple[GenerationProgress, ...], recovery: Container[GeneratorIdentity]
+) -> GenerationHistoryView:
+    return generation_history(
+        tuple(
+            (item, item.outstanding and item.request.generator in recovery)
+            for item in operations
+        )
+    )
+
+
+@dataclass(frozen=True)
+class _Proposal:
+    """Prepared locally before inspecting the current run."""
+
+    kind: OfferKind
+    performances: int
+    preview: RequestPreviewView | None = None
+    quote: GenerationQuote | None = None
+    refusal: str | None = None
+
+    def assess(
+        self, run: ProductionRun | None, song: SongPassage, run_id: str | None
+    ) -> GenerationOfferView:
+        refusal = self.refusal
+        confirmation = None
+        if self.quote is not None:
+            try:
+                if run is not None:
+                    run.require_capacity(self.quote)
+                if self.kind is OfferKind.QUOTED:
+                    confirmation = _confirmation(self.quote, run_id)
+            except ValueError as error:
+                refusal = str(error)
+        return generation_offer(
+            run,
+            song,
+            self.performances,
+            self.quote.price if self.quote else None,
+            self.kind,
+            refusal,
+            self.preview,
+            confirmation,
+        )
+
+
+def _propose(
+    selection: GeneratorSelection,
+    approvals: ApprovedArrangementReader,
+    song: SongPassage,
+    revision: ArrangementRevision,
+) -> _Proposal:
+    try:
+        identity = selection.current()
+        approval = _approved(approvals, song, revision)
+        preparer = selection.preparation(identity)
+        if preparer is None:
+            generator = selection.free_generator(identity)
+            request, work = _prepare(generator, identity, approval, song)
+            quote = GenerationQuote(request, work, RequestPrice(ZERO_USD))
+            return _Proposal(OfferKind.FREE, work.choices, quote=quote)
+        request, work = _prepare(preparer, identity, approval, song)
+        preview = request_preview(request)
+        try:
+            _, quote = selection.quote(request, work)
+        except (GenerationRejected, ValueError) as error:
+            return _Proposal(
+                OfferKind.INSPECTION_ONLY, work.choices, preview, refusal=str(error)
+            )
+        return _Proposal(OfferKind.QUOTED, work.choices, preview, quote)
+    except (GenerationRejected, PreferenceError, ValueError) as error:
+        return _Proposal(OfferKind.UNAVAILABLE, 0, refusal=str(error))
 
 
 class GetGenerationOffer:
@@ -225,42 +342,37 @@ class GetGenerationOffer:
         self._approvals = approvals
 
     def __call__(self, query: GenerationOfferQuery) -> GenerationOfferView:
+        proposal = _propose(
+            self._selection, self._approvals, query.song, query.approval
+        )
         run = self._reader.run_for_plan(
             plan=query.song.plan_revision, run_id=query.run_id
         )
-        identity = self._selection.current()
-        preparer = self._selection.preparation(identity)
-        confirmation = None
-        price = None
-        preview = None
-        count = 0
-        unavailable = ""
-        try:
-            if preparer is None:
-                count = self._selection.free_generator(identity).performance_count()
-                price = RequestPrice(ZERO_USD)
-            else:
-                approval = _approved(self._approvals, query.song, query.approval)
-                request = _prepare(preparer, identity, approval)
-                work = Generation(query.song, preparer.performance_count())
-                preview = request_preview(request, work.choices)
-                _, quote = self._selection.quote(request, work)
-                price = quote.price
-                if run is not None:
-                    run.require_capacity(quote)
-                confirmation = _confirmation(quote, query.run_id)
-                count = work.choices
-        except (GenerationRejected, ValueError) as error:
-            unavailable = str(error)
-        return generation_offer(
-            run,
-            query.song,
-            count,
-            price,
-            self._reader.generations(query.song),
-            unavailable,
-            preview,
-            confirmation,
+        return proposal.assess(run, query.song, query.run_id)
+
+
+class InspectGeneration:
+    """Show an offer alongside history drawn from the same local snapshot."""
+
+    def __init__(
+        self,
+        reader: GenerationSnapshotReader,
+        selection: GeneratorSelection,
+        approvals: ApprovedArrangementReader,
+        recovery: Container[GeneratorIdentity],
+    ) -> None:
+        self._reader = reader
+        self._selection = selection
+        self._approvals = approvals
+        self._recovery = recovery
+
+    def __call__(self, query: InspectGenerationQuery) -> GenerationInspectionView:
+        proposal = _propose(
+            self._selection, self._approvals, query.song, query.approval
+        )
+        run, operations = self._reader.generation_snapshot(query.song)
+        return GenerationInspectionView(
+            proposal.assess(run, query.song, None), _history(operations, self._recovery)
         )
 
 

@@ -1,6 +1,6 @@
 # Bible Music futures roadmap
 
-**Next — [F13. Distinguish offers, history and recovery](#f13-distinguish-offers-history-and-recovery) · Extra High.** Use a fresh development workspace after [F12](#f12-separate-financial-and-generation-evidence). Work through F13–F18 one cycle at a time. Then return to the producer for the [live enablement decision](roadmap.md#466e-enable-the-selected-provider). Keep this round offline. The installed desktop still submits speech only.
+**Next — [F14. Consolidate quoted submission policy](#f14-consolidate-quoted-submission-policy) · Extra High.** Use a fresh development workspace after [F12](#f12-separate-financial-and-generation-evidence). Work through F14–F18 one cycle at a time. Then return to the producer for the [live enablement decision](roadmap.md#466e-enable-the-selected-provider). Keep this round offline. The installed desktop still submits speech only.
 
 ## Generation and production runs
 
@@ -9,8 +9,8 @@
 | [F10](#f10-admit-generation-through-one-application-contract) | Can a generation operation outlive the information needed to finish it? | High | Moderate | Extra High | Implemented |
 | [F11](#f11-check-recording-integrity-at-the-right-boundary) | How do we know we received a complete recording? | High | Small–moderate | High | Implemented |
 | [F12](#f12-separate-financial-and-generation-evidence) | Which facts can arrive independently or conflict? | High | Moderate–large | Extra High | Implemented |
-| [F13](#f13-distinguish-offers-history-and-recovery) | What may the producer start, inspect or resume? | High | Moderate | Extra High | Next |
-| [F14](#f14-consolidate-quoted-submission-policy) | Who consumes permission to submit exactly once? | High | Moderate | Extra High | Planned |
+| [F13](#f13-distinguish-offers-history-and-recovery) | What may the producer start, inspect or resume? | High | Moderate | Extra High | Implemented |
+| [F14](#f14-consolidate-quoted-submission-policy) | Who consumes permission to submit exactly once? | High | Moderate | Extra High | Next |
 | [F15](#f15-distill-production-accounting) | Which calculations belong together in a run balance? | Medium | Small–moderate | High | Planned |
 | [F16](#f16-separate-arrangement-and-generation-presentation) | Can generation presentation change independently of creative direction? | High | Moderate | High | Planned |
 | [F17](#f17-check-generator-composition) | Which combinations of capabilities are valid at startup? | Medium | Small–moderate | High | Planned |
@@ -298,13 +298,24 @@ The focused domain mutation run confirmed 2,771/2,859 kills. History was enabled
 
 ## F13. Distinguish offers, history and recovery
 
-**Three questions.** What can I start now? What happened to earlier requests? What can I do about unfinished work? [GetGenerationOffer](../src/bible_music/app/generation/generation.py) currently ties them to current generator selection. An unreadable preference can hide history. A two-choice preview can have a price but report zero performances when capacity is short. The [gateway](../src/bible_music/desktop_adapter/arrangement_gateway.py) knows which count wins and the [presenter](../src/bible_music/desktop_adapter/arrangement_presenter.py) repeats eligibility rules.
+**Implemented · 26 December 2026.** [ADR 0023](decisions/0023-generation-authority-and-evidence.md#offers-history-and-recovery) separates a proposal, its eligibility and the possibility of recovering earlier work. The production run already knew how to check the whole price and all attempts. The same rule now applies to proposed limits before a run exists. No new aggregate, schema or provider behavior was needed.
 
-Expose proposed count separately from permission and refusal. Distinguish free generation, inspection alone and a quoted request explicitly. Let the run decide capacity, the application coordinate available capabilities and the presenter handle draft edits and wording. Preserve inspection when funds or attempts are short. Recheck at admission.
+| Question | [Application contract](../src/bible_music/app/generation/ports/inbound.py) | What the caller can rely on |
+| --- | --- | --- |
+| What can I start? | `GetGenerationOffer` | One proposed count. Free, inspection only, quoted and unavailable are explicit. Refusal preserves prepared terms. A quoted zero still needs confirmation. A named planning run keeps its limits. |
+| What happened? | `GetGenerationHistory` | A song alone is enough. Show earlier approvals, finished results, disputes and outstanding requests without preparing new work or opening a recovery session. |
+| What should the editor show together? | `InspectGeneration` | Prepare locally, then assess that offer and describe history against [one short read snapshot](decisions/0010-local-sqlite-persistence.md#offline-generation). The desktop handles unsaved limit edits, inspection and wording. |
+| Can I try to recover this request? | History entry and `ResumeGeneration` | Progress decides whether work remains. The application checks membership in the original generator’s recovery registry. Only Resume opens a session. An installed generator can still lack a usable job ID or access. |
 
-Give history a read contract independent of the new offer. Keep Resume as a separate command. The domain can identify outstanding work. The application can determine whether the original recovery implementation is present. Only that implementation can establish what it can retrieve now. A completed take belongs in history. A lost reply without a job ID may be outstanding indefinitely. Avoid credential reads or polling just to list history. Introduce a separate availability query only if a caller needs one.
+**The defect that justified the combined query.** The old offer read the run before preparing a request and read history afterward. In the [interleaving example](../tests/unit/app/generation/test_generation.py), a first admission during preparation used the last attempt and $0.07. The old reader displayed the new hold alongside an absent allowance and a confirmation. The editor now shows the hold, zero attempts and the refusal together. Calling the two independent queries in sequence would reintroduce the race.
 
-**Coherence example.** Interleave a first admission during preparation, consuming the last attempt and $0.07. The current reader can show no run allowance alongside history with a hold and offer confirmation. Submission still fails safely, but can make a needless price check. Read related local facts from a coherent snapshot without holding a transaction across external work. Exercise stale offers, failed preferences and recovery after switching generators.
+**Where the snapshot ends.** In a separate experiment using two connections to a temporary SQLite workspace in WAL mode, a rejection committed between reading the run and reading the requests. The first read returned the reserved request, zero attempts left and $0.07 held. The next returned the rejection, one attempt left and no hold. The [in-memory example](../tests/component/storage_adapter/test_generation_progress.py) checks that the reads share a transaction and that it ends before returning. The experiment required no change to the workspace journal mode in production.
+
+**The desktop examples.** In the [WaveSpeed scenarios](../tests/acceptance/main/test_wavespeed_generation.py) a broken preference blocks new work but leaves the earlier operation recoverable. Without its generator the same outstanding work stays visible with a restoration instruction. Reopening with that generator permits recovery. The existing lost-reply example still permits a check even when the adapter has to explain that the job ID is missing. None of these paths buys a second song. The [pair examples](../tests/acceptance/main/test_settings.py) preserve both choices and the price with one attempt remaining, and keep a disputed receipt visible after delivery ends.
+
+**Verification.** 1,878 tests passed. The behavioral portfolio had 1,241 unit, 417 component and 58 functional examples. Lint and all ten architecture contracts passed. The focused domain mutation run passed with 2,771/2,859 confirmed kills, including 388/395 (98.2%) in the production run. History was enabled and all verdicts were fresh. The full PyCharm mutation result is pending.
+
+**For F14.** Keep the [application preflight](../src/bible_music/app/generation/generation.py) separate from permission to send. The application compares the inspected terms and checks available capacity before an external price check. A competing hold can still arrive during that check. Admission must recheck inside its own transaction. Only the later, one-use submission guard permits a quoted send. Keep all provider calls outside both read and write transactions. In F16 keep history and eligibility independent when splitting the presenter. In F17 preserve the distinction between installed recovery and availability for new work.
 
 ## F14. Consolidate quoted submission policy
 
@@ -338,7 +349,7 @@ Exercise valid speech, inspection-only Mureka and injected paid configurations t
 
 Apply these checks while working F10–F17. Finish by reviewing the surviving mutations and the cost of a local change.
 
-- [Quote tests](../tests/unit/app/generation/test_generation.py) reuse one request object. A mutation replacing value equality with object identity survived. Have preparation return a fresh equal request each time. Trigger a price revision, reinspect and prove the revised price is shown and can be authorized. Keep examples for a changed price, basis and request. Prefer a small port double when it makes these differences clearer.
+- **Addressed in F13.** The [quote tests](../tests/unit/app/generation/test_generation.py) prepare a fresh equal request on every call. Reinspect a revised price and authorize that estimate, even when the prepared objects have different Python identities. A changed count, input or price basis still matters. Check the next full mutation report for the original identity comparison.
 - Separate the [storage examples](../tests/component/storage_adapter/test_arrangements.py) for admission, progress, registration and deletion where their setup or reasons to fail differ. Share the minimum approved-song fixture. Check how [mutation history](../scripts/_verification/mutation_cache.py) invalidates previous kills before and after. Record fresh and cached counts for a representative change.
 - Try an exact dollar-string helper for ordinary monetary examples. Keep integer billionths visible for precision, mapping and range tests. Avoid floating point.
 - Preserve [WaveSpeed as the representative desktop scenario](decisions/0014-acceptance-test-driven-development.md#choosing-a-representative-adapter), the distinct multi-result case and provider-specific HTTP component examples. Revisit permutations before enabling a second paid provider. Keep restart sequences together when continuity is the promise.

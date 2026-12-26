@@ -10,7 +10,10 @@ from bible_music.app.generation.commands import (
     GenerateTakesCommand,
     ResumeGenerationCommand,
 )
-from bible_music.app.generation.queries import GenerationOfferQuery
+from bible_music.app.generation.queries import (
+    GenerationHistoryQuery,
+    GenerationOfferQuery,
+)
 from bible_music.app.passage_planning.commands import DeletePassagePlanCommand
 from bible_music.app.passage_planning.delete_passage_plan import (
     DeletePassagePlan,
@@ -111,10 +114,11 @@ class OfflineProduction:
         self.run = self.runs.get(GetProductionRunQuery(self.run.run_id))
 
     def expect_history(self, *operations: str) -> None:
-        history = self.session.inspect(GenerationOfferQuery(SONG, APPROVAL)).operations
-        assert tuple((item.run_id, item.operation_id) for item in history) == tuple(
-            (self.run.run_id, operation) for operation in operations
-        )
+        history = self.session.history(GenerationHistoryQuery(SONG))
+        assert tuple(
+            (item.progress.run_id, item.progress.operation_id)
+            for item in history.entries
+        ) == tuple((self.run.run_id, operation) for operation in operations)
 
     def finish_delivery(self, operation: str) -> None:
         finished = self.session.resume(

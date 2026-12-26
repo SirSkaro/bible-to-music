@@ -63,10 +63,28 @@ class SqliteProductionRuns:
         with self._workspace() as connection, write_transaction(connection):
             _add(connection, run)
 
+    @contextmanager
+    def _snapshot(self) -> Iterator[Connection]:
+        with self._workspace() as connection:
+            connection.execute("BEGIN")
+            try:
+                yield connection
+            finally:
+                connection.execute("ROLLBACK")
+
+    def generation_snapshot(
+        self, song: SongPassage
+    ) -> tuple[ProductionRun | None, tuple[GenerationProgress, ...]]:
+        with self._snapshot() as connection:
+            linked = _linked_run_id(connection, song.plan_revision)
+            if linked is None:
+                return None, ()
+            return _read_run(connection, linked), _song_history(connection, song)
+
     def run_for_plan(
         self, plan: PassagePlanRevision, *, run_id: str | None = None
     ) -> ProductionRun | None:
-        with self._workspace() as connection:
+        with self._snapshot() as connection:
             return _resolve_run(connection, _linked_run_id(connection, plan), run_id)
 
     def admit(
@@ -172,9 +190,7 @@ class SqliteProductionRuns:
 
     def generations(self, song: SongPassage) -> tuple[GenerationProgress, ...]:
         with self._workspace() as connection:
-            return tuple(
-                _generations(connection, SONG_PASSAGE_FILTER, song_passage_key(song))
-            )
+            return _song_history(connection, song)
 
     def mark_unavailable(
         self, run_id: str, operation_id: str, result_id: str, reason: str
@@ -275,6 +291,12 @@ def _progress(
         return next(rows)
     except StopIteration as error:
         raise ProductionRunStorageError("Generation request unavailable.") from error
+
+
+def _song_history(
+    connection: Connection, song: SongPassage
+) -> tuple[GenerationProgress, ...]:
+    return tuple(_generations(connection, SONG_PASSAGE_FILTER, song_passage_key(song)))
 
 
 def _generations(

@@ -7,8 +7,9 @@ import pytest
 
 from bible_music.app.generation.commands import ResumeGenerationCommand
 from bible_music.app.generation.errors import RecordingUnavailable, RecoveryFailed
-from bible_music.app.generation.generation import ResumeGeneration
+from bible_music.app.generation.generation import GetGenerationHistory, ResumeGeneration
 from bible_music.app.generation.mapping.generation import generation_progress
+from bible_music.app.generation.queries import GenerationHistoryQuery
 from bible_music.domain.arrangement import ArrangementRevision
 from bible_music.domain.generation_progress import (
     GenerationProgress,
@@ -59,6 +60,34 @@ HELD = GenerationProgress(
 )
 SETTLED = Evidence(Status.SETTLED, "job", USD(1_750))
 SAVED = (Recording("first", "one"), Recording("second", "two"))
+
+
+def test_history_distinguishes_outstanding_work_from_a_route_to_resume_it() -> None:
+    reader, open_session = Mock(), Mock()
+    unavailable = replace(
+        HELD,
+        request=replace(REQUEST, generator=GeneratorIdentity("other", "Studio")),
+        operation=PaidOperation(
+            replace(HELD.operation.reservation, operation_id="old")
+        ),
+    )
+    done = replace(
+        HELD,
+        operation=PaidOperation(
+            replace(HELD.operation.reservation, operation_id="done")
+        ),
+    ).advance(GenerationReport(Evidence(Status.ACCEPTED), ()))
+    reader.generations.return_value = unavailable, done, HELD
+    history = GetGenerationHistory(reader, {REQUEST.generator: open_session})
+
+    entries = history(GenerationHistoryQuery(SONG)).entries
+
+    reader.generations.assert_called_once_with(SONG)
+    assert [
+        (entry.progress.operation_id, entry.progress.outstanding, entry.can_resume)
+        for entry in entries
+    ] == [("old", True, False), ("done", False, False), ("pair", True, True)]
+    open_session.assert_not_called()
 
 
 def test_recover_only_the_missing_recording_even_when_the_operation_is_settled() -> (

@@ -9,6 +9,7 @@ import pytest
 
 from bible_music.credential_adapter.credentials import SystemCredentials
 from bible_music.main.desktop import create_workspace_window
+from bible_music.storage_adapter.sqlite import connect
 from tests.fixtures.wavespeed import WaveSpeedStudio
 
 from .conftest import REPEATED_WAV, LocalKeychain
@@ -219,6 +220,68 @@ def test_close_during_an_interrupted_download_then_recover_the_original_once(
     producer.open_registered_take(take)
     producer.audition_open_take(audio)
     assert local_keys.reads == reads
+    wavespeed.complete()
+
+
+def test_an_outstanding_request_survives_reopening_without_its_generator(
+    producer: PassagesScenario,
+    wavespeed: WaveSpeedStudio,
+    review_database: Path,
+    qt_wait: Callable[[Callable[[], bool]], bool],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    inspect_song(producer)
+    wavespeed.list_price_estimate()
+    wavespeed.accept()
+    producer.request_performance()
+    producer.close()
+    wavespeed.complete()
+
+    with closing(QtPassagesDriver(review_database, qt_wait, monkeypatch)) as offline:
+        offline.open_workspace()
+        offline.open_source_passage("Titus 1:1")
+        offline.arrange_song_passage(1)
+        offline.expect_generation_progress("$0.07 calculated", "Awaiting results")
+        offline.expect_resume_unavailable()
+
+    producer.open_workspace()
+    producer.open_source_passage("Titus 1:1")
+    producer.arrange_song_passage(1)
+    wavespeed.deliver(REPEATED_WAV.read_bytes())
+    producer.resume_generation()
+    producer.wait_for_saved_take()
+    producer.expect_generation_finished()
+    wavespeed.complete()
+
+
+def test_the_producer_can_finish_generation_when_the_workspace_preference_is_unreadable(
+    producer: PassagesScenario,
+    wavespeed: WaveSpeedStudio,
+    review_database: Path,
+    local_keys: LocalKeychain,
+) -> None:
+    inspect_song(producer)
+    wavespeed.list_price_estimate()
+    wavespeed.accept()
+    producer.request_performance()
+    wavespeed.complete()
+    with connect(review_database) as connection:
+        connection.execute("UPDATE workspace_generator SET generator = ''")
+
+    reads = local_keys.reads
+    producer.restart()
+    producer.open_source_passage("Titus 1:1")
+    producer.arrange_song_passage(1)
+    producer.expect_generation_progress("$0.07 calculated", "Awaiting results")
+    producer.expect_no_attempts_left()
+    assert local_keys.reads == reads
+    wavespeed.complete()
+
+    wavespeed.deliver(REPEATED_WAV.read_bytes())
+    producer.resume_generation()
+    producer.wait_for_saved_take()
+    producer.expect_generation_progress("1 of 1 recording saved")
+    producer.expect_generation_finished()
     wavespeed.complete()
 
 

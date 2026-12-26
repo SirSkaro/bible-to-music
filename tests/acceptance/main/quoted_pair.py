@@ -6,6 +6,7 @@ from pathlib import Path
 from bible_music.app.generation.generation import (
     GenerateTakes,
     GeneratorSelection,
+    GetGenerationHistory,
     GetGenerationOffer,
     ResumeGeneration,
 )
@@ -115,4 +116,6 @@ class PairSession:
         selection = GeneratorSelection(preferences, (), (pair,), (pair,))
         self.inspect = GetGenerationOffer(ledger, selection, arrangements)
         self.generate = GenerateTakes(arrangements, ledger, selection, takes)
-        self.resume = ResumeGeneration(ledger, {identity: EmptyFinalSet}, takes)
+        recovery = {identity: EmptyFinalSet}
+        self.history = GetGenerationHistory(ledger, recovery)
+        self.resume = ResumeGeneration(ledger, recovery, takes)
