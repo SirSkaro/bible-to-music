@@ -28,8 +28,9 @@ from bible_music.app.generation.ports.inbound import (
 )
 from bible_music.app.generation.queries import InspectGenerationQuery
 from bible_music.app.generation.views import (
+    AllowanceView,
+    GenerationOfferView,
     GenerationProgressView,
-    OfferKind,
     RequestPreviewView,
 )
 from bible_music.app.production_runs.errors import ProductionRunStorageError
@@ -46,17 +47,21 @@ from bible_music.domain.scripture import SongPassage
 from bible_music.domain.usd import USD
 
 from .arrangement_presenter import (
-    Allowance,
     Arrangement,
     Brief,
-    GenerationConsent,
-    GenerationInspection,
-    GenerationResult,
-    Offer,
     Placement,
 )
 from .arrangement_presenter import Direction as PresentedDirection
 from .background import BackgroundGateway
+from .generation_presenter import (
+    Allowance,
+    GenerationConsent,
+    GenerationInspection,
+    GenerationResult,
+    HistoryEntry,
+    Offer,
+    RequestPreview,
+)
 
 
 class QtArrangementGateway(BackgroundGateway):
@@ -100,35 +105,12 @@ class QtArrangementGateway(BackgroundGateway):
             inspection = self._inspect_generation(
                 InspectGenerationQuery(song, revision)
             )
-            view = inspection.offer
-            saved = view.allowance
-            offer = Offer(
-                view.kind.value,
-                view.performances,
-                view.price_billionths,
-                Allowance(
-                    saved.attempts_per_song,
-                    saved.remaining,
-                    saved.budget_billionths,
-                    saved.settled_billionths,
-                    saved.reserved_billionths,
-                    saved.available_billionths,
-                    saved.calculated_billionths,
-                    saved.overrun_billionths,
-                )
-                if saved
-                else None,
-                None if view.eligible else view.refusal or "Generation unavailable.",
-                _preview_text(view.preview, view.performances, view.kind)
-                if view.preview
-                else "",
-                view.confirmation,
-                view.price_basis,
-            )
             return GenerationInspection(
-                offer,
-                tuple(
-                    _operation(entry.progress, entry.can_resume)
+                offer=_offer(inspection.offer),
+                operations=tuple(
+                    HistoryEntry(
+                        result=_operation(entry.progress), can_resume=entry.can_resume
+                    )
                     for entry in inspection.history.entries
                 ),
             )
@@ -145,12 +127,12 @@ class QtArrangementGateway(BackgroundGateway):
     ) -> None:
         revision = ArrangementRevision(approval.arrangement_id, approval.revision)
         command = GenerateTakesCommand(
-            revision,
-            song,
-            consent.attempts_per_song,
-            uuid4().hex,
-            USD(consent.budget_billionths),
-            consent.confirmation,
+            approval=revision,
+            song=song,
+            attempts_per_song=consent.attempts_per_song,
+            operation_id=uuid4().hex,
+            budget=USD(consent.budget_billionths),
+            confirmation=consent.confirmation,
         )
 
         self._perform(lambda: _operation(self._generate(command)), saved, failed)
@@ -207,45 +189,64 @@ class QtArrangementGateway(BackgroundGateway):
         self._perform(lambda: _present(self._approve(command)), saved, failed)
 
 
-def _preview_text(view: RequestPreviewView, performances: int, kind: OfferKind) -> str:
-    notice = (
-        "Offline preview only."
-        if kind is OfferKind.INSPECTION_ONLY
-        else "Review before authorizing."
-    )
-    noun = "performance" if performances == 1 else "performances"
-    prompt = f"Prompt\n{view.prompt}\n\n" if view.prompt is not None else ""
-    return (
-        f"Approved arrangement · {view.arrangement_id} · revision {view.revision}\n"
-        f"{view.provider} · {view.engine} · {view.model + ' · ' if view.model else ''}"
-        f"{performances} {noun}\n{view.settings}\n"
-        f"{notice} Nothing submitted or reserved.\n\n"
-        f"{prompt}Lyrics\n{view.lyrics}"
+def _offer(view: GenerationOfferView) -> Offer:
+    return Offer(
+        kind=view.kind.value,
+        performances=view.performances,
+        price_billionths=view.price_billionths,
+        allowance=_allowance(view.allowance) if view.allowance else None,
+        refusal=None if view.eligible else view.refusal or "Generation unavailable.",
+        preview=_preview(view.preview) if view.preview else None,
+        confirmation=view.confirmation,
+        price_basis=view.price_basis,
     )
 
 
-def _operation(
-    view: GenerationProgressView, can_resume: bool = False
-) -> GenerationResult:
+def _allowance(view: AllowanceView) -> Allowance:
+    return Allowance(
+        limit=view.attempts_per_song,
+        remaining=view.remaining,
+        budget_billionths=view.budget_billionths,
+        settled_billionths=view.settled_billionths,
+        reserved_billionths=view.reserved_billionths,
+        available_billionths=view.available_billionths,
+        calculated_billionths=view.calculated_billionths,
+        overrun_billionths=view.overrun_billionths,
+    )
+
+
+def _preview(view: RequestPreviewView) -> RequestPreview:
+    return RequestPreview(
+        arrangement_id=view.arrangement_id,
+        revision=view.revision,
+        provider=view.provider,
+        engine=view.engine,
+        model=view.model,
+        settings=view.settings,
+        prompt=view.prompt,
+        lyrics=view.lyrics,
+    )
+
+
+def _operation(view: GenerationProgressView) -> GenerationResult:
     return GenerationResult(
-        view.run_id,
-        view.operation_id,
-        view.arrangement_id,
-        view.revision,
-        view.performances,
-        view.status,
-        view.held_billionths,
-        view.charge_billionths,
-        view.awaiting_results,
-        len(view.pending),
-        view.take_ids,
-        view.failures,
-        view.outstanding,
-        view.calculated_billionths,
-        view.price_billionths,
-        view.price_basis,
-        view.disputed_charge_billionths,
-        can_resume,
+        run_id=view.run_id,
+        operation_id=view.operation_id,
+        arrangement_id=view.arrangement_id,
+        revision=view.revision,
+        performances=view.performances,
+        status=view.status,
+        held_billionths=view.held_billionths,
+        charge_billionths=view.charge_billionths,
+        awaiting_results=view.awaiting_results,
+        pending=len(view.pending),
+        take_ids=view.take_ids,
+        failures=view.failures,
+        outstanding=view.outstanding,
+        calculated_billionths=view.calculated_billionths,
+        price_billionths=view.price_billionths,
+        price_basis=view.price_basis,
+        disputed_charge_billionths=view.disputed_charge_billionths,
     )
 
 
@@ -260,28 +261,28 @@ def _present_direction(choice: DirectionView) -> PresentedDirection:
 def _present(view: ArrangementView) -> Arrangement:
     brief = view.brief
     return Arrangement(
-        view.arrangement_id,
-        view.revision,
-        view.structure,
-        view.genre,
-        view.prompt,
-        tuple(
+        arrangement_id=view.arrangement_id,
+        revision=view.revision,
+        structure=view.structure,
+        genre=view.genre,
+        prompt=view.prompt,
+        placements=tuple(
             Placement(
-                line.section,
-                line.voice,
-                line.text,
-                line.origin,
-                line.start,
-                line.stop,
-                line.overlaps_with,
+                section=line.section,
+                voice=line.voice,
+                text=line.text,
+                origin=line.origin,
+                start=line.start,
+                stop=line.stop,
+                overlaps_with=line.overlaps_with,
             )
             for line in view.placements
         ),
-        Brief(
-            _present_direction(brief.structure),
-            _present_direction(brief.genre),
-            _present_direction(brief.prompt),
-            brief.latitude,
-            brief.refrain,
+        brief=Brief(
+            structure=_present_direction(brief.structure),
+            genre=_present_direction(brief.genre),
+            prompt=_present_direction(brief.prompt),
+            latitude=brief.latitude,
+            refrain=brief.refrain,
         ),
     )

@@ -8,7 +8,10 @@ import pytest
 from bible_music.app.generation.commands import ResumeGenerationCommand
 from bible_music.app.generation.errors import RecordingUnavailable, RecoveryFailed
 from bible_music.app.generation.generation import GetGenerationHistory, ResumeGeneration
-from bible_music.app.generation.mapping.generation import generation_progress
+from bible_music.app.generation.mapping.generation import (
+    generation_history,
+    generation_progress,
+)
 from bible_music.app.generation.queries import GenerationHistoryQuery
 from bible_music.domain.arrangement import ArrangementRevision
 from bible_music.domain.generation_progress import (
@@ -216,6 +219,17 @@ def test_the_progress_projection_distinguishes_rejection_from_unresolved_accepta
     )
     assert not declined.awaiting_results and not declined.outstanding
     assert declined.status == "REJECTED" and declined.held_billionths == 0
+
+
+def test_history_preserves_the_song_and_recovery_permission_at_inspection() -> None:
+    query = GenerationHistoryQuery(SONG)
+    history = generation_history(((HELD, False),))
+    with pytest.raises(FrozenInstanceError):
+        query.song = SONG
+    with pytest.raises(FrozenInstanceError):
+        history.entries[0].can_resume = True
+    with pytest.raises(FrozenInstanceError):
+        history.entries = ()
 
 
 def test_resume_names_and_projects_an_immutable_operation() -> None:

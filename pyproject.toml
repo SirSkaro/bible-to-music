@@ -108,6 +108,7 @@ max-complexity = 10
 "src/bible_music/app/take_review/ports/outbound.py" = ["UP045"]
 "src/bible_music/desktop_adapter/arrangement_gateway.py" = ["UP045"]
 "src/bible_music/desktop_adapter/arrangement_presenter.py" = ["UP045"]
+"src/bible_music/desktop_adapter/generation_presenter.py" = ["UP045"]
 "src/bible_music/desktop_adapter/background.py" = ["UP045"]
 "src/bible_music/desktop_adapter/keeper_controls.py" = ["UP045"]
 "src/bible_music/desktop_adapter/keeper_presenter.py" = ["UP045"]
@@ -190,6 +191,7 @@ name = "The desktop presenters depend on presentation contracts"
 type = "forbidden"
 source_modules = [
     "bible_music.desktop_adapter.arrangement_presenter",
+    "bible_music.desktop_adapter.generation_presenter",
     "bible_music.desktop_adapter.take_review_presenter",
     "bible_music.desktop_adapter.keeper_presenter",
     "bible_music.desktop_adapter.passage_presenter",
@@ -197,6 +199,7 @@ source_modules = [
 forbidden_modules = [
     "bible_music.app", "bible_music.domain",
     "bible_music.desktop_adapter.arranging", "bible_music.desktop_adapter.arrangement_gateway",
+    "bible_music.desktop_adapter.generation_controls",
     "bible_music.desktop_adapter.take_review", "bible_music.desktop_adapter.take_review_gateway",
     "bible_music.desktop_adapter.passage_planner", "bible_music.desktop_adapter.passage_gateway",
     "bible_music.desktop_adapter.playback", "PySide6",

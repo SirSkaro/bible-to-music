@@ -40,9 +40,8 @@ from bible_music.app.views import DeletionImpactView
 from bible_music.desktop_adapter.arrangement_presenter import (
     ArrangementGateway,
     ArrangementPresenter,
-    GenerationInspection,
-    Offer,
 )
+from bible_music.desktop_adapter.generation_presenter import GenerationInspection, Offer
 from bible_music.desktop_adapter.passage_planner import PassagePlanner
 from bible_music.desktop_adapter.passage_presenter import (
     PassageGateway,
@@ -61,7 +60,8 @@ from bible_music.domain.scripture import (
     ScriptureRange,
     SongPassage,
 )
-from tests.fixtures.arrangement_presentations import JAZZ_CHORUS, completed_generation
+from tests.fixtures.arrangement_presentations import JAZZ_CHORUS
+from tests.fixtures.generation_presentations import completed_generation
 
 pytestmark = [pytest.mark.component, pytest.mark.q2]
 

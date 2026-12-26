@@ -8,6 +8,14 @@ from typing import NamedTuple, Optional, Protocol, cast
 from reactivex import Observable, operators
 from reactivex.subject import BehaviorSubject, Subject
 
+from .generation_presenter import (
+    GenerationConsent,
+    GenerationInspection,
+    GenerationResult,
+    GenerationState,
+    GenerationVm,
+)
+
 
 class Direction(NamedTuple):
     authority: str
@@ -40,182 +48,6 @@ class Arrangement(NamedTuple):
     prompt: str
     placements: tuple[Placement, ...]
     brief: Brief
-
-
-def _usd(billionths: int) -> str:
-    dollars, fraction = divmod(billionths, 1_000_000_000)
-    digits = f"{fraction:09d}".rstrip("0").ljust(2, "0")
-    return f"${dollars}.{digits}"
-
-
-class Allowance(NamedTuple):
-    limit: int
-    remaining: int
-    budget_billionths: int
-    settled_billionths: int
-    reserved_billionths: int
-    available_billionths: int
-    calculated_billionths: int = 0
-    overrun_billionths: int = 0
-
-    def describe(self) -> str:
-        shortfall = (
-            f" · {_usd(self.overrun_billionths)} over budget"
-            if self.overrun_billionths
-            else ""
-        )
-        return (
-            f"Run · {_usd(self.budget_billionths)} cap · {_usd(self.settled_billionths)} settled"
-            f" · {_usd(self.calculated_billionths)} calculated"
-            f" · {_usd(self.reserved_billionths)} reserved · {_usd(self.available_billionths)} available{shortfall}"
-        )
-
-
-class GenerationResult(NamedTuple):
-    run_id: str
-    operation_id: str
-    arrangement_id: str
-    revision: str
-    performances: int
-    status: str
-    held_billionths: int
-    charge_billionths: Optional[int]
-    awaiting_results: bool
-    pending: int
-    take_ids: tuple[str, ...]
-    failures: tuple[str, ...]
-    outstanding: bool
-    calculated_billionths: int
-    price_billionths: int
-    price_basis: str
-    disputed_charge_billionths: Optional[int] = None
-    can_resume: bool = False
-
-    @property
-    def description(self) -> str:
-        approval = f"Arrangement {self.arrangement_id} · revision {self.revision}"
-        summary = self._with_receipt_warning(
-            f"{approval} · {self._billing()} · {self._recordings()}"
-        )
-        if self.outstanding and not self.can_resume:
-            return f"{summary} · Restore the original generator to resume."
-        return summary
-
-    def _with_receipt_warning(self, summary: str) -> str:
-        disputed = self.disputed_charge_billionths
-        if disputed is None:
-            return summary
-        return f"{summary} · Conflicting receipt of {_usd(disputed)} excluded from spending."
-
-    def _billing(self) -> str:
-        if self.status == "REJECTED":
-            return "Rejected · reservation released"
-        if self.charge_billionths is not None:
-            return (
-                f"{_usd(self.charge_billionths)} settled · "
-                f"{_usd(self.price_billionths)} {self.price_basis}"
-            )
-        if self.status == "ACCEPTED":
-            return f"{_usd(self.calculated_billionths)} calculated from the {self.price_basis}"
-        return f"Acceptance unknown · {_usd(self.held_billionths)} reserved"
-
-    def _recordings(self) -> str:
-        if self.awaiting_results:
-            return "Awaiting results"
-        unit = "recording" if self.performances == 1 else "recordings"
-        summary = f"{len(self.take_ids)} of {self.performances} {unit} saved"
-        if self.pending:
-            noun = "recording" if self.pending == 1 else "recordings"
-            summary += f" · {self.pending} {noun} to retrieve"
-        return " ".join((summary, *self.failures))
-
-    def describe(self) -> str:
-        count = self.performances
-        saved = len(self.take_ids)
-        if saved:
-            noun = "take" if saved == 1 else "takes"
-            status = f"Saved {noun} {', '.join(self.take_ids)}"
-            if saved < count:
-                status += f" · {saved} of {count} recordings available"
-        elif self.status == "REJECTED":
-            status = "Generation rejected · reservation released"
-        elif self.outstanding:
-            status = "Generation pending"
-        else:
-            unit = "attempt" if count == 1 else "attempts"
-            status = f"No usable recordings · {count} {unit} used"
-        return self._with_receipt_warning(" ".join((status, *self.failures)))
-
-
-class GenerationConsent(NamedTuple):
-    attempts_per_song: int
-    budget_billionths: int
-    confirmation: Optional[str]
-
-
-class Offer(NamedTuple):
-    kind: str
-    performances: int
-    price_billionths: Optional[int]
-    allowance: Optional[Allowance]
-    refusal: Optional[str] = None
-    request_preview: str = ""
-    confirmation: Optional[str] = None
-    price_basis: str = "maximum"
-
-    def restriction(self, allowance: Allowance, inspecting: bool) -> str:
-        if self.refusal is not None:
-            return self.refusal
-        if self.allowance is None:
-            if self.performances > allowance.remaining:
-                return "Insufficient attempts."
-            if (
-                self.price_billionths is not None
-                and self.price_billionths > allowance.available_billionths
-            ):
-                return "Insufficient run budget."
-        if self.kind == "quoted" and not inspecting:
-            return "Open Request preview to authorize"
-        return ""
-
-    def action(self) -> str:
-        if self.kind == "quoted" and self.price_billionths is not None:
-            noun = "performance" if self.performances == 1 else "performances"
-            price = _usd(self.price_billionths)
-            terms = (
-                f"{price} estimate"
-                if self.price_basis == "estimate"
-                else f"up to {price}"
-            )
-            return f"Authorize {self.performances} {noun} · {terms}"
-        verb = "Start run and generate" if self.allowance is None else "Generate"
-        noun = "take" if self.performances == 1 else "takes"
-        return f"{verb} {noun}"
-
-    def describe(self, allowance: Allowance, inspecting: bool) -> str:
-        noun = "performance" if self.performances == 1 else "performances"
-        unit = "attempt" if allowance.remaining == 1 else "attempts"
-        details = []
-        reason = self.restriction(allowance, inspecting)
-        if reason:
-            details.append(reason)
-        if self.performances:
-            kind = "spoken " if self.kind == "free" else ""
-            details.append(f"{self.performances} {kind}{noun}")
-            details.append(
-                "Maximum unknown"
-                if self.price_billionths is None
-                else f"{_usd(self.price_billionths)} {self.price_basis}"
-            )
-            if self.price_basis == "estimate":
-                details.append("The actual charge may differ")
-        details.append(f"{allowance.remaining} {unit} remaining")
-        return " · ".join(details) + "\n" + allowance.describe()
-
-
-class GenerationInspection(NamedTuple):
-    offer: Offer
-    operations: tuple[GenerationResult, ...]
 
 
 class ArrangementGateway[Song](Protocol):
@@ -329,17 +161,7 @@ class ArrangementVm:
     prompt_enabled: bool
     busy: bool
     closed: bool
-    offer: str
-    attempts: int
-    limits_editable: bool
-    generate_label: str
-    generate_enabled: bool
-    generation_status: str
-    operations: tuple[GenerationResult, ...]
-    request_preview: str
-    speech_available: bool
-    proposed_cap_cents: int
-    inspecting: bool
+    generation: GenerationVm
 
 
 class _State[Song](NamedTuple):
@@ -350,51 +172,28 @@ class _State[Song](NamedTuple):
     proposal_id: str = ""
     closing: bool = False
     approval: Optional[Arrangement] = None
-    offer: Optional[Offer] = None
-    operations: tuple[GenerationResult, ...] = ()
-    attempts: int = 3
-    proposed_cap_cents: int = 0
-    inspecting: bool = False
-    generation_status: str = ""
+    generation: GenerationState = GenerationState()
 
     def working(self) -> "_State[Song]":
         return _State(self.song, busy=True, directions=self.directions)
 
-    def allowance(self) -> Allowance:
-        if self.offer and self.offer.allowance:
-            return self.offer.allowance
-        budget = 10_000_000 * self.proposed_cap_cents
-        return Allowance(self.attempts, self.attempts, budget, 0, 0, budget)
-
-    @property
-    def limits_editable(self) -> bool:
-        return self.offer is not None and self.offer.allowance is None and not self.busy
+    def generating(self, status: str) -> "_State[Song]":
+        return replace(
+            self, busy=True, generation=replace(self.generation, status=status)
+        )
 
     def view(self) -> ArrangementVm:
-        current = self.allowance()
         return ArrangementVm(
-            self.directions,
-            self.description,
-            self.song is not None and not self.busy,
-            bool(self.proposal_id),
-            _editable(self.directions.structure_authority),
-            _editable(self.directions.genre_authority),
-            _editable(self.directions.prompt_authority),
-            self.busy,
-            self.closing and not self.busy,
-            self.offer.describe(current, self.inspecting) if self.offer else "",
-            current.limit,
-            self.limits_editable,
-            self.offer.action() if self.offer else "",
-            self.offer is not None
-            and not self.busy
-            and not self.offer.restriction(current, self.inspecting),
-            self.generation_status,
-            self.operations,
-            self.offer.request_preview if self.offer else "",
-            self.offer is not None and self.offer.kind == "free",
-            self.proposed_cap_cents,
-            self.inspecting,
+            directions=self.directions,
+            description=self.description,
+            preview_enabled=self.song is not None and not self.busy,
+            approve_enabled=bool(self.proposal_id),
+            structure_enabled=_editable(self.directions.structure_authority),
+            genre_enabled=_editable(self.directions.genre_authority),
+            prompt_enabled=_editable(self.directions.prompt_authority),
+            busy=self.busy,
+            closed=self.closing and not self.busy,
+            generation=self.generation.view(busy=self.busy),
         )
 
 
@@ -458,53 +257,47 @@ class ArrangementPresenter[Song]:
         )
         self._refresh_generation(state)
 
-    def set_attempts(self, attempts: int) -> None:
+    def _change_generation(self, generation: GenerationState) -> None:
         state = self._state.value
-        if state.limits_editable:
-            self._state.on_next(replace(state, attempts=attempts))
+        if not state.busy and generation is not state.generation:
+            self._state.on_next(replace(state, generation=generation))
+
+    def set_attempts(self, attempts: int) -> None:
+        self._change_generation(self._state.value.generation.set_attempts(attempts))
 
     def set_cap_cents(self, cap: int) -> None:
-        state = self._state.value
-        if state.limits_editable:
-            self._state.on_next(replace(state, proposed_cap_cents=cap))
+        self._change_generation(self._state.value.generation.set_cap_cents(cap))
 
     def inspect_request(self, inspecting: bool) -> None:
-        state = self._state.value
-        if not state.busy and state.offer and state.offer.request_preview:
-            self._state.on_next(replace(state, inspecting=inspecting))
+        self._change_generation(
+            self._state.value.generation.inspect_request(inspecting)
+        )
+
+    def select_operation(self, index: int) -> None:
+        self._change_generation(self._state.value.generation.select(index))
 
     def generate(self) -> None:
         state = self._state.value
-        view = state.view()
-        if (
-            not view.generate_enabled
-            or state.approval is None
-            or state.song is None
-            or state.offer is None
-        ):
+        if state.busy or state.approval is None or state.song is None:
             return
-        self._state.on_next(replace(state, busy=True, generation_status="Generating…"))
+        consent = state.generation.consent()
+        if consent is None:
+            return
+        self._state.on_next(state.generating("Generating…"))
         self._gateway.generate(
             state.song,
             state.approval,
-            GenerationConsent(
-                view.attempts,
-                state.allowance().budget_billionths,
-                state.offer.confirmation,
-            ),
+            consent,
             self._generated,
             self._generation_done,
         )
 
-    def resume(self, index: int) -> None:
+    def resume(self) -> None:
         state = self._state.value
-        operations = state.operations
-        if state.busy or not 0 <= index < len(operations):
+        operation = state.generation.recovery
+        if state.busy or operation is None:
             return
-        operation = operations[index]
-        if not operation.can_resume:
-            return
-        self._state.on_next(replace(state, busy=True, generation_status="Resuming…"))
+        self._state.on_next(state.generating("Resuming…"))
         self._gateway.resume(
             operation.run_id,
             operation.operation_id,
@@ -515,10 +308,11 @@ class ArrangementPresenter[Song]:
     def _generated(self, result: GenerationResult) -> None:
         if result.take_ids:
             self._recorded.on_next(result.take_ids)
-        self._generation_done(result.describe())
+        self._generation_done(result.outcome)
 
     def _generation_done(self, status: str) -> None:
-        self._refresh_generation(replace(self._state.value, generation_status=status))
+        state = self._state.value
+        self._refresh_generation(state.generating(status))
 
     def _refresh_generation(self, state: _State[Song]) -> None:
         self._state.on_next(state)
@@ -531,27 +325,18 @@ class ArrangementPresenter[Song]:
         )
 
     def _inspected(self, inspection: GenerationInspection) -> None:
+        state = self._state.value
         self._state.on_next(
             replace(
-                self._state.value,
-                busy=False,
-                offer=inspection.offer,
-                operations=inspection.operations,
-                inspecting=False,
+                state, busy=False, generation=state.generation.inspected(inspection)
             )
         )
 
     def _inspection_failed(self, reason: str) -> None:
         state = self._state.value
-        message = f"{state.generation_status} {reason}".strip()
         self._state.on_next(
             replace(
-                state,
-                busy=False,
-                offer=None,
-                operations=(),
-                inspecting=False,
-                generation_status=message,
+                state, busy=False, generation=state.generation.inspection_failed(reason)
             )
         )
 

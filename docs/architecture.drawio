@@ -260,10 +260,10 @@
         <mxCell id="playback-contract-import" style="endArrow=block;endFill=1;strokeWidth=2;strokeColor=#284B70;exitX=1;exitY=0.5;entryX=0;entryY=0.75;" parent="1" source="desktop-playback" target="desktop-contract" edge="1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="arrangement-editor" value="&lt;b&gt;ArrangementEditor&lt;br&gt;PassagePlanner&lt;/b&gt;&lt;br&gt;Qt inputs and rendering" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=6;fontSize=15;fontFamily=Helvetica;fontColor=#193746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
+        <mxCell id="arrangement-editor" value="&lt;b&gt;ArrangementEditor&lt;br&gt;GenerationControls&lt;br&gt;PassagePlanner&lt;/b&gt;" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=6;fontSize=15;fontFamily=Helvetica;fontColor=#193746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
           <mxGeometry x="1500" y="803" width="197" height="72" as="geometry" />
         </mxCell>
-        <mxCell id="arrangement-presenter" value="&lt;b&gt;ArrangementPresenter&lt;br&gt;PassagePresenter&lt;/b&gt;&lt;br&gt;State and contracts" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=6;fontSize=15;fontFamily=Helvetica;fontColor=#193746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
+        <mxCell id="arrangement-presenter" value="&lt;b&gt;ArrangementPresenter&lt;br&gt;GenerationState&lt;br&gt;PassagePresenter&lt;/b&gt;" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=6;fontSize=15;fontFamily=Helvetica;fontColor=#193746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">
           <mxGeometry x="1730" y="803" width="211" height="72" as="geometry" />
         </mxCell>
         <mxCell id="arrangement-gateway" value="&lt;b&gt;QtArrangementGateway&lt;br&gt;QtPassageGateway&lt;/b&gt;&lt;br&gt;Application port calls" style="rounded=1;arcSize=8;html=1;whiteSpace=wrap;spacing=6;fontSize=15;fontFamily=Helvetica;fontColor=#193746;strokeColor=#6987AA;fillColor=#E5EEF8;" parent="1" vertex="1">

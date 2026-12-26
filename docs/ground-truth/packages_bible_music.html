@@ -331,6 +331,12 @@
           class background {
           }
           style background fill:#AAAA00
+          class generation_controls {
+          }
+          style generation_controls fill:#AAAA00
+          class generation_presenter {
+          }
+          style generation_presenter fill:#AAAA00
           class keeper_controls {
           }
           style keeper_controls fill:#AAAA00
@@ -826,13 +832,18 @@
           arrangement_gateway --> errors
           arrangement_gateway --> arrangement_presenter
           arrangement_gateway --> background
+          arrangement_gateway --> generation_presenter
           arrangement_gateway --> arrangement
           arrangement_gateway --> creative_direction
           arrangement_gateway --> scripture
           arrangement_gateway --> usd
+          arrangement_presenter --> generation_presenter
           arranging --> arrangement_presenter
+          arranging --> generation_controls
           arranging --> creative_direction
           arranging --> scripture
+          generation_controls --> arrangement_presenter
+          generation_controls --> generation_presenter
           keeper_controls --> keeper_presenter
           keeper_controls --> take_review_gateway_contract
           keeper_presenter --> take_review_gateway_contract

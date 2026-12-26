@@ -12,7 +12,6 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QPlainTextEdit,
     QPushButton,
-    QSpinBox,
     QStackedWidget,
     QTabWidget,
     QVBoxLayout,
@@ -23,6 +22,7 @@ from bible_music.domain.creative_direction import Authority, Latitude, Structure
 from bible_music.domain.scripture import SongPassage
 
 from .arrangement_presenter import ArrangementPresenter, ArrangementVm, Directions
+from .generation_controls import GenerationControls
 
 
 class ArrangementEditor(QWidget):
@@ -35,7 +35,7 @@ class ArrangementEditor(QWidget):
         self._add_song(layout)
         self._add_directions(layout)
         self._add_preview(layout)
-        self._add_generation(layout)
+        self._generation = GenerationControls(layout, presenter)
         self._choices = (
             self._structure_authority,
             self._genre_authority,
@@ -146,65 +146,6 @@ class ArrangementEditor(QWidget):
         self._approve_button.clicked.connect(self._presenter.approve)
         buttons.addWidget(self._approve_button)
 
-    def _add_generation(self, layout: QVBoxLayout) -> None:
-        self._generation = QWidget()
-        layout.addWidget(self._generation)
-        panel = QVBoxLayout(self._generation)
-        self._speech = QLabel(
-            "Offline speech · One voice reads all lines in order. Music, prompt and simultaneous voices are not performed."
-        )
-        panel.addWidget(self._speech)
-        self._offer = QLabel()
-        self._offer.setObjectName("generationOffer")
-        self._offer.setTextFormat(Qt.TextFormat.PlainText)
-        self._offer.setWordWrap(True)
-        panel.addWidget(self._offer)
-        row = QHBoxLayout()
-        panel.addLayout(row)
-        row.addWidget(QLabel("Attempts per song in this plan"))
-        self._attempts = QSpinBox()
-        self._attempts.setObjectName("attemptsPerSong")
-        self._attempts.setAccessibleName("Attempts per song in this plan")
-        self._attempts.setMinimum(1)
-        self._attempts.valueChanged.connect(self._presenter.set_attempts)
-        row.addWidget(self._attempts)
-        self._cap_label = QLabel("Run cap (US cents)")
-        row.addWidget(self._cap_label)
-        self._cap = QSpinBox()
-        self._cap.setObjectName("runCapCents")
-        self._cap.setAccessibleName(self._cap_label.text())
-        self._cap.setMaximum(2_147_483_647)
-        self._cap.valueChanged.connect(self._presenter.set_cap_cents)
-        row.addWidget(self._cap)
-        row.addStretch()
-        self._generate = QPushButton()
-        self._generate.setObjectName("generateTake")
-        self._generate.clicked.connect(self._presenter.generate)
-        row.addWidget(self._generate)
-        history = QHBoxLayout()
-        panel.addLayout(history)
-        self._operations = QComboBox()
-        self._operations.setObjectName("generationOperation")
-        self._operations.setAccessibleName("Generation request")
-        self._operations.currentIndexChanged.connect(self._show_progress)
-        history.addWidget(self._operations)
-        self._resume = QPushButton("Resume generation")
-        self._resume.setObjectName("resumeGeneration")
-        self._resume.clicked.connect(
-            lambda: self._presenter.resume(self._operations.currentIndex())
-        )
-        history.addWidget(self._resume)
-        self._progress = QLabel()
-        self._progress.setObjectName("generationProgress")
-        self._progress.setWordWrap(True)
-        self._progress.setTextFormat(Qt.TextFormat.PlainText)
-        panel.addWidget(self._progress)
-        self._status = QLabel()
-        self._status.setObjectName("generationStatus")
-        self._status.setTextFormat(Qt.TextFormat.PlainText)
-        self._status.setWordWrap(True)
-        layout.addWidget(self._status)
-
     def open_song(self, song: SongPassage, heading: str, text: str) -> None:
         if self._presenter.open_song(song):
             self._heading.setText(heading)
@@ -214,8 +155,7 @@ class ArrangementEditor(QWidget):
         self._presenter.edit(self._directions())
 
     def _directions(self) -> Directions:
-        # Qt's toPlainText converts nonbreaking spaces inside a fixed prompt.
-        prompt = self._prompt.document().toRawText().replace("\u2029", "\n")
+        prompt = _raw_text(self._prompt)
         return Directions(
             structure_authority=self._structure_authority.currentText(),
             fixed_structure=self._structure.currentText(),
@@ -241,59 +181,20 @@ class ArrangementEditor(QWidget):
         self._structure_stack.setEnabled(view.structure_enabled)
         self._genre.setEnabled(view.genre_enabled)
         self._prompt.setEnabled(view.prompt_enabled)
-        self._description.setPlainText(view.description)
+        _show_text(self._description, view.description)
         self._preview.setEnabled(view.preview_enabled)
         self._approve_button.setEnabled(view.approve_enabled)
-        self._generation.setVisible(bool(view.offer))
-        self._request.setPlainText(view.request_preview)
+        _show_text(self._request, view.generation.request_preview)
         with QSignalBlocker(self._details):
             self._details.setTabVisible(
-                self._details.indexOf(self._request), bool(view.request_preview)
+                self._details.indexOf(self._request),
+                bool(view.generation.request_preview),
             )
             self._details.setCurrentWidget(
-                self._request if view.inspecting else self._description
+                self._request if view.generation.inspecting else self._description
             )
-        self._details.tabBar().setVisible(bool(view.request_preview))
-        self._speech.setVisible(view.speech_available)
-        self._offer.setText(view.offer)
-        with QSignalBlocker(self._attempts):
-            self._attempts.setValue(view.attempts)
-        self._attempts.setEnabled(view.limits_editable)
-        self._cap_label.setVisible(view.limits_editable)
-        self._cap.setVisible(view.limits_editable)
-        self._cap.setEnabled(view.limits_editable)
-        with QSignalBlocker(self._cap):
-            self._cap.setValue(view.proposed_cap_cents)
-        self._generate.setText(view.generate_label)
-        self._generate.setEnabled(view.generate_enabled)
-        self._render_operations(view)
-        self._status.setText(view.generation_status)
-        self._status.setVisible(bool(view.generation_status))
-
-    def _render_operations(self, view: ArrangementVm) -> None:
-        previous = self._operations.currentIndex()
-        selected = len(view.operations) - 1
-        reopening = not self._operations.count()
-        if len(view.operations) == self._operations.count():
-            selected = previous
-        with QSignalBlocker(self._operations):
-            self._operations.clear()
-            for index, operation in enumerate(view.operations):
-                label = "Outstanding" if operation.outstanding else "Finished"
-                self._operations.addItem(
-                    f"{label} · Request {operation.operation_id}", operation
-                )
-                if reopening and operation.outstanding:
-                    selected = index
-            self._operations.setCurrentIndex(selected)
-        self._operations.setVisible(bool(view.operations))
-        self._show_progress(selected)
-
-    def _show_progress(self, index: int) -> None:
-        operation = self._operations.itemData(index)
-        self._progress.setText(operation.description if operation else "")
-        self._progress.setVisible(bool(operation))
-        self._resume.setVisible(bool(operation and operation.can_resume))
+        self._details.tabBar().setVisible(bool(view.generation.request_preview))
+        self._generation.render(view.generation)
 
     def _restore(self, fields: Directions) -> None:
         with ExitStack() as blockers:
@@ -315,6 +216,16 @@ class ArrangementEditor(QWidget):
             super().closeEvent(event)
         else:
             event.ignore()
+
+
+def _raw_text(editor: QPlainTextEdit) -> str:
+    # Qt's toPlainText converts nonbreaking spaces inside a fixed prompt.
+    return editor.document().toRawText().replace("\u2029", "\n")
+
+
+def _show_text(editor: QPlainTextEdit, text: str) -> None:
+    if _raw_text(editor) != text:
+        editor.setPlainText(text)
 
 
 def _authority(form: QFormLayout, role: str, editor: QWidget) -> QComboBox:

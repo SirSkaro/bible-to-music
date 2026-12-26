@@ -43,10 +43,13 @@ from bible_music.desktop_adapter.arrangement_presenter import (
     ArrangementGateway,
     ArrangementPresenter,
     ArrangementVm,
-    GenerationInspection,
-    Offer,
 )
 from bible_music.desktop_adapter.arranging import ArrangementEditor
+from bible_music.desktop_adapter.generation_presenter import (
+    GenerationInspection,
+    HistoryEntry,
+    Offer,
+)
 from bible_music.domain.arrangement import ArrangementRevision
 from bible_music.domain.creative_direction import (
     Authority,
@@ -62,6 +65,7 @@ from bible_music.domain.scripture import (
 )
 from bible_music.domain.usd import USD
 from tests.fixtures.arrangement_presentations import JAZZ_CHORUS, SHARED_REFRAIN
+from tests.fixtures.generation_presentations import PREVIEW, completed_generation
 
 pytestmark = [pytest.mark.component, pytest.mark.q2]
 
@@ -590,6 +594,37 @@ def test_a_pair_shows_the_saved_take_and_explains_the_missing_recording(
     )
 
 
+def test_selecting_an_earlier_request_preserves_the_text_being_inspected(
+    song_editor: SongEditor,
+) -> None:
+    first = completed_generation(("one",))
+    second = replace(first, operation_id="next", take_ids=("two",))
+    offer = Offer("quoted", 1, 0, None, preview=PREVIEW, confirmation="solo")
+    song_editor.gateway.inspect_generation.side_effect = (
+        lambda song, approval, loaded, failed: loaded(
+            GenerationInspection(
+                offer,
+                (
+                    HistoryEntry(first, can_resume=False),
+                    HistoryEntry(second, can_resume=False),
+                ),
+            )
+        )
+    )
+    song_editor.open(JAZZ_CHORUS)
+    editor = song_editor.editor
+    request = editor.findChild(QPlainTextEdit, "requestPreview")
+    tabs = editor.findChild(QTabWidget, "arrangementDetails")
+    song_editor.description.selectAll()
+    tabs.setCurrentWidget(request)
+    request.selectAll()
+    selector = editor.findChild(QComboBox, "generationOperation")
+    assert selector.currentIndex() == 1
+    selector.setCurrentIndex(0)
+    assert request.textCursor().selectedText().endswith("Request lyrics")
+    assert song_editor.description.textCursor().hasSelection()
+
+
 def test_the_producer_selects_an_outstanding_request_after_a_different_approval(
     connected_editor: tuple[ArrangementEditor, Mock],
     qt_wait: Callable[[Callable[[], bool]], bool],
@@ -827,7 +862,7 @@ def test_an_unsubmitted_cap_and_inspection_do_not_follow_the_next_song(
     song_editor: SongEditor,
 ) -> None:
     song_editor.offer = Offer(
-        "quoted", 2, 90_000_000, None, request_preview="Pair", confirmation="first"
+        "quoted", 2, 90_000_000, None, preview=PREVIEW, confirmation="first"
     )
     song_editor.open(JAZZ_CHORUS)
     editor = song_editor.editor

@@ -52,6 +52,13 @@ class Studio(QuotedJobSubmission):
         return self.send
 
 
+def test_a_provider_must_supply_preparation_and_inherit_the_submission_guard() -> None:
+    with pytest.raises(TypeError, match="abstract"):
+        QuotedJobSubmission(Mock(spec=SubmissionAuthority))
+    # The public method is final for type checkers. Python allows overrides at runtime.
+    assert Studio.submit_quoted.__final__
+
+
 def test_a_zero_quote_needs_permission_between_preparation_and_send() -> None:
     authority = Mock(spec=SubmissionAuthority)
     studio = Studio(authority)

@@ -28,6 +28,8 @@ from bible_music.app.generation.queries import (
 )
 from bible_music.app.generation.views import (
     AllowanceView,
+    GenerationHistoryView,
+    GenerationInspectionView,
     GenerationOfferView,
     OfferKind,
     RequestPreviewView,
@@ -268,6 +270,14 @@ def test_offer_distinguishes_a_new_plan_from_the_next_song_and_a_used_attempt() 
     [
         (COMMAND, "approval"),
         (GenerationOfferQuery(SONG, APPROVAL.revision), "song"),
+        (InspectGenerationQuery(SONG, APPROVAL.revision), "approval"),
+        (
+            GenerationInspectionView(
+                GenerationOfferView(OfferKind.FREE, 1, 0, None),
+                GenerationHistoryView(()),
+            ),
+            "history",
+        ),
         (GenerationOfferView(OfferKind.FREE, 1, 0, None), "performances"),
         (AllowanceView(4, 2, 0, 0, 0, 0), "remaining"),
         (request_preview(REQUEST), "lyrics"),

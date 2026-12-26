@@ -1,6 +1,6 @@
 # Bible Music futures roadmap
 
-**Next — [F16. Separate arrangement and generation presentation](#f16-separate-arrangement-and-generation-presentation) · High.** Use a fresh development workspace after [F12](#f12-separate-financial-and-generation-evidence). Work through F16–F18 one cycle at a time. Then return to the producer for the [live enablement decision](roadmap.md#466e-enable-the-selected-provider). Keep this round offline. The installed desktop still submits speech only.
+**Next — [F17. Check generator composition](#f17-check-generator-composition) · High.** Use a fresh development workspace after [F12](#f12-separate-financial-and-generation-evidence). Work through F17–F19 one cycle at a time. Then return to the producer for the [live enablement decision](roadmap.md#466e-enable-the-selected-provider). Keep this round offline. The installed desktop still submits speech only.
 
 ## Generation and production runs
 
@@ -12,9 +12,10 @@
 | [F13](#f13-distinguish-offers-history-and-recovery) | What may the producer start, inspect or resume? | High | Moderate | Extra High | Implemented |
 | [F14](#f14-consolidate-quoted-submission-policy) | Who consumes permission to submit at most once? | High | Moderate | Extra High | Implemented |
 | [F15](#f15-distill-production-accounting) | Which calculations belong together in a run balance? | Medium | Small–moderate | High | Implemented |
-| [F16](#f16-separate-arrangement-and-generation-presentation) | Can generation presentation change independently of creative direction? | High | Moderate | High | Next |
-| [F17](#f17-check-generator-composition) | Which combinations of capabilities are valid at startup? | Medium | Small–moderate | High | Planned |
+| [F16](#f16-separate-arrangement-and-generation-presentation) | Can generation presentation change independently of creative direction? | High | Moderate | High | Implemented |
+| [F17](#f17-check-generator-composition) | Which combinations of capabilities are valid at startup? | Medium | Small–moderate | High | Next |
 | [F18](#f18-improve-test-vocabulary-isolation-and-cost) | What is the least expensive convincing example of each promise? | High | Moderate | High | Throughout, then review |
+| [F19](#f19-identify-and-test-domain-laws) | Which domain rules have useful formal properties, and where do those properties stop holding? | Medium | Moderate | Extra High | Planned |
 
 Start with the [working agreement](#working-agreement), [ADR 0023](decisions/0023-generation-authority-and-evidence.md) and [verification and handoff](#verification-and-handoff). F10 defines the unit of work for F12. F12 informs F14 and F15. Settle F13 before splitting the presenter in F16 and F14 before simplifying wiring in F17. Apply F18 to each touched example while its intent is clear. The [tooling sidequest](#tooling-sidequest-change-by-component) is independent.
 
@@ -365,9 +366,26 @@ With 100 accepted artist requests, counting iterations of the operations tuple g
 
 ## F16. Separate arrangement and generation presentation
 
-The [arrangement presenter](../src/bible_music/desktop_adapter/arrangement_presenter.py) changes for creative direction, pricing, consent, progress, recovery and close behavior. The same window coordinates all of them. Start with independent generation presentation values and formatting, then test whether generation state can be exercised without constructing a creative brief. Prefer named mappings where long positional lists obscure meaning.
+**Implemented 26 December 2026.** The [arrangement presenter](../src/bible_music/desktop_adapter/arrangement_presenter.py) owns the song, creative brief, approval, gateway calls and one busy and close lifecycle. Its immutable snapshot includes a [generation view](../src/bible_music/desktop_adapter/generation_presenter.py). Consent, exact amounts, history selection, progress and availability of Resume can now change without constructing a brief, starting RxPY or loading Qt. The [gateway](../src/bible_music/desktop_adapter/arrangement_gateway.py) maps each amount and operation field by name. A response to Generate or Resume carries a result. Only a refreshed history entry pairs that result with the current ability to resume. [ADR 0018](decisions/0018-reactive-desktop-presenters.md) explains why a second independent subscription would make approval changes harder to keep coherent.
 
-Keep one coherent editor lifecycle under [ADR 0018](decisions/0018-reactive-desktop-presenters.md). Preserve busy state, GUI-thread completion, invalidation on edits, close during a download, errors and subscription disposal. Let focused tests justify any presenter composition. Keep Qt widgets humble. Explore an advisory signal for growing responsibilities in the [tooling sidequest](#tooling-sidequest-change-by-component).
+| When the producer… | What stays together |
+| --- | --- |
+| Reopens a song | Show the last outstanding request, otherwise the last request. Display its progress even if the original generator is unavailable. Use the selected entry’s recovery capability independently of eligibility for a new offer. |
+| Selects another request | The [controls](../src/bible_music/desktop_adapter/generation_controls.py) forward the index. The presenter supplies the label, progress and recovery target. The [editor](../src/bible_music/desktop_adapter/arranging.py) leaves unchanged preview text alone so the producer keeps their place. |
+| Resumes a request | Keep the selected row when the ordered history refreshes in place. A new entry at the end of an existing history becomes the selection. Resume sends the run and operation IDs. |
+| Changes directions or songs | Clear the old approval, preview, unsaved limits, history and consent together. Closing during work waits for the follow-up inspection, even on error. |
+
+**Evidence.** [Headless examples](../tests/unit/desktop_adapter/test_generation_presenter.py) cover refusal, unavailable recovery, exact estimates, disputed receipts and zero-price consent. [Editor examples](../tests/unit/desktop_adapter/test_arrangement_presenter.py) cover the busy and approval boundaries. A [Qt regression example](../tests/component/desktop_adapter/test_arranging.py) caught a selection change rewriting both read-only documents. The editor now replaces only changed text.
+
+**Offline comparison.** Against F15 (`ae7e47f`), cross ten offers with six histories, three attempt limits, six caps and both preview choices. Open the song, set the limits, choose the preview, try Generate twice and request close. Across 2,160 cases the compared display fields matched in all 14,736 snapshots and the fake gateway received the same 888 consents. This exercise covers presentation through dispatch. The existing desktop examples cover completion and restart.
+
+**Verification.** 1,918 tests passed. The behavioral portfolio included 1,275 unit, 423 component and 58 functional examples. Lint and all ten architecture contracts passed.
+
+**Mutation findings.** The full run exposed four gaps. Clearing a history selection must clear progress and the recovery target and leave the controls with no row selected. The [inspection](../tests/unit/app/generation/test_generation.py) and [history](../tests/unit/app/generation/test_recovery.py) contracts must stay immutable, including recovery permission. The [quoted submission contract](../tests/unit/app/generation/test_submission.py) requires providers to implement preparation and declares the guarded submission method final for type checkers. Python still permits overrides at runtime.
+
+All four files passed focused reruns with 310 fresh verdicts. The generation presenter went from 264/279 to 270/279. The application queries, views and submission template reached 6/6, 20/20 and 5/5 respectively. The full mutation suite has yet to run again with these examples.
+
+**For F17.** Keep recovery available for an earlier generator independently of the current preference. Preserve the distinction between an installed generator that can only prepare a preview and one that can submit. The desktop consumes the application's decisions about both actions. Keep generator registration checks at composition and use the ledger’s one storage limit for every generator. The [tooling sidequest](#tooling-sidequest-change-by-component) remains independent.
 
 ## F17. Check generator composition
 
@@ -383,6 +401,27 @@ Apply these checks while working F10–F17. Finish by reviewing the surviving mu
 - Separate the [storage examples](../tests/component/storage_adapter/test_arrangements.py) for admission, progress, registration and deletion where their setup or reasons to fail differ. Share the minimum approved-song fixture. Check how [mutation history](../scripts/_verification/mutation_cache.py) invalidates previous kills before and after. Record fresh and cached counts for a representative change.
 - Try an exact dollar-string helper for ordinary monetary examples. Keep integer billionths visible for precision, mapping and range tests. Avoid floating point.
 - Preserve [WaveSpeed as the representative desktop scenario](decisions/0014-acceptance-test-driven-development.md#choosing-a-representative-adapter), the distinct multi-result case and provider-specific HTTP component examples. Revisit permutations before enabling a second paid provider. Keep restart sequences together when continuity is the promise.
+
+## F19. Identify and test domain laws
+
+Use [F15](#f15-distill-production-accounting) as a worked example. Conservation alone would allow a run to show both available funds and an overrun. Complementarity rules out that impossible state. Look across the domain for similarly useful mathematical structures, invariants and transition laws. A useful finding explains a producer guarantee, exposes a missing condition or simplifies a decision or test.
+
+Start with these hypotheses. Trace each one through its owning domain type and existing examples before deciding which to pursue.
+
+| Candidate | Question to test | Where a stronger claim could fail |
+| --- | --- | --- |
+| [Song boundaries](../src/bible_music/domain/passage_plan.py) | For a fixed source and ending policy, does requiring verse ends intersect the legal cuts with the verse ends? | If the final endpoint is illegal, the whole plan is invalid even when every interior cut is legal. |
+| [Lyric coverage](../src/bible_music/domain/arrangement.py) | Do first uses partition the song passage by source position? | Equal words can occupy different positions. Authorized repeats and echoes can reuse positions without filling gaps. |
+| [Generation evidence](../src/bible_music/domain/generation_progress.py) | When is replay idempotent? Which independent reports can arrive in either order with the same outcome? | Equal sets of result IDs can have different delivery orders. Conflicting receipts can make the first established fact significant. |
+| [Finalists](../src/bible_music/domain/finalist_list.py) | For the same ordered reviews and rubric, does increasing the limit from N to N + 1 preserve the original finalists in order at the front of the list? | Tied scores can make input order observable. Compare selected revisions across lists with distinct identities. |
+
+For each promising law, state the inputs, identity, equality and assumptions in producer language. Try to break it with a minimal counterexample. Distinguish a general argument from a bounded offline experiment. Keep a small regression example at the owning boundary where it adds evidence. Record false or conditional claims when they would be tempting to assume later.
+
+Prefer small, behavior-preserving changes that make a useful law explicit. Bring any proposed change to creative policy, financial authority or other producer guarantees back for a decision. A finding can stand on its own without a new abstraction.
+
+**Where should formalisms live?** Revisit this with the producer during F19. The producer has used Javadoc for this purpose. Try the same law from [Run balance](decisions/0002-replaceable-workflow-steps.md#run-balance) in a Python docstring and compare it with the ADR, a domain reference and the [executable examples](../tests/unit/domain/test_run_balance.py). Consider who needs to find the law while calling a method, changing a rule or learning the domain. Check how each location handles assumptions, derivations and counterexamples, especially for laws spanning several types. Decide what needs a single authoritative home and what benefits from links. Leave the choice open until then.
+
+**Handoff.** Record each useful law, its limits and a worked example in the chosen location. Link the corresponding executable examples. Summarize what held, what failed and what became simpler here.
 
 ## Tooling sidequest. Change by component
 
