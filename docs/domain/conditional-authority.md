@@ -1,6 +1,6 @@
 # Conditional authority
 
-**What can the producer do now, what would prevent it, and what would let them continue?** This reference covers the offline workbench through [cycle 4.6.6d.3](../roadmap.md#466d-bounded-live-exploration), including the production run contracts available through the application. Use the [glossary](ubiquitous-language.md) for identities and the [production workflow](../workflows/production.md) for the steps on screen.
+**What can the producer do now, what would prevent it, and what would let them continue?** This reference covers the offline workbench through [F10](../futures.md#f10-admit-generation-through-one-application-contract), including the production run contracts available through the application. Use the [glossary](ubiquitous-language.md) for identities and the [production workflow](../workflows/production.md) for the steps on screen.
 
 [Plan](#plan-a-passage) · [Arrange](#direct-and-approve-an-arrangement) · [Settings](#settings-and-generation-history) · [Reserve](#reserve-work) · [Generate and recover](#generate-and-recover) · [Listen and repair](#open-listen-and-repair) · [Choose](#judge-compare-and-choose) · [Export](#export-a-wav) · [Delete](#delete-and-clean-up) · [Storage](#workspace-and-recordings) · [Desktop](#desktop-availability-and-scope)
 

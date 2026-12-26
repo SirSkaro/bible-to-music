@@ -1,6 +1,6 @@
 from dataclasses import FrozenInstanceError, replace
 from hashlib import sha256
-from unittest.mock import Mock
+from unittest.mock import Mock, create_autospec
 
 import pytest
 
@@ -16,6 +16,7 @@ from bible_music.app.generation.generation import (
     GetGenerationOffer,
 )
 from bible_music.app.generation.mapping.generation import request_preview
+from bible_music.app.generation.ports.outbound import GenerationLedger, PlanRunReader
 from bible_music.app.generation.queries import GenerationOfferQuery
 from bible_music.app.generation.views import (
     AllowanceView,
@@ -142,7 +143,7 @@ def test_admit_register_and_settle_one_performance_in_the_same_run() -> None:
         ledger.admit.assert_called_once_with(
             GenerationQuote(REQUEST, Generation(SONG, 1), RequestPrice(USD(0))),
             LIMITS,
-            "request",
+            operation_id="request",
             run_id=None,
         )
         generator.prepare.assert_called_once_with(APPROVAL)
@@ -200,7 +201,7 @@ def test_offer_distinguishes_a_new_plan_from_the_next_song_and_a_used_attempt() 
     reader.generations.return_value = ()
     reader.run_for_plan.return_value = None
     assert offer(query) == GenerationOfferView(1, 0, None)
-    reader.run_for_plan.assert_called_once_with(SONG.plan_revision, run_id=None)
+    reader.run_for_plan.assert_called_once_with(plan=SONG.plan_revision, run_id=None)
     run = ProductionRun.create(LIMITS).reserve(
         Reservation("one", RequestPrice(USD(0)), Generation(SONG, 1)),
         WorkspaceRecordingStorage(RecordingLimit(None), 0, ()),
@@ -325,7 +326,7 @@ def test_accepted_pair_costs_two_attempts_regardless_of_usable_recordings(
     ledger.admit.assert_called_once_with(
         GenerationQuote(REQUEST, Generation(SONG, 2), RequestPrice(USD(0))),
         LIMITS,
-        "request",
+        operation_id="request",
         run_id=None,
     )
     generator.submit.assert_called_once_with(progress.run_id, "request", REQUEST)
@@ -503,9 +504,10 @@ def test_a_stale_or_incompatible_preview_preserves_the_outstanding_request() -> 
 
 class PricedPair:
     def __init__(self) -> None:
-        self.ledger = Mock()
-        self.ledger.run_for_plan.return_value = None
-        self.ledger.generations.return_value = ()
+        self.ledger = create_autospec(GenerationLedger, instance=True, spec_set=True)
+        self.reader = create_autospec(PlanRunReader, instance=True, spec_set=True)
+        self.reader.run_for_plan.return_value = None
+        self.reader.generations.return_value = ()
         self.approvals = Mock()
         self.approvals.latest_arrangement.return_value = APPROVAL
         self.preference = Mock()
@@ -522,7 +524,7 @@ class PricedPair:
         selection = GeneratorSelection(
             self.preference, (), (self.preparation,), (self.provider,)
         )
-        self.offer = GetGenerationOffer(self.ledger, selection, self.approvals)
+        self.offer = GetGenerationOffer(self.reader, selection, self.approvals)
         self.generate = GenerateTakes(self.approvals, self.ledger, selection, Mock())
 
     def inspect(self) -> GenerationOfferView:
@@ -540,7 +542,7 @@ def test_inspect_a_bounded_pair_alongside_an_earlier_hold_and_exact_spend() -> N
     run = run.reserve(
         Reservation("second", RequestPrice(USD(25)), Generation(SONG, 1)), space
     )
-    pair.ledger.run_for_plan.return_value = run
+    pair.reader.run_for_plan.return_value = run
     offer = pair.inspect()
     assert offer.preview == request_preview(REQUEST, 2)
     assert offer.price_billionths == 90
@@ -556,10 +558,10 @@ def test_inspect_a_bounded_pair_alongside_an_earlier_hold_and_exact_spend() -> N
 def test_inspection_of_a_started_run_cannot_authorize_another_budget() -> None:
     pair = PricedPair()
     run = ProductionRun.create(RunLimits(USD(140), 4, 1))
-    pair.ledger.run_for_plan.return_value = run
+    pair.reader.run_for_plan.return_value = run
     offer = pair.offer(GenerationOfferQuery(SONG, APPROVAL.revision, run_id=run.run_id))
-    pair.ledger.run_for_plan.assert_called_once_with(
-        SONG.plan_revision, run_id=run.run_id
+    pair.reader.run_for_plan.assert_called_once_with(
+        plan=SONG.plan_revision, run_id=run.run_id
     )
     assert offer.confirmation and offer.allowance == AllowanceView(4, 4, 140, 0, 0, 140)
     with pytest.raises(GenerationRejected, match="Inspect"):
@@ -581,7 +583,7 @@ def test_only_the_inspected_terms_reach_submission_after_admission(
     limits = RunLimits(USD(140), 4, 0)
     original = ProductionRun.create(limits)
     run_id = original.run_id if started else None
-    pair.ledger.run_for_plan.return_value = original if started else None
+    pair.reader.run_for_plan.return_value = original if started else None
     offer = pair.offer(GenerationOfferQuery(SONG, APPROVAL.revision, run_id=run_id))
     assert offer.confirmation and offer.performances == 2
     run = original.reserve(
@@ -600,7 +602,9 @@ def test_only_the_inspected_terms_reach_submission_after_admission(
         )
     )
     assert result.outstanding and result.held_billionths == 90
-    pair.ledger.admit.assert_called_once_with(quote, limits, "request", run_id=run_id)
+    pair.ledger.admit.assert_called_once_with(
+        quote, limits, operation_id="request", run_id=run_id
+    )
     pair.provider.submit_quoted.assert_called_once_with(run.run_id, "request", quote)
     pair.ledger.record_progress.assert_called_once_with(run.run_id, "request", report)
 
@@ -685,7 +689,7 @@ def test_even_a_zero_quote_requires_confirmation_and_all_its_slots() -> None:
     pair.ledger.admit.assert_called_once_with(
         GenerationQuote(REQUEST, Generation(SONG, 2), RequestPrice(USD(0))),
         LIMITS,
-        "request",
+        operation_id="request",
         run_id=None,
     )
     pair.provider.submit_quoted.assert_not_called()
@@ -701,6 +705,7 @@ def test_reinspect_a_revised_price_for_only_the_exact_same_request() -> None:
         pair.generate(stale)
     pair.ledger.admit.assert_not_called()
     pair.provider.submit_quoted.assert_not_called()
+    pair.preparation.prepare.return_value = replace(REQUEST)
     updated = pair.inspect()
     assert updated.price_billionths == 90 and updated.price_basis == "estimate"
     assert updated.confirmation and updated.confirmation != initial.confirmation

@@ -402,9 +402,9 @@ def test_first_admission_uses_the_run_that_paid_for_planning(
         ledger.reserve_artist(run.run_id, operation, RequestPrice(USD(amount)))
     ledger.record(run.run_id, "planning", Evidence(Status.SETTLED, charge=USD(600)))
     store.save_arrangement(terminal)
-    assert ledger.run_for_plan(SONG.plan_revision, run_id=run.run_id) == ledger.get(
-        run.run_id
-    )
+    assert ledger.run_for_plan(
+        plan=SONG.plan_revision, run_id=run.run_id
+    ) == ledger.get(run.run_id)
     assert ledger.run_for_plan(SONG.plan_revision) is None
     limits = RunLimits(USD(1_000), 6, 0)
     quote = GenerationQuote(
@@ -416,7 +416,7 @@ def test_first_admission_uses_the_run_that_paid_for_planning(
     assert ledger.get(run.run_id).available == USD(300)
 
     exact = replace(quote, price=RequestPrice(USD(300)))
-    held = ledger.admit(exact, limits, "pair", run_id=run.run_id)
+    held = ledger.admit(exact, limits, operation_id="pair", run_id=run.run_id)
     assert held.run_id == run.run_id and held.limits == run.limits
     assert (held.spent, held.reserved, held.available) == (USD(600), USD(400), USD(0))
     assert ledger.run_for_plan(SONG.plan_revision) == held
@@ -456,15 +456,20 @@ def test_a_plan_cannot_switch_budgets_even_when_the_limits_match(
     store.save_arrangement(terminal)
     ledger = SqliteProductionRuns(lambda: nullcontext(connection))
     limits = RunLimits(USD(100), 2, 0)
-    other = ProductionRun.create(limits)
-    ledger.add(other)
+    # A run ID establishes identity regardless of how the IDs sort.
+    lower, chosen, higher = sorted(
+        (ProductionRun.create(limits) for _ in range(3)), key=lambda run: run.run_id
+    )
+    for run in (lower, chosen, higher):
+        ledger.add(run)
     quote = GenerationQuote(
         rendered(terminal), Generation(SONG, 1), RequestPrice(USD(50))
     )
-    original = ledger.admit(quote, limits, "first")
-    with pytest.raises(ValueError, match="different run"):
-        ledger.admit(quote, limits, "second", run_id=other.run_id)
-    assert ledger.get(other.run_id) == other
+    original = ledger.admit(quote, limits, "first", run_id=chosen.run_id)
+    for other in (lower, higher):
+        with pytest.raises(ValueError, match="different run"):
+            ledger.admit(quote, limits, "second", run_id=other.run_id)
+        assert ledger.get(other.run_id) == other
     assert ledger.get(original.run_id) == original
     resumed = ledger.admit(quote, limits, "second", run_id=original.run_id)
     assert resumed.run_id == original.run_id and resumed.available == USD(0)
@@ -477,24 +482,14 @@ def test_reopening_the_run_cannot_reset_limits_or_resubmit_the_same_operation(
     ledger = SqliteProductionRuns(lambda: nullcontext(connection))
     work = Generation(SONG, 1)
     limits = RunLimits(USD(0), 2, 0)
-    original = ledger.admit(
-        GenerationQuote(rendered(terminal), work, RequestPrice(USD(0))), limits, "one"
-    )
+    quote = GenerationQuote(rendered(terminal), work, RequestPrice(USD(0)))
+    original = ledger.admit(quote, limits, "one")
     with pytest.raises(ValueError, match="already recorded"):
-        ledger.admit(
-            GenerationQuote(rendered(terminal), work, RequestPrice(USD(0))),
-            limits,
-            "one",
-        )
-    with pytest.raises(ValueError, match="limits"):
-        ledger.admit(
-            GenerationQuote(rendered(terminal), work, RequestPrice(USD(0))),
-            RunLimits(USD(0), 3, 0),
-            "two",
-        )
-    resumed = ledger.admit(
-        GenerationQuote(rendered(terminal), work, RequestPrice(USD(0))), limits, "two"
-    )
+        ledger.admit(quote, limits, "one")
+    for changed_limit in (1, 3):
+        with pytest.raises(ValueError, match="limits"):
+            ledger.admit(quote, replace(limits, attempts_per_song=changed_limit), "two")
+    resumed = ledger.admit(quote, limits, "two")
     assert resumed.run_id == original.run_id
     assert resumed.attempts[SONG].held == 2
 

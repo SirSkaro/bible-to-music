@@ -171,7 +171,10 @@ class GenerateTakes:
         approval = _approved(self._approvals, command.song, command.approval)
         submission = self._selection.submission(command, approval)
         run = self._ledger.admit(
-            submission.quote, limits, command.operation_id, run_id=command.run_id
+            submission.quote,
+            limits,
+            operation_id=command.operation_id,
+            run_id=command.run_id,
         )
         key = run.run_id, command.operation_id
         try:
@@ -222,7 +225,9 @@ class GetGenerationOffer:
         self._approvals = approvals
 
     def __call__(self, query: GenerationOfferQuery) -> GenerationOfferView:
-        run = self._reader.run_for_plan(query.song.plan_revision, run_id=query.run_id)
+        run = self._reader.run_for_plan(
+            plan=query.song.plan_revision, run_id=query.run_id
+        )
         identity = self._selection.current()
         preparer = self._selection.preparation(identity)
         confirmation = None
