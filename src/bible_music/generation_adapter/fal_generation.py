@@ -1,17 +1,19 @@
 """Only an admitted submission can buy a song. A recovery reads one job."""
 
+from collections.abc import Callable
+
 from bible_music.app.generation.errors import GenerationRejected, RecoveryFailed
 from bible_music.app.generation.ports.outbound import SubmissionAuthority
+from bible_music.app.generation.submission import QuotedJobSubmission
 from bible_music.domain.generation_progress import GenerationProgress, GenerationReport
 from bible_music.domain.generation_request import (
-    GeneratedPerformance,
+    GenerationRequest,
     GeneratorIdentity,
 )
 from bible_music.domain.production_run import (
-    Evidence,
     GenerationQuote,
     PriceBasis,
-    Status,
+    RequestPrice,
 )
 
 from .fal import FAL_O2, FalPricing, song_inputs
@@ -19,33 +21,31 @@ from .fal_http import FalService, Session, request_id
 from .fal_recording import Original
 
 
-def _submission_inputs(quote: GenerationQuote) -> dict[str, str]:
-    match quote.price.basis, song_inputs(quote.request, quote.work.choices):
-        case PriceBasis.ESTIMATE, dict() as inputs:
-            return inputs
-    raise GenerationRejected("Expect an estimate for one fal O2 performance.")
-
-
-class FalSubmission(FalPricing):
+class FalSubmission(QuotedJobSubmission):
     def __init__(self, service: FalService, authority: SubmissionAuthority) -> None:
-        super().__init__(service.estimate, service.reads_usd)
+        super().__init__(authority)
         self._service = service
-        self._authority = authority
+        self._pricing = FalPricing(service.estimate, service.reads_usd)
 
-    def submit_quoted(
-        self, run_id: str, operation_id: str, quote: GenerationQuote
-    ) -> tuple[GenerationReport, tuple[GeneratedPerformance, ...]]:
-        inputs = _submission_inputs(quote)
-        try:
-            session = self._service.session()
-        except RecoveryFailed as error:
-            raise GenerationRejected(str(error)) from error
-        self._authority.begin_submission(run_id, operation_id, quote)
-        try:
-            evidence = Evidence(Status.ACCEPTED, session.submit(inputs))
-        except RecoveryFailed:
-            evidence = Evidence(Status.UNCERTAIN)
-        return GenerationReport(evidence), ()
+    def identity(self) -> GeneratorIdentity:
+        return self._pricing.identity()
+
+    def preview_price(
+        self, request: GenerationRequest, performances: int
+    ) -> RequestPrice | None:
+        return self._pricing.preview_price(request, performances)
+
+    def check_price(
+        self, request: GenerationRequest, performances: int
+    ) -> RequestPrice | None:
+        return self._pricing.check_price(request, performances)
+
+    def _prepare_job(self, quote: GenerationQuote) -> Callable[[], str]:
+        match quote.price.basis, song_inputs(quote.request, quote.work.choices):
+            case PriceBasis.ESTIMATE, dict() as inputs:
+                session = self._service.session()
+                return lambda: session.submit(inputs)
+        raise GenerationRejected("Expect an estimate for one fal O2 performance.")
 
     def retrieve(self, progress: GenerationProgress, result_id: str) -> bytes:
         return FalRecovery(self._service).retrieve(progress, result_id)

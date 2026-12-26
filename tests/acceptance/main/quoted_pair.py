@@ -1,8 +1,10 @@
 """An offline pair offer for accounting examples, independent of vendor pricing."""
 
+from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 
+from bible_music.app.generation.errors import RecoveryFailed
 from bible_music.app.generation.generation import (
     GenerateTakes,
     GeneratorSelection,
@@ -10,12 +12,11 @@ from bible_music.app.generation.generation import (
     GetGenerationOffer,
     ResumeGeneration,
 )
-from bible_music.app.generation.ports.outbound import SubmissionAuthority
+from bible_music.app.generation.submission import QuotedJobSubmission
 from bible_music.app.settings.preferences import GeneratorPreferences
 from bible_music.domain.arrangement import Arrangement, ArrangementRevision
 from bible_music.domain.generation_progress import GenerationProgress, GenerationReport
 from bible_music.domain.generation_request import (
-    GeneratedPerformance,
     GenerationRequest,
     GeneratorIdentity,
 )
@@ -70,11 +71,8 @@ class EmptyFinalSet(PairResults):
         return GenerationReport(None, ())
 
 
-class QuotedPair(PairResults):
+class QuotedPair(QuotedJobSubmission, PairResults):
     """The submission reply is lost. A later check can confirm an empty final set."""
-
-    def __init__(self, authority: SubmissionAuthority) -> None:
-        self.authority = authority
 
     def performance_count(self) -> int:
         return 2
@@ -95,11 +93,11 @@ class QuotedPair(PairResults):
 
     check_price = preview_price
 
-    def submit_quoted(
-        self, run_id: str, operation_id: str, quote: GenerationQuote
-    ) -> tuple[GenerationReport, tuple[GeneratedPerformance, ...]]:
-        self.authority.begin_submission(run_id, operation_id, quote)
-        return GenerationReport(None), ()
+    def _prepare_job(self, quote: GenerationQuote) -> Callable[[], str]:
+        def lose_reply() -> str:
+            raise RecoveryFailed("No reply from the studio.")
+
+        return lose_reply
 
 
 class PairSession:

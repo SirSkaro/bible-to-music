@@ -1,34 +1,33 @@
 """Quote an approved O2 request before sending it once."""
 
+from collections.abc import Callable
 from decimal import Decimal
 from typing import Optional
 
 from bible_music.app.generation.errors import GenerationRejected, RecoveryFailed
 from bible_music.app.generation.ports.outbound import SubmissionAuthority
+from bible_music.app.generation.submission import QuotedJobSubmission
 from bible_music.domain.generation_progress import GenerationProgress, GenerationReport
 from bible_music.domain.generation_request import (
-    GeneratedPerformance,
     GenerationRequest,
     GeneratorIdentity,
 )
 from bible_music.domain.production_run import (
-    Evidence,
     GenerationQuote,
     PriceBasis,
     RequestPrice,
-    Status,
 )
 
 from .wavespeed import WAVESPEED_O2, estimate, song_inputs
 from .wavespeed_http import WaveSpeedService, prediction_id
 
 
-class WaveSpeedSubmission:
+class WaveSpeedSubmission(QuotedJobSubmission):
     def __init__(
         self, service: WaveSpeedService, authority: SubmissionAuthority
     ) -> None:
+        super().__init__(authority)
         self._service = service
-        self._authority = authority
 
     def identity(self) -> GeneratorIdentity:
         return WAVESPEED_O2
@@ -52,26 +51,12 @@ class WaveSpeedSubmission:
             return None
         return estimate(total, self._service.reads_usd)
 
-    def submit_quoted(
-        self, run_id: str, operation_id: str, quote: GenerationQuote
-    ) -> tuple[GenerationReport, tuple[GeneratedPerformance, ...]]:
+    def _prepare_job(self, quote: GenerationQuote) -> Callable[[], str]:
         match quote.price.basis, song_inputs(quote.request, quote.work.choices):
             case PriceBasis.ESTIMATE, dict() as inputs:
-                pass
-            case _:
-                raise GenerationRejected(
-                    "Expect an estimate for one WaveSpeed O2 performance."
-                )
-        try:
-            session = self._service.session()
-        except RecoveryFailed as error:
-            raise GenerationRejected(str(error)) from error
-        self._authority.begin_submission(run_id, operation_id, quote)
-        try:
-            evidence = Evidence(Status.ACCEPTED, session.submit(inputs))
-        except RecoveryFailed:
-            evidence = Evidence(Status.UNCERTAIN)
-        return GenerationReport(evidence), ()
+                session = self._service.session()
+                return lambda: session.submit(inputs)
+        raise GenerationRejected("Expect an estimate for one WaveSpeed O2 performance.")
 
     def retrieve(self, progress: GenerationProgress, result_id: str) -> bytes:
         return WaveSpeedRecovery(self._service).retrieve(progress, result_id)

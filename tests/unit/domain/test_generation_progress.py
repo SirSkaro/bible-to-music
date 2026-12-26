@@ -150,6 +150,27 @@ def test_a_later_status_check_cannot_drop_or_replace_a_known_result() -> None:
             pair.advance(GenerationReport(None, changed))
 
 
+def test_a_local_refusal_ends_only_the_matching_unsubmitted_request() -> None:
+    with pytest.raises(ValueError, match="quote"):
+        PAIR.reject_unsubmitted(replace(QUOTE, work=Generation(SONG, 1)))
+    refused = PAIR.reject_unsubmitted(QUOTE)
+    assert refused.operation.evidence == Evidence(Status.REJECTED)
+    assert not refused.outstanding
+
+
+def test_a_local_refusal_cannot_release_another_callers_submission() -> None:
+    sending = PAIR.begin_submission(QUOTE)
+    with pytest.raises(ValueError, match="fresh reservation"):
+        sending.reject_unsubmitted(QUOTE)
+
+
+def test_confirmed_rejection_can_resolve_an_uncertain_submission() -> None:
+    sending = PAIR.begin_submission(QUOTE)
+    confirmed = sending.advance(GenerationReport(Evidence(Status.REJECTED)))
+    assert confirmed.operation.held == USD(0)
+    assert not confirmed.outstanding
+
+
 def test_a_reloaded_request_can_begin_submission_on_the_same_terms() -> None:
     reloaded = replace(PAIR, request=replace(REQUEST))
     sending = reloaded.begin_submission(QUOTE)

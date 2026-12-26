@@ -1,6 +1,6 @@
 # ADR 0023 · Separate generation authority from evidence of its outcome
 
-**Status.** [F10](../futures.md#f10-admit-generation-through-one-application-contract) implements a single generation admission path. [F11](../futures.md#f11-check-recording-integrity-at-the-right-boundary) implements the recording checks below. [F12](../futures.md#f12-separate-financial-and-generation-evidence) implements the [evidence transitions](#evidence-transitions) below. [F13](../futures.md#f13-distinguish-offers-history-and-recovery) separates [offers, history and recovery](#offers-history-and-recovery).
+**Status.** [F10](../futures.md#f10-admit-generation-through-one-application-contract) implements a single generation admission path. [F11](../futures.md#f11-check-recording-integrity-at-the-right-boundary) implements the recording checks below. [F12](../futures.md#f12-separate-financial-and-generation-evidence) implements the [evidence transitions](#evidence-transitions) below. [F13](../futures.md#f13-distinguish-offers-history-and-recovery) separates [offers, history and recovery](#offers-history-and-recovery). [F14](../futures.md#f14-consolidate-quoted-submission-policy) distinguishes [local refusal and provider rejection](#local-refusal-and-provider-rejection).
 
 ## Context
 
@@ -37,6 +37,19 @@ Keep **one operation identity within the production run**. The [run](../../src/b
 | Can I try to resume? | Generation progress identifies outstanding work. The application checks for a recovery implementation for the saved generator. | An installed implementation may lack a usable job ID or access. Only Resume opens it. A missing implementation leaves work outstanding and the plan protected. |
 
 **One coherent read.** Suppose another session admits the first request during preparation and takes the last attempt and $0.07. The [editor query](0011-port-contracts.md) reads the run and history together after preparation. It must show the hold, zero remaining attempts and a refusal together. An independent history reader can skip preparation entirely. The snapshot ends before price checks, recovery or admission. A later competing hold can invalidate an offer. Check again before a provider price lookup and at admission.
+
+## Local refusal and provider rejection
+
+A caller can establish that **it** could not submit a request. Only the saved operation can establish whether **anyone else** already began submission. The [same fresh reservation check](../../src/bible_music/domain/generation_progress.py) protects both decisions. Under the [write lock](0010-local-sqlite-persistence.md#offline-generation), exactly one of the competing changes can succeed.
+
+| First fact established | Effect on a $0.09 pair | What a later caller can do |
+| --- | --- | --- |
+| No local access while the exact reservation is fresh | Reject the unsubmitted operation. Release $0.09 and both attempts. | A late send fails. Another performance requires a new operation. |
+| Another caller committed permission to send | Keep $0.09 and both attempts held until acceptance is known. | A local key failure cannot release the holds. A second send fails even after restart. |
+| Provider confirms no work and no charge | Resolve uncertainty as rejection. Release both holds. | Rejection is final. A new operation needs its own admission. |
+| Provider identifies an accepted job | Count both attempts and $0.09 calculated until settlement. | Recover the saved job. A missing recording or inaccessible key cannot undo acceptance. |
+
+[GenerateTakes](../../src/bible_music/app/generation/generation.py) uses the conditional local refusal path for an unavailable voice too. A failure after speech synthesis starts counts the attempt. Only quoted jobs use the [one-use send guard](0011-port-contracts.md). Recovery can report evidence but cannot claim permission.
 
 ## Evidence transitions
 

@@ -161,6 +161,22 @@ def test_the_exact_admission_precedes_the_one_post_and_returns_the_prediction() 
     traffic.complete()
 
 
+def test_a_second_submission_during_the_post_cannot_buy_another_performance() -> None:
+    traffic = WaveSpeedExchanges()
+    authority = Mock()
+    authority.begin_submission.side_effect = [None, ValueError("Already submitted")]
+    submission = WaveSpeedSubmission(service_for(traffic), authority)
+
+    def compete_for_the_same_operation() -> None:
+        with pytest.raises(ValueError, match="Already submitted"):
+            submission.submit_quoted("run", "op", QUOTE)
+
+    traffic.replay("o2-created", before_reply=compete_for_the_same_operation)
+    report, _ = submission.submit_quoted("run", "op", QUOTE)
+    assert report == GenerationReport(ACCEPTED)
+    traffic.complete()
+
+
 @pytest.mark.parametrize(
     "changes",
     [

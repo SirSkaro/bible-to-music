@@ -38,6 +38,8 @@ REQUEST = GenerationRequest(
     "Solo",
 )
 JOB = Evidence(Status.ACCEPTED, "job")
+QUOTE = GenerationQuote(REQUEST, Generation(SONG, 2), RequestPrice(USD(3_000)))
+LIMITS = RunLimits(USD(3_000), 2, 0)
 
 
 @pytest.fixture
@@ -56,14 +58,37 @@ def ledger(connection: Connection) -> SqliteProductionRuns:
 
 @pytest.fixture
 def pair(ledger: SqliteProductionRuns) -> tuple[str, str]:
-    run = ledger.admit(
-        GenerationQuote(REQUEST, Generation(SONG, 2), RequestPrice(USD(3_000))),
-        RunLimits(USD(3_000), 2, 0),
-        "pair",
-    )
+    run = ledger.admit(QUOTE, LIMITS, "pair")
     key = run.run_id, "pair"
     ledger.record_progress(*key, GenerationReport(JOB))
     return key
+
+
+def test_losing_access_first_releases_the_pair_and_rules_out_a_later_send(
+    ledger: SqliteProductionRuns,
+) -> None:
+    run = ledger.admit(QUOTE, LIMITS, "pair")
+    ledger.reject_unsubmitted(run.run_id, "pair", QUOTE)
+    with pytest.raises(ValueError, match="fresh reservation"):
+        ledger.begin_submission(run.run_id, "pair", QUOTE)
+    refused = ledger.get(run.run_id)
+    assert refused.reserved == USD(0)
+    assert refused.attempts[SONG].remaining == 2
+    assert refused.operation("pair").evidence == Evidence(Status.REJECTED)
+
+
+def test_losing_access_after_a_competing_send_cannot_release_the_pair(
+    ledger: SqliteProductionRuns, connection: Connection
+) -> None:
+    run = ledger.admit(QUOTE, LIMITS, "pair")
+    competitor = SqliteProductionRuns(lambda: nullcontext(connection))
+    competitor.begin_submission(run.run_id, "pair", QUOTE)
+    with pytest.raises(ValueError, match="fresh reservation"):
+        ledger.reject_unsubmitted(run.run_id, "pair", QUOTE)
+    pending = competitor.get(run.run_id)
+    assert pending.reserved == USD(3_000)
+    assert pending.attempts[SONG].held == 2
+    assert pending.operation("pair").evidence == Evidence(Status.UNCERTAIN)
 
 
 def test_reading_an_unfunded_song_leaves_the_plan_unlinked(

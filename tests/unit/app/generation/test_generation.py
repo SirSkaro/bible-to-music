@@ -174,30 +174,46 @@ def test_admit_register_and_settle_one_performance_in_the_same_run() -> None:
     assert result.take_ids == ("registered",)
 
 
-@pytest.mark.parametrize(
-    ("failure", "outcome"),
-    [
-        (
-            GenerationRejected("Unavailable"),
-            GenerationReport(Evidence(Status.REJECTED)),
-        ),
-        (GenerationFailed("No recording", FREE), GenerationReport(FREE, ())),
-    ],
-)
-def test_only_a_confirmed_refusal_releases_the_attempt(
-    failure: Exception, outcome: GenerationReport
-) -> None:
+@pytest.fixture
+def free_solo() -> tuple[GenerateTakes, Mock, Mock, Mock]:
     ledger, generator, takes = Mock(), Mock(), Mock()
     approvals = Mock()
     approvals.latest_arrangement.return_value = APPROVAL
     generator.performance_count.return_value = 1
     generator.prepare.return_value = REQUEST
-    run = ProductionRun.create(LIMITS)
-    ledger.admit.return_value = run
-    generator.submit.side_effect = failure
-    with pytest.raises(type(failure), match=str(failure)):
-        GenerateTakes(approvals, ledger, selected(generator), takes)(COMMAND)
-    ledger.record_progress.assert_called_once_with(run.run_id, "request", outcome)
+    ledger.admit.return_value = ProductionRun.create(LIMITS)
+    return (
+        GenerateTakes(approvals, ledger, selected(generator), takes),
+        ledger,
+        generator,
+        takes,
+    )
+
+
+def test_an_unavailable_voice_releases_only_an_unstarted_attempt(
+    free_solo: tuple[GenerateTakes, Mock, Mock, Mock],
+) -> None:
+    generate, ledger, generator, takes = free_solo
+    generator.submit.side_effect = GenerationRejected("Unavailable")
+    with pytest.raises(GenerationRejected, match="Unavailable"):
+        generate(COMMAND)
+    quote = GenerationQuote(REQUEST, Generation(SONG, 1), RequestPrice(USD(0)))
+    ledger.reject_unsubmitted.assert_called_once_with(
+        ledger.admit.return_value.run_id, "request", quote
+    )
+    takes.register_generated_take.assert_not_called()
+
+
+def test_a_failed_performance_counts_even_without_a_recording(
+    free_solo: tuple[GenerateTakes, Mock, Mock, Mock],
+) -> None:
+    generate, ledger, generator, takes = free_solo
+    generator.submit.side_effect = GenerationFailed("No recording", FREE)
+    with pytest.raises(GenerationFailed, match="No recording"):
+        generate(COMMAND)
+    ledger.record_progress.assert_called_once_with(
+        ledger.admit.return_value.run_id, "request", GenerationReport(FREE, ())
+    )
     takes.register_generated_take.assert_not_called()
 
 
@@ -589,6 +605,19 @@ class PricedPair:
         self.ledger.record_progress.return_value = GenerationProgress(
             run.run_id, quote.request, admitted.operation("request")
         ).advance(report)
+
+
+def test_a_missing_key_is_a_local_refusal_of_the_exact_pair() -> None:
+    pair = PricedPair()
+    quote = GenerationQuote(REQUEST, Generation(SONG, 2), RequestPrice(USD(90)))
+    run = ProductionRun.create(RunLimits(USD(90), 4, 0))
+    pair.ledger.admit.return_value = run
+    pair.provider.submit_quoted.side_effect = GenerationRejected("No key")
+    command = replace(COMMAND, budget=USD(90), confirmation=pair.inspect().confirmation)
+    with pytest.raises(GenerationRejected, match="No key"):
+        pair.generate(command)
+    pair.ledger.reject_unsubmitted.assert_called_once_with(run.run_id, "request", quote)
+    pair.ledger.record_progress.assert_not_called()
 
 
 def test_an_unreadable_preference_can_block_only_new_work() -> None:

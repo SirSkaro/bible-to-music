@@ -65,6 +65,15 @@ class GenerationProgress:
 
     def begin_submission(self, quote: GenerationQuote) -> Self:
         """Allow one submission and hold its cost and attempts until acceptance is known."""
+        self._require_fresh_reservation(quote)
+        return self.advance(GenerationReport(Evidence(Status.UNCERTAIN)))
+
+    def reject_unsubmitted(self, quote: GenerationQuote) -> Self:
+        """A local refusal says nothing about work another caller may have sent."""
+        self._require_fresh_reservation(quote)
+        return self.advance(GenerationReport(Evidence(Status.REJECTED)))
+
+    def _require_fresh_reservation(self, quote: GenerationQuote) -> None:
         reservation = self.operation.reservation
         if (
             self.request != quote.request
@@ -73,8 +82,7 @@ class GenerationProgress:
         ):
             raise ValueError("The quote differs from the admitted request.")
         if self.operation.evidence.status is not Status.RESERVED:
-            raise ValueError("Only a fresh reservation can begin submission.")
-        return self.advance(GenerationReport(Evidence(Status.UNCERTAIN)))
+            raise ValueError("This request no longer has a fresh reservation.")
 
     @property
     def pending(self) -> tuple[str, ...]:

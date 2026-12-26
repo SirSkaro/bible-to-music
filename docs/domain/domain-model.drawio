@@ -325,8 +325,8 @@
         <mxCell id="recovery-title" value="Generation progress  ·  value object" parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#135B57;fontSize=16;fontStyle=1;connectable=0;">
           <mxGeometry as="geometry" x="1102" y="900" width="418" height="21" />
         </mxCell>
-        <mxCell id="recovery-rule" value="Submit once. Resume the same job and generator.&#10;A disputed receipt leaves verified results usable." parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#405563;fontSize=15;fontStyle=0;connectable=0;">
-          <mxGeometry as="geometry" x="1102" y="923" width="418" height="42" />
+        <mxCell id="recovery-rule" value="A local refusal releases only a fresh reservation.&#10;Submit once. Resume the same job and generator.&#10;A disputed receipt leaves verified results usable." parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#405563;fontSize=15;fontStyle=0;connectable=0;">
+          <mxGeometry as="geometry" x="1102" y="923" width="418" height="58" />
         </mxCell>
         <mxCell id="legend" value="Each box is an aggregate. Its root enforces the stated rule. Arrows reference other roots by identity. A count describes the targets of one source." parent="1" vertex="1" style="text;html=0;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;overflow=hidden;spacing=0;spacingLeft=0;spacingRight=0;fontFamily=Helvetica;fontColor=#405563;fontSize=15;fontStyle=0;connectable=0;">
           <mxGeometry as="geometry" x="40" y="987" width="1480" height="23" />

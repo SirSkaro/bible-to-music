@@ -937,6 +937,9 @@
           class QtTakeReviewGateway {
           }
           style QtTakeReviewGateway fill:#AAAA00
+          class QuotedJobSubmission {
+          }
+          style QuotedJobSubmission fill:#99DDFF
           class QuotedSubmission {
           }
           style QuotedSubmission fill:#99DDFF
@@ -1657,7 +1660,9 @@
           QtPassageGateway --|> BackgroundGateway
           QtTakeReviewGateway --|> BackgroundGateway
           WordTiming --|> TimeSpan
-          FalSubmission --|> FalPricing
+          FalSubmission --|> QuotedJobSubmission
+          MurekaSubmission --|> QuotedJobSubmission
+          WaveSpeedSubmission --|> QuotedJobSubmission
           ArrangementView --> BriefView : brief
           BriefView --> DirectionView : structure
           BriefView --> DirectionView : genre

@@ -72,6 +72,12 @@ class PlanRunReader(Protocol):
 
 
 class GenerationLedger(GenerationRecords, PlanRunReader, Protocol):
+    def reject_unsubmitted(
+        self, run_id: str, operation_id: str, quote: GenerationQuote
+    ) -> None:
+        """Release a local refusal only while the exact reservation is still fresh."""
+        ...
+
     def admit(
         self,
         quote: GenerationQuote,
@@ -127,7 +133,11 @@ class QuotedSubmission(RecordingRetrieval, Protocol):
     def submit_quoted(
         self, run_id: str, operation_id: str, quote: GenerationQuote
     ) -> tuple[GenerationReport, tuple[GeneratedPerformance, ...]]:
-        """Submit only the admitted input and count under the inspected pricing terms."""
+        """Consume permission for the exact admission before sending once.
+
+        Raise GenerationRejected for a local refusal. Return provider evidence,
+        including any confirmed rejection after submission, in the report.
+        """
         ...
 
 

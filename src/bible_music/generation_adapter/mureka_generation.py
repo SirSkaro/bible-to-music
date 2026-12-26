@@ -1,13 +1,14 @@
 """Submit an admitted O2 performance once. Resume has no submission capability."""
 
+from collections.abc import Callable
 from typing import Optional, cast
 from urllib.parse import quote as path_segment
 
 from bible_music.app.generation.errors import GenerationRejected, RecoveryFailed
 from bible_music.app.generation.ports.outbound import SubmissionAuthority
+from bible_music.app.generation.submission import QuotedJobSubmission
 from bible_music.domain.generation_progress import GenerationProgress, GenerationReport
 from bible_music.domain.generation_request import (
-    GeneratedPerformance,
     GenerationRequest,
     GeneratorIdentity,
 )
@@ -135,13 +136,13 @@ class MurekaRecovery:
         return download(self._service, self._links.get(result_id))
 
 
-class MurekaSubmission:
+class MurekaSubmission(QuotedJobSubmission):
     def __init__(
         self, service: MurekaService, supply: Supply, authority: SubmissionAuthority
     ) -> None:
+        super().__init__(authority)
         self._service = service
         self._supply = supply
-        self._authority = authority
 
     def identity(self) -> GeneratorIdentity:
         return O2
@@ -155,17 +156,12 @@ class MurekaSubmission:
     # The scripted direct service supplies a local bound even at authorization.
     check_price = preview_price
 
-    def submit_quoted(
-        self, run_id: str, operation_id: str, quote: GenerationQuote
-    ) -> tuple[GenerationReport, tuple[GeneratedPerformance, ...]]:
+    def _prepare_job(self, quote: GenerationQuote) -> Callable[[], str]:
         request = quote.request
         request.require_generator(O2)
         if self.check_price(request, quote.work.choices) != quote.price:
             raise GenerationRejected("Mureka price changed. Inspect the new offer.")
-        try:
-            session = open_session(self._service, self._supply)
-        except RecoveryFailed as error:
-            raise GenerationRejected(str(error)) from error
+        session = open_session(self._service, self._supply)
         body = {
             "model": request.generator.model,
             "lyrics": request.lyrics,
@@ -174,15 +170,15 @@ class MurekaSubmission:
             "n": quote.work.choices,
             "stream": False,
         }
-        self._authority.begin_submission(run_id, operation_id, quote)
-        try:
+
+        def send() -> str:
             task = session.request("/v1/song/generate", body)
             job = task.get("id")
             if isinstance(job, str) and job.strip():
-                return GenerationReport(Evidence(Status.ACCEPTED, job)), ()
-        except RecoveryFailed:
-            pass
-        return GenerationReport(Evidence(Status.UNCERTAIN)), ()
+                return job
+            raise RecoveryFailed("No usable Mureka task ID.")
+
+        return send
 
     def retrieve(self, progress: GenerationProgress, result_id: str) -> bytes:
         return MurekaRecovery(self._service, self._supply).retrieve(progress, result_id)

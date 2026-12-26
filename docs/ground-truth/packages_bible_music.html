@@ -76,6 +76,9 @@
           class queries {
           }
           style queries fill:#99DDFF
+          class submission {
+          }
+          style submission fill:#99DDFF
           class views {
           }
           style views fill:#99DDFF
@@ -600,6 +603,11 @@
           outbound --> take
           queries --> arrangement
           queries --> scripture
+          submission --> errors
+          submission --> outbound
+          submission --> generation_progress
+          submission --> generation_request
+          submission --> production_run
           views --> view_validation
           _scripture --> errors
           _scripture --> outbound
@@ -923,6 +931,7 @@
           fal --> pricing
           fal_generation --> errors
           fal_generation --> outbound
+          fal_generation --> submission
           fal_generation --> generation_progress
           fal_generation --> generation_request
           fal_generation --> production_run
@@ -944,6 +953,7 @@
           mureka --> o2
           mureka_generation --> errors
           mureka_generation --> outbound
+          mureka_generation --> submission
           mureka_generation --> generation_progress
           mureka_generation --> generation_request
           mureka_generation --> production_run
@@ -976,6 +986,7 @@
           wavespeed --> pricing
           wavespeed_generation --> errors
           wavespeed_generation --> outbound
+          wavespeed_generation --> submission
           wavespeed_generation --> generation_progress
           wavespeed_generation --> generation_request
           wavespeed_generation --> production_run

@@ -137,6 +137,14 @@ class SqliteProductionRuns:
             sending = current.begin_submission(quote)
             _save_evidence(connection, run_id, sending.operation)
 
+    def reject_unsubmitted(
+        self, run_id: str, operation_id: str, quote: GenerationQuote
+    ) -> None:
+        with self._workspace() as connection, write_transaction(connection):
+            current = _progress(connection, run_id, operation_id)
+            refused = current.reject_unsubmitted(quote)
+            _save_evidence(connection, run_id, refused.operation)
+
     def get(self, run_id: str) -> ProductionRun:
         with self._workspace() as connection:
             return _read_run(connection, run_id)

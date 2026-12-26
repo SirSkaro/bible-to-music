@@ -14,13 +14,11 @@ from bible_music.domain.generation_request import (
     GeneratorIdentity,
 )
 from bible_music.domain.production_run import (
-    Evidence,
     Generation,
     GenerationQuote,
     ProductionRun,
     RequestPrice,
     RunLimits,
-    Status,
 )
 from bible_music.domain.scripture import SongPassage
 from bible_music.domain.take import Take
@@ -209,9 +207,7 @@ class GenerateTakes:
         try:
             report, delivered = submission.submit(*key)
         except GenerationRejected:
-            self._ledger.record_progress(
-                *key, GenerationReport(Evidence(Status.REJECTED))
-            )
+            self._ledger.reject_unsubmitted(*key, submission.quote)
             raise
         except GenerationFailed as error:
             self._ledger.record_progress(*key, GenerationReport(error.evidence, ()))
