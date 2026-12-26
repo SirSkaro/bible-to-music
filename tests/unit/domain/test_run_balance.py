@@ -6,6 +6,11 @@ from bible_music.domain.usd import USD
 pytestmark = [pytest.mark.unit, pytest.mark.q2]
 
 
+def test_a_balance_requires_each_dollar_amount_to_be_named() -> None:
+    with pytest.raises(TypeError):
+        RunBalance(USD(1_000), USD(50), USD(300), USD(230))
+
+
 def test_reservations_commit_funds_before_they_count_as_spending() -> None:
     balance = RunBalance(
         cap=USD(1_000), reserved=USD(50), calculated=USD(300), settled=USD(230)

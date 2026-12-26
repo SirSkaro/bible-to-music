@@ -1,8 +1,6 @@
 # ADR 0023 · Separate generation authority from evidence of its outcome
 
-**Status.** [F10](../futures.md#f10-admit-generation-through-one-application-contract) implements a single generation admission path. [F11](../futures.md#f11-check-recording-integrity-at-the-right-boundary) implements the recording checks below. [F12](../futures.md#f12-separate-financial-and-generation-evidence) implements the [evidence transitions](#evidence-transitions) below. [F13](../futures.md#f13-distinguish-offers-history-and-recovery) separates [offers, history and recovery](#offers-history-and-recovery). [F14](../futures.md#f14-consolidate-quoted-submission-policy) distinguishes [local refusal and provider rejection](#local-refusal-and-provider-rejection).
-
-[F15](../futures.md#f15-distill-production-accounting) makes the distinction between authority and commitments explicit in the [run balance](0002-replaceable-workflow-steps.md#run-balance).
+**Status.** [F10](../futures.md#f10-admit-generation-through-one-application-contract) implements a single generation admission path. [F11](../futures.md#f11-check-recording-integrity-at-the-right-boundary) implements the recording checks below. [F12](../futures.md#f12-separate-financial-and-generation-evidence) implements the [evidence transitions](#evidence-transitions) below. [F13](../futures.md#f13-distinguish-offers-history-and-recovery) separates [offers, history and recovery](#offers-history-and-recovery). [F14](../futures.md#f14-consolidate-quoted-submission-policy) distinguishes [local refusal and provider rejection](#local-refusal-and-provider-rejection). [F15](../futures.md#f15-distill-production-accounting) makes the distinction between authority and commitments explicit in the [run balance](0002-replaceable-workflow-steps.md#run-balance).
 
 ## Context
 
