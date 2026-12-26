@@ -52,3 +52,13 @@ def test_interruption_and_expiration_leave_the_original_recoverable(
         download(MurekaService(traffic, Mock(), Mock()), url)
     assert "synthetic" not in str(caught.value)
     traffic.complete()
+
+
+def test_a_successful_response_with_invalid_media_is_still_recoverable() -> None:
+    traffic = Exchanges()
+    url = "https://audio.invalid/first.wav?signature=synthetic"
+    traffic.expect("GET", url, None, b"expired link", status=200)
+    with pytest.raises(RecoveryFailed, match="media") as caught:
+        download(MurekaService(traffic, Mock(), Mock()), url)
+    assert "synthetic" not in str(caught.value)
+    traffic.complete()

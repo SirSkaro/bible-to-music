@@ -1,6 +1,6 @@
 # ADR 0023 · Separate generation authority from evidence of its outcome
 
-**Status.** [F10](../futures.md#f10-admit-generation-through-one-application-contract) implements a single generation admission path. The producer agreed to the treatment of contradictory receipts below for [F12](../futures.md#f12-separate-financial-and-generation-evidence). That behavior remains to be implemented.
+**Status.** [F10](../futures.md#f10-admit-generation-through-one-application-contract) implements a single generation admission path. [F11](../futures.md#f11-check-recording-integrity-at-the-right-boundary) implements the recording checks below. The producer agreed to the treatment of contradictory receipts below for [F12](../futures.md#f12-separate-financial-and-generation-evidence). That behavior remains to be implemented.
 
 ## Context
 
@@ -39,7 +39,13 @@ Decide which facts are admissible in the domain before committing the accepted c
 
 Delivery includes verifying the original before marking a result saved. A complete PCM download, a measurable edited mix and a byte-exact copy are different guarantees. Generation owns the provider's media contract and retries. The repair reader owns accepted local formats and duration. [Storage](0017-lossless-wavpack-storage.md) owns lossless restoration and checksum verification. The domain owns result identity and take lineage.
 
-Keep those decisions separate even if [F11](../futures.md#f11-check-recording-integrity-at-the-right-boundary) finds stable shared facts about frames or chunks. A common parser would need to justify its dependency cost. A corrupt download that round-trips exactly is still corrupt.
+**F11 decision.** Share the [complete PCM check](../../src/bible_music/generation_adapter/pcm.py) within generation. WaveSpeed, fal and direct Mureka require one complete RIFF/WAVE original. A malformed reply leaves its identified result pending. Local speech requires the same audio integrity, but a failed render consumes the free attempt and has no remote copy to retrieve. Each path retains its own failure handling.
+
+The byte count declared by the data chunk excludes its RIFF pad. A final whole frame can be followed by half a sample. Check the declared size against the frame size and walk the whole container, including metadata after the audio. Preserve the original bytes. This establishes structural completeness. It cannot establish whether the provider used a lossy source or returned the intended performance.
+
+The [local repair reader](../../src/bible_music/storage_adapter/wav_import.py) also checks the frame size against the channels and sample width, and the byte rate against the sample rate and frame size. A false duration can invalidate a good join or admit one past the end. Repair also supports floating point, RF64 size overrides and trailing wrapper bytes. It measures the mix and explains errors to the producer. Generation requires the entire declared wrapper to match the response.
+
+Keep the two frame equations local. Sharing them today would introduce a dependency between independent adapters or a new component for two arithmetic checks. Sharing the walkers would also couple different end conditions and RF64 handling. Reconsider a small independent format reader if a third consumer needs those facts or a format correction repeatedly changes both readers. Keep format decisions, recovery, duration and codec verification with their current owners.
 
 ## Consequences and verification
 

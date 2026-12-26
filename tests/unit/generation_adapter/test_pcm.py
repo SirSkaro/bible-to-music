@@ -1,6 +1,7 @@
 import wave
 from io import BytesIO
 from pathlib import Path
+from struct import pack
 
 import pytest
 
@@ -78,3 +79,120 @@ def test_mismatched_container_lengths_are_not_accepted(difference: int) -> None:
     resized = raw[:4] + (len(raw) - 8 + difference).to_bytes(4, "little") + raw[8:]
     with pytest.raises(RecoveryFailed, match="media"):
         require_wav(resized)
+
+
+def test_riff_padding_cannot_complete_a_sample_frame() -> None:
+    raw = pcm(2, 1, 2)
+    padded = raw[:40] + (3).to_bytes(4, "little") + raw[44:]
+    with pytest.raises(RecoveryFailed, match="media"):
+        require_wav(padded)
+
+
+@pytest.mark.parametrize(
+    ("offset", "field"),
+    [
+        pytest.param(20, b"\x00\0", id="unknown-encoding"),
+        pytest.param(20, b"\x03\0", id="float"),
+        pytest.param(24, bytes(8), id="zero-rate"),
+        pytest.param(28, bytes(4), id="inconsistent-byte-rate"),
+        pytest.param(28, pack("<I", 352800), id="double-byte-rate"),
+        pytest.param(28, pack("<IH", 88200, 2), id="mono-alignment-in-stereo"),
+        pytest.param(28, pack("<IH", 352800, 8), id="double-frame-alignment"),
+    ],
+)
+def test_incoherent_pcm_layout_is_not_a_recording(offset: int, field: bytes) -> None:
+    raw = bytearray(pcm(2, 2, 2))
+    raw[offset : offset + len(field)] = field
+    with pytest.raises(RecoveryFailed, match="media"):
+        require_wav(bytes(raw))
+
+
+def chunk(tag: bytes, payload: bytes) -> bytes:
+    return pack("<4sI", tag, len(payload)) + payload + bytes(len(payload) % 2)
+
+
+def riff(*chunks: bytes) -> bytes:
+    return chunk(b"RIFF", b"WAVE" + b"".join(chunks))
+
+
+def test_odd_sized_metadata_and_complete_odd_sized_audio_can_coexist() -> None:
+    require_wav(
+        riff(
+            chunk(b"JUNK", b"fmt "),
+            pcm(1, 1, 1)[12:36],
+            chunk(b"iXML", b"data!"),
+            chunk(b"data", b"abc"),
+            chunk(b"LIST", b"INFO"),
+        )
+    )
+
+
+@pytest.mark.parametrize(
+    "trailer",
+    [
+        pytest.param(b"LIST", id="short-header"),
+        pytest.param(b"JUNK\x03\0\0\0abc", id="missing-pad"),
+        pytest.param(chunk(b"data", b"ab"), id="second-recording"),
+        pytest.param(pcm(1, 2, 2)[12:36], id="changed-format"),
+    ],
+)
+def test_an_incomplete_or_ambiguous_wrapper_after_the_audio_is_recoverable(
+    trailer: bytes,
+) -> None:
+    with pytest.raises(RecoveryFailed, match="media"):
+        require_wav(riff(pcm(2, 1, 2)[12:], trailer))
+
+
+def extensible_pcm(
+    extension_size: int = 22, subtype: int = 1, extra: bytes = b"", tag: int = 0xFFFE
+) -> bytes:
+    layout = pack("<HHIIHH", tag, 2, 48000, 384000, 8, 32)
+    extension = pack("<HHII", extension_size, 24, 3, subtype) + bytes.fromhex(
+        "00001000800000aa00389b71"
+    )
+    return riff(chunk(b"fmt ", layout + extension + extra), chunk(b"data", bytes(8)))
+
+
+def test_extensible_pcm_uses_the_container_width_for_frame_alignment() -> None:
+    require_wav(extensible_pcm())
+    require_wav(extensible_pcm(24, extra=b"ab"))
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        pytest.param(extensible_pcm(21), id="incomplete-extension"),
+        pytest.param(extensible_pcm(23), id="overstated-extension"),
+        pytest.param(extensible_pcm(subtype=0), id="unknown-subtype"),
+        pytest.param(extensible_pcm(tag=0xFFFF), id="unknown-format-tag"),
+        pytest.param(extensible_pcm(subtype=3), id="extensible-float"),
+        pytest.param(pcm(0, 1, 2), id="empty-audio"),
+        pytest.param(
+            riff(extensible_pcm(subtype=3)[12:60], pcm(2, 1, 2)[12:]),
+            id="conflicting-format-before-data",
+        ),
+        pytest.param(riff(chunk(b"data", bytes(8))), id="missing-format"),
+        pytest.param(
+            riff(chunk(b"fmt ", b""), chunk(b"data", bytes(8))), id="short-format"
+        ),
+    ],
+)
+def test_a_recording_needs_a_complete_pcm_format_and_audio(raw: bytes) -> None:
+    with pytest.raises(RecoveryFailed, match="media"):
+        require_wav(raw)
+
+
+@pytest.mark.parametrize(
+    ("container", "form"),
+    [(b"RF64", b"WAVE"), (b"RIFX", b"WAVE"), (b"RIFF", b"AVI "), (b"RIFF", b"WEBP")],
+)
+def test_pcm_chunks_alone_cannot_establish_a_wave_container(
+    container: bytes, form: bytes
+) -> None:
+    with pytest.raises(RecoveryFailed, match="media"):
+        require_wav(chunk(container, form + pcm(1, 1, 2)[12:]))
+
+
+def test_a_sample_one_bit_wider_than_a_byte_needs_two_bytes() -> None:
+    layout = pack("<HHIIHH", 1, 1, 8000, 16000, 2, 9)
+    require_wav(riff(chunk(b"fmt ", layout), chunk(b"data", bytes(2))))

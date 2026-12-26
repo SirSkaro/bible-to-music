@@ -194,3 +194,32 @@ def test_repair_reader_explains_an_unreadable_file(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="Could not read the repaired WAV"):
         LocalRepairWavReader().read(str(path))
+
+
+@pytest.mark.parametrize(
+    ("alignment", "byte_rate"),
+    [
+        pytest.param(2, 16000, id="half-frame"),
+        pytest.param(8, 64000, id="double-frame"),
+        pytest.param(4, 16000, id="half-byte-rate"),
+        pytest.param(4, 64000, id="double-byte-rate"),
+    ],
+)
+def test_the_repair_timeline_requires_a_consistent_stereo_frame_size(
+    tmp_path: Path, alignment: int, byte_rate: int
+) -> None:
+    layout = pack("<HHIIHH", 1, 2, 8000, byte_rate, alignment, 16)
+    path = tmp_path / "mix.wav"
+    path.write_bytes(_riff(_chunk(b"fmt ", layout), _chunk(b"data", bytes(32000))))
+    with pytest.raises(ValueError, match="frame size"):
+        LocalRepairWavReader().read(str(path))
+
+
+def test_a_repair_with_partial_byte_samples_uses_whole_bytes_per_channel(
+    tmp_path: Path,
+) -> None:
+    layout = pack("<HHIIHH", 1, 2, 8000, 32000, 4, 9)
+    wav = _riff(_chunk(b"fmt ", layout), _chunk(b"data", bytes(32000)))
+    path = tmp_path / "mix.wav"
+    path.write_bytes(wav)
+    assert LocalRepairWavReader().read(str(path)) == (wav, 1000)

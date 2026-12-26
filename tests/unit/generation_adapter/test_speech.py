@@ -1,6 +1,8 @@
 import subprocess
 import wave
 from dataclasses import replace
+from io import BytesIO
+from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
@@ -150,9 +152,6 @@ def test_no_scratch_space_refuses_the_request_before_starting_speech(
 def test_real_voice_boundary_returns_the_complete_wav_and_removes_the_temporary_copy(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from io import BytesIO
-    from pathlib import Path
-
     rendered = BytesIO()
     with wave.open(rendered, "wb") as output:
         output.setparams((1, 2, 22050, 0, "NONE", ""))
@@ -171,3 +170,19 @@ def test_real_voice_boundary_returns_the_complete_wav_and_removes_the_temporary_
     monkeypatch.setattr(subprocess, "run", render)
     assert speak("Sing — again!") == rendered.getvalue()
     assert not destinations[0].exists()
+
+
+def test_partial_speech_costs_an_attempt_but_cannot_be_saved(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def render(command: list[str], **options: object) -> None:
+        target = Path(command[command.index("-o") + 1])
+        with wave.open(str(target), "wb") as output:
+            output.setparams((1, 2, 22050, 0, "NONE", ""))
+            output.writeframes(b"\x01\x02\x03\x04")
+        target.write_bytes(target.read_bytes()[:-1])
+
+    monkeypatch.setattr(subprocess, "run", render)
+    with pytest.raises(GenerationFailed) as failure:
+        speak("Begin")
+    assert failure.value.evidence == Evidence(Status.SETTLED, charge=USD(0))

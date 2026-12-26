@@ -184,3 +184,17 @@ def test_producer_repairs_a_take_and_auditions_its_new_audio_revision(
     repaired_export = tmp_path / "repair-reviewed.wav"
     producer.export_wav(repaired_export)
     assert repaired_export.read_bytes() == repaired_wav
+
+
+def test_a_repair_with_an_ambiguous_timeline_leaves_the_original_selected(
+    producer_repairing_a_take: TakeReviewScenario,
+    tmp_path: Path,
+) -> None:
+    producer = producer_repairing_a_take
+    producer.open_take(TAKE_ID)
+    # Three seconds of mono 16-bit silence. The declared four-byte frame halves it.
+    wav = bytearray(_synthetic_wav(0))
+    wav[32:34] = b"\x04\0"
+    rendered = tmp_path / "ambiguous.wav"
+    rendered.write_bytes(wav)
+    producer.expect_repair_refused(rendered, "frame size")

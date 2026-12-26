@@ -94,6 +94,15 @@ class WaveSpeedStudio:
         finally:
             reply.release()
 
+    def deliver_partial_frame(self, audio: bytes) -> None:
+        # Reclassify the last sample byte as padding. HTTP and RIFF lengths still agree.
+        assert audio[32:36] == b"\x02\0\x10\0"
+        size = len(audio) - 44
+        assert audio[36:44] == b"data" + size.to_bytes(4, "little")
+        self.deliver(
+            audio[:40] + (size - 1).to_bytes(4, "little") + audio[44:-1] + b"\0"
+        )
+
     def deliver(self, audio: bytes) -> None:
         url = self._report_completion()
         self._traffic.expect("GET", url, audio)

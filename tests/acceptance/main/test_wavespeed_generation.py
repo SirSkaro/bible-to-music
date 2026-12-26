@@ -220,3 +220,37 @@ def test_close_during_an_interrupted_download_then_recover_the_original_once(
     producer.audition_open_take(audio)
     assert local_keys.reads == reads
     wavespeed.complete()
+
+
+def test_an_incomplete_frame_leaves_the_paid_result_available_after_restart(
+    producer: PassagesScenario, wavespeed: WaveSpeedStudio
+) -> None:
+    inspect_song(producer)
+    wavespeed.list_price_estimate()
+    wavespeed.accept()
+    producer.request_performance()
+
+    audio = REPEATED_WAV.read_bytes()
+    wavespeed.deliver_partial_frame(audio)
+    producer.resume_generation()
+    producer.expect_generation_status("complete PCM WAV")
+    producer.expect_generation_progress(
+        "0 of 1 recording saved", "1 recording to retrieve"
+    )
+    wavespeed.complete()
+
+    producer.restart()
+    producer.open_source_passage("Titus 1:1")
+    producer.arrange_song_passage(1)
+    wavespeed.deliver(audio)
+    producer.resume_generation()
+    take = producer.wait_for_saved_take()
+    producer.expect_generation_finished()
+    producer.expect_no_attempts_left()
+    producer.expect_run_budget("$1.00", "$0.00", "$0.00", "$0.93", calculated="$0.07")
+    producer.back_to_song_passages()
+    producer.open_song_passage(1)
+    producer.expect_takes(take)
+    producer.open_registered_take(take)
+    producer.audition_open_take(audio)
+    wavespeed.complete()

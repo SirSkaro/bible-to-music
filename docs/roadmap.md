@@ -2,7 +2,7 @@
 
 The [creative principles](creative-principles.md) guide the six cycles below. See the [futures roadmap](futures.md) for design work on existing behavior and [longer-term production opportunities](production-opportunities.md) for ideas still open for exploration.
 
-**Next — [F11. Check recording integrity at the right boundary](futures.md#f11-check-recording-integrity-at-the-right-boundary) · High.** [WaveSpeed desktop recovery](#466d5-wavespeed-in-the-offline-desktop) and [exact USD](#exact-usd-amounts) are implemented offline. Start a fresh development workspace for [F10’s plan-to-run link](decisions/0010-local-sqlite-persistence.md#offline-generation). Complete the [generation futures round](futures.md#generation-and-production-runs) before reviewing [live enablement](#466e-enable-the-selected-provider) with the producer. The [one authorized purchase](wavespeed-o2-research.md#one-live-purchase) is complete. Hold fal funding. The installed desktop still submits speech only.
+**Next — [F12. Separate financial and generation evidence](futures.md#f12-separate-financial-and-generation-evidence) · Extra High.** [WaveSpeed desktop recovery](#466d5-wavespeed-in-the-offline-desktop) and [exact USD](#exact-usd-amounts) are implemented offline. Start a fresh development workspace for [F10’s plan-to-run link](decisions/0010-local-sqlite-persistence.md#offline-generation). Complete the [generation futures round](futures.md#generation-and-production-runs) before reviewing [live enablement](#466e-enable-the-selected-provider) with the producer. The [one authorized purchase](wavespeed-o2-research.md#one-live-purchase) is complete. Hold fal funding. The installed desktop still submits speech only.
 
 ## At a glance
 
@@ -310,7 +310,7 @@ Keep offline speech available throughout. Develop and verify 4.6.1–4.6.5 witho
 | 4.6.6c.2 · Implemented | [Verify desktop responsiveness and recovery](#466c2-desktop-responsiveness-and-recovery) with slow and interrupted responses | Small–moderate | High |
 | 4.6.6d · Done | [Explore the selected API and prove the adapter offline](#466d-bounded-live-exploration) | See individual steps | High–Extra High |
 | Accounting · Implemented offline | [Preserve exact USD amounts](#exact-usd-amounts) | Moderate–large | Extra High |
-| F10–F18 · F11 next | [Review and improve generation and production runs](futures.md#generation-and-production-runs) one cycle at a time | See individual steps | High–Extra High |
+| F10–F18 · F12 next | [Review and improve generation and production runs](futures.md#generation-and-production-runs) one cycle at a time | See individual steps | High–Extra High |
 | 4.6.6e | [Enable the selected provider](#466e-enable-the-selected-provider) through the desktop | Depends on provider | Extra High |
 
 **From 4.4.** A generator gets the original run ID, operation ID and prepared request at submission. Reconciliation gets the saved progress, including any known job ID. Retrieval gets the progress and a stable result ID. Provider-specific URLs, credentials and job lookup details stay in the adapter. Supply a final result set only when it is stable. Check whether results can expire before that point. Revisit the contract if the provider requires incremental retrieval. Free speech and quoted generation use separate submission ports and share one ledger.

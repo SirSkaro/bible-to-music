@@ -1,7 +1,6 @@
 """Perform an approved arrangement in a single speaking voice."""
 
 import subprocess
-import wave
 from collections.abc import Callable
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -21,6 +20,8 @@ from bible_music.domain.generation_request import (
 )
 from bible_music.domain.production_run import Evidence, Status
 from bible_music.domain.usd import ZERO_USD
+
+from .pcm import is_complete_pcm
 
 _GENERATOR = GeneratorIdentity("apple", "macOS speech")
 _FILE_FORMAT = "WAVE"
@@ -112,13 +113,14 @@ def speak(text: str) -> bytes:
                 "Local speech synthesis failed.", _free_performance()
             ) from error
         try:
-            with wave.open(str(wav)) as audio:
-                if not audio.getnframes():
-                    raise GenerationFailed(
-                        "The local voice produced no audio.", _free_performance()
-                    )
-            return wav.read_bytes()
-        except (OSError, EOFError, wave.Error) as error:
+            recording = wav.read_bytes()
+        except OSError as error:
             raise GenerationFailed(
                 "Could not read the spoken recording.", _free_performance()
             ) from error
+        if not is_complete_pcm(recording):
+            raise GenerationFailed(
+                "The local voice produced no audio or an incomplete WAV.",
+                _free_performance(),
+            )
+        return recording

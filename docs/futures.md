@@ -1,14 +1,14 @@
 # Bible Music futures roadmap
 
-**Next — [F11. Check recording integrity at the right boundary](#f11-check-recording-integrity-at-the-right-boundary) · High.** Use a fresh development workspace after [F10](#f10-admit-generation-through-one-application-contract). Work through F11–F18 one cycle at a time. Then return to the producer for the [live enablement decision](roadmap.md#466e-enable-the-selected-provider). Keep this round offline. The installed desktop still submits speech only.
+**Next — [F12. Separate financial and generation evidence](#f12-separate-financial-and-generation-evidence) · Extra High.** Use a fresh development workspace after [F10](#f10-admit-generation-through-one-application-contract). Work through F12–F18 one cycle at a time. Then return to the producer for the [live enablement decision](roadmap.md#466e-enable-the-selected-provider). Keep this round offline. The installed desktop still submits speech only.
 
 ## Generation and production runs
 
 | Cycle | Design question | Priority | Effort | Reasoning | Status |
 | --- | --- | --- | --- | --- | --- |
 | [F10](#f10-admit-generation-through-one-application-contract) | Can a generation operation outlive the information needed to finish it? | High | Moderate | Extra High | Implemented |
-| [F11](#f11-check-recording-integrity-at-the-right-boundary) | How do we know we received a complete recording? | High | Small–moderate | High | Next |
-| [F12](#f12-separate-financial-and-generation-evidence) | Which facts can arrive independently or conflict? | High | Moderate–large | Extra High | Planned |
+| [F11](#f11-check-recording-integrity-at-the-right-boundary) | How do we know we received a complete recording? | High | Small–moderate | High | Implemented |
+| [F12](#f12-separate-financial-and-generation-evidence) | Which facts can arrive independently or conflict? | High | Moderate–large | Extra High | Next |
 | [F13](#f13-distinguish-offers-history-and-recovery) | What may the producer start, inspect or resume? | High | Moderate | Extra High | Planned |
 | [F14](#f14-consolidate-quoted-submission-policy) | Who consumes permission to submit exactly once? | High | Moderate | Extra High | Planned |
 | [F15](#f15-distill-production-accounting) | Which calculations belong together in a run balance? | Medium | Small–moderate | High | Planned |
@@ -258,11 +258,19 @@ Focused mutation passed every file floor with 1,089/1,099 confirmed kills in the
 
 ## F11. Check recording integrity at the right boundary
 
-**Start with the missed frame.** In the [WaveSpeed replay](../tests/component/generation_adapter/test_wavespeed_generation.py) change the 91,200-byte PCM data chunk to declare 91,199 bytes and replace the last byte with a RIFF pad. The container length remains correct. With two bytes per frame, [generation](../src/bible_music/generation_adapter/pcm.py) reads the last whole frame and overlooks half a frame. The review reproduced a saved take with no pending results, even after a byte-exact WavPack round trip. [Repair](../src/bible_music/storage_adapter/wav_import.py) rejects that input. Existing [truncation tests](../tests/unit/generation_adapter/test_pcm.py) cover a payload shorter than its declaration.
+**Implemented offline.** The [WaveSpeed desktop example](../tests/acceptance/main/test_wavespeed_generation.py) reproduced a saved take from 91,199 bytes of 16-bit mono PCM followed by one RIFF pad byte. The HTTP length, container size and WavPack round trip all passed. Reading the last whole frame hid the remaining half frame. The desktop now shows one recording to retrieve. After restart a valid reply registers one take and auditions the original bytes. The single attempt and $0.07 calculated expenditure stand.
 
-Prove an incomplete download leaves the result pending, permits a later valid retrieval and registers one take. Exercise zero rate, invalid frame alignment, valid odd-sized chunks with padding and extra metadata at the lowest useful scope. Keep provider errors recoverable. Preserve the producer’s exact bytes and the [codec guarantee](decisions/0017-lossless-wavpack-storage.md).
+**Two independent failures.** [Direct Mureka](../tests/unit/generation_adapter/test_mureka_http.py) accepted an error body with HTTP 200. [Local speech](../tests/unit/generation_adapter/test_speech.py) accepted a truncated render with a nonzero declared frame count. All four generation paths now check the [complete PCM original](../src/bible_music/generation_adapter/pcm.py). Rejected downloads are recoverable. Failed speech has no provider copy. [Format examples](../tests/unit/generation_adapter/test_pcm.py) cover odd-sized chunks, metadata, extensible PCM, sample and byte rates, frame alignment and truncation.
 
-**Test the case for sharing.** Generation expects a complete PCM original. Repair measures the duration of a local mix and can support RF64 and floating point. Storage verifies faithful restoration. Keep their formats, error handling and decisions independent. Begin with a local correction. If both readers demonstrably need the same chunk or frame arithmetic, consider sharing just those facts. Compare the maintenance cost with a new dependency and record the outcome in [ADR 0023](decisions/0023-generation-authority-and-evidence.md#recording-integrity). Keep adapters independent and WAV parsing outside the domain.
+**Repair has a different job.** In the [repair example](../tests/acceptance/main/test_repair_take.py) a three-second mono 16-bit mix declared four bytes per frame. The old reader measured 1.5 seconds and the desktop accepted it. The [reader](../src/bible_music/storage_adapter/wav_import.py) now refuses the ambiguous timeline before registering a revision. The original stays selected. RF64, floating point and trailing wrapper bytes remain supported.
+
+**Ownership.** [ADR 0023](decisions/0023-generation-authority-and-evidence.md#recording-integrity) records why the two frame equations remain local to the readers. No new component, domain invariant, storage format or change to [lossless verification](decisions/0017-lossless-wavpack-storage.md). Revisit sharing if both readers repeatedly change for the same reason.
+
+**Verification.** All 1,830 tests passed. The portfolio has 1,210 unit, 408 component and 54 functional examples. Lint and all ten architecture contracts passed. Offline probes checked 1,584 payload and frame combinations, plus exact WavPack restoration of the previously purchased 14,632,424-byte WaveSpeed WAV and a new 77,948-byte local speech sample. The test suite uses portable fixtures and requires neither file.
+
+**What mutation testing taught us.** Changing the block alignment alone also broke the byte rate. Test both changes together to isolate the relationship between sample width, channels and frame size. Test the rate separately. Several mutations of absolute offsets caused the reader to revisit a chunk forever. Reading headers sequentially makes progress independent of payload size, including for empty metadata.
+
+Focused mutation passed every file floor with 1,338/1,366 confirmed kills in generation and 1,136/1,147 in storage. The PCM reader reached 238/243 and the repair reader 367/372. History was enabled for both runs. Storage reused 366 kills. The full PyCharm mutation result is pending.
 
 ## F12. Separate financial and generation evidence
 

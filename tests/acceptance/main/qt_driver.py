@@ -110,6 +110,13 @@ class QtTakeReviewDriver:
         assert isinstance(revision, str) and revision, revision
         return revision
 
+    def expect_repair_refused(self, wav: Path, reason: str) -> None:
+        revisions = self._audio_revisions()
+        before = revisions.count(), revisions.currentData()
+        status = self._choose_file("registerRepair", wav, "getOpenFileName")
+        assert reason in status, status
+        assert (revisions.count(), revisions.currentData()) == before
+
     def select_audio_revision(self, revision: str) -> None:
         revisions = self._audio_revisions()
         index = revisions.findData(revision)

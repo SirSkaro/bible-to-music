@@ -67,7 +67,9 @@ def _rf64_sizes(wav: bytes) -> tuple[int, int, int]:
 
 
 def _sample_layout(format_chunk: memoryview) -> tuple[int, int]:
-    kind, _, sample_rate, _, frame_size, _ = _WAVE_FORMAT.unpack_from(format_chunk)
+    kind, channels, sample_rate, byte_rate, frame_size, bits = _WAVE_FORMAT.unpack_from(
+        format_chunk
+    )
     if kind == 0xFFFE:
         extension_size, _, _, kind = _FORMAT_EXTENSION.unpack_from(
             format_chunk, _WAVE_FORMAT.size
@@ -76,6 +78,11 @@ def _sample_layout(format_chunk: memoryview) -> tuple[int, int]:
             raise ValueError("the WAVE extensible format chunk is malformed")
     if kind not in (1, 3) or not sample_rate or not frame_size:
         raise ValueError("expected uncompressed PCM or IEEE float audio")
+    if (
+        frame_size != channels * ((bits + 7) // 8)
+        or byte_rate != sample_rate * frame_size
+    ):
+        raise ValueError("the WAV frame size, channels and rates disagree")
     return sample_rate, frame_size
 
 

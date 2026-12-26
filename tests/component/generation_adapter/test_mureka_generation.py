@@ -1,5 +1,6 @@
 from collections.abc import Callable
 from dataclasses import replace
+from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
@@ -34,6 +35,7 @@ from tests.fixtures.mureka import Exchanges
 
 pytestmark = [pytest.mark.component, pytest.mark.q1]
 
+RECORDING = Path(__file__).parents[2] / "fixtures/replays/repeated-chorus/take.wav"
 O2 = GeneratorIdentity("mureka", "song", "mureka-o2")
 REQUEST = GenerationRequest(
     ArrangementRevision("music", "3"),
@@ -284,8 +286,9 @@ def test_only_the_pending_original_in_this_operation_can_use_the_temporary_link(
     ):
         with pytest.raises(RecoveryFailed):
             generator.retrieve(other, "a")
-    traffic.expect("GET", "https://audio.invalid/first.wav", None, b"first recording")
-    assert generator.retrieve(saved, "a") == b"first recording"
+    audio = RECORDING.read_bytes()
+    traffic.expect("GET", "https://audio.invalid/first.wav", None, audio)
+    assert generator.retrieve(saved, "a") == audio
     traffic.complete()
 
 
@@ -366,12 +369,13 @@ def test_independent_charge_lookup_failure_leaves_confirmed_originals_retrievabl
     traffic.expect(
         "GET", POLL, KEY, dict(SUCCESS, choices=choices, charge_billionths=0)
     )
-    traffic.expect("GET", "https://audio.invalid/first.wav", None, b"original")
+    audio = RECORDING.read_bytes()
+    traffic.expect("GET", "https://audio.invalid/first.wav", None, audio)
     unavailable = Mock(side_effect=RecoveryFailed("No settlement evidence."))
     service = MurekaService(traffic, Mock(), unavailable)
     generator = MurekaRecovery(service, supply_key)
     report = generator.reconcile(ACCEPTED)
     unavailable.assert_called_once_with("08100")
     assert report == GenerationReport(None, ("a", "b", "c"))
-    assert generator.retrieve(ACCEPTED.advance(report), "a") == b"original"
+    assert generator.retrieve(ACCEPTED.advance(report), "a") == audio
     traffic.complete()

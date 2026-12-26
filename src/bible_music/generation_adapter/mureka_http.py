@@ -14,6 +14,8 @@ from bible_music.app.settings.ports.inbound import SupplyKeyPort
 from bible_music.domain.generation_request import GenerationRequest
 from bible_music.domain.usd import USD
 
+from .pcm import require_wav
+
 _ORIGIN = "https://api.mureka.ai"
 type Supply = Callable[[Callable[[str], None]], SupplyKeyPort]
 
@@ -75,6 +77,7 @@ def download(service: MurekaService, url: object) -> bytes:
             if target.scheme == "https" and target.hostname and target.username is None:
                 status, wav = service.exchange(Request(url))
                 if status == 200 and wav:
+                    require_wav(wav)
                     return wav
         except (OSError, ValueError):
             pass
