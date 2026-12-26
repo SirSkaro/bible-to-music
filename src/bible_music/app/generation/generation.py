@@ -2,6 +2,7 @@
 
 from collections.abc import Callable, Container, Mapping
 from dataclasses import astuple, dataclass
+from functools import cached_property
 from hashlib import sha256
 from json import dumps
 
@@ -83,29 +84,68 @@ class _Submission:
     check_price: Callable[[], None] | None = None
 
 
+@dataclass(frozen=True)
+class FreeGenerator:
+    generator: PerformanceGenerator
+
+    @cached_property
+    def identity(self) -> GeneratorIdentity:
+        return self.generator.identity()
+
+
+@dataclass(frozen=True)
+class PreviewedGenerator:
+    """Without a submitter the producer can inspect the prepared request only."""
+
+    preparation: RequestPreparation
+    submitter: QuotedSubmission | None = None
+
+    @cached_property
+    def identity(self) -> GeneratorIdentity:
+        identity = self.preparation.identity()
+        if self.submitter is not None and self.submitter.identity() != identity:
+            raise ValueError(f"Quoted submitter does not match {identity}.")
+        return identity
+
+
+GeneratorOption = FreeGenerator | PreviewedGenerator
+
+
 class GeneratorSelection:
     """Resolve the workspace choice afresh for each offer and submission."""
 
     def __init__(
         self,
         preference: GeneratorPreference,
-        free: tuple[PerformanceGenerator, ...],
-        preparations: tuple[RequestPreparation, ...] = (),
-        quoted: tuple[QuotedSubmission, ...] = (),
+        generators: tuple[GeneratorOption, ...],
         *,
         max_ledger_amount: USD,
     ) -> None:
         self._max_ledger_amount = max_ledger_amount
         self._preference = preference
-        self._free = {generator.identity(): generator for generator in free}
-        self._preparations = {item.identity(): item for item in preparations}
         self._revised: GenerationQuote | None = None
-        self._quoted = {item.identity(): item for item in quoted}
-        if self._free.keys() & (self._preparations.keys() | self._quoted.keys()):
-            raise ValueError("A previewed or quoted generator cannot also be free.")
+        self._generators: dict[GeneratorIdentity, GeneratorOption] = {}
+        for generator in generators:
+            identity = generator.identity
+            if identity in self._generators:
+                raise ValueError(f"Duplicate generator identity {identity}.")
+            self._generators[identity] = generator
 
-    def preparation(self, identity: GeneratorIdentity) -> RequestPreparation | None:
-        return self._preparations.get(identity)
+    def current(self) -> GeneratorIdentity:
+        return self._preference.current()
+
+    def previewed(self, identity: GeneratorIdentity) -> PreviewedGenerator | None:
+        option = self._generators.get(identity)
+        return option if isinstance(option, PreviewedGenerator) else None
+
+    def free_generator(self, identity: GeneratorIdentity) -> PerformanceGenerator:
+        option = self._generators.get(identity)
+        if isinstance(option, FreeGenerator):
+            return option.generator
+        label = self._preference.label(identity)
+        raise GenerationRejected(
+            f"{label} generation is unavailable. Choose another generator in Settings."
+        )
 
     def _recordable_price(self, price: RequestPrice | None) -> RequestPrice | None:
         if price is not None and price.amount > self._max_ledger_amount:
@@ -113,9 +153,9 @@ class GeneratorSelection:
         return price
 
     def quote(
-        self, request: GenerationRequest, work: Generation
+        self, option: PreviewedGenerator, request: GenerationRequest, work: Generation
     ) -> tuple[QuotedSubmission, GenerationQuote]:
-        provider = self._quoted.get(request.generator)
+        provider = option.submitter
         if provider is not None:
             request.require_generator(provider.identity())
             revised = self._revised
@@ -126,7 +166,7 @@ class GeneratorSelection:
             )
             if price is not None:
                 return provider, GenerationQuote(request, work, price)
-        label = self.label(request.generator)
+        label = self._preference.label(request.generator)
         raise GenerationRejected(
             f"{label} generation is unavailable. No price for this request."
         )
@@ -143,11 +183,11 @@ class GeneratorSelection:
                 generator,
                 lambda run, operation: generator.submit(run, operation, request),
             )
-        preparer = self.preparation(identity)
-        if preparer is None:
+        option = self.previewed(identity)
+        if option is None:
             raise GenerationRejected("Generator changed. Inspect the new offer.")
-        request, work = _prepare(preparer, identity, approval, command.song)
-        provider, quote = self.quote(request, work)
+        request, work = _prepare(option.preparation, identity, approval, command.song)
+        provider, quote = self.quote(option, request, work)
         if _confirmation(quote, command.run_id) != command.confirmation:
             raise GenerationRejected(
                 "Request, run or price changed. Inspect the new offer."
@@ -168,21 +208,6 @@ class GeneratorSelection:
         if checked != quote.price:
             self._revised = GenerationQuote(quote.request, quote.work, checked)
             raise GenerationRejected("Price changed. Inspect the new offer.")
-
-    def current(self) -> GeneratorIdentity:
-        return self._preference.current()
-
-    def label(self, identity: GeneratorIdentity) -> str:
-        return self._preference.label(identity)
-
-    def free_generator(self, identity: GeneratorIdentity) -> PerformanceGenerator:
-        generator = self._free.get(identity)
-        if generator is None:
-            label = self._preference.label(identity)
-            raise GenerationRejected(
-                f"{label} generation is unavailable. Choose another generator in Settings."
-            )
-        return generator
 
 
 class GenerateTakes:
@@ -319,16 +344,16 @@ def _propose(
     try:
         identity = selection.current()
         approval = _approved(approvals, song, revision)
-        preparer = selection.preparation(identity)
-        if preparer is None:
+        option = selection.previewed(identity)
+        if option is None:
             generator = selection.free_generator(identity)
             request, work = _prepare(generator, identity, approval, song)
             quote = GenerationQuote(request, work, RequestPrice(ZERO_USD))
             return _Proposal(OfferKind.FREE, work.choices, quote=quote)
-        request, work = _prepare(preparer, identity, approval, song)
+        request, work = _prepare(option.preparation, identity, approval, song)
         preview = request_preview(request)
         try:
-            _, quote = selection.quote(request, work)
+            _, quote = selection.quote(option, request, work)
         except (GenerationRejected, ValueError) as error:
             return _Proposal(
                 OfferKind.INSPECTION_ONLY, work.choices, preview, refusal=str(error)

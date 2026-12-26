@@ -10,6 +10,7 @@ from bible_music.app.generation.generation import (
     GeneratorSelection,
     GetGenerationHistory,
     GetGenerationOffer,
+    PreviewedGenerator,
     ResumeGeneration,
 )
 from bible_music.app.generation.submission import QuotedJobSubmission
@@ -113,9 +114,7 @@ class PairSession:
         )
         selection = GeneratorSelection(
             preferences,
-            (),
-            (pair,),
-            (pair,),
+            (PreviewedGenerator(pair, pair),),
             max_ledger_amount=ledger.max_ledger_amount,
         )
         self.inspect = GetGenerationOffer(ledger, selection, arrangements)

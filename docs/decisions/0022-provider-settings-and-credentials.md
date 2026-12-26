@@ -31,6 +31,20 @@ Give generator identity value semantics in the domain. Compare stable identifier
 
 At admission, save the exact prepared request with the reservation. Use the existing [result and request relationship](0010-local-sqlite-persistence.md#offline-generation) to answer who generated a take. A duplicate copy on the take could disagree. Distinguish requested settings from confirmed execution details. “System default voice” records the choice made at preparation. It cannot establish which voice the system resolved or guarantee the same sound on another machine.
 
+## Installing generators
+
+The [desktop composition root](../../src/bible_music/main/desktop.py) groups each label with one option for new work and a recovery factory where applicable. The [application](../../src/bible_music/app/generation/generation.py) accepts each generator identity once, even when two registrations would have different labels. It checks a quoted submitter against its own preparer. Checking the set of provider identities would miss two swapped submitters.
+
+| Desktop option | New work | Recovery |
+| --- | --- | --- |
+| Free | Prepare and perform with one free generator | Required, even if the only possible result is to explain that a temporary recording is gone |
+| Preview without a submitter | Inspect the prepared input only | Optional for earlier work |
+| Preview with a matching submitter | Offer a quote when the price is available and representable | Required |
+
+Capture the option’s identity once for Settings, selection and recovery. A recovery factory must construct a local client whose identity can be checked without credentials or traffic. Discard that client after the composition check. Resume calls the factory again and checks the result against the saved request. Keep authenticated sessions and temporary links out of startup. The [composition examples](../../tests/unit/main/test_desktop_entrypoint.py) exercise both the installed desktop and injected services.
+
+A saved preference can legitimately refer to an absent generator. Show new work as unavailable and keep the original preference until the producer changes it. Existing operations retain their own [recovery eligibility](0023-generation-authority-and-evidence.md#offers-history-and-recovery). All installed options use the same ledger limit for prices.
+
 ## Who calls Settings
 
 Settings brings several decisions together on one screen. Keep management of preferences in the application and reuse domain values where their meaning matters. A default budget could seed a new production run. Only the run can grant a reservation. Give each caller a [dedicated contract](0020-dedicated-business-contracts.md) for its own responsibility.

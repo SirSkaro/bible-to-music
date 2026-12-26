@@ -11,10 +11,12 @@ from bible_music.app.generation.errors import (
     RegistrationFailed,
 )
 from bible_music.app.generation.generation import (
+    FreeGenerator,
     GenerateTakes,
     GeneratorSelection,
     GetGenerationOffer,
     InspectGeneration,
+    PreviewedGenerator,
 )
 from bible_music.app.generation.mapping.generation import request_preview
 from bible_music.app.generation.ports.outbound import (
@@ -104,7 +106,9 @@ def selected(generator: Mock) -> GeneratorSelection:
     generator.identity.return_value = REQUEST.generator
     preference = Mock()
     preference.current.return_value = replace(REQUEST.generator)
-    return GeneratorSelection(preference, (generator,), max_ledger_amount=LEDGER_LIMIT)
+    return GeneratorSelection(
+        preference, (FreeGenerator(generator),), max_ledger_amount=LEDGER_LIMIT
+    )
 
 
 def offered(ledger: Mock, generator: Mock, *results: str) -> GenerationProgress:
@@ -269,6 +273,8 @@ def test_offer_distinguishes_a_new_plan_from_the_next_song_and_a_used_attempt() 
     ("value", "field"),
     [
         (COMMAND, "approval"),
+        (FreeGenerator(Mock()), "generator"),
+        (PreviewedGenerator(Mock(), Mock()), "submitter"),
         (GenerationOfferQuery(SONG, APPROVAL.revision), "song"),
         (InspectGenerationQuery(SONG, APPROVAL.revision), "approval"),
         (
@@ -451,7 +457,7 @@ def test_a_preference_change_after_the_offer_cannot_silently_generate_speech() -
     generator.identity.return_value = REQUEST.generator
     preferences.current.return_value = REQUEST.generator
     selection = GeneratorSelection(
-        preferences, (generator,), max_ledger_amount=LEDGER_LIMIT
+        preferences, (FreeGenerator(generator),), max_ledger_amount=LEDGER_LIMIT
     )
     offer = GetGenerationOffer(ledger, selection, approvals)
     ledger.run_for_plan.return_value = None
@@ -504,7 +510,7 @@ def test_inspection_does_not_offer_free_submission_or_reserve_the_preview_count(
     preparation.prepare.return_value = replace(REQUEST, generator=identity)
     preparation.performance_count.return_value = 2
     selection = GeneratorSelection(
-        preference, (), (preparation,), max_ledger_amount=LEDGER_LIMIT
+        preference, (PreviewedGenerator(preparation),), max_ledger_amount=LEDGER_LIMIT
     )
     inspect = GetGenerationOffer(ledger, selection, approvals)
     query = GenerationOfferQuery(SONG, APPROVAL.revision)
@@ -549,7 +555,9 @@ def test_a_stale_or_incompatible_preview_preserves_the_outstanding_request() -> 
     inspect = InspectGeneration(
         ledger,
         GeneratorSelection(
-            preference, (), (preparation,), max_ledger_amount=LEDGER_LIMIT
+            preference,
+            (PreviewedGenerator(preparation),),
+            max_ledger_amount=LEDGER_LIMIT,
         ),
         approvals,
         set(),
@@ -597,9 +605,7 @@ class PricedPair:
         self.provider.check_price.return_value = RequestPrice(USD(90))
         selection = GeneratorSelection(
             self.preference,
-            (),
-            (self.preparation,),
-            (self.provider,),
+            (PreviewedGenerator(self.preparation, self.provider),),
             max_ledger_amount=LEDGER_LIMIT,
         )
         self.offer = GetGenerationOffer(self.reader, selection, self.approvals)
@@ -866,7 +872,7 @@ def test_changed_terms_require_inspection_before_any_reservation(change: str) ->
     pair.provider.submit_quoted.assert_not_called()
 
 
-def test_a_paid_route_cannot_be_registered_as_free_even_with_an_unknown_price() -> None:
+def test_an_unknown_price_does_not_turn_a_paid_route_into_free_generation() -> None:
     pair = PricedPair()
     pair.provider.preview_price.return_value = None
     missing = pair.inspect()
@@ -875,29 +881,6 @@ def test_a_paid_route_cannot_be_registered_as_free_even_with_an_unknown_price() 
     with pytest.raises(GenerationRejected, match="unavailable"):
         pair.generate(COMMAND)
     pair.ledger.admit.assert_not_called()
-    with pytest.raises(ValueError, match="free"):
-        GeneratorSelection(
-            pair.preference,
-            (pair.provider,),
-            (pair.preparation,),
-            max_ledger_amount=LEDGER_LIMIT,
-        )
-    with pytest.raises(ValueError, match="free"):
-        GeneratorSelection(
-            pair.preference,
-            (pair.provider,),
-            (),
-            (pair.provider,),
-            max_ledger_amount=LEDGER_LIMIT,
-        )
-    with pytest.raises(ValueError, match="free"):
-        GeneratorSelection(
-            pair.preference,
-            (pair.provider,),
-            (pair.preparation,),
-            (pair.provider,),
-            max_ledger_amount=LEDGER_LIMIT,
-        )
 
 
 def test_a_price_beyond_the_ledger_range_allows_only_inspection() -> None:
@@ -1014,3 +997,41 @@ def test_a_changed_estimate_survives_reinspection_but_never_covers_another_count
     pair.provider.check_price.assert_called_once_with(REQUEST, 2)
     pair.ledger.admit.assert_not_called()
     pair.provider.submit_quoted.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [
+        ("free", "free"),
+        ("preview", "preview"),
+        ("quoted", "quoted"),
+        ("free", "preview"),
+        ("quoted", "free"),
+        ("preview", "quoted"),
+    ],
+)
+def test_one_identity_cannot_be_registered_twice(first: str, second: str) -> None:
+    def option(kind: str) -> FreeGenerator | PreviewedGenerator:
+        prepare, submit = Mock(), Mock()
+        prepare.identity.return_value = replace(REQUEST.generator)
+        submit.identity.return_value = replace(REQUEST.generator)
+        if kind == "free":
+            return FreeGenerator(prepare)
+        return PreviewedGenerator(prepare, submit if kind == "quoted" else None)
+
+    with pytest.raises(ValueError, match="Duplicate generator"):
+        GeneratorSelection(
+            Mock(), (option(first), option(second)), max_ledger_amount=LEDGER_LIMIT
+        )
+
+
+def test_a_quote_cannot_come_from_another_provider_of_the_same_model() -> None:
+    prepare, submit = Mock(), Mock()
+    prepare.identity.return_value = GeneratorIdentity("one", "song", "o2")
+    submit.identity.return_value = GeneratorIdentity("two", "song", "o2")
+    with pytest.raises(ValueError, match="submitter"):
+        GeneratorSelection(
+            Mock(),
+            (PreviewedGenerator(prepare, submit),),
+            max_ledger_amount=LEDGER_LIMIT,
+        )

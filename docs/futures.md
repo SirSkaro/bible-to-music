@@ -1,6 +1,6 @@
 # Bible Music futures roadmap
 
-**Next — [F17. Check generator composition](#f17-check-generator-composition) · High.** Use a fresh development workspace after [F12](#f12-separate-financial-and-generation-evidence). Work through F17–F19 one cycle at a time. Then return to the producer for the [live enablement decision](roadmap.md#466e-enable-the-selected-provider). Keep this round offline. The installed desktop still submits speech only.
+**Next — [F18. Improve test vocabulary, isolation and cost](#f18-improve-test-vocabulary-isolation-and-cost) · High.** Use a fresh development workspace after [F12](#f12-separate-financial-and-generation-evidence). Work through F18–F19 one cycle at a time. Then return to the producer for the [live enablement decision](roadmap.md#466e-enable-the-selected-provider). Keep this round offline. The installed desktop still submits speech only.
 
 ## Generation and production runs
 
@@ -13,8 +13,8 @@
 | [F14](#f14-consolidate-quoted-submission-policy) | Who consumes permission to submit at most once? | High | Moderate | Extra High | Implemented |
 | [F15](#f15-distill-production-accounting) | Which calculations belong together in a run balance? | Medium | Small–moderate | High | Implemented |
 | [F16](#f16-separate-arrangement-and-generation-presentation) | Can generation presentation change independently of creative direction? | High | Moderate | High | Implemented |
-| [F17](#f17-check-generator-composition) | Which combinations of capabilities are valid at startup? | Medium | Small–moderate | High | Next |
-| [F18](#f18-improve-test-vocabulary-isolation-and-cost) | What is the least expensive convincing example of each promise? | High | Moderate | High | Throughout, then review |
+| [F17](#f17-check-generator-composition) | Which combinations of capabilities are valid at startup? | Medium | Small–moderate | High | Implemented |
+| [F18](#f18-improve-test-vocabulary-isolation-and-cost) | What is the least expensive convincing example of each promise? | High | Moderate | High | Next |
 | [F19](#f19-identify-and-test-domain-laws) | Which domain rules have useful formal properties, and where do those properties stop holding? | Medium | Moderate | Extra High | Planned |
 
 Start with the [working agreement](#working-agreement), [ADR 0023](decisions/0023-generation-authority-and-evidence.md) and [verification and handoff](#verification-and-handoff). F10 defines the unit of work for F12. F12 informs F14 and F15. Settle F13 before splitting the presenter in F16 and F14 before simplifying wiring in F17. Apply F18 to each touched example while its intent is clear. The [tooling sidequest](#tooling-sidequest-change-by-component) is independent.
@@ -389,9 +389,19 @@ All four files passed focused reruns with 310 fresh verdicts. The generation pre
 
 ## F17. Check generator composition
 
-Trace labels, preparation, free execution, quoted submission and recovery from [desktop wiring](../src/bible_music/main/desktop.py) to [GeneratorSelection](../src/bible_music/app/generation/generation.py). Parallel collections can disagree and dictionary construction can silently overwrite an identity. Group capabilities where they are assembled. Check identities and required pairings at composition time. Preserve deliberate inspection-only configurations and recovery of saved work after preference changes. A duplicate identity or mismatched submitter should fail before any credential or provider access.
+**Implemented 26 December 2026.** An [installed generator](../src/bible_music/main/desktop.py) groups the display label, one option for new work and its recovery factory. The [selection](../src/bible_music/app/generation/generation.py) indexes each identity once. It rejects duplicates across free, preview-only and quoted configurations. A quoted option pairs its own preparation and submission. A missing price still permits inspection. The [installation rules](decisions/0022-provider-settings-and-credentials.md#installing-generators) belong to composition. The domain continues to preserve provenance.
 
-Exercise valid speech, inspection-only Mureka and injected paid configurations through [composition tests](../tests/unit/main/test_desktop_entrypoint.py). Keep recovery clients independent of submission. Defer model discovery, account tracking and a plugin framework.
+**What failed before.** Two registrations of the same kind silently kept the last one. A submitter from another provider could leave an intended paid route looking like a deliberate preview. A recovery client for the wrong provider could survive startup until the first Resume. The [application examples](../tests/unit/app/generation/test_generation.py) cover all six pairings of duplicate options and distinguish providers of the same model. The [desktop tests](../tests/unit/main/test_desktop_entrypoint.py) exercise speech, inspection-only Mureka, and all three injected services together without opening the keychain or contacting a provider.
+
+**Limits.** Startup checks the identity of a locally constructed recovery client. It cannot establish access to a remote job. Resume still checks each fresh client against the saved operation, independently of the workspace preference. The [WaveSpeed restart examples](../tests/acceptance/main/test_wavespeed_generation.py) cover changing preferences and reopening without the original generator. Keep submission authority out of recovery. No change to the ledger limit, domain, persistence, ports or live enablement.
+
+**Offline experiment.** Exercise the desktop composition with all eight subsets of direct Mureka, fal and WaveSpeed services. For each, inspect speech and all three O2 identities as saved preferences under two simulated ledger ceilings. All 64 offers matched expectations. With zero read costs and example prices of $0.10, $0.045 and $0.07, a $1 ceiling allowed each injected service to quote. A $0.044999999 ceiling left each at inspection only. Absent fal and WaveSpeed remained unavailable. Direct Mureka without a service still supported inspection. Speech stayed free. No credential read, session or admission was needed. Keep this as a one-off check alongside the [representative desktop scenario](decisions/0014-acceptance-test-driven-development.md#choosing-a-representative-adapter).
+
+**Verification.** 1,935 tests, lint, portfolio, 130 architecture tests and ten import contracts passed. The 1,773 behavioral examples comprise 1,292 unit, 423 component and 58 functional tests. Focused mutation runs used history with 246 fresh verdicts and zero reused kills on the final run. Desktop composition went from 24/26 to 26/26. Generation went from 204/220 to 215/220. Full mutation verification awaits the producer’s log.
+
+**Mutation findings.** Two distinct but equal identities must work even when preparation and recovery use different objects. Freeze a checked installation to preserve the pairing. Follow the existing `BillableWork` convention for the generator option union. A lazy type alias left eleven invalid operator substitutions unevaluated. The five remaining application survivors touch the keyword-only separator, two private frozen records and two comparisons of offer kinds. Only free and quoted proposals can carry a quote into that comparison today. Revisit it if another kind gains a quote.
+
+**For F18.** Keep the composition failures at unit scope. Start with the storage tests below and measure which verdicts a test-only edit actually invalidates. Preserve the [two-result fixture](../tests/acceptance/main/quoted_pair.py) for a lost reply followed by a confirmed empty result set. Defer model discovery, account tracking and a plugin framework.
 
 ## F18. Improve test vocabulary, isolation and cost
 

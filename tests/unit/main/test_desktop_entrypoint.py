@@ -1,9 +1,14 @@
+from collections.abc import Iterator
+from dataclasses import FrozenInstanceError, replace
 from pathlib import Path
 from sqlite3 import OperationalError
 from unittest.mock import Mock, patch
 
 import pytest
 
+from bible_music.app.settings.commands import SelectGeneratorCommand
+from bible_music.app.settings.queries import InspectPreferencesQuery
+from bible_music.domain.generation_request import GeneratorIdentity
 from bible_music.main import desktop
 from bible_music.storage_adapter.sqlite import UnsupportedSchemaVersion
 
@@ -212,11 +217,8 @@ def test_desktop_entrypoint_reports_local_startup_failure(
     assert str(error) in capsys.readouterr().err
 
 
-def test_the_workspace_can_switch_generators_without_opening_the_keychain() -> None:
-    from bible_music.app.settings.commands import SelectGeneratorCommand
-    from bible_music.app.settings.queries import InspectPreferencesQuery
-    from bible_music.domain.generation_request import GeneratorIdentity
-
+@pytest.fixture
+def workspace() -> Iterator[tuple[Mock, Mock]]:
     with (
         patch.object(desktop, "connect"),
         patch.object(desktop, "initialize_schema"),
@@ -229,52 +231,140 @@ def test_the_workspace_can_switch_generators_without_opening_the_keychain() -> N
         patch.object(desktop, "PassagesWindow") as window,
     ):
         preferences.return_value.preferred_generator.return_value = None
-        desktop.create_workspace_window(Path("work.sqlite"))
-        actions = window.call_args.kwargs["settings"]
-        speech, mureka = actions.inspect(InspectPreferencesQuery()).choices
-        assert speech.label == "macOS speech" and speech.selected
-        assert (mureka.provider, mureka.engine, mureka.model, mureka.label) == (
-            "mureka",
-            "song",
-            "mureka-o2",
-            "Mureka · O2",
-        )
-        actions.select(
-            SelectGeneratorCommand(GeneratorIdentity("mureka", "song", "mureka-o2"))
-        )
+        yield window, resume
         keychain.assert_not_called()
-        recovery = resume.call_args.args[1]
-        assert {identity.provider for identity in recovery} == {"apple"}
 
-        fal_service = Mock()
-        wavespeed_service = Mock()
-        desktop.create_workspace_window(
-            Path("studio.sqlite"),
-            fal_service=fal_service,
-            wavespeed_service=wavespeed_service,
+
+def test_the_workspace_can_switch_generators_without_opening_the_keychain(
+    workspace: tuple[Mock, Mock],
+) -> None:
+    window, resume = workspace
+    desktop.create_workspace_window(Path("work.sqlite"))
+    actions = window.call_args.kwargs["settings"]
+    speech, mureka = actions.inspect(InspectPreferencesQuery()).choices
+    assert speech.label == "macOS speech" and speech.selected
+    assert (mureka.provider, mureka.engine, mureka.model, mureka.label) == (
+        "mureka",
+        "song",
+        "mureka-o2",
+        "Mureka · O2",
+    )
+    actions.select(
+        SelectGeneratorCommand(GeneratorIdentity("mureka", "song", "mureka-o2"))
+    )
+    recovery = resume.call_args.args[1]
+    assert {identity.provider for identity in recovery} == {"apple"}
+
+
+def test_injected_services_recover_their_own_work_with_fresh_clients(
+    workspace: tuple[Mock, Mock],
+) -> None:
+    window, resume = workspace
+    mureka_service = Mock()
+    fal_service = Mock()
+    wavespeed_service = Mock()
+    desktop.create_workspace_window(
+        Path("studio.sqlite"),
+        mureka_service=mureka_service,
+        fal_service=fal_service,
+        wavespeed_service=wavespeed_service,
+    )
+    studio = window.call_args.kwargs["settings"]
+    *_, fal, wavespeed = studio.inspect(InspectPreferencesQuery()).choices
+    assert (fal.provider, fal.model, fal.label) == (
+        "fal",
+        "mureka-o2",
+        "fal · Mureka O2",
+    )
+    assert (wavespeed.provider, wavespeed.model, wavespeed.label) == (
+        "wavespeed",
+        "mureka-o2",
+        "WaveSpeed · Mureka O2",
+    )
+    recovery = resume.call_args.args[1]
+    assert {identity.provider for identity in recovery} == {
+        "apple",
+        "mureka",
+        "fal",
+        "wavespeed",
+    }
+    for identity, open_recovery in recovery.items():
+        assert open_recovery().identity() == identity
+        if identity.provider != "apple":
+            assert open_recovery() is not open_recovery()
+    assert not mureka_service.mock_calls
+    assert not wavespeed_service.mock_calls
+    assert not fal_service.mock_calls
+
+
+@pytest.mark.parametrize(
+    ("collaborator", "reason"),
+    [("WaveSpeedSubmission", "submitter"), ("WaveSpeedRecovery", "recovery")],
+)
+def test_miswired_services_fail_before_accessing_keys_or_providers(
+    workspace: tuple[Mock, Mock],
+    collaborator: str,
+    reason: str,
+) -> None:
+    window, _ = workspace
+    service = Mock()
+    with patch.object(desktop, collaborator) as wrong_provider:
+        wrong_provider.return_value.identity.return_value = GeneratorIdentity(
+            "fal", "song", "mureka-o2"
         )
-        studio = window.call_args.kwargs["settings"]
-        *_, fal, wavespeed = studio.inspect(InspectPreferencesQuery()).choices
-        assert (fal.provider, fal.model, fal.label) == (
-            "fal",
-            "mureka-o2",
-            "fal · Mureka O2",
+        with pytest.raises(ValueError, match=reason):
+            desktop.create_workspace_window(
+                Path("work.sqlite"), wavespeed_service=service
+            )
+    window.assert_not_called()
+    assert not service.mock_calls
+
+
+def test_the_desktop_cannot_sell_work_without_a_recovery_client() -> None:
+    preparation, submitter = Mock(), Mock()
+    preparation.identity.return_value = submitter.identity.return_value = (
+        GeneratorIdentity("studio", "song")
+    )
+    with pytest.raises(ValueError, match="recovery"):
+        desktop.InstalledGenerator(
+            "Studio", desktop.PreviewedGenerator(preparation, submitter)
         )
-        assert (wavespeed.provider, wavespeed.model, wavespeed.label) == (
-            "wavespeed",
-            "mureka-o2",
-            "WaveSpeed · Mureka O2",
+
+
+def test_free_generation_also_needs_recovery_for_an_interrupted_recording() -> None:
+    with pytest.raises(ValueError, match="recovery"):
+        desktop.InstalledGenerator("Speech", desktop.FreeGenerator(Mock()))
+
+
+def test_preview_cannot_replace_the_default_generator_under_a_different_label(
+    workspace: tuple[Mock, Mock],
+) -> None:
+    window, _ = workspace
+    with patch.object(desktop, "MurekaPreparation") as preview:
+        preview.return_value.identity.return_value = GeneratorIdentity(
+            "apple", "macOS speech"
         )
-        recovery = resume.call_args.args[1]
-        assert {identity.provider for identity in recovery} == {
-            "apple",
-            "fal",
-            "wavespeed",
-        }
-        for identity, open_recovery in recovery.items():
-            assert open_recovery().identity() == identity
-            if identity.provider in {"fal", "wavespeed"}:
-                assert open_recovery() is not open_recovery()
-        assert not wavespeed_service.mock_calls
-        assert not fal_service.mock_calls
-        keychain.assert_not_called()
+        with pytest.raises(ValueError, match="Duplicate generator"):
+            desktop.create_workspace_window(Path("work.sqlite"))
+    window.assert_not_called()
+
+
+def test_a_preview_can_retain_recovery_for_earlier_work_by_the_same_generator() -> None:
+    preparation, recover = Mock(), Mock()
+    identity = GeneratorIdentity("studio", "song")
+    preparation.identity.return_value = identity
+    recover.return_value.identity.return_value = replace(identity)
+    installed = desktop.InstalledGenerator(
+        "Studio", desktop.PreviewedGenerator(preparation), recover
+    )
+    assert installed.recover is recover
+    assert installed.option.identity == identity
+
+
+def test_a_checked_installation_cannot_lose_its_recovery_factory() -> None:
+    speech = desktop.SpokenPerformance(Mock())
+    installed = desktop.InstalledGenerator(
+        "Speech", desktop.FreeGenerator(speech), lambda: speech
+    )
+    with pytest.raises(FrozenInstanceError):
+        installed.recover = None

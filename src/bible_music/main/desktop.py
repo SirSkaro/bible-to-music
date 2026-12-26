@@ -1,7 +1,8 @@
 """Launch the offline desktop workbench with a local SQLite workspace."""
 
 import argparse
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 from sqlite3 import Error
@@ -17,15 +18,16 @@ from bible_music.app.arranging.arranging import (
     PreviewArrangement,
 )
 from bible_music.app.generation.generation import (
+    FreeGenerator,
     GenerateTakes,
+    GeneratorOption,
     GeneratorSelection,
     InspectGeneration,
+    PreviewedGenerator,
     ResumeGeneration,
 )
 from bible_music.app.generation.ports.outbound import (
     GenerationRecovery,
-    QuotedSubmission,
-    RequestPreparation,
 )
 from bible_music.app.passage_planning.delete_passage_plan import (
     DeletePassagePlan,
@@ -103,14 +105,13 @@ from bible_music.desktop_adapter.take_review_gateway import (
     TakeDeletionActions,
 )
 from bible_music.desktop_adapter.take_review_presenter import TakeReviewPresenter
-from bible_music.domain.generation_request import GeneratorIdentity
 from bible_music.domain.offline_artist import OfflineArtist
 from bible_music.domain.scripture import SongPassage
 from bible_music.domain.scripture_parsing import GreedyScriptureParser
 from bible_music.generation_adapter.fal import FalPreparation
 from bible_music.generation_adapter.fal_generation import FalRecovery, FalSubmission
 from bible_music.generation_adapter.fal_http import FalService
-from bible_music.generation_adapter.mureka import MurekaPreparation
+from bible_music.generation_adapter.mureka import O2, MurekaPreparation
 from bible_music.generation_adapter.mureka_generation import (
     MurekaRecovery,
     MurekaSubmission,
@@ -232,6 +233,61 @@ def _wire_review(
     return window
 
 
+@dataclass(frozen=True)
+class InstalledGenerator:
+    """One desktop choice. Recovery construction and identity checks are local."""
+
+    label: str
+    option: GeneratorOption
+    recover: Callable[[], GenerationRecovery] | None = None
+
+    def __post_init__(self) -> None:
+        identity = self.option.identity
+        if self.recover is None:
+            if (
+                isinstance(self.option, FreeGenerator)
+                or self.option.submitter is not None
+            ):
+                raise ValueError(f"Missing recovery client for {identity}.")
+        elif self.recover().identity() != identity:
+            raise ValueError(f"Wrong recovery client for {identity}.")
+
+
+def _song_generators(
+    ledger: SqliteProductionRuns,
+    credentials: SystemCredentials,
+    mureka: Optional[MurekaService],
+    fal: Optional[FalService],
+    wavespeed: Optional[WaveSpeedService],
+) -> Iterator[InstalledGenerator]:
+    preparation = MurekaPreparation(OfflineVocalArtist())
+    if mureka is None:
+        yield InstalledGenerator("Mureka · O2", PreviewedGenerator(preparation))
+    else:
+        supply = partial(SupplyKey, credentials, O2.provider)
+        yield InstalledGenerator(
+            "Mureka · O2",
+            PreviewedGenerator(preparation, MurekaSubmission(mureka, supply, ledger)),
+            partial(MurekaRecovery, mureka, supply),
+        )
+    if fal is not None:
+        yield InstalledGenerator(
+            "fal · Mureka O2",
+            PreviewedGenerator(
+                FalPreparation(OfflineVocalArtist()), FalSubmission(fal, ledger)
+            ),
+            partial(FalRecovery, fal),
+        )
+    if wavespeed is not None:
+        yield InstalledGenerator(
+            "WaveSpeed · Mureka O2",
+            PreviewedGenerator(
+                WaveSpeedPreparation(), WaveSpeedSubmission(wavespeed, ledger)
+            ),
+            partial(WaveSpeedRecovery, wavespeed),
+        )
+
+
 def create_workspace_window(
     database: Path,
     listener: Optional[BlindListener] = None,
@@ -258,42 +314,30 @@ def create_workspace_window(
     arrangements = SqliteArrangementStore(connection)
     preview = ArrangementPreview()
     ledger = SqliteProductionRuns(connection)
-    generator = SpokenPerformance(speak)
-    preparation = MurekaPreparation(OfflineVocalArtist())
-    mureka = preparation.identity()
-    labels = {generator.identity(): "macOS speech", mureka: "Mureka · O2"}
-    preparations: tuple[RequestPreparation, ...] = (preparation,)
     credentials = SystemCredentials(system_keyring)
-    recovery: dict[GeneratorIdentity, Callable[[], GenerationRecovery]] = {
-        generator.identity(): lambda: generator
-    }
-    quoted: tuple[QuotedSubmission, ...] = ()
-    if mureka_service is not None:
-        supply = partial(SupplyKey, credentials, mureka.provider)
-        quoted = (MurekaSubmission(mureka_service, supply, ledger),)
-        recovery[mureka] = partial(MurekaRecovery, mureka_service, supply)
-    if fal_service is not None:
-        fal = FalPreparation(OfflineVocalArtist())
-        labels[fal.identity()] = "fal · Mureka O2"
-        preparations += (fal,)
-        quoted += (FalSubmission(fal_service, ledger),)
-        recovery[fal.identity()] = partial(FalRecovery, fal_service)
-    if wavespeed_service is not None:
-        wavespeed = WaveSpeedPreparation()
-        labels[wavespeed.identity()] = "WaveSpeed · Mureka O2"
-        preparations += (wavespeed,)
-        quoted += (WaveSpeedSubmission(wavespeed_service, ledger),)
-        recovery[wavespeed.identity()] = partial(WaveSpeedRecovery, wavespeed_service)
+    speech = SpokenPerformance(speak)
+    default = InstalledGenerator("macOS speech", FreeGenerator(speech), lambda: speech)
+    installed = (
+        default,
+        *_song_generators(
+            ledger, credentials, mureka_service, fal_service, wavespeed_service
+        ),
+    )
     preferences = GeneratorPreferences(
-        SqlitePreferences(connection), labels, generator.identity()
+        SqlitePreferences(connection),
+        {item.option.identity: item.label for item in installed},
+        default.option.identity,
     )
     selection = GeneratorSelection(
         preferences,
-        (generator,),
-        preparations,
-        quoted,
+        tuple(item.option for item in installed),
         max_ledger_amount=ledger.max_ledger_amount,
     )
+    recovery = {
+        item.option.identity: item.recover
+        for item in installed
+        if item.recover is not None
+    }
     generated_takes = SqliteTakeStore(connection, WavPackCodec())
     gateway = QtArrangementGateway(
         PreviewArrangement(arrangements, OfflineArtist(), preview),
@@ -310,9 +354,9 @@ def create_workspace_window(
         settings=SettingsActions(
             InspectPreferences(preferences),
             SelectGenerator(preferences),
-            InspectKey(credentials, mureka.provider),
-            SaveKey(credentials, mureka.provider),
-            RemoveKey(credentials, mureka.provider),
+            InspectKey(credentials, O2.provider),
+            SaveKey(credentials, O2.provider),
+            RemoveKey(credentials, O2.provider),
         ),
         open_existing_takes=partial(_wire_existing_takes, database, listener),
         open_song_passage=partial(_wire_song_passage, database, listener),

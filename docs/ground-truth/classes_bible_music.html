@@ -358,6 +358,9 @@
           class FixedChoices {
           }
           style FixedChoices fill:#EEDD88
+          class FreeGenerator {
+          }
+          style FreeGenerator fill:#99DDFF
           class GenerateTakes {
           }
           style GenerateTakes fill:#99DDFF
@@ -583,6 +586,9 @@
           class InspectPreferencesQuery {
           }
           style InspectPreferencesQuery fill:#99DDFF
+          class InstalledGenerator {
+          }
+          style InstalledGenerator fill:#DDDDDD
           class InvalidPassagePlan {
           }
           style InvalidPassagePlan fill:#EEDD88
@@ -904,6 +910,9 @@
           class PreviewTakeDeletionQuery {
           }
           style PreviewTakeDeletionQuery fill:#99DDFF
+          class PreviewedGenerator {
+          }
+          style PreviewedGenerator fill:#99DDFF
           class PriceBasis {
           }
           style PriceBasis fill:#EEDD88
@@ -1685,7 +1694,9 @@
           BriefView --> DirectionView : structure
           BriefView --> DirectionView : genre
           BriefView --> DirectionView : prompt
+          FreeGenerator --> PerformanceGenerator : generator
           _Submission --> RecordingRetrieval : recordings
+          PreviewedGenerator --> RequestPreparation : preparation
           GenerationInspectionView --> GenerationHistoryView : history
           GenerationInspectionView --> GenerationOfferView : offer
           GenerationHistoryEntryView --> GenerationProgressView : progress
