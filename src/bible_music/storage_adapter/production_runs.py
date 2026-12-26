@@ -179,12 +179,13 @@ class SqliteProductionRuns:
     def mark_unavailable(
         self, run_id: str, operation_id: str, result_id: str, reason: str
     ) -> None:
+        loss = Recording(result_id, unavailable=reason)
         with self._workspace() as connection, write_transaction(connection):
             connection.execute(
                 """UPDATE generation_results SET unavailable = ?
                    WHERE run_id = ? AND operation_id = ? AND result_id = ?
                      AND take_id IS NULL AND unavailable IS NULL""",
-                (reason, run_id, operation_id, result_id),
+                (loss.unavailable, run_id, operation_id, loss.result_id),
             )
 
     def record_progress(
@@ -213,13 +214,16 @@ def _save_evidence(
     connection: Connection, run_id: str, operation: PaidOperation
 ) -> None:
     confirmed = operation.evidence
+    disputed = operation.disputed_charge
     connection.execute(
-        """UPDATE paid_operations SET status = ?, job_id = ?, charge_billionths = ?
+        """UPDATE paid_operations
+           SET status = ?, job_id = ?, charge_billionths = ?, disputed_charge_billionths = ?
            WHERE run_id = ? AND operation_id = ?""",
         (
             confirmed.status.name,
             confirmed.job_id,
             confirmed.charge.billionths if confirmed.charge is not None else None,
+            disputed.billionths if disputed is not None else None,
             run_id,
             operation.reservation.operation_id,
         ),
@@ -380,6 +384,7 @@ def _read_run(connection: Connection, run_id: str) -> ProductionRun:
 def _operation(row: Row) -> PaidOperation:
     work = _work(row)
     charge = row["charge_billionths"]
+    disputed = row["disputed_charge_billionths"]
     evidence = Evidence(
         Status[row["status"]],
         row["job_id"],
@@ -392,6 +397,7 @@ def _operation(row: Row) -> PaidOperation:
             work,
         ),
         evidence,
+        USD(disputed) if disputed is not None else None,
     )
 
 

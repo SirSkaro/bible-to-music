@@ -402,6 +402,7 @@ CREATE TABLE paid_operations (
     status TEXT NOT NULL DEFAULT 'RESERVED' CHECK (status IN ('RESERVED', 'UNCERTAIN', 'ACCEPTED', 'SETTLED', 'REJECTED')),
     job_id TEXT,
     charge_billionths INTEGER CHECK (charge_billionths >= 0 AND (price_basis = 'estimate' OR charge_billionths <= price_billionths)),
+    disputed_charge_billionths INTEGER CHECK (disputed_charge_billionths >= 0),
     kind TEXT NOT NULL CHECK (kind IN ('generation', 'artist', 'listening', 'region_repair')),
     plan_id TEXT,
     plan_revision TEXT,
@@ -419,6 +420,7 @@ CREATE TABLE paid_operations (
     CHECK ((kind = 'generation') = (choices IS NOT NULL)),
     CHECK ((kind IN ('listening', 'region_repair')) = (take_id IS NOT NULL)),
     CHECK ((kind IN ('listening', 'region_repair')) = (audio_revision IS NOT NULL)),
+    CHECK (disputed_charge_billionths IS NULL OR job_id IS NOT NULL),
     CHECK (job_id IS NULL OR status IN ('ACCEPTED', 'SETTLED')),
     CHECK ((status = 'SETTLED') = (charge_billionths IS NOT NULL)),
     UNIQUE (run_id, operation_id)

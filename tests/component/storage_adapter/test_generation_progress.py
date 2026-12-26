@@ -1,0 +1,151 @@
+"""Reports apply to the latest evidence for one admitted request."""
+
+from contextlib import nullcontext
+from sqlite3 import Connection
+
+import pytest
+
+from bible_music.app.production_runs.errors import ProductionRunStorageError
+from bible_music.domain.arrangement import ArrangementRevision
+from bible_music.domain.generation_progress import GenerationReport, Recording
+from bible_music.domain.generation_request import GenerationRequest, GeneratorIdentity
+from bible_music.domain.production_run import (
+    Evidence,
+    Generation,
+    GenerationQuote,
+    RequestPrice,
+    RunLimits,
+    Status,
+)
+from bible_music.domain.scripture import (
+    PassagePlanRevision,
+    ScriptureRange,
+    SongPassage,
+)
+from bible_music.domain.usd import USD
+from bible_music.storage_adapter.production_runs import SqliteProductionRuns
+from bible_music.storage_adapter.sqlite import initialize_schema
+from tests.fixtures.verse import seed_verse_arrangement
+
+pytestmark = [pytest.mark.component, pytest.mark.q1]
+
+SONG = SongPassage(PassagePlanRevision("plan", "1"), ScriptureRange("edition", 0, 1))
+REQUEST = GenerationRequest(
+    ArrangementRevision("approved", "1"),
+    GeneratorIdentity("service", "Studio"),
+    "[Verse]\nSing.",
+    None,
+    "Solo",
+)
+JOB = Evidence(Status.ACCEPTED, "job")
+
+
+@pytest.fixture
+def ledger(connection: Connection) -> SqliteProductionRuns:
+    initialize_schema(connection)
+    connection.executescript("""
+        INSERT INTO passage_plans VALUES
+            ('plan', '1', 'edition', 'Song 1:1', 0, 1, 'SENTENCE', 0,
+             'Studio edition', '1 Sing.', '[["Sing.", "Song 1:1", "SENTENCE", true]]');
+        INSERT INTO planned_song_passages VALUES ('plan', '1', 0, 1, 'SENTENCE', 1, 0);
+    """)
+    seed_verse_arrangement(connection, REQUEST.approval, SONG, ("Sing.",))
+    connection.execute("INSERT INTO approved_arrangements VALUES (1, 'approved', '1')")
+    return SqliteProductionRuns(lambda: nullcontext(connection))
+
+
+@pytest.fixture
+def pair(ledger: SqliteProductionRuns) -> tuple[str, str]:
+    run = ledger.admit(
+        GenerationQuote(REQUEST, Generation(SONG, 2), RequestPrice(USD(3_000))),
+        RunLimits(USD(3_000), 2, 0),
+        "pair",
+    )
+    key = run.run_id, "pair"
+    ledger.record_progress(*key, GenerationReport(JOB))
+    return key
+
+
+def test_an_overlapping_report_cannot_replace_a_debit_or_block_the_final_set(
+    connection: Connection, ledger: SqliteProductionRuns, pair: tuple[str, str]
+) -> None:
+    recovery = SqliteProductionRuns(lambda: nullcontext(connection))
+    assert recovery.progress(*pair).operation.evidence == JOB
+    report = GenerationReport(Evidence(Status.SETTLED, "job", USD(0)), ("b", "a"))
+    ledger.record(*pair, Evidence(Status.SETTLED, charge=USD(1_750)))
+
+    results = recovery.record_progress(*pair, report)
+    assert results.recordings == (Recording("b"), Recording("a"))
+    assert results.operation.evidence == Evidence(Status.SETTLED, "job", USD(1_750))
+    assert results.operation.disputed_charge == USD(0)
+    assert ledger.generations(SONG) == (results,)
+    run = ledger.get(pair[0])
+    assert run.operation("pair") == results.operation
+    assert run.spent == USD(1_750)
+    assert run.remaining_attempts(SONG) == 0
+
+
+def test_a_blank_loss_reason_cannot_hide_a_pending_result(
+    ledger: SqliteProductionRuns, pair: tuple[str, str]
+) -> None:
+    ledger.record_progress(*pair, GenerationReport(None, ("a",)))
+    with pytest.raises(ValueError, match="reason"):
+        ledger.mark_unavailable(*pair, "a", "\t\n")
+    assert ledger.progress(*pair).pending == ("a",)
+
+
+@pytest.mark.parametrize(
+    "charge, spent",
+    [(USD(1_750), USD(1_750)), (USD(3_001), USD(3_000))],
+    ids=["valid", "disputed"],
+)
+def test_a_failed_result_write_rolls_back_all_new_evidence(
+    connection: Connection,
+    ledger: SqliteProductionRuns,
+    pair: tuple[str, str],
+    charge: USD,
+    spent: USD,
+) -> None:
+    known = ledger.progress(*pair)
+    assert known.request == REQUEST
+    assert known.recordings is None
+    connection.execute("""
+        CREATE TEMP TRIGGER interrupt_second BEFORE INSERT ON generation_results
+        WHEN NEW.result_id = 'b' BEGIN SELECT RAISE(ABORT, 'disk full'); END
+    """)
+    finished = GenerationReport(Evidence(Status.SETTLED, "job", charge), ("a", "b"))
+    with pytest.raises(ProductionRunStorageError):
+        ledger.record_progress(*pair, finished)
+    assert ledger.progress(*pair) == known
+    assert ledger.get(pair[0]).calculated == USD(3_000)
+    connection.execute("DROP TRIGGER interrupt_second")
+    assert ledger.record_progress(*pair, finished).pending == ("a", "b")
+    assert ledger.get(pair[0]).spent == spent
+
+
+def test_a_changed_set_cannot_amend_the_ledger_in_the_same_report(
+    ledger: SqliteProductionRuns, pair: tuple[str, str]
+) -> None:
+    known = ledger.record_progress(*pair, GenerationReport(None, ("a", "b")))
+    changed = GenerationReport(Evidence(Status.SETTLED, "job", USD(75)), ("a", "c"))
+    with pytest.raises(ValueError, match="result"):
+        ledger.record_progress(*pair, changed)
+    assert ledger.progress(*pair) == known
+    assert ledger.get(pair[0]).calculated == USD(3_000)
+
+
+def test_replaying_a_report_needs_no_writes_and_preserves_each_recording(
+    connection: Connection, ledger: SqliteProductionRuns, pair: tuple[str, str]
+) -> None:
+    receipt = Evidence(Status.SETTLED, "job", USD(1_750))
+    ledger.record_progress(*pair, GenerationReport(receipt, ("b", "a")))
+    ledger.mark_unavailable(*pair, "b", "Expired")
+    known = ledger.progress(*pair)
+    assert known.recordings == (Recording("b", unavailable="Expired"), Recording("a"))
+    connection.execute("""
+        CREATE TEMP TRIGGER protect_evidence BEFORE UPDATE ON paid_operations
+        BEGIN SELECT RAISE(ABORT, 'unnecessary evidence update'); END
+    """)
+    repeated = GenerationReport(Evidence(Status.ACCEPTED, "job"), ("a", "b", "a"))
+    assert ledger.record_progress(*pair, repeated) == known
+    assert ledger.progress(*pair) == known

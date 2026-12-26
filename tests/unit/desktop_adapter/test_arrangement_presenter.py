@@ -723,3 +723,13 @@ def test_one_billionth_changes_what_the_producer_can_authorize(editor: Editor) -
     )
     editor.open(JAZZ_CHORUS)
     assert "$0.000000001 over budget" in editor.view.offer
+
+
+def test_a_conflicting_zero_receipt_is_visible_alongside_the_original_debit() -> None:
+    settled = completed_generation(("one",))
+    assert "Conflicting" not in settled.description
+    assert "Conflicting" not in settled.describe()
+    disputed = replace(settled, disputed_charge_billionths=0)
+    assert "$1.75 settled" in disputed.description
+    assert "Conflicting receipt of $0.00" in disputed.description
+    assert "Conflicting receipt of $0.00" in disputed.describe()

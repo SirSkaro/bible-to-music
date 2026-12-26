@@ -47,6 +47,7 @@ def to_run_view(run: ProductionRun) -> ProductionRunView:
 
 def _operation_view(op: PaidOperation) -> PaidOperationView:
     reservation, evidence = op.reservation, op.evidence
+    disputed = op.disputed_charge
     song = audio = None
     choices = 0
     match reservation.work:
@@ -74,4 +75,5 @@ def _operation_view(op: PaidOperation) -> PaidOperationView:
         choices,
         audio,
         reservation.price.basis.value,
+        disputed.billionths if disputed is not None else None,
     )

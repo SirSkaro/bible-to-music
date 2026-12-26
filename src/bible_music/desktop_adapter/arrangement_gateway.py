@@ -227,6 +227,7 @@ def _operation(view: GenerationProgressView) -> GenerationResult:
         view.calculated_billionths,
         view.price_billionths,
         view.price_basis,
+        view.disputed_charge_billionths,
     )
 
 

@@ -24,6 +24,7 @@ class PaidOperationView(View):
     choices: int
     audio: TakeAudioReferenceView | None
     price_basis: str
+    disputed_charge_billionths: int | None = None
 
 
 @dataclass(frozen=True)

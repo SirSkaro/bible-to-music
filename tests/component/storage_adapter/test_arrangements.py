@@ -833,36 +833,6 @@ def test_failed_write_rolls_back_the_take_and_preserves_the_settled_result(
     assert ledger.get(run.run_id).attempts[SONG].remaining == 0
 
 
-def test_a_failed_result_write_preserves_the_job_and_calculated_spend(
-    connection: Connection, store: SqliteArrangementStore, terminal: Arrangement
-) -> None:
-    store.save_arrangement(terminal)
-    ledger = SqliteProductionRuns(lambda: nullcontext(connection))
-    run = ledger.admit(
-        GenerationQuote(
-            rendered(terminal), Generation(SONG, 2), RequestPrice(USD(3_000))
-        ),
-        RunLimits(USD(3_000), 2, 0),
-        "pair",
-    )
-    key = run.run_id, "pair"
-    known = ledger.record_progress(
-        *key, GenerationReport(Evidence(Status.ACCEPTED, "job"))
-    )
-    connection.execute("""
-        CREATE TEMP TRIGGER interrupt_second BEFORE INSERT ON generation_results
-        WHEN NEW.result_id = 'b' BEGIN SELECT RAISE(ABORT, 'disk full'); END
-    """)
-    finished = GenerationReport(Evidence(Status.SETTLED, charge=USD(1_750)), ("a", "b"))
-    with pytest.raises(ProductionRunStorageError):
-        ledger.record_progress(*key, finished)
-    assert ledger.progress(*key) == known
-    assert ledger.get(run.run_id).calculated == USD(3_000)
-    connection.execute("DROP TRIGGER interrupt_second")
-    assert ledger.record_progress(*key, finished).pending == ("a", "b")
-    assert ledger.get(run.run_id).spent == USD(1_750)
-
-
 def test_another_window_registers_the_same_result_while_the_first_encodes_it(
     connection: Connection, store: SqliteArrangementStore, terminal: Arrangement
 ) -> None:

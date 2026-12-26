@@ -1,6 +1,6 @@
 # Bible Music futures roadmap
 
-**Next — [F12. Separate financial and generation evidence](#f12-separate-financial-and-generation-evidence) · Extra High.** Use a fresh development workspace after [F10](#f10-admit-generation-through-one-application-contract). Work through F12–F18 one cycle at a time. Then return to the producer for the [live enablement decision](roadmap.md#466e-enable-the-selected-provider). Keep this round offline. The installed desktop still submits speech only.
+**Next — [F13. Distinguish offers, history and recovery](#f13-distinguish-offers-history-and-recovery) · Extra High.** Use a fresh development workspace after [F12](#f12-separate-financial-and-generation-evidence). Work through F13–F18 one cycle at a time. Then return to the producer for the [live enablement decision](roadmap.md#466e-enable-the-selected-provider). Keep this round offline. The installed desktop still submits speech only.
 
 ## Generation and production runs
 
@@ -8,8 +8,8 @@
 | --- | --- | --- | --- | --- | --- |
 | [F10](#f10-admit-generation-through-one-application-contract) | Can a generation operation outlive the information needed to finish it? | High | Moderate | Extra High | Implemented |
 | [F11](#f11-check-recording-integrity-at-the-right-boundary) | How do we know we received a complete recording? | High | Small–moderate | High | Implemented |
-| [F12](#f12-separate-financial-and-generation-evidence) | Which facts can arrive independently or conflict? | High | Moderate–large | Extra High | Next |
-| [F13](#f13-distinguish-offers-history-and-recovery) | What may the producer start, inspect or resume? | High | Moderate | Extra High | Planned |
+| [F12](#f12-separate-financial-and-generation-evidence) | Which facts can arrive independently or conflict? | High | Moderate–large | Extra High | Implemented |
+| [F13](#f13-distinguish-offers-history-and-recovery) | What may the producer start, inspect or resume? | High | Moderate | Extra High | Next |
 | [F14](#f14-consolidate-quoted-submission-policy) | Who consumes permission to submit exactly once? | High | Moderate | Extra High | Planned |
 | [F15](#f15-distill-production-accounting) | Which calculations belong together in a run balance? | Medium | Small–moderate | High | Planned |
 | [F16](#f16-separate-arrangement-and-generation-presentation) | Can generation presentation change independently of creative direction? | High | Moderate | High | Planned |
@@ -270,19 +270,31 @@ Focused mutation passed every file floor with 1,089/1,099 confirmed kills in the
 
 **What mutation testing taught us.** Changing the block alignment alone also broke the byte rate. Test both changes together to isolate the relationship between sample width, channels and frame size. Test the rate separately. Several mutations of absolute offsets caused the reader to revisit a chunk forever. Reading headers sequentially makes progress independent of payload size, including for empty metadata.
 
-Focused mutation passed every file floor with 1,338/1,366 confirmed kills in generation and 1,136/1,147 in storage. The PCM reader reached 238/243 and the repair reader 367/372. History was enabled for both runs. Storage reused 366 kills. The full PyCharm mutation result is pending.
+Focused mutation passed every file floor with 1,338/1,366 confirmed kills in generation and 1,136/1,147 in storage. The PCM reader reached 238/243 and the repair reader 367/372. History was enabled for both runs. Storage reused 366 kills. The producer reported a clean full mutation run.
 
 ## F12. Separate financial and generation evidence
 
-The [paid operation](../src/bible_music/domain/production_run.py) currently makes a settled status final for the whole evidence record. Settle $0.07 without a job ID and later provide the same receipt with the first job ID. The second report fails. In the [controlled Mureka example](../tests/component/generation_adapter/test_mureka_generation.py), a $0.135000001 receipt against a $0.135 maximum stops [progress](../src/bible_music/domain/generation_progress.py) from recording three independently identified results for the already accepted job. These are separate probes.
+[ADR 0023](decisions/0023-generation-authority-and-evidence.md#evidence-transitions) records the transition table. The old final-status check prevented learning a provider job ID after settlement. It also let one contradictory charge block three valid recordings. The [paid operation](../src/bible_music/domain/production_run.py) now checks each fact against what the run already knows. Settlement fixes the debit. Rejection ends the work. Neither decision requires a second aggregate or another identity.
 
-Write a transition table first. Distinguish permission to send, acceptance, job identity, the financial outcome, the final set of results and the fate of each recording. Ask what a new fact can establish, supplement, repeat or contradict. Keep the production run responsible for granting money and attempts together. Separate identities alone would be insufficient reason to introduce a new aggregate.
+| Question | Evidence |
+| --- | --- |
+| Can a receipt arrive first? | [Settle a pair for $1.30](../tests/acceptance/main/test_production_runs.py), restart, identify the job and finish delivery. Keep two attempts and one debit. [Zero and nonzero charges](../tests/unit/domain/test_production_run.py) work in either order. |
+| Can a disputed charge block downloads? | The [controlled adapter](../tests/component/generation_adapter/test_mureka_generation.py) identifies three results for the saved job. Its $0.135000001 receipt exceeds the $0.135 maximum. Keep the calculation and retrieve the originals. The reverse check settles on a failed task read, then recovers without another billing lookup. |
+| What does the producer see? | The [desktop pair](../tests/acceptance/main/test_settings.py) shows two saved takes, $0.09 calculated and a conflicting $0.090000001 receipt after restart. Both [accounting](../src/bible_music/app/production_runs/views.py) and [progress](../src/bible_music/app/generation/views.py) expose the first disputed amount separately. A receipt above an estimate still counts in full. |
+| What happens under contention? | The [writer examples](../tests/component/storage_adapter/test_generation_progress.py) record a debit while another check is in flight. The late report preserves that debit and adds the verified results. A different final set blocks the combined report. Interrupting the second result write rolls back the whole transaction, including a new dispute. |
+| Can a replay change delivery? | [Progress](../tests/unit/domain/test_generation_progress.py) distinguishes unknown results from a known empty set. Repeated IDs in a report collapse. A saved set must have distinct results and distinct registered takes. A blank loss reason cannot finish a recording. |
 
-- Preserve known jobs and confirmed debits. Allow compatible late facts and idempotent replay. An accepted job cannot become rejected or uncertain. A lower receipt can free money. An overrun against an estimate counts in full and protects other holds.
-- Implement the [agreed conflict policy](decisions/0023-generation-authority-and-evidence.md#conflicting-evidence) with the controlled Mureka example. Check the reverse case too. A failed task read cannot erase a valid debit. Keep overlapping writes atomic and distinguish a policy conflict from a transaction failure.
-- Distinguish unknown results from a known empty set. Deduplicate a repeated report, reject contradictory identities and keep reconstituted progress free of duplicate recordings and blank permanent-loss reasons. A missing receipt alone blocks neither playback nor deletion.
+**Design choice.** A disputed receipt requires the report to name the already identified job. Store the first disputed amount with the paid operation, even if the amount is zero. A later compatible receipt can settle the calculation. Keep the original warning with the ledger. [Producer-directed reconciliation](production-opportunities.md#reconcile-a-production-run) can revisit history and resolution. No new lookup, retry or submission capability is needed. Start a fresh development workspace for the [current schema](decisions/0010-local-sqlite-persistence.md#offline-generation).
 
-Update the model, glossary, [workflow](workflows/production.md#reserve-work-and-reconcile-charges) and recovery decisions together. Keep [producer-directed financial reconciliation](production-opportunities.md#reconcile-a-production-run) separate.
+**Verification.** The full suite passed 1,860 tests. The behavioral portfolio had 1,231 unit, 415 component and 56 functional examples. Lint and all ten architecture contracts passed. A separate offline check permuted five compatible reports across maximum and estimated prices, different debits and empty, partial or full result sets. All 2,520 sequences converged, including a replay at each step. The focused examples above keep those rules in the regular suite.
+
+**Contention check.** Two workers reported the same two results in opposite orders on separate connections to a temporary SQLite workspace. One reported a zero debit and the other $0.07 for the same known job. In 50 races both write orders occurred. Each preserved the first debit, flagged the second amount, kept two results and consumed two attempts. The regular [storage example](../tests/component/storage_adapter/test_generation_progress.py) interleaves the reads and writes deterministically.
+
+**What mutation testing taught us.** The first run exposed a comparison that could use Python object identity for a provider job ID. Two equal string literals in the test could be the same object. Decode the reported ID independently, as happens when a provider reply arrives after the workspace reader has restored the job. Check duplicate results and takes directly in one pass. The earlier comparisons between collection lengths also allowed equivalent mutations.
+
+The focused domain mutation run confirmed 2,771/2,859 kills. History was enabled. The schema change invalidated earlier entries, so all verdicts were fresh. Generation progress improved from 126/132 to 119/120 (99.2%). Its one remaining mutation compares enum values by equality instead of identity. The production run reached 388/395 (98.2%). Both files cleared the 98% floor. The full PyCharm mutation result is pending.
+
+**For F13.** Show a dispute in history even when delivery is finished. Neither a disputed receipt nor missing billing evidence alone makes an operation resumable. A confirmed debit alone cannot close delivery. Keep the original generator and the current offer independent.
 
 ## F13. Distinguish offers, history and recovery
 

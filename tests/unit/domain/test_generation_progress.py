@@ -201,3 +201,114 @@ def test_an_accepted_pair_costs_the_full_price_even_when_fewer_recordings_arrive
     assert results.operation.held == USD(0)
     assert results.pending == final and results.outstanding == bool(final)
     assert not results.needs_report
+
+
+@pytest.mark.parametrize(
+    "previous, disputed",
+    [
+        (Evidence(Status.ACCEPTED, "job"), USD(301)),
+        (SETTLED, USD(0)),
+        (Evidence(Status.SETTLED, "job", USD(0)), USD(175)),
+    ],
+    ids=["above-maximum", "lower-than-debit", "above-zero-debit"],
+)
+def test_the_same_job_can_deliver_despite_a_conflicting_receipt(
+    previous: Evidence, disputed: USD
+) -> None:
+    known = PAIR.advance(GenerationReport(previous))
+    # The provider and the saved operation supply independently decoded IDs.
+    reported_job = b"job".decode()
+    report = GenerationReport(
+        Evidence(Status.SETTLED, reported_job, disputed), ("one", "two")
+    )
+    results = known.advance(report)
+    assert results.pending == ("one", "two")
+    assert results.operation.evidence == previous
+    assert results.operation.disputed_charge == disputed
+    assert results.advance(report) == results
+    another = Evidence(Status.SETTLED, "job", USD(400))
+    assert results.advance(GenerationReport(another)) == results
+    with pytest.raises(ValueError, match="result"):
+        results.advance(GenerationReport(another, ("one",)))
+
+
+@pytest.mark.parametrize(
+    "known, reported, reason",
+    [
+        (None, None, "charge"),
+        (None, "job", "charge"),
+        ("job", None, "charge"),
+        ("job", "other", "job"),
+    ],
+)
+def test_a_disputed_receipt_needs_independent_proof_of_the_same_job(
+    known: str | None, reported: str | None, reason: str
+) -> None:
+    accepted = PAIR.advance(GenerationReport(Evidence(Status.ACCEPTED, known)))
+    report = GenerationReport(Evidence(Status.SETTLED, reported, USD(301)), ("a",))
+    with pytest.raises(ValueError, match=reason):
+        accepted.advance(report)
+
+
+def test_a_dispute_cannot_prevent_a_later_valid_settlement() -> None:
+    accepted = PAIR.advance(GenerationReport(Evidence(Status.ACCEPTED, "job")))
+    disputed = accepted.advance(
+        GenerationReport(Evidence(Status.SETTLED, "job", USD(301)))
+    )
+    assert disputed.needs_report
+    assert disputed.operation.disputed_charge == USD(301)
+    finished = disputed.advance(GenerationReport(SETTLED, ()))
+    assert finished.operation.evidence == SETTLED
+    assert finished.operation.disputed_charge == USD(301)
+    assert not finished.outstanding
+
+
+@pytest.mark.parametrize(
+    "evidence, amount",
+    [
+        (Evidence(Status.ACCEPTED), USD(301)),
+        (Evidence(Status.ACCEPTED, "job"), USD(300)),
+        (SETTLED, USD(175)),
+    ],
+)
+def test_a_saved_dispute_requires_an_identified_job_and_an_actual_conflict(
+    evidence: Evidence, amount: USD
+) -> None:
+    with pytest.raises(ValueError, match="disputed"):
+        PaidOperation(PAIR.operation.reservation, evidence, disputed_charge=amount)
+
+
+@pytest.mark.parametrize(
+    "recordings",
+    [
+        (Recording("a"), Recording("a", "one")),
+        (Recording("a", "same"), Recording("b", "same")),
+    ],
+    ids=["duplicate-result", "duplicate-take"],
+)
+def test_reconstituted_recordings_identify_distinct_results_and_takes(
+    recordings: tuple[Recording, ...],
+) -> None:
+    settled = PAIR.advance(GenerationReport(SETTLED))
+    with pytest.raises(ValueError, match="distinct"):
+        replace(settled, recordings=recordings)
+
+
+@pytest.mark.parametrize("blank", ["", " \t\n"])
+def test_an_empty_take_or_loss_reason_cannot_finish_a_recording(blank: str) -> None:
+    with pytest.raises(ValueError, match="reason"):
+        Recording("a", unavailable=blank)
+    with pytest.raises(ValueError, match="take"):
+        Recording("a", take_id=blank)
+
+
+def test_a_debit_above_an_estimate_is_spending_evidence_even_with_results() -> None:
+    estimated = replace(
+        PAIR.operation.reservation, price=RequestPrice(USD(300), PriceBasis.ESTIMATE)
+    )
+    job = PaidOperation(estimated, Evidence(Status.ACCEPTED, "job"))
+    report = GenerationReport(Evidence(Status.SETTLED, "job", USD(301)), ("a", "b"))
+    delivered = replace(PAIR, operation=job).advance(report)
+    assert delivered.operation.evidence.charge == USD(301)
+    assert delivered.operation.disputed_charge is None
+    assert delivered.pending == ("a", "b")

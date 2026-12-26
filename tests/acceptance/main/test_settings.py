@@ -418,3 +418,42 @@ def test_resume_only_the_missing_original_then_audition_both_offline(
     for secret in (key, signature):
         assert secret not in caplog.text
         assert secret.encode() not in review_database.read_bytes()
+
+
+def test_a_disputed_receipt_stays_visible_after_both_recordings_are_saved(
+    mureka_workspaces: tuple[PassagesScenario, PassagesScenario, Exchanges],
+) -> None:
+    producer, _, traffic = mureka_workspaces
+    key = token_hex()
+    expect_pair(traffic, key, {"id": "8100", "status": "queued"})
+    authorize_pair(producer, key)
+    traffic.charges["8100"] = USD(90_000_001)
+    first = "https://audio.invalid/first.wav"
+    second = "https://audio.invalid/second.wav"
+    traffic.expect(
+        "GET",
+        "/v1/song/query/8100",
+        key,
+        {
+            "id": "8100",
+            "status": "succeeded",
+            "choices": [{"id": "a", "wav_url": first}, {"id": "b", "wav_url": second}],
+        },
+    )
+    traffic.expect("GET", first, None, REPEATED_WAV.read_bytes())
+    traffic.expect("GET", second, None, TERMINAL_WAV.read_bytes())
+
+    one, two = producer.resume_pair()
+    assert one != two
+    producer.expect_generation_status("Conflicting receipt of $0.090000001")
+    producer.restart()
+    producer.open_source_passage("Titus 1:1")
+    producer.arrange_song_passage(1)
+    producer.expect_generation_progress(
+        "2 of 2 recordings saved",
+        "$0.09 calculated",
+        "Conflicting receipt of $0.090000001",
+    )
+    producer.expect_generation_finished()
+    producer.expect_run_budget("$0.09", "$0.00", "$0.00", "$0.00", calculated="$0.09")
+    traffic.complete()

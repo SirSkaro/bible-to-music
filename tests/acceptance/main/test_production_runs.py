@@ -264,6 +264,21 @@ def test_resolve_a_timeout_under_the_same_identity_and_recover_the_known_job(
     production.expect_attempts(used=2, held=0, remaining=4)
 
 
+def test_the_job_can_be_identified_after_the_debit_without_spending_again(
+    production: ProductionScenario,
+) -> None:
+    production.request_pair("pair")
+    production.charged("pair", 130)
+    production.restart()
+    production.accepted("pair", "job-27")
+    production.restart()
+    production.expect_operation("pair", "SETTLED", "job-27")
+    production.expect_budget(spent=130, reserved=0, available=870)
+    production.expect_attempts(used=2, held=0, remaining=4)
+    production.finish_delivery("pair")
+    production.delete_plan()
+
+
 def test_only_confirmed_zero_work_rejection_returns_both_reservations(
     production: ProductionScenario,
 ) -> None:

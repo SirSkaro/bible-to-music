@@ -72,6 +72,9 @@ class RequestPrice:
         if not isinstance(self.basis, PriceBasis):
             raise ValueError("Identify the price as a maximum or an estimate.")
 
+    def forbids(self, charge: USD) -> bool:
+        return self.basis is PriceBasis.MAXIMUM and charge > self.amount
+
 
 @dataclass(frozen=True)
 class GenerationQuote:
@@ -148,10 +151,6 @@ class Status(Enum):
     SETTLED = auto()
 
     @property
-    def final(self) -> bool:
-        return self in (Status.SETTLED, Status.REJECTED)
-
-    @property
     def rejected(self) -> bool:
         return self is Status.REJECTED
 
@@ -177,19 +176,48 @@ class Evidence:
         elif self.charge is not None:
             raise ValueError("Only settlement can confirm a charge.")
 
+    def contradicts_debit(self, charge: USD) -> bool:
+        return self.charge is not None and self.charge != charge
+
+    def supplement(self, report: Self) -> Self:
+        """A receipt fixes the debit. The first job ID can still arrive later."""
+        if self.status.rejected and not report.status.rejected:
+            raise ValueError("Rejection is final.")
+        if self.status.accepted and not report.status.accepted:
+            raise ValueError("An accepted operation cannot release its slots.")
+        if report.status is Status.RESERVED:
+            raise ValueError("A reservation is not provider evidence.")
+        if self.job_id is not None and report.job_id not in (None, self.job_id):
+            raise ValueError("Conflicting provider job identity.")
+        if report.charge is not None and self.contradicts_debit(report.charge):
+            raise ValueError("The final charge cannot change.")
+        confirmed = self if self.charge is not None else report
+        return replace(confirmed, job_id=self.job_id or report.job_id)
+
 
 @dataclass(frozen=True)
 class PaidOperation:
     reservation: Reservation
     evidence: Evidence = Evidence(Status.RESERVED)
+    disputed_charge: USD | None = None
 
     def __post_init__(self) -> None:
-        if (
-            self.reservation.price.basis is PriceBasis.MAXIMUM
-            and self.evidence.charge is not None
-            and self.evidence.charge > self.reservation.price.amount
-        ):
+        charge = self.evidence.charge
+        if charge is not None and self.reservation.price.forbids(charge):
             raise ValueError("Confirmed charge exceeds the reserved maximum.")
+
+        if self.disputed_charge is not None and (
+            self.evidence.job_id is None
+            or not isinstance(self.disputed_charge, USD)
+            or not self.disputes(self.disputed_charge)
+        ):
+            raise ValueError(
+                "A disputed charge requires a known job and conflicting receipt."
+            )
+
+    def disputes(self, charge: USD) -> bool:
+        price = self.reservation.price
+        return price.forbids(charge) or self.evidence.contradicts_debit(charge)
 
     @property
     def held(self) -> USD:
@@ -222,17 +250,7 @@ class PaidOperation:
         return replace(current, held=current.held + slots)
 
     def record(self, evidence: Evidence) -> Self:
-        if self.evidence.status.accepted and not evidence.status.accepted:
-            raise ValueError("An accepted operation cannot release its slots.")
-        if evidence.status is Status.RESERVED:
-            raise ValueError("A reservation is not provider evidence.")
-        known = self.evidence.job_id
-        if known is not None and evidence.job_id not in (None, known):
-            raise ValueError("Conflicting provider job identity.")
-        updated = replace(evidence, job_id=known or evidence.job_id)
-        if self.evidence.status.final and updated != self.evidence:
-            raise ValueError("Operation already has a final outcome.")
-        return replace(self, evidence=updated)
+        return replace(self, evidence=self.evidence.supplement(evidence))
 
 
 @dataclass(frozen=True)

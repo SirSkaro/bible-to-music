@@ -16,6 +16,7 @@ from bible_music.domain.production_run import (
     Evidence,
     Generation,
     Listening,
+    PaidOperation,
     PriceBasis,
     ProductionRun,
     RegionRepair,
@@ -131,3 +132,15 @@ def test_the_run_exposes_every_reservation_and_exact_recovery_target() -> None:
 def test_ledger_requests_are_immutable(request_value: object) -> None:
     with pytest.raises(FrozenInstanceError):
         setattr(request_value, fields(request_value)[0].name, None)
+
+
+def test_the_run_distinguishes_a_disputed_receipt_from_spending() -> None:
+    reservation = Reservation("pair", RequestPrice(USD(300)), Generation(SONG, 2))
+    operation = PaidOperation(
+        reservation, Evidence(Status.ACCEPTED, "job"), disputed_charge=USD(301)
+    )
+    run = ProductionRun.reconstitute("run", RunLimits(USD(300), 2, 0), (operation,))
+    view = to_run_view(run)
+    assert view.operations[0].disputed_charge_billionths == 301
+    assert view.operations[0].charge_billionths is None
+    assert view.spent_billionths == 300

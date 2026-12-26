@@ -1,6 +1,6 @@
 # ADR 0023 · Separate generation authority from evidence of its outcome
 
-**Status.** [F10](../futures.md#f10-admit-generation-through-one-application-contract) implements a single generation admission path. [F11](../futures.md#f11-check-recording-integrity-at-the-right-boundary) implements the recording checks below. The producer agreed to the treatment of contradictory receipts below for [F12](../futures.md#f12-separate-financial-and-generation-evidence). That behavior remains to be implemented.
+**Status.** [F10](../futures.md#f10-admit-generation-through-one-application-contract) implements a single generation admission path. [F11](../futures.md#f11-check-recording-integrity-at-the-right-boundary) implements the recording checks below. [F12](../futures.md#f12-separate-financial-and-generation-evidence) implements the [evidence transitions](#evidence-transitions) below.
 
 ## Context
 
@@ -27,13 +27,33 @@ Keep **one operation identity within the production run**. The [run](../../src/b
 
 **Scope of history.** A completed operation remains in history. An outstanding operation may lack a provider job ID or a working recovery adapter. Neither condition grants another purchase. Listing history must work without checking credentials or pricing a new request. After deliberate [deletion of a finished plan](0010-local-sqlite-persistence.md#offline-generation), the ledger retains its financial history even though requests and recordings have been removed.
 
+## Evidence transitions
+
+Read each row against the latest saved operation. Check origin before deciding what a receipt can change. One report can establish several facts. Repeating a fact leaves it unchanged.
+
+| Fact | What can change | What must survive |
+| --- | --- | --- |
+| Permission to send | A fresh reservation for this exact quote can become uncertain once. | Keep both holds. No report or restart restores permission. |
+| Acceptance | Reserved or uncertain work can be rejected, accepted or settled directly. A debit including zero establishes acceptance. | Rejection releases both holds permanently. Accepted work keeps every attempt. Neither verdict can reverse or become uncertain. |
+| Job identity | Acceptance or settlement can supply the first job ID, including after a debit. | An omitted ID preserves a known one. Reject a different ID before using any part of the report. |
+| Spending | Acceptance counts the whole price. The first compatible debit replaces that calculation, even above an estimate. | An acceptance replay cannot erase a debit. Preserve other reservations. A different debit or one above a maximum conflicts. |
+| Receipt conflict | For a report explicitly matching an already known job, retain the first disputed amount as a warning. Apply independently valid results. | Keep the previous calculation or debit. Without that match, refuse the conflicting report. A standalone accounting command cannot override a receipt. |
+| Final results | Accepted work can establish one set. Omission means no new information. An empty set ends delivery. | Deduplicate by result ID and retain first-seen order. Reject blank IDs, excess choices and changed sets. |
+| Each recording | A pending result can become a saved take or a confirmed loss with a reason. | Replays preserve each outcome. A temporary failure leaves the result pending. Deliberately deleting a take retires the result. |
+
+A failed task read may leave only an independently verified debit for the original job. A conflicting final set or job makes a combined report inadmissible. A storage failure rolls back all writes. None of these cases grants permission to submit.
+
 ## Conflicting evidence
 
-**Agreed direction for F12.** For an already accepted, identified job, a report can contain both a contradictory receipt and a valid final result set. Preserve the previous financial position and surface the discrepancy. Allow independently verified results for that same job to advance. A receipt above an **estimate** remains a real debit under ADR 0002. The conflicting case is a receipt above a **promised maximum** or one that contradicts a confirmed settlement.
+**F12 decision.** For an already accepted, identified job, a report can contain both a contradictory receipt and a valid final result set. Preserve the previous financial position and surface the discrepancy. Allow independently verified results for that same job to advance. A receipt above an **estimate** remains a real debit under ADR 0002. The conflicting case is a receipt above a **promised maximum** or one that contradicts a confirmed settlement.
 
 For example, the [controlled Mureka recovery](../../tests/component/generation_adapter/test_mureka_generation.py) can return three expected result IDs and a $0.135000001 charge against a $0.135 maximum. Keep $0.135 calculated, flag the receipt and permit retrieval of those results if their origin is established. A mismatched job or conflicting final set fails that test of origin or consistency. Never attach another job's audio to this operation.
 
-Decide which facts are admissible in the domain before committing the accepted changes together. A failed write still rolls back the transaction. Avoid catching a general validation error and retrying without the charge. Financial reconciliation remains a [separate opportunity](../production-opportunities.md#reconcile-a-production-run).
+[Evidence](../../src/bible_music/domain/production_run.py) allows a first job ID after settlement and a first debit after acceptance. The paid operation tests the amount against the admitted terms and any established debit. Only [generation progress](../../src/bible_music/domain/generation_progress.py) can accept a mixed report under the same-job rule. A missing job ID can supplement compatible facts, but cannot establish the independent origin required to separate a disputed charge from a delivery. Keep ordinary accounting commands strict.
+
+Retain the first disputed amount on the paid operation, including a disputed zero. The warning survives restart, later valid settlement and deletion of the finished plan. Neither displaying it nor receiving it again changes spending or reopens delivery. Recording every discrepancy, investigating refunds and resolving disputes belong to [producer-directed reconciliation](../production-opportunities.md#reconcile-a-production-run).
+
+The [writer](0010-local-sqlite-persistence.md#offline-generation) applies these decisions under the write lock. A second check may already have established a debit or final set while the first was polling. Reevaluate against those saved facts. Commit all admissible changes together. A failed write rolls back the transaction. Never catch a general validation or storage error and retry with part of a report.
 
 ## Recording integrity
 

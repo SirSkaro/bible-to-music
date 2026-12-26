@@ -88,11 +88,20 @@ class GenerationResult(NamedTuple):
     calculated_billionths: int
     price_billionths: int
     price_basis: str
+    disputed_charge_billionths: Optional[int] = None
 
     @property
     def description(self) -> str:
         approval = f"Arrangement {self.arrangement_id} · revision {self.revision}"
-        return f"{approval} · {self._billing()} · {self._recordings()}"
+        return self._with_receipt_warning(
+            f"{approval} · {self._billing()} · {self._recordings()}"
+        )
+
+    def _with_receipt_warning(self, summary: str) -> str:
+        disputed = self.disputed_charge_billionths
+        if disputed is None:
+            return summary
+        return f"{summary} · Conflicting receipt of {_usd(disputed)} excluded from spending."
 
     def _billing(self) -> str:
         if self.status == "REJECTED":
@@ -131,7 +140,7 @@ class GenerationResult(NamedTuple):
         else:
             unit = "attempt" if count == 1 else "attempts"
             status = f"No usable recordings · {count} {unit} used"
-        return " ".join((status, *self.failures))
+        return self._with_receipt_warning(" ".join((status, *self.failures)))
 
 
 class GenerationConsent(NamedTuple):

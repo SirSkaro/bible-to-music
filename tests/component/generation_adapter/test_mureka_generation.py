@@ -379,3 +379,42 @@ def test_independent_charge_lookup_failure_leaves_confirmed_originals_retrievabl
     assert report == GenerationReport(None, ("a", "b", "c"))
     assert generator.retrieve(ACCEPTED.advance(report), "a") == audio
     traffic.complete()
+
+
+def test_a_receipt_above_the_maximum_cannot_block_the_original_jobs_three_results() -> (
+    None
+):
+    traffic = Exchanges()
+    traffic.expect("GET", POLL, KEY, SUCCESS)
+    disputed = USD(135_000_001)
+    generator = recovery(traffic, disputed)
+    report = generator.reconcile(ACCEPTED)
+    progress = ACCEPTED.advance(report)
+    assert progress.pending == ("a", "b", "c")
+    assert progress.operation.evidence == JOB
+    assert progress.operation.calculated == USD(135_000_000)
+    assert progress.operation.disputed_charge == disputed
+    audio = RECORDING.read_bytes()
+    traffic.expect("GET", "https://audio.invalid/first.wav", None, audio)
+    assert generator.retrieve(progress, "a") == audio
+    traffic.complete()
+
+
+def test_a_confirmed_debit_survives_a_failed_task_read_and_is_not_requested_again() -> (
+    None
+):
+    traffic = Exchanges()
+    traffic.expect("GET", POLL, KEY, None, status=503)
+    charge = Mock(return_value=USD(70_000_000))
+    service = MurekaService(traffic, Mock(), charge)
+    report = MurekaRecovery(service, supply_key).reconcile(ACCEPTED)
+    settled = ACCEPTED.advance(report)
+    assert settled.operation.evidence == Evidence(
+        Status.SETTLED, "08100", USD(70_000_000)
+    )
+    assert settled.recordings is None and settled.outstanding
+    traffic.expect("GET", POLL, KEY, SUCCESS)
+    resumed = MurekaRecovery(service, supply_key).reconcile(settled)
+    assert settled.advance(resumed).pending == ("a", "b", "c")
+    charge.assert_called_once_with("08100")
+    traffic.complete()

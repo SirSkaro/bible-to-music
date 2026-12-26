@@ -264,3 +264,14 @@ def test_each_resume_opens_fresh_access_to_the_original_job() -> None:
     )
     assert resume(COMMAND).failures == ("Restore access.",)
     assert resume(COMMAND).charge_billionths == 1750
+
+
+def test_a_disputed_receipt_is_separate_from_spending_and_delivery_failures() -> None:
+    settled = HELD.advance(GenerationReport(SETTLED))
+    report = GenerationReport(Evidence(Status.SETTLED, "job", USD(0)), ())
+    result = generation_progress(settled.advance(report))
+    assert result.disputed_charge_billionths == 0
+    assert result.charge_billionths == 1_750
+    assert result.calculated_billionths == 0
+    assert result.failures == ()
+    assert not result.outstanding

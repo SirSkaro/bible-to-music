@@ -22,10 +22,27 @@ class Recording:
     unavailable: str | None = None
 
     def __post_init__(self) -> None:
-        if self.take_id and self.unavailable:
+        if self.take_id is not None and not self.take_id.strip():
+            raise ValueError("A saved recording needs a take identity.")
+        if self.unavailable is not None and not self.unavailable.strip():
+            raise ValueError("A permanent loss needs a reason.")
+        if self.take_id is not None and self.unavailable is not None:
             raise ValueError("A saved recording is already available.")
         if not self.result_id.strip():
             raise ValueError("A recording needs a result identity.")
+
+
+def _require_distinct_recordings(recordings: tuple[Recording, ...]) -> None:
+    results: set[str] = set()
+    takes: set[str] = set()
+    for recording in recordings:
+        if recording.result_id in results:
+            raise ValueError("Each recording needs a distinct result.")
+        results.add(recording.result_id)
+        if recording.take_id is not None:
+            if recording.take_id in takes:
+                raise ValueError("Each saved recording needs a distinct take.")
+            takes.add(recording.take_id)
 
 
 @dataclass(frozen=True)
@@ -44,6 +61,7 @@ class GenerationProgress:
                 raise ValueError("Only accepted work can report recordings.")
             if len(self.recordings) > work.choices:
                 raise ValueError("Results exceed the requested choices.")
+            _require_distinct_recordings(self.recordings)
 
     def begin_submission(self, quote: GenerationQuote) -> Self:
         """Allow one submission and hold its cost and attempts until acceptance is known."""
@@ -75,10 +93,23 @@ class GenerationProgress:
     def outstanding(self) -> bool:
         return self.needs_report or bool(self.pending)
 
-    def advance(self, report: GenerationReport) -> Self:
+    def _reported_operation(self, evidence: Evidence | None) -> PaidOperation:
         operation = self.operation
-        if report.evidence is not None:
-            operation = operation.record(report.evidence)
+        if evidence is None:
+            return operation
+        if (
+            evidence.job_id is not None
+            and evidence.job_id == operation.evidence.job_id
+            and evidence.charge is not None
+            and operation.disputes(evidence.charge)
+        ):
+            return replace(
+                operation, disputed_charge=operation.disputed_charge or evidence.charge
+            )
+        return operation.record(evidence)
+
+    def advance(self, report: GenerationReport) -> Self:
+        operation = self._reported_operation(report.evidence)
         recordings = self.recordings
         if report.result_ids is not None:
             if recordings is None:

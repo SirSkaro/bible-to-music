@@ -189,12 +189,23 @@ def test_job_and_final_charge_cannot_be_replaced_by_later_evidence() -> None:
         accepted.record("pair", Evidence(Status.ACCEPTED, "different"))
     settled = accepted.record("pair", Evidence(Status.SETTLED, charge=USD(300)))
     assert settled.spent == USD(300)
-    for change in (
-        Evidence(Status.SETTLED, charge=USD(299)),
-        Evidence(Status.ACCEPTED),
-    ):
-        with pytest.raises(ValueError, match="final"):
-            settled.record("pair", change)
+    with pytest.raises(ValueError, match="final"):
+        settled.record("pair", Evidence(Status.SETTLED, charge=USD(299)))
+    assert settled.record("pair", Evidence(Status.ACCEPTED)) == settled
+
+
+@pytest.mark.parametrize("charge", [USD(0), USD(175)])
+def test_job_identity_and_settlement_can_arrive_in_either_order(charge: USD) -> None:
+    held = ProductionRun.create(LIMITS).reserve(PAIR, SPACE)
+    receipt = Evidence(Status.SETTLED, charge=charge)
+    accepted = Evidence(Status.ACCEPTED, "job")
+    together = Evidence(Status.SETTLED, "job", charge)
+    settled = held.record("pair", receipt)
+    expected = held.record("pair", together)
+    assert settled.record("pair", together) == expected
+    assert settled.record("pair", accepted) == expected
+    assert held.record("pair", accepted).record("pair", receipt) == expected
+    assert expected.record("pair", accepted) == expected
 
 
 @pytest.mark.parametrize("status", [Status.RESERVED, Status.ACCEPTED])

@@ -69,6 +69,7 @@ def generation_progress(
     operation = progress.operation
     reservation = operation.reservation
     evidence = operation.evidence
+    disputed = operation.disputed_charge
     approval = progress.request.approval
     recordings = progress.recordings or ()
     return GenerationProgressView(
@@ -88,4 +89,5 @@ def generation_progress(
         operation.calculated.billionths,
         reservation.price.amount.billionths,
         reservation.price.basis.value,
+        disputed.billionths if disputed is not None else None,
     )

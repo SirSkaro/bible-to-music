@@ -66,7 +66,7 @@ def _poll(
 def _settlement(
     service: MurekaService, job: str, previous: Evidence
 ) -> Optional[Evidence]:
-    if previous.status.final:
+    if previous.charge is not None:
         return None
     try:
         charge = service.confirmed_charge(job)

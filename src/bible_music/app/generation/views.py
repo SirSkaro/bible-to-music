@@ -33,6 +33,7 @@ class GenerationProgressView(View):
     calculated_billionths: int
     price_billionths: int
     price_basis: str
+    disputed_charge_billionths: int | None = None
 
 
 @dataclass(frozen=True)
