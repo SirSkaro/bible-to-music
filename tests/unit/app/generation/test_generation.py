@@ -143,6 +143,7 @@ def test_admit_register_and_settle_one_performance_in_the_same_run() -> None:
             GenerationQuote(REQUEST, Generation(SONG, 1), RequestPrice(USD(0))),
             LIMITS,
             "request",
+            run_id=None,
         )
         generator.prepare.assert_called_once_with(APPROVAL)
         approvals.latest_arrangement.assert_called_once_with(SONG)
@@ -197,14 +198,14 @@ def test_offer_distinguishes_a_new_plan_from_the_next_song_and_a_used_attempt() 
     offer = GetGenerationOffer(reader, selected(generator), Mock())
     query = GenerationOfferQuery(SONG, APPROVAL.revision)
     reader.generations.return_value = ()
-    reader.offline_run.return_value = None
+    reader.run_for_plan.return_value = None
     assert offer(query) == GenerationOfferView(1, 0, None)
-    reader.offline_run.assert_called_once_with(SONG.plan_revision)
+    reader.run_for_plan.assert_called_once_with(SONG.plan_revision, run_id=None)
     run = ProductionRun.create(LIMITS).reserve(
         Reservation("one", RequestPrice(USD(0)), Generation(SONG, 1)),
         WorkspaceRecordingStorage(RecordingLimit(None), 0, ()),
     )
-    reader.offline_run.return_value = run
+    reader.run_for_plan.return_value = run
     assert offer(query) == GenerationOfferView(1, 0, AllowanceView(4, 3, 0, 0, 0, 0))
     other = SongPassage(SONG.plan_revision, ScriptureRange("edition", 10, 13))
     assert offer(GenerationOfferQuery(other, APPROVAL.revision)) == GenerationOfferView(
@@ -325,6 +326,7 @@ def test_accepted_pair_costs_two_attempts_regardless_of_usable_recordings(
         GenerationQuote(REQUEST, Generation(SONG, 2), RequestPrice(USD(0))),
         LIMITS,
         "request",
+        run_id=None,
     )
     generator.submit.assert_called_once_with(progress.run_id, "request", REQUEST)
     ledger.record_progress.assert_called_once_with(
@@ -368,7 +370,7 @@ def test_an_unconfirmed_submission_remains_held_and_visible_on_reopening() -> No
     result = GenerateTakes(approvals, ledger, selected(generator), takes)(COMMAND)
     ledger.record_progress.assert_called_once_with(run.run_id, "request", report)
     assert result.status == "UNCERTAIN" and result.outstanding
-    ledger.offline_run.return_value = run
+    ledger.run_for_plan.return_value = run
     ledger.generations.return_value = (uncertain,)
     offer = GetGenerationOffer(ledger, selected(generator), approvals)(
         GenerationOfferQuery(SONG, APPROVAL.revision)
@@ -389,7 +391,7 @@ def test_a_preference_change_after_the_offer_cannot_silently_generate_speech() -
     preferences.current.return_value = REQUEST.generator
     selection = GeneratorSelection(preferences, (generator,))
     offer = GetGenerationOffer(ledger, selection, approvals)
-    ledger.offline_run.return_value = None
+    ledger.run_for_plan.return_value = None
     ledger.generations.return_value = ()
     assert offer(GenerationOfferQuery(SONG, APPROVAL.revision)).performances == 1
     other = GeneratorIdentity("mureka", "song", "mureka-o2")
@@ -429,7 +431,7 @@ def test_inspection_does_not_offer_free_submission_or_reserve_the_preview_count(
     None
 ):
     ledger, approvals, preference, preparation = Mock(), Mock(), Mock(), Mock()
-    ledger.offline_run.return_value = None
+    ledger.run_for_plan.return_value = None
     ledger.generations.return_value = ()
     approvals.latest_arrangement.return_value = APPROVAL
     identity = GeneratorIdentity("studio", "song", "quartet")
@@ -474,7 +476,7 @@ def test_a_stale_or_incompatible_preview_preserves_the_outstanding_request() -> 
         Reservation("earlier", RequestPrice(USD(0)), Generation(SONG, 3)),
         WorkspaceRecordingStorage(RecordingLimit(None), 0, ()),
     )
-    ledger.offline_run.return_value = run
+    ledger.run_for_plan.return_value = run
     ledger.generations.return_value = (
         GenerationProgress(run.run_id, REQUEST, run.operation("earlier")),
     )
@@ -502,7 +504,7 @@ def test_a_stale_or_incompatible_preview_preserves_the_outstanding_request() -> 
 class PricedPair:
     def __init__(self) -> None:
         self.ledger = Mock()
-        self.ledger.offline_run.return_value = None
+        self.ledger.run_for_plan.return_value = None
         self.ledger.generations.return_value = ()
         self.approvals = Mock()
         self.approvals.latest_arrangement.return_value = APPROVAL
@@ -538,7 +540,7 @@ def test_inspect_a_bounded_pair_alongside_an_earlier_hold_and_exact_spend() -> N
     run = run.reserve(
         Reservation("second", RequestPrice(USD(25)), Generation(SONG, 1)), space
     )
-    pair.ledger.offline_run.return_value = run
+    pair.ledger.run_for_plan.return_value = run
     offer = pair.inspect()
     assert offer.preview == request_preview(REQUEST, 2)
     assert offer.price_billionths == 90
@@ -551,13 +553,38 @@ def test_inspect_a_bounded_pair_alongside_an_earlier_hold_and_exact_spend() -> N
     pair.provider.submit_quoted.assert_not_called()
 
 
-def test_only_the_inspected_terms_reach_submission_after_admission() -> None:
+def test_inspection_of_a_started_run_cannot_authorize_another_budget() -> None:
     pair = PricedPair()
-    offer = pair.inspect()
-    assert offer.confirmation and offer.performances == 2
+    run = ProductionRun.create(RunLimits(USD(140), 4, 1))
+    pair.ledger.run_for_plan.return_value = run
+    offer = pair.offer(GenerationOfferQuery(SONG, APPROVAL.revision, run_id=run.run_id))
+    pair.ledger.run_for_plan.assert_called_once_with(
+        SONG.plan_revision, run_id=run.run_id
+    )
+    assert offer.confirmation and offer.allowance == AllowanceView(4, 4, 140, 0, 0, 140)
+    with pytest.raises(GenerationRejected, match="Inspect"):
+        pair.generate(
+            replace(COMMAND, budget=USD(140), confirmation=offer.confirmation)
+        )
+    pair.provider.check_price.assert_not_called()
+    pair.ledger.admit.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "started", [False, True], ids=["first generation", "after planning"]
+)
+def test_only_the_inspected_terms_reach_submission_after_admission(
+    started: bool,
+) -> None:
+    pair = PricedPair()
     quote = GenerationQuote(REQUEST, Generation(SONG, 2), RequestPrice(USD(90)))
     limits = RunLimits(USD(140), 4, 0)
-    run = ProductionRun.create(limits).reserve(
+    original = ProductionRun.create(limits)
+    run_id = original.run_id if started else None
+    pair.ledger.run_for_plan.return_value = original if started else None
+    offer = pair.offer(GenerationOfferQuery(SONG, APPROVAL.revision, run_id=run_id))
+    assert offer.confirmation and offer.performances == 2
+    run = original.reserve(
         Reservation("request", RequestPrice(USD(90)), quote.work),
         WorkspaceRecordingStorage(RecordingLimit(None), 0, ()),
     )
@@ -568,10 +595,12 @@ def test_only_the_inspected_terms_reach_submission_after_admission() -> None:
         run.run_id, REQUEST, run.operation("request")
     ).advance(report)
     result = pair.generate(
-        replace(COMMAND, budget=USD(140), confirmation=offer.confirmation)
+        replace(
+            COMMAND, budget=USD(140), confirmation=offer.confirmation, run_id=run_id
+        )
     )
     assert result.outstanding and result.held_billionths == 90
-    pair.ledger.admit.assert_called_once_with(quote, limits, "request")
+    pair.ledger.admit.assert_called_once_with(quote, limits, "request", run_id=run_id)
     pair.provider.submit_quoted.assert_called_once_with(run.run_id, "request", quote)
     pair.ledger.record_progress.assert_called_once_with(run.run_id, "request", report)
 
@@ -657,6 +686,7 @@ def test_even_a_zero_quote_requires_confirmation_and_all_its_slots() -> None:
         GenerationQuote(REQUEST, Generation(SONG, 2), RequestPrice(USD(0))),
         LIMITS,
         "request",
+        run_id=None,
     )
     pair.provider.submit_quoted.assert_not_called()
 

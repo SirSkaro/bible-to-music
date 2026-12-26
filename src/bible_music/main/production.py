@@ -14,7 +14,6 @@ class ProductionRuns(NamedTuple):
     start: inbound.StartProductionRunPort
     get: inbound.GetProductionRunPort
     reserve_artist: inbound.ReserveArtistPort
-    reserve_generation: inbound.ReserveGenerationPort
     reserve_listening: inbound.ReserveListeningPort
     reserve_region_repair: inbound.ReserveRegionRepairPort
     timeout: inbound.ReportTimeoutPort
@@ -32,7 +31,6 @@ def production_runs(database: Path) -> ProductionRuns:
         start=runs.StartProductionRun(store),
         get=runs.GetProductionRun(store),
         reserve_artist=runs.ReserveArtist(store),
-        reserve_generation=runs.ReserveGeneration(store),
         reserve_listening=runs.ReserveListening(store),
         reserve_region_repair=runs.ReserveRegionRepair(store),
         timeout=runs.ReportTimeout(store),

@@ -39,8 +39,8 @@ from .ports.outbound import (
     GenerationRecords,
     GenerationRecovery,
     GeneratorPreference,
-    OfflineRunReader,
     PerformanceGenerator,
+    PlanRunReader,
     QuotedSubmission,
     RecordingRetrieval,
     RequestPreparation,
@@ -50,9 +50,9 @@ from .queries import GenerationOfferQuery
 from .views import GenerationOfferView, GenerationProgressView
 
 
-def _confirmation(quote: GenerationQuote) -> str:
-    """Compare all inspected terms, including the choice made by the artist."""
-    return sha256(dumps(astuple(quote)).encode()).hexdigest()
+def _confirmation(quote: GenerationQuote, run_id: str | None) -> str:
+    """Bind the inspected terms to the plan or the explicitly chosen run."""
+    return sha256(dumps((astuple(quote), run_id)).encode()).hexdigest()
 
 
 @dataclass(frozen=True)
@@ -121,8 +121,10 @@ class GeneratorSelection:
         request = _prepare(preparer, identity, approval)
         work = Generation(command.song, preparer.performance_count())
         provider, quote = self.quote(request, work)
-        if _confirmation(quote) != command.confirmation:
-            raise GenerationRejected("Request or price changed. Inspect the new offer.")
+        if _confirmation(quote, command.run_id) != command.confirmation:
+            raise GenerationRejected(
+                "Request, run or price changed. Inspect the new offer."
+            )
         checked = provider.check_price(request, work.choices)
         if checked is None:
             raise GenerationRejected("Price check unavailable. Nothing submitted.")
@@ -168,7 +170,9 @@ class GenerateTakes:
         limits = RunLimits(command.budget, command.attempts_per_song, 0)
         approval = _approved(self._approvals, command.song, command.approval)
         submission = self._selection.submission(command, approval)
-        run = self._ledger.admit(submission.quote, limits, command.operation_id)
+        run = self._ledger.admit(
+            submission.quote, limits, command.operation_id, run_id=command.run_id
+        )
         key = run.run_id, command.operation_id
         try:
             report, delivered = submission.submit(*key)
@@ -209,7 +213,7 @@ def _prepare(
 class GetGenerationOffer:
     def __init__(
         self,
-        reader: OfflineRunReader,
+        reader: PlanRunReader,
         selection: GeneratorSelection,
         approvals: ApprovedArrangementReader,
     ) -> None:
@@ -218,7 +222,7 @@ class GetGenerationOffer:
         self._approvals = approvals
 
     def __call__(self, query: GenerationOfferQuery) -> GenerationOfferView:
-        run = self._reader.offline_run(query.song.plan_revision)
+        run = self._reader.run_for_plan(query.song.plan_revision, run_id=query.run_id)
         identity = self._selection.current()
         preparer = self._selection.preparation(identity)
         confirmation = None
@@ -239,7 +243,7 @@ class GetGenerationOffer:
                 price = quote.price
                 if run is not None:
                     run.require_capacity(quote)
-                confirmation = _confirmation(quote)
+                confirmation = _confirmation(quote, query.run_id)
                 count = work.choices
         except (GenerationRejected, ValueError) as error:
             unavailable = str(error)

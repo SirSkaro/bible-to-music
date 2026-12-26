@@ -244,7 +244,7 @@ def _passage_plan_contents(
     ):
         raise PassagePlanNotFound("The selected passage plan is unavailable.")
     pending = connection.execute(
-        """SELECT op.source_start FROM offline_runs AS r JOIN paid_operations AS op USING (run_id)
+        """SELECT op.source_start FROM plan_runs AS r JOIN paid_operations AS op USING (run_id)
            LEFT JOIN generation_requests AS request USING (run_id, operation_id)
            LEFT JOIN generation_results AS result USING (run_id, operation_id)
            WHERE r.plan_id = ? AND r.plan_revision = ? AND op.kind = 'generation'

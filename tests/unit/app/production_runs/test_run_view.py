@@ -119,7 +119,6 @@ def test_the_run_exposes_every_reservation_and_exact_recovery_target() -> None:
     [
         commands.StartProductionRunCommand(USD(1000), 6, 1),
         commands.ReserveArtistCommand("run", "operation", USD(200)),
-        commands.ReserveGenerationCommand("run", "operation", USD(200), SONG, 2),
         commands.ReserveListeningCommand("run", "operation", USD(200), AUDIO),
         commands.ReserveRegionRepairCommand("run", "operation", USD(200), AUDIO),
         commands.ConfirmAcceptanceCommand("run", "operation", "job"),

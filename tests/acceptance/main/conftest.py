@@ -94,13 +94,19 @@ def repeated_chorus_wav() -> bytes:
 
 
 @pytest.fixture
-def registered_choruses(review_database: Path) -> None:
+def chorus_arrangements(review_database: Path) -> None:
     arrangements = FIXTURES / "registered_chorus_arrangements.sql"
-    codec = WavPackCodec()
     with connect(review_database) as connection:
         initialize_schema(connection)
         with write_transaction(connection):
             connection.executescript(arrangements.read_text(encoding="utf-8"))
+
+
+@pytest.fixture
+def registered_choruses(review_database: Path, chorus_arrangements: None) -> None:
+    codec = WavPackCodec()
+    with connect(review_database) as connection:
+        with write_transaction(connection):
             connection.execute("""
                 INSERT INTO registered_takes (
                     take_id, audio_revision, arrangement_id, arrangement_revision

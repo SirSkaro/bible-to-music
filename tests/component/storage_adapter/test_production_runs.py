@@ -17,10 +17,6 @@ from bible_music.domain.production_run import (
     RunLimits,
     Status,
 )
-from bible_music.domain.recording_storage import (
-    RecordingLimit,
-    WorkspaceRecordingStorage,
-)
 from bible_music.domain.scripture import (
     PassagePlanRevision,
     ScriptureRange,
@@ -34,6 +30,7 @@ from bible_music.storage_adapter.sqlite import initialize_schema
 pytestmark = [pytest.mark.component, pytest.mark.q1]
 
 SONG = SongPassage(PassagePlanRevision("test", "2"), ScriptureRange("edition", 3, 9))
+PLANNING = RequestPrice(USD(300))
 PAIR = Reservation("pair", RequestPrice(USD(300)), Generation(SONG, 2))
 
 
@@ -49,11 +46,13 @@ def test_reopen_the_exact_reservation_under_the_original_limits(
     run = ProductionRun.create(RunLimits(USD(1_000), 6, 1))
     store.add(run)
     assert store.get(run.run_id) == run
-    held = store.reserve(run.run_id, PAIR)
-    assert held.operations[0].reservation == PAIR
+    held = store.reserve_artist(run.run_id, "planning", PLANNING)
+    assert held.operations[0].reservation == Reservation(
+        "planning", PLANNING, ArtistRequest()
+    )
     assert store.get(run.run_id) == held
     with pytest.raises(ValueError, match="already"):
-        store.reserve(run.run_id, PAIR)
+        store.reserve_artist(run.run_id, "planning", PLANNING)
     assert store.get(run.run_id) == held
 
 
@@ -64,20 +63,18 @@ def test_only_the_named_operation_in_the_named_run_is_settled(
     other = ProductionRun.create(run.limits)
     store.add(run)
     store.add(other)
-    unaffected = store.reserve(other.run_id, PAIR)
-    store.reserve(run.run_id, PAIR)
-    store.reserve(
-        run.run_id, Reservation("solo", RequestPrice(USD(150)), Generation(SONG, 1))
-    )
-    store.record(run.run_id, "pair", Evidence(Status.ACCEPTED, "job-5"))
+    unaffected = store.reserve_artist(other.run_id, "planning", PLANNING)
+    store.reserve_artist(run.run_id, "planning", PLANNING)
+    store.reserve_artist(run.run_id, "arrangement", RequestPrice(USD(150)))
+    store.record(run.run_id, "planning", Evidence(Status.ACCEPTED, "job-5"))
     accepted = store.get(run.run_id)
-    assert accepted.operation("pair").evidence == Evidence(Status.ACCEPTED, "job-5")
+    assert accepted.operation("planning").evidence == Evidence(Status.ACCEPTED, "job-5")
     settled = store.record(
-        run.run_id, "pair", Evidence(Status.SETTLED, charge=USD(200))
+        run.run_id, "planning", Evidence(Status.SETTLED, charge=USD(200))
     )
     assert store.get(run.run_id) == settled
     assert (settled.spent, settled.reserved) == (USD(200), USD(150))
-    assert settled.operation("pair").evidence == Evidence(
+    assert settled.operation("planning").evidence == Evidence(
         Status.SETTLED, "job-5", USD(200)
     )
     assert store.get(other.run_id) == unaffected
@@ -89,16 +86,15 @@ def test_recover_all_paid_work_at_the_workspace_recording_limit(
     connection.execute("UPDATE workspace_recording_limit SET limit_bytes = 0")
     run = ProductionRun.create(RunLimits(USD(1_000), 6, 1))
     store.add(run)
-    with pytest.raises(ValueError, match="recording limit"):
-        store.reserve(run.run_id, PAIR)
     audio = AudioRevisionRef("take", "original")
     reservations = (
         Reservation("proposal", RequestPrice(USD(100)), ArtistRequest()),
         Reservation("listen", RequestPrice(USD(150)), Listening(audio)),
         Reservation("repair", RequestPrice(USD(200)), RegionRepair(audio)),
     )
-    for reservation in reservations:
-        store.reserve(run.run_id, reservation)
+    store.reserve_artist(run.run_id, "proposal", RequestPrice(USD(100)))
+    store.reserve_listening(run.run_id, "listen", RequestPrice(USD(150)), audio)
+    store.reserve_region_repair(run.run_id, "repair", RequestPrice(USD(200)), audio)
     pending = store.record(run.run_id, "repair", Evidence(Status.UNCERTAIN))
     assert tuple(op.reservation for op in pending.operations) == reservations
     assert store.get(run.run_id) == pending
@@ -109,17 +105,6 @@ def test_recover_all_paid_work_at_the_workspace_recording_limit(
     assert store.get(run.run_id) == released
 
 
-def test_new_runs_cannot_silently_drop_existing_reservations(
-    store: SqliteProductionRuns,
-) -> None:
-    run = ProductionRun.create(RunLimits(USD(1_000), 6, 1))
-    used = run.reserve(PAIR, WorkspaceRecordingStorage(RecordingLimit(None), 0, ()))
-    with pytest.raises(ValueError, match="empty"):
-        store.add(used)
-    with pytest.raises(KeyError):
-        store.get(run.run_id)
-
-
 def test_failed_commit_grants_nothing_and_a_retry_has_the_original_capacity(
     connection: Connection, store: SqliteProductionRuns
 ) -> None:
@@ -128,10 +113,10 @@ def test_failed_commit_grants_nothing_and_a_retry_has_the_original_capacity(
     connection.execute("""CREATE TRIGGER abort_write AFTER INSERT ON paid_operations
                           BEGIN SELECT RAISE(FAIL, 'simulated write failure'); END""")
     with pytest.raises(ProductionRunStorageError):
-        store.reserve(run.run_id, PAIR)
+        store.reserve_artist(run.run_id, "planning", PLANNING)
     assert store.get(run.run_id) == run
     connection.execute("DROP TRIGGER abort_write")
-    assert store.reserve(run.run_id, PAIR).available == USD(0)
+    assert store.reserve_artist(run.run_id, "planning", PLANNING).available == USD(0)
 
 
 def test_recover_known_job_and_calculated_expenditure_from_an_independently_seeded_ledger(
@@ -179,8 +164,8 @@ def test_a_later_receipt_does_not_reprice_the_original_estimate(
     run = ProductionRun.create(RunLimits(USD(50), 1, 0))
     store.add(run)
     estimate = RequestPrice(USD(45), PriceBasis.ESTIMATE)
-    reservation = Reservation("one", estimate, Generation(SONG, 1))
-    store.reserve(run.run_id, reservation)
+    reservation = Reservation("one", estimate, ArtistRequest())
+    store.reserve_artist(run.run_id, "one", estimate)
     store.record(run.run_id, "one", Evidence(Status.ACCEPTED, "job"))
     reopened = SqliteProductionRuns(lambda: nullcontext(connection))
     accepted = reopened.get(run.run_id)
@@ -199,7 +184,7 @@ def test_the_largest_storable_amount_survives_reopening_without_rounding(
     run = ProductionRun.create(RunLimits(largest, 1, 0))
     store.add(run)
     price = RequestPrice(largest, PriceBasis.ESTIMATE)
-    held = store.reserve(run.run_id, Reservation("solo", price, Generation(SONG, 1)))
+    held = store.reserve_artist(run.run_id, "solo", price)
     reopened = SqliteProductionRuns(lambda: nullcontext(connection))
     assert reopened.get(run.run_id) == held
     too_much = USD(9_223_372_036_854_775_808)

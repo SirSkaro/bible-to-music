@@ -64,7 +64,7 @@ In the [interruption examples](../roadmap.md#466d5-wavespeed-in-the-offline-desk
 
 ## Generate a spoken take
 
-On macOS, approve an arrangement. The offer shows one spoken performance, a maximum charge of $0.00, the available budget and the attempts remaining for this song. Set **Attempts per song in this plan** before choosing **Start run and generate take**. The control starts at three and accepts 1–99 attempts. Each song passage gets its own allowance of that size. The first admission starts one run for this plan revision. The run has zero region repairs. Speech uses no budget. Reopening the workspace, approving a new arrangement and deleting a take all preserve the count.
+On macOS, approve an arrangement. The offer shows one spoken performance, a maximum charge of $0.00, the available budget and the attempts remaining for this song. Set **Attempts per song in this plan** before choosing **Start run and generate take**. The control starts at three and accepts 1–99 attempts. Each song passage gets its own allowance of that size. The desktop starts one run for this plan revision at first admission. A run started here has zero region repairs. Speech uses no budget. Reopening the workspace, approving a new arrangement and deleting a take all preserve the count.
 
 **Generate take** requests another performance. The desktop waits for the result before allowing navigation or close. An admission refusal explains the reason and leaves the allowance unchanged. A missing speech executable releases the slot. Once synthesis runs, the attempt counts even if the voice returns no usable audio or registration fails. A successful result names the new take. The original recording and the exact approved arrangement remain available through **Open song passage** after restart.
 
@@ -131,7 +131,9 @@ Reserve before **every billable step** in this flow, including artist proposals 
 
 ## Reserve work and reconcile charges
 
-The [offline run interface](../../src/bible_music/main/production.py) takes a budget in [exact USD](../decisions/0002-replaceable-workflow-steps.md#offline-accounting-contract), an attempt limit for each song passage and a repair limit for each take. Zero is a valid limit. These commands use a maximum. [Quoted generation](#authorize-a-quoted-request-offline) also accepts a whole-request estimate. The offline artist, local Whisper and importing an existing repair remain free and independent of this interface.
+The [accounting interface](../../src/bible_music/main/production.py) takes a budget in [exact USD](../decisions/0002-replaceable-workflow-steps.md#offline-accounting-contract), an attempt limit for each song passage and a repair limit for each take. Zero is a valid limit. The accounting commands reserve artist work, listening and region repair at a known maximum. Every full performance goes through [generation admission](../decisions/0023-generation-authority-and-evidence.md) with an exact prepared request. [Quoted generation](#authorize-a-quoted-request-offline) also accepts a whole-request estimate. The offline artist, local Whisper and importing an existing repair remain free and independent of this interface.
+
+An application caller that started a run for planning supplies its ID as `run_id` to both `GenerationOfferQuery` and `GenerateTakesCommand`. Inspection shows the existing funds and holds. The first successful admission links that run to the plan. If the caller omits the ID, generation uses the plan’s run and starts one when needed. The desktop uses this latter option. Reopening the plan always uses its saved run.
 
 In the [worked examples](../../tests/acceptance/main/test_production_runs.py), the producer allows $10 and six attempts per song passage. Reserving a pair at a maximum total price of $3 leaves $7 available and four attempts open for this song. A different song still has all six attempts. Changing the arrangement for the first song gives it no extra slots.
 
@@ -149,19 +151,18 @@ Reopen the run with its run ID. Every operation retains its original identity, p
 
 ### Inspect a reservation offline
 
-This example runs in the [development environment](../../README.md#offline-verification) and creates a temporary workspace. It stops at the point where a caller must reconcile an uncertain submission. The song reference is synthetic. The ledger accounts for the request without reading lyrics or contacting a provider.
+Run this in the [development environment](../../README.md#offline-verification). A producer starts a $10 run before any song exists. After spending $6 on planning and holding $1 for a second artist request, exactly $3 remains. The example creates a temporary workspace and makes no external calls.
 
 ```python
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from bible_music.app.production_runs.commands import (
-    ReportTimeoutCommand,
-    ReserveGenerationCommand,
+    ReserveArtistCommand,
+    SettleOperationCommand,
     StartProductionRunCommand,
 )
 from bible_music.app.production_runs.queries import GetProductionRunQuery
-from bible_music.domain.scripture import PassagePlanRevision, ScriptureRange, SongPassage
 from bible_music.domain.usd import USD
 from bible_music.main.production import production_runs
 
@@ -171,15 +172,18 @@ with TemporaryDirectory() as directory:
     run = runs.start(StartProductionRunCommand(
         budget=USD(10_000_000_000), attempts_per_song=6, repairs_per_take=1
     ))
-    song = SongPassage(PassagePlanRevision("example", "1"), ScriptureRange("demo", 0, 6))
-    runs.reserve_generation(ReserveGenerationCommand(run.run_id, "pair", USD(3_000_000_000), song, 2))
-    runs.timeout(ReportTimeoutCommand(run.run_id, "pair"))
+    runs.reserve_artist(ReserveArtistCommand(run.run_id, "planning", USD(6_000_000_000)))
+    runs.settle(SettleOperationCommand(run.run_id, "planning", USD(6_000_000_000)))
+    runs.reserve_artist(ReserveArtistCommand(run.run_id, "arranging", USD(1_000_000_000)))
 
     reopened = production_runs(workspace).get(GetProductionRunQuery(run.run_id))
-    assert reopened.available_billionths == 7_000_000_000
-    assert reopened.attempts[0].remaining == 4
-    assert reopened.operations[0].status == "UNCERTAIN"
+    assert reopened.settled_billionths == 6_000_000_000
+    assert reopened.reserved_billionths == 1_000_000_000
+    assert reopened.available_billionths == 3_000_000_000
+    assert reopened.attempts == ()
 ```
+
+Continue with the [offline generation examples](../../tests/acceptance/main/test_production_runs.py). Two workers inspect the same approved arrangement and each requests a pair for the remaining $3. One receives both attempts. The other leaves the run untouched. The [controlled generator](../../tests/acceptance/main/quoted_pair.py) loses the submission reply, so the holds survive reopening. Run these examples with `python -m pytest -q tests/acceptance/main/test_production_runs.py`.
 
 ## Storage-aware production
 

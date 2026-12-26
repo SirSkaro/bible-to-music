@@ -129,6 +129,19 @@ def test_new_performances_need_at_least_one_byte_of_room() -> None:
     assert held.reserved == USD(300)
 
 
+def test_five_accepted_performances_leave_no_room_for_a_pair_even_after_a_discount() -> (
+    None
+):
+    five = Reservation("five", RequestPrice(USD(700)), Generation(SONG, 5))
+    held = ProductionRun.create(LIMITS).reserve(five, SPACE)
+    accepted = held.record("five", Evidence(Status.ACCEPTED, "job-41"))
+    assert accepted.spent == USD(700) and accepted.remaining_attempts(SONG) == 1
+    settled = accepted.record("five", Evidence(Status.SETTLED, charge=USD(450)))
+    with pytest.raises(ValueError, match="attempts"):
+        settled.reserve(PAIR, SPACE)
+    assert settled.available == USD(550) and settled.attempts[SONG] == Usage(6, 5, 0)
+
+
 def test_confirmed_acceptance_spends_the_slots_and_final_charge_releases_the_difference() -> (
     None
 ):

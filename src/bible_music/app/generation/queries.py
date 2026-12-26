@@ -8,3 +8,4 @@ from bible_music.domain.scripture import SongPassage
 class GenerationOfferQuery:
     song: SongPassage
     approval: ArrangementRevision
+    run_id: str | None = None

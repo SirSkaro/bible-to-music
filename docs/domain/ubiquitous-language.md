@@ -92,7 +92,7 @@ The producer pastes the numbered text through the end of the final verse. The wo
 | Term | Meaning in this project |
 | --- | --- |
 | **Production run** · aggregate root | One production with a spending cap, attempts per song passage and repairs per take. It grants funds and any required slots together. A run may pay for artist work before the first song passage exists. All generation in a run names one passage plan revision. |
-| **Offline run** | The locally managed production run for a saved passage plan revision. The first admission fixes the spending cap and attempts per song passage. Speech and controlled quotes draw from the same allowances. |
+| **Plan’s production run** | The run associated with a saved passage plan revision at first [generation admission](conditional-authority.md#generate-and-recover). It can already contain artist charges and holds. Speech and quoted generation use the same funds and attempts across arrangements. |
 | **Exact USD** · value object | A nonnegative amount in whole billionths of a US dollar. One cent is 10,000,000 billionths. The same amount can appear in a cap, price, reservation or receipt. Its role and the evidence behind it determine what the producer can do. |
 | **Run budget** | The producer’s spending authority in exact USD. Enter a new cap in whole cents on the desktop. Subtract calculated expenditure, settled charges and outstanding reservations from the cap. Show any shortfall as an overrun with zero available. A provider account balance is independent of the run budget. |
 | **Paid operation** · entity within a run | A potentially billable action identified within its run. The same identity survives submission, timeout, restart and settlement. The provider may also assign a job ID. |

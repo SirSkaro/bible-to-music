@@ -1,6 +1,5 @@
 from dataclasses import dataclass
 
-from bible_music.domain.scripture import SongPassage
 from bible_music.domain.take import AudioRevisionRef
 from bible_music.domain.usd import USD
 
@@ -10,15 +9,6 @@ class StartProductionRunCommand:
     budget: USD
     attempts_per_song: int
     repairs_per_take: int
-
-
-@dataclass(frozen=True)
-class ReserveGenerationCommand:
-    run_id: str
-    operation_id: str
-    maximum: USD | None
-    song: SongPassage
-    choices: int
 
 
 @dataclass(frozen=True)

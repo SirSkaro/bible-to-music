@@ -6,12 +6,23 @@ from typing import Protocol
 
 import pytest
 
+from bible_music.app.generation.commands import (
+    GenerateTakesCommand,
+    ResumeGenerationCommand,
+)
+from bible_music.app.generation.queries import GenerationOfferQuery
+from bible_music.app.passage_planning.commands import DeletePassagePlanCommand
+from bible_music.app.passage_planning.delete_passage_plan import (
+    DeletePassagePlan,
+    PreviewPassagePlanDeletion,
+)
+from bible_music.app.passage_planning.errors import OutstandingGeneration
+from bible_music.app.passage_planning.queries import PreviewPassagePlanDeletionQuery
 from bible_music.app.production_runs.commands import (
     ConfirmAcceptanceCommand,
     ConfirmRejectionCommand,
     ReportTimeoutCommand,
     ReserveArtistCommand,
-    ReserveGenerationCommand,
     ReserveListeningCommand,
     ReserveRegionRepairCommand,
     SettleOperationCommand,
@@ -19,24 +30,26 @@ from bible_music.app.production_runs.commands import (
 )
 from bible_music.app.production_runs.queries import GetProductionRunQuery
 from bible_music.domain.recording_storage import RecordingLimit
-from bible_music.domain.scripture import (
-    PassagePlanRevision,
-    ScriptureRange,
-    SongPassage,
-)
 from bible_music.domain.take import AudioRevisionRef
 from bible_music.domain.usd import USD
 from bible_music.main.production import production_runs
+from bible_music.storage_adapter.production_deletion import SqliteProductionDeletion
 from bible_music.storage_adapter.recording_storage import SqliteRecordingStorage
 from bible_music.storage_adapter.sqlite import connect
+
+from .quoted_pair import APPROVAL, SONG, PairSession, approve_song
 
 pytestmark = [pytest.mark.acceptance, pytest.mark.functional, pytest.mark.q2]
 
 
 class ProductionScenario(Protocol):
-    def request_performances(
-        self, operation: str, choices: int, maximum: int
-    ) -> None: ...
+    def request_pair(self, operation: str) -> None: ...
+
+    def expect_history(self, *operations: str) -> None: ...
+
+    def finish_delivery(self, operation: str) -> None: ...
+
+    def delete_plan(self) -> None: ...
 
     def request_proposal(self, operation: str, maximum: int) -> None: ...
 
@@ -46,7 +59,7 @@ class ProductionScenario(Protocol):
 
     def request_repair(self, operation: str, maximum: int) -> None: ...
 
-    def race_for_pair(self, maximum: int, reason: str) -> None: ...
+    def race_for_pair(self, reason: str) -> None: ...
 
     def accepted(self, operation: str, job: str) -> None: ...
 
@@ -68,30 +81,54 @@ class ProductionScenario(Protocol):
 
 
 class OfflineProduction:
-    song = SongPassage(
-        PassagePlanRevision("synthetic-plan", "1"),
-        ScriptureRange("synthetic-edition-1", 10, 16),
-    )
-
     def __init__(self, database: Path) -> None:
         self.database = database
         self.runs = production_runs(database)
+        self.session = PairSession(database)
         self.run = self.runs.start(
             StartProductionRunCommand(
                 budget=USD(10_000_000_000), attempts_per_song=6, repairs_per_take=1
             )
         )
 
-    def request_performances(self, operation: str, choices: int, maximum: int) -> None:
-        self.run = self.runs.reserve_generation(
-            ReserveGenerationCommand(
-                self.run.run_id,
-                operation,
-                USD(maximum * 10_000_000),
-                self.song,
-                choices,
-            )
+    def _inspect_pair(self, operation: str) -> GenerateTakesCommand:
+        offer = self.session.inspect(
+            GenerationOfferQuery(SONG, APPROVAL, run_id=self.run.run_id)
         )
+        assert offer.confirmation and offer.performances == 2
+        return GenerateTakesCommand(
+            APPROVAL,
+            SONG,
+            self.run.attempts_per_song,
+            operation,
+            USD(self.run.budget_billionths),
+            offer.confirmation,
+            run_id=self.run.run_id,
+        )
+
+    def request_pair(self, operation: str) -> None:
+        self.session.generate(self._inspect_pair(operation))
+        self.run = self.runs.get(GetProductionRunQuery(self.run.run_id))
+
+    def expect_history(self, *operations: str) -> None:
+        history = self.session.inspect(GenerationOfferQuery(SONG, APPROVAL)).operations
+        assert tuple((item.run_id, item.operation_id) for item in history) == tuple(
+            (self.run.run_id, operation) for operation in operations
+        )
+
+    def finish_delivery(self, operation: str) -> None:
+        finished = self.session.resume(
+            ResumeGenerationCommand(self.run.run_id, operation)
+        )
+        assert not finished.outstanding
+
+    def delete_plan(self) -> None:
+        storage = SqliteProductionDeletion(partial(connect, self.database))
+        plan = SONG.plan_revision
+        preview = PreviewPassagePlanDeletion(storage)(
+            PreviewPassagePlanDeletionQuery(plan)
+        )
+        DeletePassagePlan(storage)(DeletePassagePlanCommand(plan, preview.confirmation))
 
     def request_proposal(self, operation: str, maximum: int) -> None:
         self.run = self.runs.reserve_artist(
@@ -119,16 +156,14 @@ class OfflineProduction:
             )
         )
 
-    def race_for_pair(self, maximum: int, reason: str) -> None:
+    def race_for_pair(self, reason: str) -> None:
         start = Barrier(2)
 
         def request(operation: str) -> str | None:
-            command = ReserveGenerationCommand(
-                self.run.run_id, operation, USD(maximum * 10_000_000), self.song, 2
-            )
+            command = self._inspect_pair(operation)
             start.wait(timeout=5)
             try:
-                self.runs.reserve_generation(command)
+                self.session.generate(command)
             except ValueError as refusal:
                 return str(refusal)
             return None
@@ -167,6 +202,7 @@ class OfflineProduction:
 
     def restart(self) -> None:
         self.runs = production_runs(self.database)
+        self.session = PairSession(self.database)
         self.run = self.runs.get(GetProductionRunQuery(self.run.run_id))
 
     def expect_budget(self, *, spent: int, reserved: int, available: int) -> None:
@@ -183,45 +219,42 @@ class OfflineProduction:
 
 
 @pytest.fixture
-def production(review_database: Path) -> ProductionScenario:
+def production(review_database: Path, chorus_arrangements: None) -> ProductionScenario:
+    approve_song(review_database)
     return OfflineProduction(review_database)
 
 
-def test_two_performances_hold_two_attempts_and_the_full_quote_across_restart(
+def test_every_generation_can_be_finished_after_restart_and_deletion_keeps_the_ledger(
     production: ProductionScenario,
 ) -> None:
-    production.request_performances("duet", choices=2, maximum=300)
+    production.request_pair("first")
+    production.accepted("first", job="job-1")
+    production.finish_delivery("first")
+    production.request_pair("second")
+    production.charged("second", 130)
     production.restart()
-    production.expect_budget(spent=0, reserved=300, available=700)
-    production.expect_attempts(used=0, held=2, remaining=4)
-
-
-def test_five_accepted_performances_leave_no_room_for_another_pair_even_if_the_job_failed(
-    production: ProductionScenario,
-) -> None:
-    production.request_performances("first", choices=5, maximum=700)
-    production.accepted("first", job="job-41")
-    production.expect_budget(spent=700, reserved=0, available=300)
-    production.expect_attempts(used=5, held=0, remaining=1)
-    production.charged("first", cents=450)
-    with pytest.raises(ValueError, match="attempts"):
-        production.request_performances("next", choices=2, maximum=300)
+    production.expect_budget(spent=430, reserved=0, available=570)
+    production.expect_history("first", "second")
+    with pytest.raises(OutstandingGeneration):
+        production.delete_plan()
+    production.finish_delivery("second")
+    production.delete_plan()
     production.restart()
-    production.expect_budget(spent=450, reserved=0, available=550)
-    production.expect_attempts(used=5, held=0, remaining=1)
+    production.expect_budget(spent=430, reserved=0, available=570)
+    production.expect_attempts(used=4, held=0, remaining=2)
 
 
 def test_resolve_a_timeout_under_the_same_identity_and_recover_the_known_job(
     production: ProductionScenario,
 ) -> None:
-    production.request_performances("pair", choices=2, maximum=300)
+    production.request_pair("pair")
     production.timeout("pair")
     production.restart()
     production.expect_operation("pair", "UNCERTAIN")
     production.expect_attempts(used=0, held=2, remaining=4)
     production.expect_budget(spent=0, reserved=300, available=700)
     with pytest.raises(ValueError, match="already"):
-        production.request_performances("pair", choices=2, maximum=300)
+        production.request_pair("pair")
     production.accepted("pair", "job-27")
     production.restart()
     production.expect_operation("pair", "ACCEPTED", "job-27")
@@ -234,14 +267,14 @@ def test_resolve_a_timeout_under_the_same_identity_and_recover_the_known_job(
 def test_only_confirmed_zero_work_rejection_returns_both_reservations(
     production: ProductionScenario,
 ) -> None:
-    production.request_performances("all", choices=6, maximum=1000)
+    production.request_pair("all")
     production.timeout("all")
     production.rejected_without_charge("all")
     production.restart()
     production.expect_operation("all", "REJECTED")
     production.expect_budget(spent=0, reserved=0, available=1000)
     production.expect_attempts(used=0, held=0, remaining=6)
-    production.request_performances("replacement", choices=6, maximum=1000)
+    production.request_pair("replacement")
 
 
 def test_only_one_worker_can_reserve_the_last_three_dollars(
@@ -250,7 +283,7 @@ def test_only_one_worker_can_reserve_the_last_three_dollars(
     production.request_proposal("planning", 600)
     production.charged("planning", 600)
     production.request_proposal("arranging", 100)
-    production.race_for_pair(maximum=300, reason="budget")
+    production.race_for_pair(reason="budget")
     production.expect_budget(spent=600, reserved=400, available=0)
     production.expect_attempts(used=0, held=2, remaining=4)
 
@@ -258,9 +291,11 @@ def test_only_one_worker_can_reserve_the_last_three_dollars(
 def test_only_one_worker_can_claim_the_last_two_attempts(
     production: ProductionScenario,
 ) -> None:
-    production.request_performances("four", choices=4, maximum=200)
-    production.charged("four", 100)
-    production.race_for_pair(maximum=300, reason="attempts")
+    production.request_pair("first")
+    production.charged("first", 50)
+    production.request_pair("second")
+    production.charged("second", 50)
+    production.race_for_pair(reason="attempts")
     production.expect_budget(spent=100, reserved=300, available=600)
     production.expect_attempts(used=4, held=2, remaining=0)
 
@@ -270,11 +305,11 @@ def test_only_new_takes_stop_when_the_recording_limit_is_reached(
     production: ProductionScenario,
 ) -> None:
     production.allow_recording_room(bytes_remaining=1)
-    production.request_performances("pair", choices=2, maximum=300)
+    production.request_pair("pair")
     production.allow_recording_room(bytes_remaining=0)
     production.charged("pair", 200)
     with pytest.raises(ValueError, match="recording limit"):
-        production.request_performances("extra", choices=1, maximum=100)
+        production.request_pair("extra")
     production.request_listen("check", 20)
     production.request_repair("repair", 150)
     production.restart()

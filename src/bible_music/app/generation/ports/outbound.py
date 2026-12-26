@@ -69,8 +69,13 @@ class GenerationLedger(GenerationRecords, Protocol):
         quote: GenerationQuote,
         limits: RunLimits,
         operation_id: str,
+        *,
+        run_id: Optional[str] = None,
     ) -> ProductionRun:
-        """Save the request and reserve against the current approval in one transaction."""
+        """Link the plan, reserve and save the approved request in one transaction.
+
+        Honor a named run. Only a new run takes its repair limit from these defaults.
+        """
         ...
 
 
@@ -130,7 +135,11 @@ class TakeRegistration(Protocol):
         ...
 
 
-class OfflineRunReader(Protocol):
+class PlanRunReader(Protocol):
     def generations(self, song: SongPassage) -> tuple[GenerationProgress, ...]: ...
 
-    def offline_run(self, plan: PassagePlanRevision) -> Optional[ProductionRun]: ...
+    def run_for_plan(
+        self, plan: PassagePlanRevision, *, run_id: Optional[str] = None
+    ) -> Optional[ProductionRun]:
+        """Inspect the plan's run or the named planning budget without linking it."""
+        ...

@@ -1,15 +1,9 @@
 """Grant one reservation or reconcile one existing operation per command."""
 
 from bible_music.domain.production_run import (
-    ArtistRequest,
-    BillableWork,
     Evidence,
-    Generation,
-    Listening,
     ProductionRun,
-    RegionRepair,
     RequestPrice,
-    Reservation,
     RunLimits,
     Status,
 )
@@ -20,14 +14,20 @@ from .commands import (
     ConfirmRejectionCommand,
     ReportTimeoutCommand,
     ReserveArtistCommand,
-    ReserveGenerationCommand,
     ReserveListeningCommand,
     ReserveRegionRepairCommand,
     SettleOperationCommand,
     StartProductionRunCommand,
 )
 from .mapping.run import to_run_view
-from .ports.outbound import EvidenceRecorder, Reservations, RunReader, RunWriter
+from .ports.outbound import (
+    ArtistReservations,
+    EvidenceRecorder,
+    ListeningReservations,
+    RegionRepairReservations,
+    RunReader,
+    RunWriter,
+)
 from .queries import GetProductionRunQuery
 from .views import ProductionRunView
 
@@ -53,52 +53,49 @@ class GetProductionRun:
         return to_run_view(self._reader.get(query.run_id))
 
 
-class _Reserve:
-    def __init__(self, reservations: Reservations) -> None:
+def _maximum(amount: USD | None) -> RequestPrice:
+    if amount is None:
+        raise ValueError("A capped run requires a known maximum charge.")
+    return RequestPrice(amount)
+
+
+class ReserveArtist:
+    def __init__(self, reservations: ArtistReservations) -> None:
         self._reservations = reservations
 
-    def _reserve(
-        self, run_id: str, operation_id: str, maximum: USD | None, work: BillableWork
-    ) -> ProductionRunView:
-        if maximum is None:
-            raise ValueError("A capped run requires a known maximum charge.")
-        request = Reservation(operation_id, RequestPrice(maximum), work)
-        return to_run_view(self._reservations.reserve(run_id, request))
-
-
-class ReserveGeneration(_Reserve):
-    def __call__(self, command: ReserveGenerationCommand) -> ProductionRunView:
-        work = Generation(command.song, command.choices)
-        return self._reserve(
-            command.run_id, command.operation_id, command.maximum, work
-        )
-
-
-class ReserveArtist(_Reserve):
     def __call__(self, command: ReserveArtistCommand) -> ProductionRunView:
-        return self._reserve(
-            command.run_id, command.operation_id, command.maximum, ArtistRequest()
+        run = self._reservations.reserve_artist(
+            command.run_id, command.operation_id, _maximum(command.maximum)
         )
+        return to_run_view(run)
 
 
-class ReserveListening(_Reserve):
+class ReserveListening:
+    def __init__(self, reservations: ListeningReservations) -> None:
+        self._reservations = reservations
+
     def __call__(self, command: ReserveListeningCommand) -> ProductionRunView:
-        return self._reserve(
+        run = self._reservations.reserve_listening(
             command.run_id,
             command.operation_id,
-            command.maximum,
-            Listening(command.audio),
+            _maximum(command.maximum),
+            command.audio,
         )
+        return to_run_view(run)
 
 
-class ReserveRegionRepair(_Reserve):
+class ReserveRegionRepair:
+    def __init__(self, reservations: RegionRepairReservations) -> None:
+        self._reservations = reservations
+
     def __call__(self, command: ReserveRegionRepairCommand) -> ProductionRunView:
-        return self._reserve(
+        run = self._reservations.reserve_region_repair(
             command.run_id,
             command.operation_id,
-            command.maximum,
-            RegionRepair(command.parent),
+            _maximum(command.maximum),
+            command.parent,
         )
+        return to_run_view(run)
 
 
 class _Reconcile:

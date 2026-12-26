@@ -424,8 +424,8 @@ CREATE TABLE paid_operations (
     UNIQUE (run_id, operation_id)
 ) STRICT;
 
--- A plan resumes the same offline allowance across songs and approvals.
-CREATE TABLE offline_runs (
+-- A plan resumes the same production run across songs and approvals.
+CREATE TABLE plan_runs (
     plan_id TEXT NOT NULL,
     plan_revision TEXT NOT NULL,
     run_id TEXT NOT NULL UNIQUE REFERENCES production_runs (run_id),

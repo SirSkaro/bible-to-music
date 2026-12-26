@@ -63,15 +63,19 @@ class SqliteProductionRuns:
         with self._workspace() as connection, write_transaction(connection):
             _add(connection, run)
 
-    def offline_run(self, plan: PassagePlanRevision) -> ProductionRun | None:
+    def run_for_plan(
+        self, plan: PassagePlanRevision, *, run_id: str | None = None
+    ) -> ProductionRun | None:
         with self._workspace() as connection:
-            return _offline_run(connection, plan)
+            return _resolve_run(connection, _linked_run_id(connection, plan), run_id)
 
     def admit(
         self,
         quote: GenerationQuote,
         limits: RunLimits,
         operation_id: str,
+        *,
+        run_id: str | None = None,
     ) -> ProductionRun:
         request, work = quote.request, quote.work
         reservation = Reservation(operation_id, quote.price, work)
@@ -86,38 +90,25 @@ class SqliteProductionRuns:
                     "Reopen the latest approved arrangement before generating."
                 )
             plan = work.song.plan_revision
-            run = _offline_run(connection, plan)
+            linked = _linked_run_id(connection, plan)
+            run = _resolve_run(connection, linked, run_id)
             if run is None:
                 run = ProductionRun.create(limits)
                 _add(connection, run)
-                connection.execute(
-                    "INSERT INTO offline_runs (plan_id, plan_revision, run_id) VALUES (?, ?, ?)",
-                    (plan.plan_id, plan.revision, run.run_id),
-                )
-            elif run.limits != limits:
+            elif (run.limits.budget, run.limits.attempts_per_song) != (
+                limits.budget,
+                limits.attempts_per_song,
+            ):
                 raise ValueError(
                     "The run limits have changed. Reopen the song passage."
                 )
             updated = _reserve(connection, run, reservation)
-            connection.execute(
-                """INSERT INTO generation_requests
-                   (run_id, operation_id, arrangement_id, arrangement_revision,
-                    provider, generator, model, lyrics, prompt, settings, lead_vocal)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                (
-                    run.run_id,
-                    operation_id,
-                    request.approval.arrangement_id,
-                    request.approval.revision,
-                    request.generator.provider,
-                    request.generator.engine,
-                    request.generator.model,
-                    request.lyrics,
-                    request.prompt,
-                    request.settings,
-                    request.lead_vocal,
-                ),
-            )
+            if linked is None:
+                connection.execute(
+                    "INSERT INTO plan_runs (plan_id, plan_revision, run_id) VALUES (?, ?, ?)",
+                    (plan.plan_id, plan.revision, run.run_id),
+                )
+            _insert_request(connection, run.run_id, operation_id, request)
             return updated
 
     def begin_submission(
@@ -132,7 +123,37 @@ class SqliteProductionRuns:
         with self._workspace() as connection:
             return _read_run(connection, run_id)
 
-    def reserve(self, run_id: str, reservation: Reservation) -> ProductionRun:
+    def reserve_artist(
+        self, run_id: str, operation_id: str, price: RequestPrice
+    ) -> ProductionRun:
+        return self._reserve_work(run_id, operation_id, price, ArtistRequest())
+
+    def reserve_listening(
+        self,
+        run_id: str,
+        operation_id: str,
+        price: RequestPrice,
+        audio: AudioRevisionRef,
+    ) -> ProductionRun:
+        return self._reserve_work(run_id, operation_id, price, Listening(audio))
+
+    def reserve_region_repair(
+        self,
+        run_id: str,
+        operation_id: str,
+        price: RequestPrice,
+        parent: AudioRevisionRef,
+    ) -> ProductionRun:
+        return self._reserve_work(run_id, operation_id, price, RegionRepair(parent))
+
+    def _reserve_work(
+        self,
+        run_id: str,
+        operation_id: str,
+        price: RequestPrice,
+        work: ArtistRequest | Listening | RegionRepair,
+    ) -> ProductionRun:
+        reservation = Reservation(operation_id, price, work)
         with self._workspace() as connection, write_transaction(connection):
             run = _read_run(connection, run_id)
             return _reserve(connection, run, reservation)
@@ -201,6 +222,30 @@ def _save_evidence(
             confirmed.charge.billionths if confirmed.charge is not None else None,
             run_id,
             operation.reservation.operation_id,
+        ),
+    )
+
+
+def _insert_request(
+    connection: Connection, run_id: str, operation_id: str, request: GenerationRequest
+) -> None:
+    connection.execute(
+        """INSERT INTO generation_requests
+           (run_id, operation_id, arrangement_id, arrangement_revision,
+            provider, generator, model, lyrics, prompt, settings, lead_vocal)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        (
+            run_id,
+            operation_id,
+            request.approval.arrangement_id,
+            request.approval.revision,
+            request.generator.provider,
+            request.generator.engine,
+            request.generator.model,
+            request.lyrics,
+            request.prompt,
+            request.settings,
+            request.lead_vocal,
         ),
     )
 
@@ -279,14 +324,27 @@ def _reserve(
     return updated
 
 
-def _offline_run(
-    connection: Connection, plan: PassagePlanRevision
-) -> ProductionRun | None:
+def _linked_run_id(connection: Connection, plan: PassagePlanRevision) -> str | None:
     row = connection.execute(
-        "SELECT run_id FROM offline_runs WHERE plan_id = ? AND plan_revision = ?",
+        "SELECT run_id FROM plan_runs WHERE plan_id = ? AND plan_revision = ?",
         (plan.plan_id, plan.revision),
     ).fetchone()
-    return _read_run(connection, row["run_id"]) if row else None
+    return row["run_id"] if row else None
+
+
+def _resolve_run(
+    connection: Connection, linked: str | None, run_id: str | None
+) -> ProductionRun | None:
+    if linked is not None:
+        if run_id is not None and run_id != linked:
+            raise ValueError("This passage plan already has a different run.")
+        return _read_run(connection, linked)
+    if run_id is None:
+        return None
+    run = _read_run(connection, run_id)
+    if run.attempts:
+        raise ValueError("This run already funded generation for another passage plan.")
+    return run
 
 
 def _read_run(connection: Connection, run_id: str) -> ProductionRun:

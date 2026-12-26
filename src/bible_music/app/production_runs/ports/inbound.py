@@ -5,7 +5,6 @@ from ..commands import (
     ConfirmRejectionCommand,
     ReportTimeoutCommand,
     ReserveArtistCommand,
-    ReserveGenerationCommand,
     ReserveListeningCommand,
     ReserveRegionRepairCommand,
     SettleOperationCommand,
@@ -21,10 +20,6 @@ class StartProductionRunPort(Protocol):
 
 class GetProductionRunPort(Protocol):
     def __call__(self, query: GetProductionRunQuery) -> ProductionRunView: ...
-
-
-class ReserveGenerationPort(Protocol):
-    def __call__(self, command: ReserveGenerationCommand) -> ProductionRunView: ...
 
 
 class ConfirmAcceptancePort(Protocol):

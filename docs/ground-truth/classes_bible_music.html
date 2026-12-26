@@ -82,6 +82,9 @@
           class ArtistRequest {
           }
           style ArtistRequest fill:#EEDD88
+          class ArtistReservations {
+          }
+          style ArtistReservations fill:#99DDFF
           class AudioCodec {
           }
           style AudioCodec fill:#99DDFF
@@ -637,6 +640,9 @@
           class Listening {
           }
           style Listening fill:#EEDD88
+          class ListeningReservations {
+          }
+          style ListeningReservations fill:#99DDFF
           class LocalRepairWavReader {
           }
           style LocalRepairWavReader fill:#99DDFF
@@ -679,9 +685,6 @@
           class OfflineBoundaryArtist {
           }
           style OfflineBoundaryArtist fill:#44BB99
-          class OfflineRunReader {
-          }
-          style OfflineRunReader fill:#99DDFF
           class OfflineVocalArtist {
           }
           style OfflineVocalArtist fill:#44BB99
@@ -790,6 +793,9 @@
           class PlacementView {
           }
           style PlacementView fill:#99DDFF
+          class PlanRunReader {
+          }
+          style PlanRunReader fill:#99DDFF
           class PlannedSongPassage {
           }
           style PlannedSongPassage fill:#EEDD88
@@ -934,6 +940,9 @@
           class RegionRepair {
           }
           style RegionRepair fill:#EEDD88
+          class RegionRepairReservations {
+          }
+          style RegionRepairReservations fill:#99DDFF
           class RegisterRepair {
           }
           style RegisterRepair fill:#99DDFF
@@ -988,9 +997,6 @@
           class Reservation {
           }
           style Reservation fill:#EEDD88
-          class Reservations {
-          }
-          style Reservations fill:#99DDFF
           class ReserveArtist {
           }
           style ReserveArtist fill:#99DDFF
@@ -1000,15 +1006,6 @@
           class ReserveArtistPort {
           }
           style ReserveArtistPort fill:#99DDFF
-          class ReserveGeneration {
-          }
-          style ReserveGeneration fill:#99DDFF
-          class ReserveGenerationCommand {
-          }
-          style ReserveGenerationCommand fill:#99DDFF
-          class ReserveGenerationPort {
-          }
-          style ReserveGenerationPort fill:#99DDFF
           class ReserveListening {
           }
           style ReserveListening fill:#99DDFF
@@ -1513,9 +1510,6 @@
           class _Reconcile {
           }
           style _Reconcile fill:#99DDFF
-          class _Reserve {
-          }
-          style _Reserve fill:#99DDFF
           class _ScreenPhase {
           }
           style _ScreenPhase fill:#AAAA00
@@ -1572,10 +1566,6 @@
           ConfirmAcceptance --|> _Reconcile
           ConfirmRejection --|> _Reconcile
           ReportTimeout --|> _Reconcile
-          ReserveArtist --|> _Reserve
-          ReserveGeneration --|> _Reserve
-          ReserveListening --|> _Reserve
-          ReserveRegionRepair --|> _Reserve
           SettleOperation --|> _Reconcile
           PaidOperationView --|> View
           ProductionRunView --|> View
@@ -1639,7 +1629,6 @@
           ProductionRuns --> GetProductionRunPort : get
           ProductionRuns --> ReportTimeoutPort : timeout
           ProductionRuns --> ReserveArtistPort : reserve_artist
-          ProductionRuns --> ReserveGenerationPort : reserve_generation
           ProductionRuns --> ReserveListeningPort : reserve_listening
           ProductionRuns --> ReserveRegionRepairPort : reserve_region_repair
           ProductionRuns --> SettleOperationPort : settle
@@ -1748,7 +1737,6 @@
           LatestArrangementQuery --> SongPassage : song
           GenerateTakesCommand --> SongPassage : song
           GenerationOfferQuery --> SongPassage : song
-          ReserveGenerationCommand --> SongPassage : song
           ChooseKeeperCommand --> SongPassage : song_passage
           CleanUpSongPassageCommand --> SongPassage : song_passage
           ExportKeeperCommand --> SongPassage : song_passage

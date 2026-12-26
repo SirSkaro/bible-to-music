@@ -13,6 +13,7 @@ class GenerateTakesCommand:
     operation_id: str
     budget: USD = ZERO_USD
     confirmation: str | None = None
+    run_id: str | None = None
 
 
 @dataclass(frozen=True)

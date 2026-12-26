@@ -7,7 +7,6 @@ from bible_music.app.production_runs.commands import (
     ConfirmRejectionCommand,
     ReportTimeoutCommand,
     ReserveArtistCommand,
-    ReserveGenerationCommand,
     ReserveListeningCommand,
     ReserveRegionRepairCommand,
     SettleOperationCommand,
@@ -20,7 +19,6 @@ from bible_music.app.production_runs.runs import (
     GetProductionRun,
     ReportTimeout,
     ReserveArtist,
-    ReserveGeneration,
     ReserveListening,
     ReserveRegionRepair,
     SettleOperation,
@@ -73,19 +71,6 @@ def test_start_and_reopen_the_producers_run() -> None:
     store.get.assert_called_once_with(started.run_id)
 
 
-def test_request_the_entire_generation_reservation_as_one_change() -> None:
-    run = ProductionRun.create(LIMITS)
-    request = Reservation("job", RequestPrice(USD(350)), Generation(SONG, 2))
-    store = Mock()
-    store.reserve.return_value = run.reserve(request, SPACE)
-    view = ReserveGeneration(store)(
-        ReserveGenerationCommand(run.run_id, "job", USD(350), SONG, 2)
-    )
-    store.reserve.assert_called_once_with(run.run_id, request)
-    assert view.reserved_billionths == 350
-    assert view.attempts[0].held == 2
-
-
 def test_acceptance_and_settlement_are_bound_to_the_original_operation() -> None:
     run = ProductionRun.create(LIMITS).reserve(
         Reservation("duet", RequestPrice(USD(400)), Generation(SONG, 2)), SPACE
@@ -131,38 +116,50 @@ def test_pending_and_rejected_submissions_are_distinct_evidence() -> None:
 def test_a_missing_maximum_never_reaches_the_ledger() -> None:
     store = Mock()
     with pytest.raises(ValueError, match="maximum"):
-        ReserveGeneration(store)(
-            ReserveGenerationCommand("run", "unknown", None, SONG, 1)
-        )
-    store.reserve.assert_not_called()
+        ReserveArtist(store)(ReserveArtistCommand("run", "unknown", None))
+    store.reserve_artist.assert_not_called()
 
 
-def test_non_generation_requests_use_the_correct_audio_and_only_repairs_hold_a_repair_slot() -> (
-    None
-):
+def test_artist_work_can_hold_funds_before_a_song_exists() -> None:
+    run = ProductionRun.create(LIMITS)
+    store = Mock()
+    proposal = Reservation("plan", RequestPrice(USD(50)), ArtistRequest())
+    store.reserve_artist.return_value = run.reserve(proposal, SPACE)
+    view = ReserveArtist(store)(ReserveArtistCommand(run.run_id, "plan", USD(50)))
+    store.reserve_artist.assert_called_once_with(run.run_id, "plan", proposal.price)
+    assert view.reserved_billionths == 50
+    assert view.attempts == view.repairs == ()
+
+
+def test_listening_reserves_only_money_for_the_exact_revision() -> None:
     run = ProductionRun.create(LIMITS)
     audio = AudioRevisionRef("take", "repair-3")
     store = Mock()
-    proposal = Reservation("plan", RequestPrice(USD(50)), ArtistRequest())
-    run = run.reserve(proposal, SPACE)
-    store.reserve.return_value = run
-    view = ReserveArtist(store)(ReserveArtistCommand(run.run_id, "plan", USD(50)))
-    store.reserve.assert_called_once_with(run.run_id, proposal)
-    assert view.reserved_billionths == 50
     listening = Reservation("listen", RequestPrice(USD(30)), Listening(audio))
-    run = run.reserve(listening, SPACE)
-    store.reserve.return_value = run
+    store.reserve_listening.return_value = run.reserve(listening, SPACE)
     view = ReserveListening(store)(
         ReserveListeningCommand(run.run_id, "listen", USD(30), audio)
     )
-    store.reserve.assert_called_with(run.run_id, listening)
-    assert view.reserved_billionths == 80
-    repair = Reservation("repair", RequestPrice(USD(70)), RegionRepair(audio))
-    store.reserve.return_value = run.reserve(repair, SPACE)
-    view = ReserveRegionRepair(store)(
-        ReserveRegionRepairCommand(run.run_id, "repair", USD(70), audio)
+    store.reserve_listening.assert_called_once_with(
+        run.run_id, "listen", listening.price, audio
     )
-    store.reserve.assert_called_with(run.run_id, repair)
+    assert view.reserved_billionths == 30
+    assert view.attempts == view.repairs == ()
+
+
+def test_a_region_repair_holds_one_slot_on_the_parents_take() -> None:
+    run = ProductionRun.create(LIMITS)
+    parent = AudioRevisionRef("take", "repair-3")
+    store = Mock()
+    repair = Reservation("repair", RequestPrice(USD(70)), RegionRepair(parent))
+    store.reserve_region_repair.return_value = run.reserve(repair, SPACE)
+    view = ReserveRegionRepair(store)(
+        ReserveRegionRepairCommand(run.run_id, "repair", USD(70), parent)
+    )
+    store.reserve_region_repair.assert_called_once_with(
+        run.run_id, "repair", repair.price, parent
+    )
     assert view.attempts == ()
-    assert view.repairs[0].held == 1
-    assert view.available_billionths == 850
+    (usage,) = view.repairs
+    assert (usage.take_id, usage.held) == ("take", 1)
+    assert view.available_billionths == 930
