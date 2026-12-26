@@ -5,6 +5,7 @@ from contextlib import AbstractContextManager, contextmanager
 from itertools import groupby
 from operator import itemgetter
 from sqlite3 import Connection, Error, Row
+from typing import Final
 
 from bible_music.app.production_runs.errors import ProductionRunStorageError
 from bible_music.domain.arrangement import ArrangementRevision
@@ -42,6 +43,9 @@ from .sqlite import write_transaction
 
 
 class SqliteProductionRuns:
+    # One INTEGER column holds one amount. Derived totals can be larger.
+    max_ledger_amount: Final = USD(2**63 - 1)
+
     def __init__(
         self, connect: Callable[[], AbstractContextManager[Connection]]
     ) -> None:

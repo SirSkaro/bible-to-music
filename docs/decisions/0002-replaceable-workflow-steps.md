@@ -30,6 +30,28 @@ The caller supplies a stable operation ID within the run. Reusing that ID cannot
 
 **Durability choice.** Start the offline slice with ordinary Python calls. Consider LangGraph for persistence of a real paid or paused use case once crash/restart and replay contracts exist. The ledger stays the sole authority for spending. Persist progress independently of the GUI. [Production workflow](../workflows/production.md) · [Mureka generation](https://platform.mureka.ai/docs/api/operations/post-v1-song-generate.html) · [SoundCraft](https://craft.wiki/apps/soundcraft/ai-agents/)
 
+### Run balance
+
+The [production run](../../src/bible_music/domain/production_run.py) derives one immutable [run balance](../../src/bible_music/domain/run_balance.py) from its cap and the current evidence for each operation. The ledger remains the only record of commitments. The run retains admission, identity and slot policy.
+
+| Current evidence | Reserved | Calculated | Settled |
+| --- | ---: | ---: | ---: |
+| Reserved or uncertain | Whole price | 0 | 0 |
+| Rejected | 0 | 0 | 0 |
+| Accepted without settlement | 0 | Whole price | 0 |
+| Settled | 0 | 0 | Confirmed debit |
+
+Sum the three columns independently. The triples form a commutative monoid under componentwise addition, with the empty ledger contributing `(0, 0, 0)`. For disjoint sets of operation IDs, the totals of their union equal the sum of their totals. This explains why row order is immaterial and why the run must enforce unique identities. Acceptance moves a price between columns without changing the commitment. A receipt replaces the contribution for that identity. Adding a report as another row would double count. A [disputed receipt](0023-generation-authority-and-evidence.md#conflicting-evidence) leaves the established contribution intact.
+
+Apply the cap once to the whole run. Let `spent = calculated + settled` and `committed = reserved + spent`. Available funds and overrun are the positive and negative parts of the signed difference `cap − committed`. Two laws determine the unique nonnegative answer.
+
+1. **Conservation** requires `cap + overrun = committed + available`.
+2. **Complementarity** requires `min(available, overrun) = 0`. At the cap both are zero. Without this second law, adding the same amount to both would still satisfy conservation.
+
+**Authority at reopening.** For each settled operation the run counts the lesser of its admitted price and its debit against the authority originally granted. Other active operations count their price and rejections count zero. This total must fit the cap. The balance counts each valid debit in full. The difference between committed funds and that authority total is exactly the sum of individual debits above their estimates. It can exceed the run overrun when other funds are available. Only the balance determines the money available for new work.
+
+For example, reserve two $0.45 estimates under a $0.90 cap. One settles at $0.60 while the other remains uncertain. The run can reopen with $0.90 of authorized work, $1.05 committed and a $0.15 overrun. If the second is rejected, its $0.45 release clears the overrun and leaves $0.30 available. The first debit still exceeds its estimate by $0.15. [Balance laws](../../tests/unit/domain/test_run_balance.py) · [Admission and settlement examples](../../tests/unit/domain/test_production_run.py) · [Storage range](0010-local-sqlite-persistence.md#persisted-state)
+
 ## Generation recovery
 
 The [Settings decision](0022-provider-settings-and-credentials.md#recovering-work-after-a-settings-change) separates the workspace’s current generator preference from the original generator and job recorded for an outstanding operation. Replacing a global credential cannot transfer an operation or release a reservation.

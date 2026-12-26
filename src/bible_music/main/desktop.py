@@ -287,7 +287,13 @@ def create_workspace_window(
     preferences = GeneratorPreferences(
         SqlitePreferences(connection), labels, generator.identity()
     )
-    selection = GeneratorSelection(preferences, (generator,), preparations, quoted)
+    selection = GeneratorSelection(
+        preferences,
+        (generator,),
+        preparations,
+        quoted,
+        max_ledger_amount=ledger.max_ledger_amount,
+    )
     generated_takes = SqliteTakeStore(connection, WavPackCodec())
     gateway = QtArrangementGateway(
         PreviewArrangement(arrangements, OfflineArtist(), preview),

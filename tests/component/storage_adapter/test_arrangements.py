@@ -413,12 +413,17 @@ def test_first_admission_uses_the_run_that_paid_for_planning(
     with pytest.raises(ValueError, match="budget"):
         ledger.admit(quote, limits, "pair", run_id=run.run_id)
     assert ledger.run_for_plan(SONG.plan_revision) is None
-    assert ledger.get(run.run_id).available == USD(300)
+    assert ledger.get(run.run_id).balance.available == USD(300)
 
     exact = replace(quote, price=RequestPrice(USD(300)))
     held = ledger.admit(exact, limits, operation_id="pair", run_id=run.run_id)
     assert held.run_id == run.run_id and held.limits == run.limits
-    assert (held.spent, held.reserved, held.available) == (USD(600), USD(400), USD(0))
+    balance = held.balance
+    assert (balance.spent, balance.reserved, balance.available) == (
+        USD(600),
+        USD(400),
+        USD(0),
+    )
     assert ledger.run_for_plan(SONG.plan_revision) == held
     assert ledger.progress(run.run_id, "pair").request == quote.request
 
@@ -472,7 +477,7 @@ def test_a_plan_cannot_switch_budgets_even_when_the_limits_match(
         assert ledger.get(other.run_id) == other
     assert ledger.get(original.run_id) == original
     resumed = ledger.admit(quote, limits, "second", run_id=original.run_id)
-    assert resumed.run_id == original.run_id and resumed.available == USD(0)
+    assert resumed.run_id == original.run_id and resumed.balance.available == USD(0)
 
 
 def test_reopening_the_run_cannot_reset_limits_or_resubmit_the_same_operation(
@@ -747,7 +752,7 @@ def test_a_known_job_and_results_survive_separately_from_retrieval(
     response = reopened.record_progress(*key, report)
     assert response.recordings == (Recording("b"), Recording("a"))
     assert ledger.generations(SONG) == (response,)
-    assert ledger.get(run.run_id).spent == USD(1_750)
+    assert ledger.get(run.run_id).balance.spent == USD(1_750)
     assert response.operation.evidence == Evidence(Status.SETTLED, "job", USD(1_750))
     assert ledger.progress(*key) == response
     assert ledger.record_progress(*key, report) == response
@@ -829,7 +834,7 @@ def test_failed_write_rolls_back_the_take_and_preserves_the_settled_result(
     assert takes.list_take_ids_for_song_passage(SONG) == (saved,)
     assert takes.read_audio(take.original_audio.ref) == wav
     assert not ledger.progress(*key).outstanding
-    assert ledger.get(run.run_id).spent == USD(1_750)
+    assert ledger.get(run.run_id).balance.spent == USD(1_750)
     assert ledger.get(run.run_id).attempts[SONG].remaining == 0
 
 
@@ -887,7 +892,7 @@ def test_preference_changed_during_preparation_prevents_admission(
     run = ledger.admit(
         GenerationQuote(request, work, RequestPrice(USD(90))), limits, "one"
     )
-    assert run.reserved == USD(90) and run.attempts[SONG].held == 2
+    assert run.balance.reserved == USD(90) and run.attempts[SONG].held == 2
 
 
 def test_paid_admission_rechecks_budget_slots_and_recording_room_together(
@@ -914,12 +919,16 @@ def test_paid_admission_rechecks_budget_slots_and_recording_room_together(
     with pytest.raises(ValueError, match="recording limit"):
         ledger.admit(cheaper, limits, "next")
     unchanged = ledger.get(run.run_id)
-    assert unchanged.available == USD(89) and unchanged.remaining_attempts(SONG) == 2
+    assert (
+        unchanged.balance.available == USD(89)
+        and unchanged.remaining_attempts(SONG) == 2
+    )
     connection.execute("UPDATE workspace_recording_limit SET limit_bytes = NULL")
     all_held = ledger.admit(cheaper, limits, "next")
-    assert all_held.available == USD(0)
+    balance = all_held.balance
+    assert balance.available == USD(0)
     assert all_held.remaining_attempts(SONG) == 0
-    assert (all_held.spent, all_held.reserved) == (USD(45), USD(89))
+    assert (balance.spent, balance.reserved) == (USD(45), USD(89))
 
 
 def test_only_the_exact_admitted_pair_can_begin_submission_once_across_reopening(
@@ -955,5 +964,5 @@ def test_only_the_exact_admitted_pair_can_begin_submission_once_across_reopening
     with pytest.raises(ValueError, match="fresh reservation"):
         reopened.begin_submission(run.run_id, "pair", quote)
     assert reopened.progress(run.run_id, "pair") == pending
-    assert reopened.get(run.run_id).reserved == USD(180_000_000)
+    assert reopened.get(run.run_id).balance.reserved == USD(180_000_000)
     assert reopened.get(run.run_id).attempts[SONG].held == 4

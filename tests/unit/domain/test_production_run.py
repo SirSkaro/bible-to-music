@@ -23,6 +23,7 @@ from bible_music.domain.recording_storage import (
     RecordingLimit,
     WorkspaceRecordingStorage,
 )
+from bible_music.domain.run_balance import RunBalance
 from bible_music.domain.scripture import (
     PassagePlanRevision,
     ScriptureRange,
@@ -50,10 +51,8 @@ def test_hold_the_entire_quote_and_one_slot_per_choice() -> None:
     run = ProductionRun.create(LIMITS)
     held = run.reserve(PAIR, SPACE)
     assert held.run_id == run.run_id
-    assert (held.spent, held.reserved, held.available) == (
-        USD(0),
-        USD(300),
-        USD(700),
+    assert held.balance == RunBalance(
+        cap=USD(1_000), reserved=USD(300), calculated=USD(0), settled=USD(0)
     )
     assert held.attempts == {SONG: Usage(6, used=0, held=2)}
     assert held.attempts[SONG].remaining == 4
@@ -72,12 +71,12 @@ def test_refuse_the_whole_request_if_either_limit_would_be_exceeded(
             Reservation("more", RequestPrice(USD(maximum)), Generation(SONG, choices)),
             SPACE,
         )
-    assert run.available == USD(700)
+    assert run.balance.available == USD(700)
     assert run.attempts[SONG].remaining == 4
     exact = run.reserve(
         Reservation("last", RequestPrice(USD(700)), Generation(SONG, 4)), SPACE
     )
-    assert exact.available == USD(0)
+    assert exact.balance.available == USD(0)
     assert exact.attempts[SONG].remaining == 0
 
 
@@ -104,7 +103,7 @@ def test_free_generation_still_needs_at_least_one_attempt() -> None:
     run = ProductionRun.create(RunLimits(USD(0), 1, 0))
     assert run.reserve(
         Reservation("free", RequestPrice(USD(0)), Generation(SONG, 1)), SPACE
-    ).available == USD(0)
+    ).balance.available == USD(0)
 
 
 def test_the_same_identity_never_grants_a_second_submission() -> None:
@@ -126,7 +125,7 @@ def test_new_performances_need_at_least_one_byte_of_room() -> None:
         with pytest.raises(ValueError, match="recording limit"):
             run.reserve(PAIR, WorkspaceRecordingStorage(RecordingLimit(10), used, ()))
     held = run.reserve(PAIR, WorkspaceRecordingStorage(RecordingLimit(10), 9, ()))
-    assert held.reserved == USD(300)
+    assert held.balance.reserved == USD(300)
 
 
 def test_five_accepted_performances_leave_no_room_for_a_pair_even_after_a_discount() -> (
@@ -135,32 +134,27 @@ def test_five_accepted_performances_leave_no_room_for_a_pair_even_after_a_discou
     five = Reservation("five", RequestPrice(USD(700)), Generation(SONG, 5))
     held = ProductionRun.create(LIMITS).reserve(five, SPACE)
     accepted = held.record("five", Evidence(Status.ACCEPTED, "job-41"))
-    assert accepted.spent == USD(700) and accepted.remaining_attempts(SONG) == 1
+    assert accepted.balance.spent == USD(700) and accepted.remaining_attempts(SONG) == 1
     settled = accepted.record("five", Evidence(Status.SETTLED, charge=USD(450)))
     with pytest.raises(ValueError, match="attempts"):
         settled.reserve(PAIR, SPACE)
-    assert settled.available == USD(550) and settled.attempts[SONG] == Usage(6, 5, 0)
+    assert settled.balance.available == USD(550)
+    assert settled.attempts[SONG] == Usage(6, 5, 0)
 
 
-def test_confirmed_acceptance_spends_the_slots_and_final_charge_releases_the_difference() -> (
-    None
-):
+def test_acceptance_moves_the_hold_to_spending_and_settlement_replaces_it() -> None:
     held = ProductionRun.create(LIMITS).reserve(PAIR, SPACE)
     accepted = held.record("pair", Evidence(Status.ACCEPTED, job_id="job-9"))
     assert accepted.attempts == {SONG: Usage(6, 2, 0)}
-    assert accepted.reserved == USD(0)
-    assert accepted.spent == accepted.calculated == USD(300)
-    assert accepted.settled == USD(0)
-    assert accepted.available == USD(700)
+    assert accepted.balance == RunBalance(
+        cap=USD(1_000), reserved=USD(0), calculated=USD(300), settled=USD(0)
+    )
     assert accepted.record("pair", Evidence(Status.ACCEPTED)) == accepted
     settled = accepted.record("pair", Evidence(Status.SETTLED, charge=USD(175)))
-    assert (settled.spent, settled.reserved, settled.available) == (
-        USD(175),
-        USD(0),
-        USD(825),
-    )
     assert settled.attempts == {SONG: Usage(6, 2, 0)}
-    assert settled.calculated == USD(0) and settled.settled == USD(175)
+    assert settled.balance == RunBalance(
+        cap=USD(1_000), reserved=USD(0), calculated=USD(0), settled=USD(175)
+    )
     assert settled.operation("pair").evidence == Evidence(
         Status.SETTLED, "job-9", USD(175)
     )
@@ -174,7 +168,7 @@ def test_contradictory_charges_leave_the_full_reservation_intact(
     held = ProductionRun.create(LIMITS).reserve(PAIR, SPACE)
     with pytest.raises(ValueError, match="charge"):
         held.record("pair", Evidence(Status.SETTLED, charge=charge))
-    assert held.reserved == USD(300)
+    assert held.balance.reserved == USD(300)
 
 
 def test_job_and_final_charge_cannot_be_replaced_by_later_evidence() -> None:
@@ -188,7 +182,7 @@ def test_job_and_final_charge_cannot_be_replaced_by_later_evidence() -> None:
     with pytest.raises(ValueError, match="job"):
         accepted.record("pair", Evidence(Status.ACCEPTED, "different"))
     settled = accepted.record("pair", Evidence(Status.SETTLED, charge=USD(300)))
-    assert settled.spent == USD(300)
+    assert settled.balance.spent == USD(300)
     with pytest.raises(ValueError, match="final"):
         settled.record("pair", Evidence(Status.SETTLED, charge=USD(299)))
     assert settled.record("pair", Evidence(Status.ACCEPTED)) == settled
@@ -217,10 +211,10 @@ def test_only_settlement_can_carry_a_charge(status: Status) -> None:
 def test_uncertain_work_retains_both_holds_until_confirmed_rejected() -> None:
     run = ProductionRun.create(LIMITS).reserve(PAIR, SPACE)
     pending = run.record("pair", Evidence(Status.UNCERTAIN))
-    assert pending.available == USD(700)
+    assert pending.balance.available == USD(700)
     assert pending.attempts == {SONG: Usage(6, 0, 2)}
     released = pending.record("pair", Evidence(Status.REJECTED))
-    assert released.available == USD(1_000)
+    assert released.balance.available == USD(1_000)
     assert released.attempts == {SONG: Usage(6, 0, 0)}
     assert released.record("pair", Evidence(Status.REJECTED)) == released
     with pytest.raises(ValueError, match="already"):
@@ -236,7 +230,7 @@ def test_zero_charge_still_consumes_accepted_attempts() -> None:
         with pytest.raises(ValueError, match="accepted"):
             confirmed.record("pair", Evidence(status))
     settled = confirmed.record("pair", Evidence(Status.SETTLED, charge=USD(0)))
-    assert settled.available == USD(1_000)
+    assert settled.balance.available == USD(1_000)
     assert settled.attempts == {SONG: Usage(6, 2, 0)}
 
 
@@ -264,7 +258,7 @@ def test_at_capacity_artist_and_listener_use_only_budget_and_a_repair_uses_its_o
     )
     assert run.attempts == {}
     assert run.repairs == {"take": Usage(1, 0, 1)}
-    assert run.available == USD(100)
+    assert run.balance.available == USD(100)
     with pytest.raises(ValueError, match="budget"):
         run.reserve(
             Reservation("listen-again", RequestPrice(USD(101)), Listening(audio)), full
@@ -309,7 +303,7 @@ def test_attempts_belong_to_exact_song_passages_while_all_charges_share_the_run(
         songs[1]: Usage(2, 2, 0),
         songs[2]: Usage(2, 0, 2),
     }
-    assert run.available == USD(150)
+    assert run.balance.available == USD(150)
     with pytest.raises(ValueError, match="attempt"):
         run.reserve(
             Reservation("extra", RequestPrice(USD(1)), Generation(songs[1], 1)), SPACE
@@ -330,8 +324,7 @@ def test_invalid_run_or_operation_cannot_bypass_admission_on_restore() -> None:
         run.record("pair", Evidence(Status.RESERVED))
 
 
-def test_accepted_choices_accumulate_across_interleaved_work() -> None:
-
+def test_interleaved_work_contributes_once_per_operation_and_once_per_choice() -> None:
     run = ProductionRun.create(LIMITS).reserve(PAIR, SPACE)
     run = run.record("pair", Evidence(Status.ACCEPTED))
     run = run.reserve(
@@ -341,12 +334,15 @@ def test_accepted_choices_accumulate_across_interleaved_work() -> None:
         Reservation("second pair", RequestPrice(USD(300)), Generation(SONG, 2)), SPACE
     )
     run = run.record("second pair", Evidence(Status.SETTLED, charge=USD(230)))
+    run = run.reserve(
+        Reservation(
+            "listen", RequestPrice(USD(25)), Listening(AudioRevisionRef("take", "1"))
+        ),
+        SPACE,
+    ).record("listen", Evidence(Status.UNCERTAIN))
     assert run.attempts[SONG] == Usage(6, 4, 0)
-    assert (run.available, run.spent) == (USD(420), USD(530))
-    assert (run.calculated, run.settled, run.reserved) == (
-        USD(300),
-        USD(230),
-        USD(50),
+    assert run.balance == RunBalance(
+        cap=USD(1_000), reserved=USD(75), calculated=USD(300), settled=USD(230)
     )
 
 
@@ -358,6 +354,7 @@ def test_ledger_values_cannot_be_changed_after_admission() -> None:
     for value, field in (
         (run, "operations"),
         (run.limits, "budget"),
+        (run.balance, "reserved"),
         (run.attempts[SONG], "used"),
         (run.operation("pair"), "evidence"),
         (PAIR, "price"),
@@ -409,13 +406,9 @@ def test_a_half_cent_settlement_releases_the_exact_unused_amount() -> None:
     held = run.reserve(
         Reservation("pair", RequestPrice(USD(90_000_000)), Generation(SONG, 2)), SPACE
     )
-    assert held.available == USD(5_000_000)
+    assert held.balance.available == USD(5_000_000)
     settled = held.record("pair", Evidence(Status.SETTLED, charge=USD(45_000_000)))
-    assert (settled.spent, settled.reserved, settled.available) == (
-        USD(45_000_000),
-        USD(0),
-        USD(50_000_000),
-    )
+    assert settled.balance.available == USD(50_000_000)
     with pytest.raises(ValueError, match="budget"):
         settled.reserve(
             Reservation("next", RequestPrice(USD(51_000_000)), Generation(SONG, 2)),
@@ -472,13 +465,12 @@ def test_a_confirmed_debit_can_exceed_an_estimate_without_increasing_authority()
     song = Generation(SONG, 1)
     price = RequestPrice(USD(45), PriceBasis.ESTIMATE)
     held = run.reserve(Reservation("solo", price, song), SPACE)
-    assert held.reserved == USD(45) and held.available == USD(5)
+    assert held.balance.available == USD(5)
     accepted = held.record("solo", Evidence(Status.ACCEPTED))
     debit = Evidence(Status.SETTLED, charge=USD(52))
     settled = accepted.record("solo", debit)
     assert settled.operation("solo").reservation.price == price
-    assert settled.settled == USD(52) and settled.calculated == USD(0)
-    assert settled.available == USD(0) and settled.overrun == USD(2)
+    assert settled.balance.overrun == USD(2)
     assert settled.record("solo", debit) == settled
     with pytest.raises(ValueError, match="budget"):
         settled.reserve(Reservation("next", RequestPrice(USD(1)), song), SPACE)
@@ -500,11 +492,11 @@ def test_a_debit_above_an_estimate_reduces_room_for_the_next_request() -> None:
         Reservation("one", RequestPrice(USD(45), PriceBasis.ESTIMATE), work), SPACE
     )
     settled = held.record("one", Evidence(Status.SETTLED, charge=USD(55)))
-    assert settled.available == USD(45) and settled.overrun == USD(0)
+    assert settled.balance.available == USD(45)
     with pytest.raises(ValueError, match="budget"):
         settled.reserve(Reservation("next", RequestPrice(USD(46)), work), SPACE)
     final = settled.reserve(Reservation("last", RequestPrice(USD(45)), work), SPACE)
-    assert final.available == USD(0)
+    assert final.balance.available == USD(0)
     with pytest.raises(ValueError, match="budget"):
         ProductionRun.reconstitute(
             "restored", RunLimits(USD(89), 3, 0), final.operations
@@ -519,10 +511,10 @@ def test_a_larger_debit_cannot_erase_another_outstanding_hold() -> None:
         run = run.reserve(Reservation(operation, estimate, work), SPACE)
     run = run.record("second", Evidence(Status.UNCERTAIN))
     run = run.record("first", Evidence(Status.SETTLED, charge=USD(60)))
-    assert run.reserved == USD(45) and run.available == USD(0)
-    assert run.overrun == USD(15)
+    balance = run.balance
+    assert balance.reserved == USD(45) and balance.overrun == USD(15)
     released = run.record("second", Evidence(Status.REJECTED))
-    assert released.available == USD(30) and released.overrun == USD(0)
+    assert released.balance.available == USD(30)
     assert released.operation("second").authorized == USD(0)
 
 
@@ -530,11 +522,11 @@ def test_settling_one_billionth_below_the_estimate_returns_it_once() -> None:
     run = ProductionRun.create(RunLimits(USD(1_000_000_000), 1, 0))
     estimate = RequestPrice(USD(48_000_001), PriceBasis.ESTIMATE)
     held = run.reserve(Reservation("solo", estimate, Generation(SONG, 1)), SPACE)
-    assert held.available == USD(951_999_999)
+    assert held.balance.available == USD(951_999_999)
     accepted = held.record("solo", Evidence(Status.ACCEPTED, "job"))
-    assert accepted.calculated == USD(48_000_001)
+    assert accepted.balance.calculated == USD(48_000_001)
     receipt = Evidence(Status.SETTLED, charge=USD(48_000_000))
     settled = accepted.record("solo", receipt)
-    assert settled.available == USD(952_000_000)
+    assert settled.balance.available == USD(952_000_000)
     assert settled.operation("solo").reservation.price == estimate
     assert settled.record("solo", receipt) == settled

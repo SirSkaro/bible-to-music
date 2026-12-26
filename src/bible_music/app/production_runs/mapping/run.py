@@ -20,17 +20,18 @@ from ..views import (
 
 
 def to_run_view(run: ProductionRun) -> ProductionRunView:
+    balance = run.balance
     return ProductionRunView(
         run.run_id,
-        run.limits.budget.billionths,
+        balance.cap.billionths,
         run.limits.attempts_per_song,
         run.limits.repairs_per_take,
-        run.spent.billionths,
-        run.calculated.billionths,
-        run.settled.billionths,
-        run.reserved.billionths,
-        run.available.billionths,
-        run.overrun.billionths,
+        balance.spent.billionths,
+        balance.calculated.billionths,
+        balance.settled.billionths,
+        balance.reserved.billionths,
+        balance.available.billionths,
+        balance.overrun.billionths,
         tuple(
             SongAttemptsView(
                 to_song_passage_view(song), count.used, count.held, count.remaining

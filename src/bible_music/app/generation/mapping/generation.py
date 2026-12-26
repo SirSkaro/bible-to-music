@@ -41,15 +41,16 @@ def generation_offer(
 ) -> GenerationOfferView:
     allowance = None
     if run is not None:
+        balance = run.balance
         allowance = AllowanceView(
             run.limits.attempts_per_song,
             run.remaining_attempts(song),
-            run.limits.budget.billionths,
-            run.settled.billionths,
-            run.reserved.billionths,
-            run.available.billionths,
-            run.calculated.billionths,
-            run.overrun.billionths,
+            balance.cap.billionths,
+            balance.settled.billionths,
+            balance.reserved.billionths,
+            balance.available.billionths,
+            balance.calculated.billionths,
+            balance.overrun.billionths,
         )
     return GenerationOfferView(
         kind,

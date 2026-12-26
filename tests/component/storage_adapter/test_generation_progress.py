@@ -72,7 +72,7 @@ def test_losing_access_first_releases_the_pair_and_rules_out_a_later_send(
     with pytest.raises(ValueError, match="fresh reservation"):
         ledger.begin_submission(run.run_id, "pair", QUOTE)
     refused = ledger.get(run.run_id)
-    assert refused.reserved == USD(0)
+    assert refused.balance.reserved == USD(0)
     assert refused.attempts[SONG].remaining == 2
     assert refused.operation("pair").evidence == Evidence(Status.REJECTED)
 
@@ -86,7 +86,7 @@ def test_losing_access_after_a_competing_send_cannot_release_the_pair(
     with pytest.raises(ValueError, match="fresh reservation"):
         ledger.reject_unsubmitted(run.run_id, "pair", QUOTE)
     pending = competitor.get(run.run_id)
-    assert pending.reserved == USD(3_000)
+    assert pending.balance.reserved == USD(3_000)
     assert pending.attempts[SONG].held == 2
     assert pending.operation("pair").evidence == Evidence(Status.UNCERTAIN)
 
@@ -132,7 +132,7 @@ def test_an_overlapping_report_cannot_replace_a_debit_or_block_the_final_set(
     assert ledger.generations(SONG) == (results,)
     run = ledger.get(pair[0])
     assert run.operation("pair") == results.operation
-    assert run.spent == USD(1_750)
+    assert run.balance.spent == USD(1_750)
     assert run.remaining_attempts(SONG) == 0
 
 
@@ -168,10 +168,10 @@ def test_a_failed_result_write_rolls_back_all_new_evidence(
     with pytest.raises(ProductionRunStorageError):
         ledger.record_progress(*pair, finished)
     assert ledger.progress(*pair) == known
-    assert ledger.get(pair[0]).calculated == USD(3_000)
+    assert ledger.get(pair[0]).balance.calculated == USD(3_000)
     connection.execute("DROP TRIGGER interrupt_second")
     assert ledger.record_progress(*pair, finished).pending == ("a", "b")
-    assert ledger.get(pair[0]).spent == spent
+    assert ledger.get(pair[0]).balance.spent == spent
 
 
 def test_a_changed_set_cannot_amend_the_ledger_in_the_same_report(
@@ -182,7 +182,7 @@ def test_a_changed_set_cannot_amend_the_ledger_in_the_same_report(
     with pytest.raises(ValueError, match="result"):
         ledger.record_progress(*pair, changed)
     assert ledger.progress(*pair) == known
-    assert ledger.get(pair[0]).calculated == USD(3_000)
+    assert ledger.get(pair[0]).balance.calculated == USD(3_000)
 
 
 def test_replaying_a_report_needs_no_writes_and_preserves_each_recording(

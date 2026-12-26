@@ -148,12 +148,10 @@ def test_the_same_rendered_limits_apply_to_the_serialized_request() -> None:
     }
 
 
-def test_the_complete_reservation_must_fit_the_ledger() -> None:
-    highest = Decimal("9223372036.854775807")
-    assert estimate(highest, 0) == RequestPrice(
-        USD(9_223_372_036_854_775_807), PriceBasis.ESTIMATE
-    )
-    assert estimate(highest, Decimal("0.000000001")) is None
+def test_an_exact_provider_total_is_independent_of_workspace_capacity() -> None:
+    assert estimate(
+        Decimal("9223372036.854775807"), Decimal("0.000000001")
+    ) == RequestPrice(USD(9_223_372_036_854_775_808), PriceBasis.ESTIMATE)
 
 
 def test_two_unsupported_price_components_cannot_mask_each_other() -> None:

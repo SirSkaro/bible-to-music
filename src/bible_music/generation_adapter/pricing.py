@@ -1,4 +1,4 @@
-"""Translate complete dollar estimates into amounts the workbench can reserve."""
+"""Translate complete provider estimates into exact USD."""
 
 from fractions import Fraction
 
@@ -12,6 +12,6 @@ def usd_estimate(
     if generation is None or reads is None:
         return None
     billionths = 1_000_000_000 * (generation + reads)
-    if not billionths.is_integer() or billionths > 2**63 - 1:
+    if not billionths.is_integer():
         return None
     return RequestPrice(USD(billionths.numerator), PriceBasis.ESTIMATE)

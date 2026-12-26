@@ -1114,6 +1114,9 @@
           class RubricReviewWriter {
           }
           style RubricReviewWriter fill:#99DDFF
+          class RunBalance {
+          }
+          style RunBalance fill:#EEDD88
           class RunKeeperOperation {
           }
           style RunKeeperOperation fill:#AAAA00
@@ -1841,6 +1844,10 @@
           StartProductionRunCommand --> USD : budget
           RequestPrice --> USD : amount
           RunLimits --> USD : budget
+          RunBalance --> USD : cap
+          RunBalance --> USD : reserved
+          RunBalance --> USD : calculated
+          RunBalance --> USD : settled
           Session --> FalService : service
           Session --> MurekaService : service
           Session --> WaveSpeedService : service

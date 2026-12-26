@@ -2,6 +2,8 @@
 
 **Status.** [F10](../futures.md#f10-admit-generation-through-one-application-contract) implements a single generation admission path. [F11](../futures.md#f11-check-recording-integrity-at-the-right-boundary) implements the recording checks below. [F12](../futures.md#f12-separate-financial-and-generation-evidence) implements the [evidence transitions](#evidence-transitions) below. [F13](../futures.md#f13-distinguish-offers-history-and-recovery) separates [offers, history and recovery](#offers-history-and-recovery). [F14](../futures.md#f14-consolidate-quoted-submission-policy) distinguishes [local refusal and provider rejection](#local-refusal-and-provider-rejection).
 
+[F15](../futures.md#f15-distill-production-accounting) makes the distinction between authority and commitments explicit in the [run balance](0002-replaceable-workflow-steps.md#run-balance).
+
 ## Context
 
 The first offline ledger could answer “Can I afford two more performances?” with a song passage, count and price. Recovery must also answer “Which approved performance did I ask this generator to produce?” A reservation alone cannot answer that question. [Combining the two application paths](../futures.md#f10-admit-generation-through-one-application-contract) could leave a settled operation protecting a passage plan forever.
@@ -17,7 +19,7 @@ Keep **one operation identity within the production run**. The [run](../../src/b
 | May I start this generation? | Admit the exact request for the current approval, song passage, generator, choice count and whole price. Persist that request and grant all required capacity together. A preview grants nothing. |
 | May I send this quoted request now? | Consume the permission once for the matching admitted quote before sending. Keep the holds if the outcome is unknown. A restart cannot renew permission. |
 | Was the work accepted? | Acceptance consumes the requested attempts. Only confirmed rejection before work or charge releases both holds. Silence proves neither. |
-| What has it cost? | Count the admitted price on acceptance until a valid final receipt establishes the debit. Preserve the original terms. [Maximum and estimate rules](0002-replaceable-workflow-steps.md#offline-accounting-contract) |
+| What has it cost? | Count the admitted price on acceptance until a valid final receipt establishes the debit. Preserve the original terms. Derive spending from current evidence once per operation. [Maximum and estimate rules](0002-replaceable-workflow-steps.md#offline-accounting-contract) |
 | Is delivery finished? | Rejection ends delivery. For accepted work, require a known final set, possibly empty, and a saved take or confirmed permanent loss for every result. Settlement alone leaves delivery open. |
 | Can I recover it? | Check outstanding work against the original generator and the evidence available to it. Resume may check an existing operation and retrieve missing results. It has no submission authority. |
 

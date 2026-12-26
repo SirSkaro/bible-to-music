@@ -415,6 +415,9 @@
           class rubric_review {
           }
           style rubric_review fill:#EEDD88
+          class run_balance {
+          }
+          style run_balance fill:#EEDD88
           class scripture {
           }
           style scripture fill:#EEDD88
@@ -909,6 +912,7 @@
           production_deletion --> take
           production_run --> generation_request
           production_run --> recording_storage
+          production_run --> run_balance
           production_run --> scripture
           production_run --> take
           production_run --> usd
@@ -917,6 +921,7 @@
           rubric_review --> scripture
           rubric_review --> take
           rubric_review --> take_review
+          run_balance --> usd
           scripture_parsing --> scripture
           take --> arrangement
           take_review --> arrangement

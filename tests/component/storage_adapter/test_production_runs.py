@@ -73,7 +73,8 @@ def test_only_the_named_operation_in_the_named_run_is_settled(
         run.run_id, "planning", Evidence(Status.SETTLED, charge=USD(200))
     )
     assert store.get(run.run_id) == settled
-    assert (settled.spent, settled.reserved) == (USD(200), USD(150))
+    balance = settled.balance
+    assert (balance.spent, balance.reserved) == (USD(200), USD(150))
     assert settled.operation("planning").evidence == Evidence(
         Status.SETTLED, "job-5", USD(200)
     )
@@ -99,7 +100,7 @@ def test_recover_all_paid_work_at_the_workspace_recording_limit(
     assert tuple(op.reservation for op in pending.operations) == reservations
     assert store.get(run.run_id) == pending
     released = store.record(run.run_id, "repair", Evidence(Status.REJECTED))
-    assert released.reserved == USD(250)
+    assert released.balance.reserved == USD(250)
     assert released.repairs["take"].remaining == 1
     assert released.attempts == {}
     assert store.get(run.run_id) == released
@@ -116,7 +117,9 @@ def test_failed_commit_grants_nothing_and_a_retry_has_the_original_capacity(
         store.reserve_artist(run.run_id, "planning", PLANNING)
     assert store.get(run.run_id) == run
     connection.execute("DROP TRIGGER abort_write")
-    assert store.reserve_artist(run.run_id, "planning", PLANNING).available == USD(0)
+    assert store.reserve_artist(
+        run.run_id, "planning", PLANNING
+    ).balance.available == USD(0)
 
 
 def test_recover_known_job_and_calculated_expenditure_from_an_independently_seeded_ledger(
@@ -153,7 +156,7 @@ def test_recover_known_job_and_calculated_expenditure_from_an_independently_seed
         RegionRepair(AudioRevisionRef("take-2", "revision-3")),
     )
     assert repair.evidence == Evidence(Status.UNCERTAIN)
-    assert run.available == USD(270)
+    assert run.balance.available == USD(270)
     assert run.attempts[SONG].remaining == 4
     assert run.repairs["take-2"].remaining == 1
 
@@ -168,30 +171,60 @@ def test_a_later_receipt_does_not_reprice_the_original_estimate(
     store.reserve_artist(run.run_id, "one", estimate)
     store.record(run.run_id, "one", Evidence(Status.ACCEPTED, "job"))
     reopened = SqliteProductionRuns(lambda: nullcontext(connection))
-    accepted = reopened.get(run.run_id)
+    accepted = reopened.get(run.run_id).balance
     assert accepted.calculated == USD(45) and accepted.available == USD(5)
     reopened.record(run.run_id, "one", Evidence(Status.SETTLED, charge=USD(51)))
     final = store.get(run.run_id)
     assert final.operation("one").reservation == reservation
-    assert final.spent == USD(51) and final.overrun == USD(1)
-    assert final.calculated == final.available == USD(0)
+    balance = final.balance
+    assert balance.spent == USD(51) and balance.overrun == USD(1)
+    assert balance.calculated == balance.available == USD(0)
 
 
 def test_the_largest_storable_amount_survives_reopening_without_rounding(
     store: SqliteProductionRuns, connection: Connection
 ) -> None:
-    largest = USD(9_223_372_036_854_775_807)
+    largest = store.max_ledger_amount
+    assert largest == USD(9_223_372_036_854_775_807)
     run = ProductionRun.create(RunLimits(largest, 1, 0))
     store.add(run)
     price = RequestPrice(largest, PriceBasis.ESTIMATE)
     held = store.reserve_artist(run.run_id, "solo", price)
     reopened = SqliteProductionRuns(lambda: nullcontext(connection))
     assert reopened.get(run.run_id) == held
-    too_much = USD(9_223_372_036_854_775_808)
-    with pytest.raises(ProductionRunStorageError):
-        reopened.record(run.run_id, "solo", Evidence(Status.SETTLED, charge=too_much))
-    assert store.get(run.run_id) == held
     receipt = Evidence(Status.SETTLED, charge=largest)
     settled = reopened.record(run.run_id, "solo", receipt)
-    assert store.get(run.run_id).settled == largest
+    assert store.get(run.run_id).balance.settled == largest
     assert store.record(run.run_id, "solo", receipt) == settled
+
+
+def test_a_receipt_one_billionth_too_large_preserves_the_previous_evidence(
+    store: SqliteProductionRuns,
+) -> None:
+    run = ProductionRun.create(RunLimits(USD(50), 1, 0))
+    store.add(run)
+    store.reserve_artist(run.run_id, "solo", RequestPrice(USD(45), PriceBasis.ESTIMATE))
+    accepted = store.record(run.run_id, "solo", Evidence(Status.ACCEPTED, "job"))
+    receipt = Evidence(Status.SETTLED, charge=USD(9_223_372_036_854_775_808))
+    with pytest.raises(ProductionRunStorageError):
+        store.record(run.run_id, "solo", receipt)
+    assert store.get(run.run_id) == accepted
+
+
+def test_reopening_sums_individual_debits_beyond_the_range_of_one_entry(
+    store: SqliteProductionRuns, connection: Connection
+) -> None:
+    run = ProductionRun.create(RunLimits(USD(90), 1, 0))
+    store.add(run)
+    estimate = RequestPrice(USD(45), PriceBasis.ESTIMATE)
+    for operation in ("plan", "arrange"):
+        store.reserve_artist(run.run_id, operation, estimate)
+    receipt = Evidence(Status.SETTLED, charge=store.max_ledger_amount)
+    for operation in ("plan", "arrange"):
+        store.record(run.run_id, operation, receipt)
+
+    reopened = SqliteProductionRuns(lambda: nullcontext(connection))
+    balance = reopened.get(run.run_id).balance
+    assert balance.settled == USD(18_446_744_073_709_551_614)
+    assert balance.overrun == USD(18_446_744_073_709_551_524)
+    assert balance.available == USD(0)

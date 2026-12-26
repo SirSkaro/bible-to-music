@@ -94,6 +94,7 @@ COMMAND = GenerateTakesCommand(replace(APPROVAL.revision), SONG, 4, "request")
 LIMITS = RunLimits(USD(0), 4, 0)
 
 
+LEDGER_LIMIT = USD(1_000_000_000)
 FREE = Evidence(Status.SETTLED, charge=USD(0))
 
 
@@ -101,7 +102,7 @@ def selected(generator: Mock) -> GeneratorSelection:
     generator.identity.return_value = REQUEST.generator
     preference = Mock()
     preference.current.return_value = replace(REQUEST.generator)
-    return GeneratorSelection(preference, (generator,))
+    return GeneratorSelection(preference, (generator,), max_ledger_amount=LEDGER_LIMIT)
 
 
 def offered(ledger: Mock, generator: Mock, *results: str) -> GenerationProgress:
@@ -439,7 +440,9 @@ def test_a_preference_change_after_the_offer_cannot_silently_generate_speech() -
     generator.performance_count.return_value = 1
     generator.identity.return_value = REQUEST.generator
     preferences.current.return_value = REQUEST.generator
-    selection = GeneratorSelection(preferences, (generator,))
+    selection = GeneratorSelection(
+        preferences, (generator,), max_ledger_amount=LEDGER_LIMIT
+    )
     offer = GetGenerationOffer(ledger, selection, approvals)
     ledger.run_for_plan.return_value = None
     assert offer(GenerationOfferQuery(SONG, APPROVAL.revision)).performances == 1
@@ -490,7 +493,9 @@ def test_inspection_does_not_offer_free_submission_or_reserve_the_preview_count(
     preparation.identity.return_value = identity
     preparation.prepare.return_value = replace(REQUEST, generator=identity)
     preparation.performance_count.return_value = 2
-    selection = GeneratorSelection(preference, (), (preparation,))
+    selection = GeneratorSelection(
+        preference, (), (preparation,), max_ledger_amount=LEDGER_LIMIT
+    )
     inspect = GetGenerationOffer(ledger, selection, approvals)
     query = GenerationOfferQuery(SONG, APPROVAL.revision)
     offer = inspect(query)
@@ -532,7 +537,12 @@ def test_a_stale_or_incompatible_preview_preserves_the_outstanding_request() -> 
         (GenerationProgress(run.run_id, REQUEST, run.operation("earlier")),),
     )
     inspect = InspectGeneration(
-        ledger, GeneratorSelection(preference, (), (preparation,)), approvals, set()
+        ledger,
+        GeneratorSelection(
+            preference, (), (preparation,), max_ledger_amount=LEDGER_LIMIT
+        ),
+        approvals,
+        set(),
     )
     approvals.latest_arrangement.return_value = APPROVAL
     stale = replace(APPROVAL.revision, arrangement_id="earlier")
@@ -576,7 +586,11 @@ class PricedPair:
         self.provider.preview_price.return_value = RequestPrice(USD(90))
         self.provider.check_price.return_value = RequestPrice(USD(90))
         selection = GeneratorSelection(
-            self.preference, (), (self.preparation,), (self.provider,)
+            self.preference,
+            (),
+            (self.preparation,),
+            (self.provider,),
+            max_ledger_amount=LEDGER_LIMIT,
         )
         self.offer = GetGenerationOffer(self.reader, selection, self.approvals)
         self.snapshot = create_autospec(
@@ -852,13 +866,59 @@ def test_a_paid_route_cannot_be_registered_as_free_even_with_an_unknown_price() 
         pair.generate(COMMAND)
     pair.ledger.admit.assert_not_called()
     with pytest.raises(ValueError, match="free"):
-        GeneratorSelection(pair.preference, (pair.provider,), (pair.preparation,))
-    with pytest.raises(ValueError, match="free"):
-        GeneratorSelection(pair.preference, (pair.provider,), (), (pair.provider,))
+        GeneratorSelection(
+            pair.preference,
+            (pair.provider,),
+            (pair.preparation,),
+            max_ledger_amount=LEDGER_LIMIT,
+        )
     with pytest.raises(ValueError, match="free"):
         GeneratorSelection(
-            pair.preference, (pair.provider,), (pair.preparation,), (pair.provider,)
+            pair.preference,
+            (pair.provider,),
+            (),
+            (pair.provider,),
+            max_ledger_amount=LEDGER_LIMIT,
         )
+    with pytest.raises(ValueError, match="free"):
+        GeneratorSelection(
+            pair.preference,
+            (pair.provider,),
+            (pair.preparation,),
+            (pair.provider,),
+            max_ledger_amount=LEDGER_LIMIT,
+        )
+
+
+def test_a_price_beyond_the_ledger_range_allows_only_inspection() -> None:
+    pair = PricedPair()
+    pair.provider.preview_price.return_value = RequestPrice(USD(1_000_000_001))
+    offer = pair.inspect()
+    assert offer.preview and offer.price_billionths is None
+    assert not offer.eligible and offer.confirmation is None
+    with pytest.raises(GenerationRejected, match="price"):
+        pair.generate(replace(COMMAND, confirmation="stale", budget=USD(2_000_000_000)))
+    pair.provider.check_price.assert_not_called()
+    pair.ledger.admit.assert_not_called()
+
+
+def test_a_price_at_the_ledger_limit_cannot_be_revised_one_billionth_higher() -> None:
+    pair = PricedPair()
+    pair.provider.preview_price.return_value = RequestPrice(USD(1_000_000_000))
+    pair.provider.check_price.return_value = RequestPrice(
+        USD(1_000_000_001), PriceBasis.ESTIMATE
+    )
+    initial = pair.inspect()
+    assert initial.eligible and initial.confirmation
+    with pytest.raises(GenerationRejected, match="Price check unavailable"):
+        pair.generate(
+            replace(
+                COMMAND, confirmation=initial.confirmation, budget=USD(2_000_000_000)
+            )
+        )
+    assert pair.inspect() == initial
+    pair.ledger.admit.assert_not_called()
+    pair.provider.submit_quoted.assert_not_called()
 
 
 def test_even_a_zero_quote_requires_confirmation_and_all_its_slots() -> None:

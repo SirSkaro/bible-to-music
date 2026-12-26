@@ -111,7 +111,13 @@ class PairSession:
         preferences = GeneratorPreferences(
             SqlitePreferences(connection), {identity: "Pair"}, identity
         )
-        selection = GeneratorSelection(preferences, (), (pair,), (pair,))
+        selection = GeneratorSelection(
+            preferences,
+            (),
+            (pair,),
+            (pair,),
+            max_ledger_amount=ledger.max_ledger_amount,
+        )
         self.inspect = GetGenerationOffer(ledger, selection, arrangements)
         self.generate = GenerateTakes(arrangements, ledger, selection, takes)
         recovery = {identity: EmptyFinalSet}

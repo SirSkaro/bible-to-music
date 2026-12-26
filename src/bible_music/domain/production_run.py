@@ -7,6 +7,7 @@ from uuid import uuid4
 
 from .generation_request import GenerationRequest
 from .recording_storage import WorkspaceRecordingStorage
+from .run_balance import RunBalance
 from .scripture import SongPassage
 from .take import AudioRevisionRef
 from .usd import USD, ZERO_USD
@@ -306,28 +307,19 @@ class ProductionRun:
         return cls(run_id, limits, operations)
 
     @property
-    def reserved(self) -> USD:
-        return sum((op.held for op in self.operations), ZERO_USD)
-
-    @property
-    def spent(self) -> USD:
-        return self.calculated + self.settled
-
-    @property
-    def calculated(self) -> USD:
-        return sum((op.calculated for op in self.operations), ZERO_USD)
-
-    @property
-    def settled(self) -> USD:
-        return sum((op.evidence.charge or ZERO_USD for op in self.operations), ZERO_USD)
-
-    @property
-    def available(self) -> USD:
-        return self.limits.budget.excess_over(self.spent + self.reserved)
-
-    @property
-    def overrun(self) -> USD:
-        return (self.spent + self.reserved).excess_over(self.limits.budget)
+    def balance(self) -> RunBalance:
+        reserved = calculated = settled = ZERO_USD
+        for op in self.operations:
+            reserved += op.held
+            calculated += op.calculated
+            if op.evidence.charge is not None:
+                settled += op.evidence.charge
+        return RunBalance(
+            cap=self.limits.budget,
+            reserved=reserved,
+            calculated=calculated,
+            settled=settled,
+        )
 
     @property
     def attempts(self) -> dict[SongPassage, Usage]:
@@ -349,7 +341,7 @@ class ProductionRun:
     def require_capacity(self, quote: GenerationQuote) -> None:
         """Explain a shortfall at inspection. Only reserve can grant authority."""
         _require_capacity(
-            quote, self.remaining_attempts(quote.work.song), self.available
+            quote, self.remaining_attempts(quote.work.song), self.balance.available
         )
 
     @property
@@ -368,7 +360,7 @@ class ProductionRun:
     ) -> Self:
         if isinstance(reservation.work, Generation) and not storage.admits_new_take:
             raise ValueError("Workspace recording limit reached.")
-        if reservation.price.amount > self.available:
+        if reservation.price.amount > self.balance.available:
             raise ValueError("Insufficient run budget.")
         return replace(self, operations=(*self.operations, PaidOperation(reservation)))
 

@@ -22,7 +22,7 @@ from bible_music.domain.production_run import (
 )
 from bible_music.domain.scripture import SongPassage
 from bible_music.domain.take import Take
-from bible_music.domain.usd import ZERO_USD
+from bible_music.domain.usd import USD, ZERO_USD
 
 from .commands import GenerateTakesCommand, ResumeGenerationCommand
 from .errors import (
@@ -92,7 +92,10 @@ class GeneratorSelection:
         free: tuple[PerformanceGenerator, ...],
         preparations: tuple[RequestPreparation, ...] = (),
         quoted: tuple[QuotedSubmission, ...] = (),
+        *,
+        max_ledger_amount: USD,
     ) -> None:
+        self._max_ledger_amount = max_ledger_amount
         self._preference = preference
         self._free = {generator.identity(): generator for generator in free}
         self._preparations = {item.identity(): item for item in preparations}
@@ -104,6 +107,11 @@ class GeneratorSelection:
     def preparation(self, identity: GeneratorIdentity) -> RequestPreparation | None:
         return self._preparations.get(identity)
 
+    def _recordable_price(self, price: RequestPrice | None) -> RequestPrice | None:
+        if price is not None and price.amount > self._max_ledger_amount:
+            return None
+        return price
+
     def quote(
         self, request: GenerationRequest, work: Generation
     ) -> tuple[QuotedSubmission, GenerationQuote]:
@@ -113,7 +121,9 @@ class GeneratorSelection:
             revised = self._revised
             if revised and revised.request == request and revised.work == work:
                 return provider, revised
-            price = provider.preview_price(request, work.choices)
+            price = self._recordable_price(
+                provider.preview_price(request, work.choices)
+            )
             if price is not None:
                 return provider, GenerationQuote(request, work, price)
         label = self.label(request.generator)
@@ -150,7 +160,9 @@ class GeneratorSelection:
         )
 
     def _check_price(self, provider: QuotedSubmission, quote: GenerationQuote) -> None:
-        checked = provider.check_price(quote.request, quote.work.choices)
+        checked = self._recordable_price(
+            provider.check_price(quote.request, quote.work.choices)
+        )
         if checked is None:
             raise GenerationRejected("Price check unavailable. Nothing submitted.")
         if checked != quote.price:
