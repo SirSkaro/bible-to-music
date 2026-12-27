@@ -368,3 +368,55 @@ def test_a_debit_above_an_estimate_is_spending_evidence_even_with_results() -> N
     assert delivered.operation.evidence.charge == USD(301)
     assert delivered.operation.disputed_charge is None
     assert delivered.pending == ("a", "b")
+
+
+def test_delivery_can_end_without_a_result_list_before_or_after_settlement() -> None:
+    accepted = PAIR.advance(GenerationReport(Evidence(Status.ACCEPTED, "job")))
+    lost = GenerationReport(None, delivery_loss="Originals deleted.")
+    closed = accepted.advance(lost)
+    assert closed.delivery_loss == "Originals deleted."
+    assert closed.recordings is None
+    assert not closed.needs_report
+    assert not closed.outstanding
+    assert closed.operation == accepted.operation
+    assert closed.advance(lost) == closed
+    receipt = GenerationReport(SETTLED)
+    assert closed.advance(receipt) == accepted.advance(receipt).advance(lost)
+    assert closed.advance(receipt).operation.evidence == SETTLED
+
+
+@pytest.mark.parametrize("reason", ["", "  "])
+def test_closing_unknown_delivery_needs_a_reason_and_accepted_work(reason: str) -> None:
+    accepted = PAIR.advance(GenerationReport(SETTLED))
+    with pytest.raises(ValueError, match="reason"):
+        replace(accepted, delivery_loss=reason)
+    with pytest.raises(ValueError, match="accepted"):
+        PAIR.advance(GenerationReport(None, delivery_loss="Deleted."))
+
+
+def test_a_loss_without_identified_results_cannot_claim_an_empty_set_or_reopen() -> (
+    None
+):
+    with pytest.raises(ValueError, match="results"):
+        GenerationReport(None, (), delivery_loss="Deleted.")
+    closed = PAIR.advance(GenerationReport(SETTLED, delivery_loss="Deleted."))
+    for results in ((), ("a",)):
+        with pytest.raises(ValueError, match="results"):
+            closed.advance(GenerationReport(None, results))
+
+
+def test_late_loss_preserves_saved_takes_previous_losses_and_retrieval_order() -> None:
+    accepted = PAIR.advance(
+        GenerationReport(Evidence(Status.ACCEPTED, "job"), ("b", "a"))
+    )
+    saved = Recording("b", take_id="take")
+    partial = replace(accepted, recordings=(saved, Recording("a")))
+    loss = GenerationReport(None, delivery_loss="Deleted.")
+    closed = partial.advance(loss)
+    assert closed.recordings == (saved, Recording("a", unavailable="Deleted."))
+    assert closed.delivery_loss is None
+    assert not closed.outstanding
+    assert closed.advance(GenerationReport(None, ("a", "b"))) == closed
+    assert closed.advance(GenerationReport(None, delivery_loss="Removed.")) == closed
+    receipt = GenerationReport(SETTLED)
+    assert closed.advance(receipt) == partial.advance(receipt).advance(loss)

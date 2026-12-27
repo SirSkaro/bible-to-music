@@ -282,9 +282,9 @@ def _song_generators(
         yield InstalledGenerator(
             "WaveSpeed · Mureka O2",
             PreviewedGenerator(
-                WaveSpeedPreparation(), WaveSpeedSubmission(wavespeed, ledger)
+                WaveSpeedPreparation(), WaveSpeedSubmission(wavespeed, ledger, ledger)
             ),
-            partial(WaveSpeedRecovery, wavespeed),
+            partial(WaveSpeedRecovery, wavespeed, ledger),
         )
 
 

@@ -7,12 +7,24 @@ from .generation_request import GenerationRequest
 from .production_run import Evidence, Generation, GenerationQuote, PaidOperation, Status
 
 
+def _require_loss_without_results(reason: str | None, known: bool) -> None:
+    if reason is not None:
+        if not reason.strip():
+            raise ValueError("Permanent delivery loss needs a reason.")
+        if known:
+            raise ValueError("Record loss against the identified results.")
+
+
 @dataclass(frozen=True)
 class GenerationReport:
-    """An absent result list means the final set is still unknown."""
+    """An absent final set can remain unknown even after permanent loss."""
 
     evidence: Evidence | None
     result_ids: tuple[str, ...] | None = None
+    delivery_loss: str | None = None
+
+    def __post_init__(self) -> None:
+        _require_loss_without_results(self.delivery_loss, self.result_ids is not None)
 
 
 @dataclass(frozen=True)
@@ -51,14 +63,18 @@ class GenerationProgress:
     request: GenerationRequest
     operation: PaidOperation
     recordings: tuple[Recording, ...] | None = None
+    delivery_loss: str | None = None
 
     def __post_init__(self) -> None:
         work = self.operation.reservation.work
         if not isinstance(work, Generation):
             raise ValueError("Progress requires a generation operation.")
+        _require_loss_without_results(self.delivery_loss, self.recordings is not None)
+        if (
+            self.recordings is not None or self.delivery_loss is not None
+        ) and not self.operation.evidence.status.accepted:
+            raise ValueError("Only accepted work can report recordings.")
         if self.recordings is not None:
-            if not self.operation.evidence.status.accepted:
-                raise ValueError("Only accepted work can report recordings.")
             if len(self.recordings) > work.choices:
                 raise ValueError("Results exceed the requested choices.")
             _require_distinct_recordings(self.recordings)
@@ -95,7 +111,11 @@ class GenerationProgress:
     @property
     def needs_report(self) -> bool:
         status = self.operation.evidence.status
-        return not status.rejected and self.recordings is None
+        return (
+            not status.rejected
+            and self.recordings is None
+            and self.delivery_loss is None
+        )
 
     @property
     def outstanding(self) -> bool:
@@ -124,6 +144,10 @@ class GenerationProgress:
         even when the receipt records a dispute. Before acceptance, results
         alone fail. A stale uncertainty report fails after acceptance.
 
+        Loss commutes with a receipt too. Without a final list, loss ends
+        delivery with the result set still unknown. With one, it retires
+        only pending recordings. A stale final list cannot reopen delivery.
+
         Order matters between competing reports. The first final list fixes
         retrieval order, so (b, a) then (a, b) keeps b first. For a known
         job, the first admissible debit stands. A different amount explicitly
@@ -131,6 +155,14 @@ class GenerationProgress:
         """
         operation = self._reported_operation(report.evidence)
         recordings = self.recordings
+        if report.delivery_loss is not None and recordings is not None:
+            recordings = tuple(
+                replace(r, unavailable=report.delivery_loss)
+                if r.take_id is None and r.unavailable is None
+                else r
+                for r in recordings
+            )
+            return replace(self, operation=operation, recordings=recordings)
         if report.result_ids is not None:
             if recordings is None:
                 recordings = tuple(
@@ -138,4 +170,9 @@ class GenerationProgress:
                 )
             elif {r.result_id for r in recordings} != set(report.result_ids):
                 raise ValueError("Conflicting final result identities.")
-        return replace(self, operation=operation, recordings=recordings)
+        return replace(
+            self,
+            operation=operation,
+            recordings=recordings,
+            delivery_loss=self.delivery_loss or report.delivery_loss,
+        )

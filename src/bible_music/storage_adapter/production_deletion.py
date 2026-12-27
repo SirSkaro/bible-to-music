@@ -248,7 +248,8 @@ def _passage_plan_contents(
            LEFT JOIN generation_requests AS request USING (run_id, operation_id)
            LEFT JOIN generation_results AS result USING (run_id, operation_id)
            WHERE r.plan_id = ? AND r.plan_revision = ? AND op.kind = 'generation'
-           AND ((op.status <> 'REJECTED' AND coalesce(request.results_known, 0) = 0)
+           AND ((op.status <> 'REJECTED' AND coalesce(request.results_known, 0) = 0
+                 AND request.delivery_loss IS NULL)
                 OR (result.result_id IS NOT NULL AND result.take_id IS NULL
                     AND result.unavailable IS NULL)) ORDER BY op.source_start LIMIT 1""",
         key,

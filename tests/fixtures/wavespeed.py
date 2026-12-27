@@ -37,10 +37,12 @@ class WaveSpeedStudio:
         self._key = "test-key"
         credentials.save_key("wavespeed", self._key)
         self._traffic = WaveSpeedExchanges()
+        self._now = 100.0
         self.service = WaveSpeedService(
             self._traffic,
             partial(SupplyKey, credentials, "wavespeed"),
             reads_usd=Decimal(0),
+            now=lambda: self._now,
         )
 
     def incomplete_estimate(self) -> None:
@@ -69,6 +71,23 @@ class WaveSpeedStudio:
             yield reply
         finally:
             reply.release()
+
+    def advance(self, seconds: float) -> None:
+        self._now += seconds
+
+    def rate_limit(self, seconds: int) -> None:
+        self._traffic.replay("o2-processing", status=429, retry_after=str(seconds))
+
+    def expired_link(self) -> None:
+        self._traffic.expect("GET", self._report_completion(), b"", status=403)
+
+    def deleted(self) -> None:
+        completed = capture("o2-completed")["reply"]["data"]
+        data = {"id": completed["id"], "model": completed["model"], "status": "deleted"}
+        self._traffic.replay("o2-completed", reply={"code": 200, "data": data})
+
+    def processing(self) -> None:
+        self._traffic.replay("o2-processing", key=self._key)
 
     def replace_key(self) -> None:
         self._key = "replacement-key"

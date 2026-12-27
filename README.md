@@ -78,7 +78,7 @@ With Mureka selected, approve or reopen an arrangement and choose **Request prev
 
 [Avoid switching provider accounts](docs/production-opportunities.md#recovery-after-a-credential-change) while work is pending. The scripted generation examples use the current key to recover a saved job. Changing accounts can charge a different wallet or interrupt recovery. Local playback needs no key.
 
-Open a **fresh development workspace** for the [disputed receipt](docs/decisions/0023-generation-authority-and-evidence.md#conflicting-evidence) field in the ledger. Older databases remain untouched. [Workspace policy](docs/decisions/0010-local-sqlite-persistence.md#development-schema-policy)
+Open a **fresh development workspace** for [recovery timing and permanent delivery loss](docs/decisions/0010-local-sqlite-persistence.md#offline-generation). Older databases remain untouched. [Workspace policy](docs/decisions/0010-local-sqlite-persistence.md#development-schema-policy)
 
 Set **Run cap (US cents)** and **Attempts per song in this plan** on the approved arrangement. The first admission fixes both limits for the plan revision. Each song has its own attempts. All songs share the budget. The cap defaults to zero. The display separates calculated expenditure, settled charges, reservations and available funds. It shows at least two decimal places and keeps all significant digits down to $0.000000001. [Controlled examples](docs/workflows/production.md#authorize-a-quoted-request-offline) exercise a maximum for a direct Mureka pair and an estimate for one WaveSpeed O2 performance. Only the examples install paid submission.
 

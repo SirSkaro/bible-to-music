@@ -7,7 +7,11 @@ from unittest.mock import Mock
 
 import pytest
 
-from bible_music.app.generation.errors import GenerationRejected, RecoveryFailed
+from bible_music.app.generation.errors import (
+    GenerationRejected,
+    RecordingUnavailable,
+    RecoveryFailed,
+)
 from bible_music.app.settings.credentials import SupplyKey
 from bible_music.app.settings.errors import CredentialUnavailable
 from bible_music.domain.arrangement import ArrangementRevision
@@ -58,7 +62,7 @@ def test_inspection_is_local_and_only_authorization_discloses_the_song_for_prici
         traffic, partial(SupplyKey, keys, "wavespeed"), reads_usd=Decimal(0)
     )
     authority = Mock()
-    submission = WaveSpeedSubmission(service, authority)
+    submission = WaveSpeedSubmission(service, authority, checks())
     assert submission.identity() == REQUEST.generator
     assert submission.preview_price(REQUEST, 1) == PRICE
     keys.read_key.assert_not_called()
@@ -67,6 +71,10 @@ def test_inspection_is_local_and_only_authorization_discloses_the_song_for_prici
     keys.read_key.assert_called_once_with("wavespeed")
     authority.begin_submission.assert_not_called()
     traffic.complete()
+
+
+def checks() -> Mock:
+    return Mock(**{"claim_check.return_value": 0})
 
 
 def service_for(traffic: WaveSpeedExchanges, key: str = "test-key") -> WaveSpeedService:
@@ -79,7 +87,7 @@ def service_for(traffic: WaveSpeedExchanges, key: str = "test-key") -> WaveSpeed
 
 def test_a_second_choice_has_no_offer_even_if_the_service_can_price_two() -> None:
     traffic = WaveSpeedExchanges()
-    generator = WaveSpeedSubmission(service_for(traffic), Mock())
+    generator = WaveSpeedSubmission(service_for(traffic), Mock(), checks())
     assert generator.preview_price(REQUEST, 2) is None
     assert generator.check_price(REQUEST, 2) is None
     traffic.complete()
@@ -87,7 +95,7 @@ def test_a_second_choice_has_no_offer_even_if_the_service_can_price_two() -> Non
 
 def test_changed_discount_is_an_estimate_even_if_the_payable_total_is_zero() -> None:
     traffic = WaveSpeedExchanges()
-    generator = WaveSpeedSubmission(service_for(traffic), Mock())
+    generator = WaveSpeedSubmission(service_for(traffic), Mock(), checks())
     for price, billionths in [(0.035, 35_000_000), (0, 0), (0.070001, 70_001_000)]:
         traffic.replay(
             "o2-one-wav", reply=reply_with("o2-one-wav", discounted_price=price)
@@ -120,7 +128,9 @@ def test_inconclusive_pricing_stops_without_a_retry_or_list_price(
     traffic = WaveSpeedExchanges()
     traffic.replay("o2-one-wav", **changes)
     assert (
-        WaveSpeedSubmission(service_for(traffic), Mock()).check_price(REQUEST, 1)
+        WaveSpeedSubmission(service_for(traffic), Mock(), checks()).check_price(
+            REQUEST, 1
+        )
         is None
     )
     traffic.complete()
@@ -130,7 +140,9 @@ def test_inconclusive_pricing_stops_without_a_retry_or_list_price(
 def test_missing_or_unsafe_keys_stop_before_disclosing_the_song(key: str) -> None:
     traffic = WaveSpeedExchanges()
     assert (
-        WaveSpeedSubmission(service_for(traffic, key), Mock()).check_price(REQUEST, 1)
+        WaveSpeedSubmission(service_for(traffic, key), Mock(), checks()).check_price(
+            REQUEST, 1
+        )
         is None
     )
     traffic.complete()
@@ -153,7 +165,7 @@ def test_the_exact_admission_precedes_the_one_post_and_returns_the_prediction() 
             "run", "op", QUOTE
         ),
     )
-    submission = WaveSpeedSubmission(service_for(traffic), authority)
+    submission = WaveSpeedSubmission(service_for(traffic), authority, checks())
     assert submission.submit_quoted("run", "op", QUOTE) == (
         GenerationReport(ACCEPTED),
         (),
@@ -165,7 +177,7 @@ def test_a_second_submission_during_the_post_cannot_buy_another_performance() ->
     traffic = WaveSpeedExchanges()
     authority = Mock()
     authority.begin_submission.side_effect = [None, ValueError("Already submitted")]
-    submission = WaveSpeedSubmission(service_for(traffic), authority)
+    submission = WaveSpeedSubmission(service_for(traffic), authority, checks())
 
     def compete_for_the_same_operation() -> None:
         with pytest.raises(ValueError, match="Already submitted"):
@@ -192,7 +204,7 @@ def test_unconfirmed_submission_keeps_the_original_hold(
     traffic = WaveSpeedExchanges()
     authority = Mock()
     traffic.replay("o2-created", **changes)
-    submission = WaveSpeedSubmission(service_for(traffic), authority)
+    submission = WaveSpeedSubmission(service_for(traffic), authority, checks())
     assert submission.submit_quoted("run", "op", QUOTE) == (
         GenerationReport(Evidence(Status.UNCERTAIN)),
         (),
@@ -215,7 +227,7 @@ def test_only_an_estimate_for_one_supported_song_can_consume_authority(
     traffic = WaveSpeedExchanges()
     authority = Mock()
     with pytest.raises(GenerationRejected, match="estimate"):
-        WaveSpeedSubmission(service_for(traffic), authority).submit_quoted(
+        WaveSpeedSubmission(service_for(traffic), authority, checks()).submit_quoted(
             "run", "op", quote
         )
     authority.begin_submission.assert_not_called()
@@ -231,7 +243,9 @@ def test_inaccessible_key_rejects_before_consuming_submission_authority() -> Non
     )
     authority = Mock()
     with pytest.raises(GenerationRejected, match="WaveSpeed key") as failure:
-        WaveSpeedSubmission(service, authority).submit_quoted("run", "op", QUOTE)
+        WaveSpeedSubmission(service, authority, checks()).submit_quoted(
+            "run", "op", QUOTE
+        )
     assert "private" not in str(failure.value)
     authority.begin_submission.assert_not_called()
     traffic.complete()
@@ -242,7 +256,7 @@ def test_an_already_consumed_admission_cannot_reach_the_provider() -> None:
     authority = Mock()
     authority.begin_submission.side_effect = ValueError("Already submitted")
     with pytest.raises(ValueError, match="Already submitted"):
-        WaveSpeedSubmission(service_for(traffic), authority).submit_quoted(
+        WaveSpeedSubmission(service_for(traffic), authority, checks()).submit_quoted(
             "run", "op", QUOTE
         )
     traffic.complete()
@@ -258,7 +272,7 @@ def test_resume_checks_the_original_once_with_the_current_key_while_processing()
 ):
     traffic = WaveSpeedExchanges()
     traffic.replay("o2-processing", key="replacement")
-    recovery = WaveSpeedRecovery(service_for(traffic, "replacement"))
+    recovery = WaveSpeedRecovery(service_for(traffic, "replacement"), checks())
     assert recovery.identity() == REQUEST.generator
     assert recovery.reconcile(progress()) == GenerationReport(None)
     traffic.complete()
@@ -267,7 +281,7 @@ def test_resume_checks_the_original_once_with_the_current_key_while_processing()
 def test_no_speculative_lookup_for_a_lost_reply_or_already_finished_work() -> None:
     traffic = WaveSpeedExchanges()
     supply = Mock()
-    recovery = WaveSpeedRecovery(replace(service_for(traffic), supply=supply))
+    recovery = WaveSpeedRecovery(replace(service_for(traffic), supply=supply), checks())
     with pytest.raises(RecoveryFailed, match="prediction ID"):
         recovery.reconcile(progress(Evidence(Status.UNCERTAIN)))
     finished = progress().advance(GenerationReport(None, ()))
@@ -283,7 +297,7 @@ def test_a_missing_prediction_never_proves_rejection() -> None:
         Evidence(Status.ACCEPTED, "00000000-0000-4000-8000-000000000001")
     )
     with pytest.raises(RecoveryFailed, match="WaveSpeed"):
-        WaveSpeedRecovery(service_for(traffic)).reconcile(missing)
+        WaveSpeedRecovery(service_for(traffic), checks()).reconcile(missing)
     traffic.complete()
 
 
@@ -292,7 +306,7 @@ def test_the_prediction_identifies_one_result_before_its_credential_free_downloa
 ):
     traffic = WaveSpeedExchanges()
     traffic.replay("o2-completed")
-    recovery = WaveSpeedRecovery(service_for(traffic))
+    recovery = WaveSpeedRecovery(service_for(traffic), checks())
     report = recovery.reconcile(progress())
     assert report == GenerationReport(None, (PREDICTION,))
     known = progress().advance(report)
@@ -308,7 +322,7 @@ def test_a_later_failure_cannot_erase_an_identified_result() -> None:
     traffic.replay("o2-processing", reply=reply_with("o2-processing", status="failed"))
     known = progress().advance(GenerationReport(None, (PREDICTION,)))
     with pytest.raises(RecoveryFailed, match="conflict"):
-        WaveSpeedRecovery(service_for(traffic)).reconcile(known)
+        WaveSpeedRecovery(service_for(traffic), checks()).reconcile(known)
     traffic.complete()
 
 
@@ -317,7 +331,7 @@ def test_a_temporary_link_only_serves_the_pending_result_and_its_original_operat
 ):
     traffic = WaveSpeedExchanges()
     traffic.replay("o2-completed")
-    recovery = WaveSpeedRecovery(service_for(traffic))
+    recovery = WaveSpeedRecovery(service_for(traffic), checks())
     known = progress().advance(recovery.reconcile(progress()))
     with pytest.raises(RecoveryFailed, match="pending"):
         recovery.retrieve(known, "other")
@@ -329,7 +343,7 @@ def test_a_temporary_link_only_serves_the_pending_result_and_its_original_operat
 def test_an_interrupted_download_can_resume_from_a_new_link_without_a_receipt() -> None:
     traffic = WaveSpeedExchanges()
     traffic.replay("o2-completed")
-    recovery = WaveSpeedRecovery(service_for(traffic))
+    recovery = WaveSpeedRecovery(service_for(traffic), checks())
     pending = progress().advance(recovery.reconcile(progress()))
     traffic.expect("GET", MEDIA, b"RIFF", declared_length=512)
     with pytest.raises(RecoveryFailed, match="interrupted"):
@@ -341,7 +355,8 @@ def test_an_interrupted_download_can_resume_from_a_new_link_without_a_receipt() 
     audio = RECORDING.read_bytes()
     traffic.expect("GET", refreshed, audio)
     assert (
-        WaveSpeedRecovery(service_for(traffic)).retrieve(pending, PREDICTION) == audio
+        WaveSpeedRecovery(service_for(traffic), checks()).retrieve(pending, PREDICTION)
+        == audio
     )
     traffic.complete()
 
@@ -365,7 +380,9 @@ def test_no_incomplete_or_failed_response_becomes_a_take(
     traffic.expect("GET", MEDIA, body, status=status)
     pending = progress().advance(GenerationReport(None, (PREDICTION,)))
     with pytest.raises(RecoveryFailed, match=r"media|interrupted") as error:
-        WaveSpeedSubmission(service_for(traffic), Mock()).retrieve(pending, PREDICTION)
+        WaveSpeedSubmission(service_for(traffic), Mock(), checks()).retrieve(
+            pending, PREDICTION
+        )
     assert error.value.__context__ is None
     traffic.complete()
 
@@ -379,7 +396,9 @@ def test_the_wavespeed_price_response_must_fit_the_json_limit(
     traffic.replay("o2-one-wav", reply=raw.ljust(size))
     expected = PRICE if allowed else None
     assert (
-        WaveSpeedSubmission(service_for(traffic), Mock()).check_price(REQUEST, 1)
+        WaveSpeedSubmission(service_for(traffic), Mock(), checks()).check_price(
+            REQUEST, 1
+        )
         == expected
     )
     traffic.complete()
@@ -395,4 +414,131 @@ def test_a_short_download_and_an_oversize_wavespeed_original_are_distinct(
     traffic.expect("GET", MEDIA, b"RIFF", declared_length=length)
     with pytest.raises(RecoveryFailed, match=reason):
         service_for(traffic).download(MEDIA)
+    traffic.complete()
+
+
+@pytest.mark.parametrize("status", [429, 500, 502, 503, 504])
+def test_temporary_failures_defer_the_next_read_without_waiting_or_repeating(
+    status: int,
+) -> None:
+    traffic = WaveSpeedExchanges()
+    timing = checks()
+    service = replace(service_for(traffic), now=lambda: 100)
+    traffic.replay("o2-processing", status=status, retry_after="7")
+    with pytest.raises(RecoveryFailed, match="temporarily unavailable"):
+        WaveSpeedRecovery(service, timing).reconcile(progress())
+    timing.claim_check.assert_called_once_with("run", "op", 100, 102)
+    timing.schedule_check.assert_called_once_with(
+        "run", "op", 107, failures=1, automatic=True
+    )
+    traffic.complete()
+
+
+@pytest.mark.parametrize(
+    ("failures", "header", "deadline"),
+    [
+        (0, None, 102),
+        (1, "bad", 104),
+        (2, "-999", 108),
+        (3, "0", 116),
+        (4, None, 130),
+        (5, "45", 145),
+        (6, "Thu, 01 Jan 1970 00:03:00 GMT", 180),
+        (7, "Thu, 01 Jan 1970 00:00:10 GMT", 130),
+    ],
+)
+def test_transient_backoff_uses_the_later_of_the_delay_and_the_provider_deadline(
+    failures: int, header: str | None, deadline: int
+) -> None:
+    traffic = WaveSpeedExchanges()
+    timing = checks()
+    timing.claim_check.return_value = failures
+    service = replace(service_for(traffic), now=lambda: 100)
+    if header is None:
+        traffic.replay("o2-processing", reply=TimeoutError("private"))
+    else:
+        traffic.replay("o2-processing", status=503, retry_after=header)
+    with pytest.raises(RecoveryFailed):
+        WaveSpeedRecovery(service, timing).reconcile(progress())
+    timing.schedule_check.assert_called_once_with(
+        "run", "op", deadline, failures=failures + 1, automatic=True
+    )
+    traffic.complete()
+
+
+@pytest.mark.parametrize("status", [401, 403, 404, 501])
+def test_inconclusive_lookup_requires_attention_but_keeps_the_attempt_open(
+    status: int,
+) -> None:
+    traffic = WaveSpeedExchanges()
+    timing = checks()
+    traffic.replay("o2-processing", status=status)
+    service = replace(service_for(traffic), now=lambda: 50)
+    with pytest.raises(RecoveryFailed, match="WaveSpeed"):
+        WaveSpeedRecovery(service, timing).reconcile(progress())
+    timing.schedule_check.assert_called_once_with(
+        "run", "op", 50, failures=0, automatic=False
+    )
+    traffic.complete()
+
+
+def test_a_manual_check_after_restoring_access_restarts_the_normal_interval() -> None:
+    traffic = WaveSpeedExchanges()
+    timing = checks()
+    locked = replace(service_for(traffic, ""), now=lambda: 99)
+    with pytest.raises(RecoveryFailed, match="key"):
+        WaveSpeedRecovery(locked, timing).reconcile(progress())
+    timing.claim_check.assert_not_called()
+    timing.schedule_check.assert_called_once_with(
+        "run", "op", 99, failures=0, automatic=False
+    )
+
+    timing.claim_check.return_value = 4
+    restored = replace(service_for(traffic), now=lambda: 100)
+    traffic.replay("o2-processing")
+    assert WaveSpeedRecovery(restored, timing).reconcile(
+        progress()
+    ) == GenerationReport(None)
+    timing.schedule_check.assert_called_with(
+        "run", "op", 102, failures=0, automatic=True
+    )
+    traffic.complete()
+
+
+@pytest.mark.parametrize(
+    ("status", "reply", "delay", "automatic"),
+    [
+        (429, b"", 11, True),
+        (403, b"expired", 4, True),
+        (404, b"gone", 4, True),
+        (200, TimeoutError(), 4, True),
+        (200, b"invalid", 0, False),
+    ],
+)
+def test_an_unsaved_original_needs_a_fresh_link_or_manual_attention(
+    status: int, reply: object, delay: int, automatic: bool
+) -> None:
+    traffic = WaveSpeedExchanges()
+    timing = checks()
+    timing.claim_check.return_value = 1
+    service = replace(service_for(traffic), now=lambda: 100)
+    traffic.replay("o2-completed")
+    traffic.expect(
+        "GET", MEDIA, reply, status=status, retry_after="11" if status == 429 else None
+    )
+    known = progress().advance(GenerationReport(None, (PREDICTION,)))
+    with pytest.raises(RecoveryFailed):
+        WaveSpeedRecovery(service, timing).retrieve(known, PREDICTION)
+    timing.schedule_check.assert_called_with(
+        "run", "op", 100 + delay, failures=2 if automatic else 0, automatic=automatic
+    )
+    traffic.complete()
+
+
+def test_explicit_deletion_during_link_renewal_retires_the_same_result() -> None:
+    traffic = WaveSpeedExchanges()
+    known = progress().advance(GenerationReport(None, (PREDICTION,)))
+    traffic.replay("o2-processing", reply=reply_with("o2-processing", status="deleted"))
+    with pytest.raises(RecordingUnavailable, match="WaveSpeed deleted the prediction"):
+        WaveSpeedRecovery(service_for(traffic), checks()).retrieve(known, PREDICTION)
     traffic.complete()

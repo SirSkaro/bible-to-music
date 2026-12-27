@@ -449,7 +449,12 @@ CREATE TABLE generation_requests (
     prompt TEXT,
     settings TEXT NOT NULL,
     lead_vocal TEXT,
+    check_after REAL NOT NULL DEFAULT 0,
+    check_failures INTEGER NOT NULL DEFAULT 0,
+    automatic_check INTEGER NOT NULL DEFAULT 1 CHECK (automatic_check IN (0, 1)),
+    delivery_loss TEXT CHECK (length(trim(delivery_loss)) > 0),
     results_known INTEGER NOT NULL DEFAULT 0 CHECK (results_known IN (0, 1)),
+    CHECK (delivery_loss IS NULL OR results_known = 0),
     PRIMARY KEY (run_id, operation_id),
     FOREIGN KEY (run_id, operation_id) REFERENCES paid_operations (run_id, operation_id),
     FOREIGN KEY (arrangement_id, arrangement_revision)

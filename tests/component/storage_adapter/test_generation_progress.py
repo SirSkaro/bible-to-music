@@ -238,3 +238,57 @@ def test_a_known_job_and_results_survive_separately_from_retrieval(
         Recording("b", unavailable="Download expired."),
         Recording("a", unavailable="Provider removed it."),
     )
+
+
+def test_only_one_caller_can_claim_the_next_check_at_the_first_eligible_instant(
+    ledger: SqliteProductionRuns, pair: tuple[str, str]
+) -> None:
+    assert ledger.claim_check(*pair, 100, 102) == 0
+    assert ledger.claim_check(*pair, 100, 102) is None
+    assert ledger.claim_check(*pair, 101.999, 103.999) is None
+    assert ledger.claim_check(*pair, 102, 104) == 0
+
+
+def test_backoff_and_attention_survive_the_check_without_moving_its_deadline_earlier(
+    ledger: SqliteProductionRuns, pair: tuple[str, str]
+) -> None:
+    assert ledger.next_automatic_check(*pair) == 0
+    assert ledger.claim_check(*pair, 100, 102) == 0
+    ledger.schedule_check(*pair, 107, failures=1, automatic=True)
+    assert ledger.next_automatic_check(*pair) == 107
+    assert ledger.claim_check(*pair, 106, 108) is None
+    assert ledger.claim_check(*pair, 107, 109) == 1
+
+    ledger.schedule_check(*pair, 107, failures=0, automatic=False)
+    assert ledger.next_automatic_check(*pair) is None
+    assert ledger.claim_check(*pair, 108, 110) is None
+    assert ledger.claim_check(*pair, 109, 111) == 0
+    ledger.schedule_check(*pair, 109, failures=0, automatic=True)
+    assert ledger.next_automatic_check(*pair) == 111
+
+
+def test_permanent_loss_survives_reopening_without_a_final_set(
+    ledger: SqliteProductionRuns, pair: tuple[str, str]
+) -> None:
+    loss = GenerationReport(None, delivery_loss="Prediction deleted.")
+    closed = ledger.record_progress(*pair, loss)
+    assert closed.recordings is None
+    assert closed.delivery_loss == "Prediction deleted."
+    assert ledger.progress(*pair) == closed
+    assert ledger.generations(SONG) == (closed,)
+    assert ledger.record_progress(*pair, loss) == closed
+
+
+def test_a_late_deletion_retires_only_pending_results_in_the_saved_order(
+    ledger: SqliteProductionRuns, pair: tuple[str, str]
+) -> None:
+    ledger.record_progress(*pair, GenerationReport(None, ("b", "a")))
+    ledger.mark_unavailable(*pair, "b", "Earlier loss.")
+    closed = ledger.record_progress(
+        *pair, GenerationReport(None, delivery_loss="Deleted.")
+    )
+    assert ledger.progress(*pair) == closed
+    assert closed.recordings == (
+        Recording("b", unavailable="Earlier loss."),
+        Recording("a", unavailable="Deleted."),
+    )

@@ -1,11 +1,20 @@
 """Quote an approved O2 request before sending it once."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from decimal import Decimal
+from email.utils import parsedate_to_datetime
 from typing import Optional
 
-from bible_music.app.generation.errors import GenerationRejected, RecoveryFailed
-from bible_music.app.generation.ports.outbound import SubmissionAuthority
+from bible_music.app.generation.errors import (
+    GenerationRejected,
+    RecordingUnavailable,
+    RecoveryFailed,
+)
+from bible_music.app.generation.ports.outbound import (
+    RecoveryChecks,
+    SubmissionAuthority,
+)
 from bible_music.app.generation.submission import QuotedJobSubmission
 from bible_music.domain.generation_progress import GenerationProgress, GenerationReport
 from bible_music.domain.generation_request import (
@@ -18,16 +27,21 @@ from bible_music.domain.production_run import (
     RequestPrice,
 )
 
+from .https import TemporaryFailure
 from .wavespeed import WAVESPEED_O2, estimate, song_inputs
 from .wavespeed_http import WaveSpeedService, prediction_id
 
 
 class WaveSpeedSubmission(QuotedJobSubmission):
     def __init__(
-        self, service: WaveSpeedService, authority: SubmissionAuthority
+        self,
+        service: WaveSpeedService,
+        authority: SubmissionAuthority,
+        checks: RecoveryChecks,
     ) -> None:
         super().__init__(authority)
         self._service = service
+        self._checks = checks
 
     def identity(self) -> GeneratorIdentity:
         return WAVESPEED_O2
@@ -59,13 +73,30 @@ class WaveSpeedSubmission(QuotedJobSubmission):
         raise GenerationRejected("Expect an estimate for one WaveSpeed O2 performance.")
 
     def retrieve(self, progress: GenerationProgress, result_id: str) -> bytes:
-        return WaveSpeedRecovery(self._service).retrieve(progress, result_id)
+        return WaveSpeedRecovery(self._service, self._checks).retrieve(
+            progress, result_id
+        )
+
+
+def _retry_at(now: float, failures: int, header: Optional[str]) -> float:
+    backoff = now + min(30, 2 ** min(failures, 5))
+    if header is None:
+        return backoff
+    try:
+        deadline = now + int(header)
+    except (ValueError, OverflowError):
+        try:
+            deadline = parsedate_to_datetime(header).timestamp()
+        except (ValueError, OverflowError, OSError):
+            return backoff
+    return max(backoff, deadline)
 
 
 class WaveSpeedRecovery:
-    def __init__(self, service: WaveSpeedService) -> None:
+    def __init__(self, service: WaveSpeedService, checks: RecoveryChecks) -> None:
         self._service = service
-        self._original: tuple[GenerationProgress, str] | None = None
+        self._checks = checks
+        self._original: tuple[GenerationProgress, str, int] | None = None
 
     def identity(self) -> GeneratorIdentity:
         return WAVESPEED_O2
@@ -74,25 +105,57 @@ class WaveSpeedRecovery:
         self._original = None
         if not progress.outstanding:
             return GenerationReport(None)
-        job = prediction_id(progress.operation.evidence.job_id)
-        prediction = self._service.session().prediction(job)
-        try:
-            updated = progress.advance(prediction.report)
-        except ValueError as error:
-            raise RecoveryFailed(
-                "WaveSpeed report conflicts with the saved result."
-            ) from error
+        key = progress.run_id, progress.operation.reservation.operation_id
+        with self._observe(key, 0):
+            job = prediction_id(progress.operation.evidence.job_id)
+            session = self._service.session()
+        now = self._service.now()
+        failures = self._checks.claim_check(*key, now, now + 2)
+        if failures is None:
+            raise RecoveryFailed("Wait before checking again.")
+        with self._observe(key, failures):
+            prediction = session.prediction(job)
+            try:
+                updated = progress.advance(prediction.report)
+            except ValueError as error:
+                raise RecoveryFailed(
+                    "WaveSpeed report conflicts with the saved result."
+                ) from error
         if prediction.media is not None:
-            self._original = (updated, prediction.media)
+            self._original = (updated, prediction.media, failures)
+        else:
+            self._checks.schedule_check(
+                *key, self._service.now() + 2, failures=0, automatic=True
+            )
         return prediction.report
+
+    @contextmanager
+    def _observe(self, key: tuple[str, str], failures: int) -> Iterator[None]:
+        try:
+            yield
+        except TemporaryFailure as error:
+            deadline = _retry_at(self._service.now(), failures + 1, error.retry_after)
+            self._checks.schedule_check(
+                *key, deadline, failures=failures + 1, automatic=True
+            )
+            raise
+        except RecoveryFailed:
+            self._checks.schedule_check(
+                *key, self._service.now(), failures=0, automatic=False
+            )
+            raise
 
     def retrieve(self, progress: GenerationProgress, result_id: str) -> bytes:
         if result_id not in progress.pending:
             raise RecoveryFailed("Only a pending WaveSpeed result can be retrieved.")
         if self._original is None:
-            self.reconcile(progress)
+            report = self.reconcile(progress)
+            if report.delivery_loss is not None:
+                raise RecordingUnavailable(report.delivery_loss)
         if self._original is None or self._original[0] != progress:
             raise RecoveryFailed("Resume the original WaveSpeed prediction.")
-        _, url = self._original
+        _, url, failures = self._original
         self._original = None
-        return self._service.download(url)
+        key = progress.run_id, progress.operation.reservation.operation_id
+        with self._observe(key, failures):
+            return self._service.download(url)

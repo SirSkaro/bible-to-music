@@ -56,8 +56,21 @@ def test_provider_failure_finishes_delivery_without_financial_evidence(
     assert Prediction.from_reply(JOB, reply).report == GenerationReport(None, ())
 
 
-def test_deletion_alone_cannot_establish_whether_the_attempt_produced_a_song() -> None:
-    reply = COMPLETED | {"status": "deleted", "outputs": []}
+@pytest.mark.parametrize("extra", [{}, {"outputs": []}])
+def test_deletion_closes_delivery_without_claiming_whether_a_song_existed(
+    extra: dict[str, object],
+) -> None:
+    reply = {"id": JOB, "model": COMPLETED["model"], "status": "deleted"} | extra
+    assert Prediction.from_reply(JOB, reply) == Prediction(
+        GenerationReport(None, delivery_loss="WaveSpeed deleted the prediction.")
+    )
+
+
+@pytest.mark.parametrize(
+    "change", [{"id": "unrelated"}, {"model": "another"}, {"outputs": None}]
+)
+def test_ambiguous_deletion_does_not_end_recovery(change: dict[str, object]) -> None:
+    reply = {"id": JOB, "model": COMPLETED["model"], "status": "deleted"} | change
     with pytest.raises(RecoveryFailed):
         Prediction.from_reply(JOB, reply)
 

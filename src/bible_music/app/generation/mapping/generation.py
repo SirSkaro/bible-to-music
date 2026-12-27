@@ -93,10 +93,15 @@ def generation_progress(
         evidence.status.name,
         operation.held.billionths,
         evidence.charge.billionths if evidence.charge is not None else None,
-        progress.recordings is None and progress.needs_report,
+        progress.needs_report,
         progress.pending,
         tuple(r.take_id for r in recordings if r.take_id),
-        tuple(r.unavailable for r in recordings if r.unavailable) + failures,
+        (
+            (progress.delivery_loss,)
+            if progress.delivery_loss
+            else tuple(r.unavailable for r in recordings if r.unavailable)
+        )
+        + failures,
         progress.outstanding,
         operation.calculated.billionths,
         reservation.price.amount.billionths,

@@ -176,3 +176,26 @@ def test_deleting_the_plan_removes_generation_links(
     )
     assert reopened.generation_for_take(first) is None
     assert reopened.generation_for_take(second) is None
+
+
+def test_permanent_loss_lifts_plan_protection_even_when_results_were_never_known(
+    connection: Connection,
+) -> None:
+    ledger = ledger_for_approval(connection)
+    deletion = SqliteProductionDeletion(lambda: nullcontext(connection))
+    plan = SONG.plan_revision
+    confirmation = plan_deletion_confirmation(
+        plan, deletion.preview_passage_plan_deletion(plan)
+    )
+    run = ledger.admit(
+        GenerationQuote(rendered(), Generation(SONG, 1), RequestPrice(USD(0))),
+        RunLimits(USD(0), 1, 0),
+        "one",
+    )
+    ledger.record_progress(
+        run.run_id,
+        "one",
+        GenerationReport(Evidence(Status.ACCEPTED, "job"), delivery_loss="Deleted."),
+    )
+    deletion.delete_passage_plan(plan, confirmation)
+    assert ledger.get(run.run_id).attempts[SONG].remaining == 0

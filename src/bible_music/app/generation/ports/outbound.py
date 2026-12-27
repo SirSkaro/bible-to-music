@@ -27,6 +27,32 @@ class ApprovedArrangementReader(Protocol):
     def latest_arrangement(self, song: SongPassage) -> Optional[Arrangement]: ...
 
 
+class RecoveryChecks(Protocol):
+    def claim_check(
+        self, run_id: str, operation_id: str, now: float, next_check: float
+    ) -> Optional[int]:
+        """Reserve the interval in Unix seconds. Return prior failures or None if early."""
+        ...
+
+    def schedule_check(
+        self,
+        run_id: str,
+        operation_id: str,
+        after: float,
+        *,
+        failures: int,
+        automatic: bool,
+    ) -> None:
+        """Extend the deadline or pause automatic checks until manual intervention."""
+        ...
+
+
+class RecoveryTimingReader(Protocol):
+    def next_automatic_check(self, run_id: str, operation_id: str) -> Optional[float]:
+        """For outstanding work only. None requires attention, zero allows immediate checking."""
+        ...
+
+
 class GenerationRecords(Protocol):
     def mark_unavailable(
         self, run_id: str, operation_id: str, result_id: str, reason: str

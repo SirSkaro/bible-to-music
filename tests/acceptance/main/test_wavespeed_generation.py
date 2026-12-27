@@ -203,6 +203,11 @@ def test_close_during_an_interrupted_download_then_recover_the_original_once(
     )
     producer.expect_run_budget("$1.00", "$0.00", "$0.00", "$0.93", calculated="$0.07")
     producer.expect_no_attempts_left()
+    wavespeed.advance(1.999)
+    producer.resume_generation()
+    producer.expect_generation_status("Wait before checking again")
+    wavespeed.complete()
+    wavespeed.advance(0.001)
     wavespeed.deliver(audio)
     producer.resume_generation()
     take = producer.wait_for_saved_take()
@@ -305,6 +310,7 @@ def test_an_incomplete_frame_leaves_the_paid_result_available_after_restart(
     producer.restart()
     producer.open_source_passage("Titus 1:1")
     producer.arrange_song_passage(1)
+    wavespeed.advance(2)
     wavespeed.deliver(audio)
     producer.resume_generation()
     take = producer.wait_for_saved_take()
@@ -316,4 +322,83 @@ def test_an_incomplete_frame_leaves_the_paid_result_available_after_restart(
     producer.expect_takes(take)
     producer.open_registered_take(take)
     producer.audition_open_take(audio)
+    wavespeed.complete()
+
+
+def test_resuming_too_soon_keeps_the_purchase_and_waits_for_the_next_check(
+    producer: PassagesScenario, wavespeed: WaveSpeedStudio
+) -> None:
+    inspect_song(producer)
+    wavespeed.list_price_estimate()
+    wavespeed.accept()
+    producer.request_performance()
+    wavespeed.rate_limit(7)
+    producer.resume_generation()
+    producer.expect_generation_status("temporarily unavailable")
+    wavespeed.complete()
+    producer.restart()
+    producer.open_source_passage("Titus 1:1")
+    producer.arrange_song_passage(1)
+    wavespeed.advance(6)
+    producer.resume_generation()
+    producer.expect_generation_status("Wait before checking again")
+    wavespeed.complete()
+
+    wavespeed.advance(1)
+    wavespeed.processing()
+    producer.resume_generation()
+    producer.expect_generation_progress("$0.07 calculated", "Awaiting results")
+    wavespeed.complete()
+
+    producer.resume_generation()
+    producer.expect_generation_status("Wait before checking again")
+    producer.expect_no_attempts_left()
+    wavespeed.complete()
+
+
+def test_deleted_before_results_ends_delivery_and_keeps_the_calculation_after_restart(
+    producer: PassagesScenario, wavespeed: WaveSpeedStudio
+) -> None:
+    inspect_song(producer)
+    wavespeed.list_price_estimate()
+    wavespeed.accept()
+    producer.request_performance()
+    wavespeed.deleted()
+    producer.resume_generation()
+    producer.expect_generation_finished()
+    producer.expect_generation_status("WaveSpeed deleted the prediction")
+    wavespeed.complete()
+
+    producer.restart()
+    producer.open_source_passage("Titus 1:1")
+    producer.arrange_song_passage(1)
+    producer.expect_generation_progress(
+        "$0.07 calculated", "WaveSpeed deleted the prediction"
+    )
+    producer.expect_generation_finished()
+    producer.expect_no_attempts_left()
+    producer.expect_run_budget("$1.00", "$0.00", "$0.00", "$0.93", calculated="$0.07")
+    wavespeed.complete()
+
+
+def test_deletion_after_a_broken_link_retires_the_known_recording(
+    producer: PassagesScenario, wavespeed: WaveSpeedStudio
+) -> None:
+    inspect_song(producer)
+    wavespeed.list_price_estimate()
+    wavespeed.accept()
+    producer.request_performance()
+    wavespeed.expired_link()
+    producer.resume_generation()
+    producer.expect_generation_progress("1 recording to retrieve")
+    wavespeed.complete()
+
+    wavespeed.advance(2)
+    wavespeed.deleted()
+    producer.resume_generation()
+    producer.expect_generation_finished()
+    producer.expect_generation_progress(
+        "$0.07 calculated", "WaveSpeed deleted the prediction"
+    )
+    producer.expect_no_attempts_left()
     wavespeed.complete()

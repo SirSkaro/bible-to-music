@@ -318,3 +318,22 @@ def test_a_disputed_receipt_is_separate_from_spending_and_delivery_failures() ->
     assert result.calculated_billionths == 0
     assert result.failures == ()
     assert not result.outstanding
+
+
+def test_loss_without_a_result_explains_why_a_settled_job_no_longer_needs_resume() -> (
+    None
+):
+    records, recovery, takes = Mock(), Mock(), Mock()
+    job = HELD.advance(GenerationReport(SETTLED))
+    loss = GenerationReport(None, delivery_loss="Permanently unavailable.")
+    records.progress.side_effect = [job, job.advance(loss)]
+    records.record_progress.return_value = job.advance(loss)
+    recovery.reconcile.return_value = loss
+    resume = ResumeGeneration(records, route(recovery), takes)
+    result = resume(COMMAND)
+    assert result == resume(COMMAND)
+    assert not result.awaiting_results and not result.outstanding
+    assert result.failures == ("Permanently unavailable.",)
+    assert result.charge_billionths == 1750
+    recovery.reconcile.assert_called_once_with(job)
+    recovery.retrieve.assert_not_called()

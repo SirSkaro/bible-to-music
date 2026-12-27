@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from http.client import HTTPSConnection
 from re import fullmatch
+from time import time
 from typing import Self
 
 from bible_music.app.generation.errors import RecoveryFailed
@@ -14,9 +15,10 @@ from bible_music.app.settings.errors import CredentialUnavailable
 from bible_music.app.settings.ports.inbound import SupplyKeyPort
 from bible_music.domain.generation_progress import GenerationReport
 
-from .https import exchange
+from .https import TemporaryFailure, exchange
 from .pcm import require_wav
 
+TEMPORARY = (429, 500, 502, 503, 504)
 API = "https://api.wavespeed.ai/api/v3"
 MODEL = "mureka-ai/mureka-o2/generate-song"
 
@@ -26,6 +28,7 @@ class WaveSpeedService:
     connect: Callable[..., HTTPSConnection]
     supply: Callable[[Callable[[str], None]], SupplyKeyPort]
     reads_usd: Decimal | None
+    now: Callable[[], float] = time
 
     def download(self, url: str) -> bytes:
         if not fullmatch(
@@ -33,7 +36,11 @@ class WaveSpeedService:
             url,
         ):
             raise RecoveryFailed("No trusted WaveSpeed WAV link.")
-        status, raw = exchange(self.connect, url, {}, None, 134_217_728)
+        status, raw = exchange(
+            self.connect, url, {}, None, 134_217_728, temporary=TEMPORARY
+        )
+        if status in (403, 404):
+            raise TemporaryFailure("WaveSpeed media link expired or unavailable.")
         if status != 200:
             raise RecoveryFailed("WaveSpeed media unavailable.")
         require_wav(raw)
@@ -77,7 +84,12 @@ class Session:
             headers["Content-Type"] = "application/json"
             payload = json.dumps(body).encode()
         status, raw = exchange(
-            self.service.connect, API + path, headers, payload, 1_048_576
+            self.service.connect,
+            API + path,
+            headers,
+            payload,
+            1_048_576,
+            temporary=TEMPORARY,
         )
         try:
             reply = json.loads(raw, parse_float=Decimal)
@@ -132,6 +144,12 @@ class Prediction:
             raise RecoveryFailed("WaveSpeed returned a different prediction.")
         code = data.get("code")
         match data:
+            case {"status": "deleted"} if data.get("outputs", []) == []:
+                return cls(
+                    GenerationReport(
+                        None, delivery_loss="WaveSpeed deleted the prediction."
+                    )
+                )
             case {"status": "failed" | "cancelled" | "timeout", "outputs": []}:
                 return cls(GenerationReport(None, ()))
         if type(code) is int and code == 0:

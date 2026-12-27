@@ -994,9 +994,15 @@
           class RecordingUnavailable {
           }
           style RecordingUnavailable fill:#99DDFF
+          class RecoveryChecks {
+          }
+          style RecoveryChecks fill:#99DDFF
           class RecoveryFailed {
           }
           style RecoveryFailed fill:#99DDFF
+          class RecoveryTimingReader {
+          }
+          style RecoveryTimingReader fill:#99DDFF
           class RefrainPlacement {
           }
           style RefrainPlacement fill:#EEDD88
@@ -1477,6 +1483,9 @@
           class TakeView {
           }
           style TakeView fill:#99DDFF
+          class TemporaryFailure {
+          }
+          style TemporaryFailure fill:#EE8866
           class TimeSpan {
           }
           style TimeSpan fill:#EEDD88
@@ -1688,6 +1697,7 @@
           QtTakeReviewGateway --|> BackgroundGateway
           WordTiming --|> TimeSpan
           FalSubmission --|> QuotedJobSubmission
+          TemporaryFailure --|> RecoveryFailed
           MurekaSubmission --|> QuotedJobSubmission
           WaveSpeedSubmission --|> QuotedJobSubmission
           ArrangementView --> BriefView : brief

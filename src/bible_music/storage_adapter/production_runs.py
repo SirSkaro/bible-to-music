@@ -204,6 +204,44 @@ class SqliteProductionRuns:
         with self._workspace() as connection:
             return _song_history(connection, song)
 
+    def claim_check(
+        self, run_id: str, operation_id: str, now: float, next_check: float
+    ) -> int | None:
+        with self._workspace() as connection, write_transaction(connection):
+            row = connection.execute(
+                """UPDATE generation_requests SET check_after = ?
+                   WHERE run_id = ? AND operation_id = ? AND check_after <= ?
+                   RETURNING check_failures""",
+                (next_check, run_id, operation_id, now),
+            ).fetchone()
+            return row[0] if row else None
+
+    def schedule_check(
+        self,
+        run_id: str,
+        operation_id: str,
+        after: float,
+        *,
+        failures: int,
+        automatic: bool,
+    ) -> None:
+        with self._workspace() as connection:
+            connection.execute(
+                """UPDATE generation_requests SET check_after = max(check_after, ?),
+                       check_failures = ?, automatic_check = ?
+                   WHERE run_id = ? AND operation_id = ?""",
+                (after, failures, automatic, run_id, operation_id),
+            )
+
+    def next_automatic_check(self, run_id: str, operation_id: str) -> float | None:
+        with self._workspace() as connection:
+            row = connection.execute(
+                """SELECT check_after FROM generation_requests
+                   WHERE run_id = ? AND operation_id = ? AND automatic_check""",
+                (run_id, operation_id),
+            ).fetchone()
+            return row[0] if row else None
+
     def mark_unavailable(
         self, run_id: str, operation_id: str, result_id: str, reason: str
     ) -> None:
@@ -224,7 +262,20 @@ class SqliteProductionRuns:
             updated = current.advance(report)
             if current.operation != updated.operation:
                 _save_evidence(connection, run_id, updated.operation)
-            if current.recordings != updated.recordings:
+            if current.delivery_loss != updated.delivery_loss:
+                connection.execute(
+                    """UPDATE generation_requests SET delivery_loss = ?
+                       WHERE run_id = ? AND operation_id = ?""",
+                    (updated.delivery_loss, run_id, operation_id),
+                )
+            elif report.delivery_loss is not None:
+                connection.execute(
+                    """UPDATE generation_results SET unavailable = ?
+                       WHERE run_id = ? AND operation_id = ?
+                         AND take_id IS NULL AND unavailable IS NULL""",
+                    (report.delivery_loss, run_id, operation_id),
+                )
+            elif current.recordings != updated.recordings:
                 connection.execute(
                     """UPDATE generation_requests SET results_known = 1
                        WHERE run_id = ? AND operation_id = ?""",
@@ -337,6 +388,7 @@ def _generations(
             read_request(first),
             _operation(first),
             recordings,
+            first["delivery_loss"],
         )
 
 

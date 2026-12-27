@@ -19,6 +19,7 @@ class Exchange:
     status: int
     before_reply: Callable[[], None] | None
     declared_length: int | None
+    retry_after: str | None
 
 
 class HttpsExchanges:
@@ -41,6 +42,7 @@ class HttpsExchanges:
         authorization: str | None = None,
         before_reply: Callable[[], None] | None = None,
         declared_length: int | None = None,
+        retry_after: str | None = None,
         **headers: str,
     ) -> None:
         if authorization is not None:
@@ -49,7 +51,15 @@ class HttpsExchanges:
             headers["Content-Type"] = "application/json"
         self._expected.append(
             Exchange(
-                method, url, headers, body, reply, status, before_reply, declared_length
+                method,
+                url,
+                headers,
+                body,
+                reply,
+                status,
+                before_reply,
+                declared_length,
+                retry_after,
             )
         )
 
@@ -95,8 +105,13 @@ class HttpsExchanges:
                 if exchange.declared_length is not None
                 else len(raw)
             )
+            retry = (
+                ""
+                if exchange.retry_after is None
+                else f"Retry-After: {exchange.retry_after}\r\n"
+            )
             return (
-                f"HTTP/1.1 {exchange.status} Reply\r\nContent-Length: {length}\r\n\r\n".encode()
+                f"HTTP/1.1 {exchange.status} Reply\r\n{retry}Content-Length: {length}\r\n\r\n".encode()
                 + raw
             )
 
