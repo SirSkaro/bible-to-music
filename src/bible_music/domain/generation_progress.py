@@ -117,6 +117,18 @@ class GenerationProgress:
         return operation.record(evidence)
 
     def advance(self, report: GenerationReport) -> Self:
+        """Combine evidence for this operation. Immediate replay is idempotent.
+
+        After acceptance, a valid results-only report and a valid receipt
+        report without results commute. Each preserves the other's facts,
+        even when the receipt records a dispute. Before acceptance, results
+        alone fail. A stale uncertainty report fails after acceptance.
+
+        Order matters between competing reports. The first final list fixes
+        retrieval order, so (b, a) then (a, b) keeps b first. For a known
+        job, the first admissible debit stands. A different amount explicitly
+        citing that job is disputed. Replay never restores permission to send.
+        """
         operation = self._reported_operation(report.evidence)
         recordings = self.recordings
         if report.result_ids is not None:

@@ -2,7 +2,7 @@
 
 These are the words the producer and the software use in the **Scripture music production** bounded context. They name decisions as well as things. For example, “repair this take” preserves its identity and creates a new audio revision. “Generate another take” requests another full performance and consumes a generation attempt.
 
-Use [Conditional authority](conditional-authority.md) to check which actions a decision permits, what can block them and how to continue.
+Use [Conditional authority](conditional-authority.md) to check which actions a decision permits, what can block them and how to continue. For the assumptions behind a rule, look up its [domain owner and worked examples](../futures.md#f19-identify-and-test-domain-laws).
 
 ## Planning a passage
 

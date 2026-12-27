@@ -71,6 +71,16 @@ def align_vocals(
     expected: tuple[str, ...],
     heard: tuple[str, ...],
 ) -> VocalAlignment:
+    """Find possible matches across all best alignments of the supplied lyrics.
+
+    Each overlapping pair preserves order within each voice. For lines of
+    m and n words, choosing the m slots of the first voice gives C(m+n, m)
+    interleavings of occurrences. Two words each give six. Equal spellings
+    can make different interleavings sound alike.
+
+    Each heard word matches at most once per alignment. Two voices can both
+    list the same heard word as a possible match in different alignments.
+    """
     steps = _vocal_steps(lyrics, words)
     # The score counts exact lyric matches. Word skips let us explain differences
     # without forcing a word in the mix to count for more than one placement.

@@ -162,6 +162,21 @@ def test_arrangement_accounts_for_every_source_word(arrangement: Arrangement) ->
         with_placements(arrangement, arrangement.placements[0])
 
 
+@pytest.mark.parametrize(
+    "reuse", [ScriptureUse.REPEAT, ScriptureEcho(0)], ids=["repeat", "echo"]
+)
+def test_singing_the_first_word_twice_cannot_cover_an_identical_second_word(
+    reuse: ScriptureUse | ScriptureEcho,
+) -> None:
+    song = SongPassage(
+        PassagePlanRevision("plan", "1"), ScriptureRange("edition", 5, 7)
+    )
+    first = LyricPlacement("verse", "lead", ScriptureRange("edition", 5, 6))
+    placements = (first, replace(first, origin=reuse))
+    with pytest.raises(ValueError, match="missing “sing” at word 7"):
+        Arrangement.create("1", song, ("sing", "sing"), placements, VERSE_ONLY)
+
+
 def test_first_song_reports_the_missing_word_and_its_position() -> None:
     song = SongPassage(
         PassagePlanRevision("plan", "1"), ScriptureRange("edition", 0, 4)

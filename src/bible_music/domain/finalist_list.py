@@ -63,6 +63,14 @@ class FinalistList:
         reviews: tuple[RubricReview, ...],
         count: int = 3,
     ) -> "FinalistList":
+        """Select a prefix of the eligible, distinct takes for this passage and rubric.
+
+        With the same ordered reviews, increasing the limit preserves every
+        existing entry in order. Compare entries across lists, each of which
+        has its own identity. Choose each take's strongest revision before
+        truncating. Tied scores retain input order, so reversing two tied
+        reviews of one take can change which recording the producer hears.
+        """
         if count < 1:
             raise ValueError("Request at least one finalist slot.")
         _require_comparable(

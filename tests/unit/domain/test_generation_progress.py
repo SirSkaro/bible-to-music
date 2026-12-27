@@ -58,6 +58,41 @@ def test_a_settled_pair_can_still_have_a_recording_to_retrieve() -> None:
     assert partial.advance(GenerationReport(SETTLED, ("second", "first"))) == partial
 
 
+@pytest.mark.parametrize("charge", [USD(0), USD(301)], ids=["zero", "above-maximum"])
+def test_after_acceptance_results_and_a_same_job_receipt_can_arrive_in_either_order(
+    charge: USD,
+) -> None:
+    accepted = PAIR.advance(GenerationReport(Evidence(Status.ACCEPTED, "job")))
+    receipt = GenerationReport(Evidence(Status.SETTLED, "job", charge))
+    results = GenerationReport(None, ("b", "a"))
+    both = GenerationReport(receipt.evidence, results.result_ids)
+
+    combined = accepted.advance(both)
+    assert accepted.advance(receipt).advance(results) == combined
+    assert accepted.advance(results).advance(receipt) == combined
+    assert combined.advance(both) == combined
+
+
+def test_the_first_final_report_fixes_retrieval_order_across_replays() -> None:
+    accepted = PAIR.advance(GenerationReport(Evidence(Status.ACCEPTED)))
+    forward = GenerationReport(None, ("a", "b"))
+    reverse = GenerationReport(None, ("b", "a", "b"))
+
+    assert accepted.advance(forward).advance(reverse).pending == ("a", "b")
+    assert accepted.advance(reverse).advance(forward).pending == ("b", "a")
+
+
+def test_the_first_of_two_conflicting_valid_amounts_is_the_debit() -> None:
+    accepted = PAIR.advance(GenerationReport(Evidence(Status.ACCEPTED, "job")))
+    free = GenerationReport(Evidence(Status.SETTLED, "job", USD(0)))
+    paid = GenerationReport(SETTLED)
+
+    first_free = accepted.advance(free).advance(paid).operation
+    first_paid = accepted.advance(paid).advance(free).operation
+    assert first_free.evidence.charge == first_paid.disputed_charge == USD(0)
+    assert first_paid.evidence.charge == first_free.disputed_charge == USD(175)
+
+
 def test_a_settlement_can_precede_the_final_result_list() -> None:
     settled = PAIR.advance(GenerationReport(SETTLED))
     assert settled.needs_report and settled.outstanding

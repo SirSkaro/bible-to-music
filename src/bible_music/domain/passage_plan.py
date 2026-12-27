@@ -184,6 +184,16 @@ def preview_source_passage(
     pins: frozenset[int] = frozenset(),
     cuts: frozenset[int] = frozenset(),
 ) -> PassagePlanPreview:
+    """Preview the ordered partition selected by the producer and artist.
+
+    For a fixed source, requiring verse ends intersects the permitted endings
+    with the verse ends. The source endpoint must qualify separately. An
+    illegal endpoint or pin leaves no valid partition.
+
+    Otherwise k unpinned legal cuts give 2**k distinct partitions. Each
+    subset selects one. Read back the internal song ends and remove the pins
+    to recover that subset. Pinning 12 with 8 and 15 open leaves four choices.
+    """
     if source.edition != edition.id or source.stop > len(edition.words):
         raise ValueError("The source passage must exist in the selected Bible edition.")
 

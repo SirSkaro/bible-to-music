@@ -40,6 +40,14 @@ class AudioRevision:
 
 @dataclass(frozen=True)
 class Take:
+    """A tree of audio revisions rooted at the original, in registration order.
+
+    Each repair has one earlier parent in this take. Following parents strictly
+    decreases the registration position, so every path ends at the original.
+    Two repairs can share a parent. Registration order distinguishes their
+    histories even when the same parent links would allow either order.
+    """
+
     arrangement_revision: ArrangementRevision
     original_audio: AudioRevision
     repairs: tuple[AudioRevision, ...] = ()

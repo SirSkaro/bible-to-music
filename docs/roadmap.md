@@ -2,7 +2,7 @@
 
 The [creative principles](creative-principles.md) guide the six cycles below. See the [futures roadmap](futures.md) for design work on existing behavior and [longer-term production opportunities](production-opportunities.md) for ideas still open for exploration.
 
-**Next — [F19. Identify and test domain laws](futures.md#f19-identify-and-test-domain-laws) · Extra High.** [WaveSpeed desktop recovery](#466d5-wavespeed-in-the-offline-desktop) and [exact USD](#exact-usd-amounts) are implemented offline. Start a fresh development workspace for [F12’s disputed receipt field](decisions/0010-local-sqlite-persistence.md#offline-generation). Complete the [generation futures round](futures.md#generation-and-production-runs) before reviewing [live enablement](#466e-enable-the-selected-provider) with the producer. The [one authorized purchase](wavespeed-o2-research.md#one-live-purchase) is complete. Hold fal funding. The installed desktop still submits speech only.
+**Next — [4.6.6e · Review live enablement with the producer](#466e-enable-the-selected-provider) · Extra High.** [WaveSpeed desktop recovery](#466d5-wavespeed-in-the-offline-desktop), [exact USD](#exact-usd-amounts) and the [generation futures round](futures.md#generation-and-production-runs) are implemented offline. Start a fresh development workspace for [F12’s disputed receipt field](decisions/0010-local-sqlite-persistence.md#offline-generation). The [one authorized purchase](wavespeed-o2-research.md#one-live-purchase) is complete. Hold fal funding. The installed desktop still submits speech only.
 
 ## At a glance
 
@@ -310,8 +310,8 @@ Keep offline speech available throughout. Develop and verify 4.6.1–4.6.5 witho
 | 4.6.6c.2 · Implemented | [Verify desktop responsiveness and recovery](#466c2-desktop-responsiveness-and-recovery) with slow and interrupted responses | Small–moderate | High |
 | 4.6.6d · Done | [Explore the selected API and prove the adapter offline](#466d-bounded-live-exploration) | See individual steps | High–Extra High |
 | Accounting · Implemented offline | [Preserve exact USD amounts](#exact-usd-amounts) | Moderate–large | Extra High |
-| F10–F19 · F19 next | [Review generation, production runs and domain laws](futures.md#generation-and-production-runs) one cycle at a time | See individual steps | High–Extra High |
-| 4.6.6e | [Enable the selected provider](#466e-enable-the-selected-provider) through the desktop | Depends on provider | Extra High |
+| F10–F19 · Implemented | [Review generation, production runs and domain laws](futures.md#generation-and-production-runs) | See individual steps | High–Extra High |
+| 4.6.6e · Decision next | [Enable the selected provider](#466e-enable-the-selected-provider) through the desktop | Depends on provider | Extra High |
 
 **From 4.4.** A generator gets the original run ID, operation ID and prepared request at submission. Reconciliation gets the saved progress, including any known job ID. Retrieval gets the progress and a stable result ID. Provider-specific URLs, credentials and job lookup details stay in the adapter. Supply a final result set only when it is stable. Check whether results can expire before that point. Revisit the contract if the provider requires incremental retrieval. Free speech and quoted generation use separate submission ports and share one ledger.
 
@@ -523,7 +523,7 @@ Keep the [cash comparison](generation-provider-comparison.md#cash-and-cost-per-k
 
 **What remains unknown.** A precise estimate still cannot establish the wallet debit. Require independent final evidence and keep [reconciliation](production-opportunities.md#reconcile-a-production-run) separate from recovery. If a future spending policy adds a cushion, show the estimate, amount held and reason separately.
 
-**Before 4.6.6e.** [F10–F18](futures.md#generation-and-production-runs) address the findings from the offline review. [F19](futures.md#f19-identify-and-test-domain-laws) extends F15’s search for useful formal properties to the rest of the domain. [ADR 0023](decisions/0023-generation-authority-and-evidence.md) records the design direction. Revisit the [media exposure and open questions](wavespeed-o2-research.md#open-questions-before-installation) with the producer and enforce at least two seconds between WaveSpeed polls across repeated Resume actions before live use.
+**Before 4.6.6e.** Revisit the [media exposure and open questions](wavespeed-o2-research.md#open-questions-before-installation) with the producer and enforce at least two seconds between WaveSpeed polls across repeated Resume actions before live use.
 
 **Scope.** [Switching accounts during work](production-opportunities.md#recovery-after-a-credential-change) remains the producer’s responsibility. Keep Settings available and allow credentials to change between pricing and admission. Keep [producer-directed reconciliation](production-opportunities.md#reconcile-a-production-run) independent of delivery and [model discovery](production-opportunities.md#settings-for-several-models) independent of request validation. Neither feature is required to demonstrate O2.
 
@@ -532,6 +532,8 @@ Record dated observations separately from assumptions. Turn sanitized exchanges 
 ###### 4.6.6e Enable the selected provider
 
 Wire the verified provider through Settings, inspection, admission, submission and recovery. Preserve speech and existing take provenance. Demonstrate a stale quote, lost response, restart and local audition without provider access through controlled HTTP. Recover the original purchase with the saved generator and current access after a change of preference. Document remaining live uncertainties and require deliberate producer authorization for paid generation.
+
+Carry forward [F19’s replay examples](futures.md#f19-identify-and-test-domain-laws). The first final report determines retrieval order. Replaying the same results in a different order must preserve recorded outcomes. Once acceptance is established, check delivery both before and after the receipt. [Evidence transitions](decisions/0023-generation-authority-and-evidence.md#evidence-transitions)
 
 #### 4.7 From Scripture to two reviewable takes
 

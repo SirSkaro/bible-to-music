@@ -60,7 +60,14 @@ class ExpectedWord:
 
 @dataclass(frozen=True)
 class LyricSequence:
-    """Scripture in performance order and any closing custom refrain."""
+    """Scripture in performance order and any closing custom refrain.
+
+    First-use spans partition the song passage by source position. They are
+    disjoint and cover every position, even when performed out of source
+    order. Repeats and echoes reuse covered positions. In “sing sing” an
+    echo of the first word still leaves the second position uncovered.
+    Count positions before splitting display words into lyric words.
+    """
 
     song_passage: SongPassage
     scripture_words: tuple[str, ...]

@@ -43,10 +43,7 @@ The [production run](../../src/bible_music/domain/production_run.py) derives one
 
 Sum the three columns independently. The triples form a commutative monoid under componentwise addition, with the empty ledger contributing `(0, 0, 0)`. For disjoint sets of operation IDs, the totals of their union equal the sum of their totals. This explains why row order is immaterial and why the run must enforce unique identities. Acceptance moves a price between columns without changing the commitment. A receipt replaces the contribution for that identity. Adding a report as another row would double count. A [disputed receipt](0023-generation-authority-and-evidence.md#conflicting-evidence) leaves the established contribution intact.
 
-Apply the cap once to the whole run. Let `spent = calculated + settled` and `committed = reserved + spent`. Available funds and overrun are the positive and negative parts of the signed difference `cap − committed`. Two laws determine the unique nonnegative answer.
-
-1. **Conservation** requires `cap + overrun = committed + available`.
-2. **Complementarity** requires `min(available, overrun) = 0`. At the cap both are zero. Without this second law, adding the same amount to both would still satisfy conservation.
+Apply the cap once to the whole run. Let `spent = calculated + settled` and `committed = reserved + spent`. The [RunBalance docstring](../../src/bible_music/domain/run_balance.py) states the conservation and complementarity equations. When commitments exceed the cap, conservation forces a positive overrun. Complementarity then leaves zero available, so the overrun equals the entire excess. Below the cap the same argument gives the entire difference to available funds. At the cap both amounts must be equal and at least one must be zero.
 
 **Authority at reopening.** For each settled operation the run counts the lesser of its admitted price and its debit against the authority originally granted. Other active operations count their price and rejections count zero. This total must fit the cap. The balance counts each valid debit in full. Use the balance to determine how much money remains for new work.
 

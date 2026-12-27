@@ -20,6 +20,10 @@
 
 **Ranking.** A genre quota could displace a stronger recording. When genre is delegated, poor results can reduce future attempts in that genre. Every eligible take still competes on its merits. Rank up to the requested number of eligible distinct takes for one song passage across all treatments under one rubric revision. A take and its repaired render can occupy one slot between them. The producer can select any finalist as keeper. Expose tied scores for audition with a deterministic display order, initially original take order. Record the audio revision that won.
 
+**What can a saved shortlist establish?** The [comparison](../../src/bible_music/domain/finalist_list.py) uses the supplied order to break ties. The [current review lookup](../../src/bible_music/app/take_review/ports/outbound.py) supplies take registration order and then revision order. Two repairs of the same parent can form a valid [lineage](../../src/bible_music/domain/take.py) in either order. Preserving their [registration order](0010-local-sqlite-persistence.md#persisted-state) determines which wins a tie.
+
+The selected reviews are already eligible, ordered and from distinct takes. Ranking those reviews again in displayed order reproduces the same entries. [Choosing a keeper](../domain/conditional-authority.md#judge-compare-and-choose) relies on this check. A list containing only a score of 87 would pass it even if a new review scored 96. Only a fresh comparison considers the whole current pool. [Ranking examples](../../tests/unit/domain/test_keeper_selection.py) · [Saving the choice](../../tests/unit/app/take_review/test_keeper_selection.py)
+
 ## Worked examples of song boundaries
 
 Suppose a synthetic Bible edition contains these four verses. The verse numbers mark where each verse begins.

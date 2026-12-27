@@ -106,6 +106,20 @@ def test_a_producer_can_keep_two_repairs_of_the_original_and_improve_one() -> No
         restored.audio_revision(AudioRevisionRef("different-take", first.revision))
 
 
+def test_a_repair_cannot_reopen_before_its_parent_even_if_both_are_present() -> None:
+    arrangement = ArrangementRevision("arrangement", "1")
+    original = AudioRevisionRef("take", "original")
+    parent = AudioRevision(
+        AudioRevisionRef("take", "first"), "b" * 64, Repair(original, 3000)
+    )
+    child = AudioRevision(
+        AudioRevisionRef("take", "second"), "c" * 64, Repair(parent.ref, 3000)
+    )
+
+    with pytest.raises(ValueError, match="registered parent"):
+        Take.reconstitute("take", arrangement, "original", "a" * 64, (child, parent))
+
+
 @pytest.mark.parametrize(
     "parent",
     [AudioRevisionRef("take", "missing"), AudioRevisionRef("other", "original")],

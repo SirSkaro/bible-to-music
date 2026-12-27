@@ -68,6 +68,46 @@ def test_producer_pins_a_semicolon_at_a_verse_end(edition: BibleEdition) -> None
     )
 
 
+@pytest.mark.parametrize(
+    ("additional", "ends"),
+    [
+        ((), (12, 17)),
+        ((8,), (8, 12, 17)),
+        ((15,), (12, 15, 17)),
+        ((8, 15), (8, 12, 15, 17)),
+    ],
+    ids=["pin-only", "before", "after", "both-sides"],
+)
+def test_a_pin_leaves_each_other_legal_cut_independent(
+    edition: BibleEdition, additional: tuple[int, ...], ends: tuple[int, ...]
+) -> None:
+    preview = preview_source_passage(
+        edition,
+        ScriptureRange(edition.id, 0, 17),
+        SongBoundaryPolicy(PermittedEnding.SENTENCE_OR_SEMICOLON),
+        pins=frozenset({12}),
+        cuts=frozenset(additional),
+    )
+    assert tuple(song.stop for song in preview.song_passages) == ends
+
+
+def test_a_legal_pin_cannot_rescue_a_sentence_ending_inside_the_last_verse(
+    edition: BibleEdition,
+) -> None:
+    preview = preview_source_passage(
+        edition,
+        ScriptureRange(edition.id, 0, 12),
+        SongBoundaryPolicy(
+            PermittedEnding.SENTENCE_OR_SEMICOLON, require_verse_end=True
+        ),
+        pins=frozenset({8}),
+    )
+    assert [cut.position for cut in preview.legal_cuts] == [8]
+    assert preview.song_passages == ()
+    (conflict,) = preview.conflicts
+    assert (conflict.kind, conflict.position) == (BoundaryConflictKind.SOURCE_END, 12)
+
+
 def test_switching_to_sentence_endings_reports_the_pin_and_leaves_it_in_place(
     edition: BibleEdition,
 ) -> None:

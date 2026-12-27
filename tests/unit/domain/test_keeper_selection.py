@@ -64,29 +64,54 @@ def reviewed_take(
     )
 
 
-def test_a_fresh_comparison_ranks_one_revision_per_take_and_keeps_ties_visible() -> (
-    None
-):
-    original = reviewed_take(74)
+def reviewed_original_and_repair(
+    original_score: int,
+) -> tuple[RubricReview, RubricReview]:
+    original = reviewed_take(original_score)
     repair = replace(
         original,
+        review_id="repair-review",
         audio_revision=AudioRevisionRef(original.audio_revision.take_id, "repair"),
         score=96,
     )
+    return original, repair
+
+
+def test_each_larger_limit_preserves_the_prefix_of_distinct_finalists() -> None:
+    original, repair = reviewed_original_and_repair(93)
     earlier = reviewed_take(96)
     later = reviewed_take(96)
     next_take = reviewed_take(87)
     disqualified = reviewed_take(None)
     reviews = (disqualified, earlier, original, repair, later, next_take)
 
-    finalists = FinalistList.create(replace(PASSAGE), replace(RUBRIC), reviews)
-    chosen = finalists.choose_keeper(replace(repair.audio_revision))
-
-    assert tuple(entry.audio_revision for entry in finalists.finalists) == (
+    full = FinalistList.create(PASSAGE, RUBRIC, reviews, len(reviews))
+    assert tuple(entry.audio_revision for entry in full.finalists) == (
         earlier.audio_revision,
         repair.audio_revision,
         later.audio_revision,
+        next_take.audio_revision,
     )
+    for count in range(1, len(reviews)):
+        shorter = FinalistList.create(PASSAGE, RUBRIC, reviews, count)
+        assert shorter.finalists == full.finalists[:count]
+    assert FinalistList.create(PASSAGE, RUBRIC, reviews).finalists == full.finalists[:3]
+
+
+def test_tied_revisions_of_one_take_keep_the_first_supplied_review() -> None:
+    original, repair = reviewed_original_and_repair(96)
+    forward = FinalistList.create(PASSAGE, RUBRIC, (original, repair), 1)
+    reverse = FinalistList.create(PASSAGE, RUBRIC, (repair, original), 1)
+    assert forward.finalists[0].audio_revision == original.audio_revision
+    assert reverse.finalists[0].audio_revision == repair.audio_revision
+
+
+def test_the_keeper_preserves_the_exact_review_of_the_winning_repair() -> None:
+    original, repair = reviewed_original_and_repair(74)
+    reviews = (reviewed_take(98), original, repair)
+    finalists = FinalistList.create(replace(PASSAGE), replace(RUBRIC), reviews)
+    chosen = finalists.choose_keeper(replace(repair.audio_revision))
+
     assert finalists.finalists[1] == FinalistEntry(
         repair.review_id,
         PASSAGE,
@@ -96,21 +121,10 @@ def test_a_fresh_comparison_ranks_one_revision_per_take_and_keeps_ties_visible()
         "I assessed the chorus against my rubric.",
     )
     assert chosen == KeeperSelection(finalists, finalists.finalists[1])
-    assert chosen.keeper.audio_revision == repair.audio_revision
-    assert tuple(
-        entry.audio_revision
-        for entry in FinalistList.create(PASSAGE, RUBRIC, reviews, 1).finalists
-    ) == (earlier.audio_revision,)
-    assert tuple(
-        entry.audio_revision
-        for entry in FinalistList.create(PASSAGE, RUBRIC, reviews, 4).finalists
-    ) == (
-        earlier.audio_revision,
-        repair.audio_revision,
-        later.audio_revision,
-        next_take.audio_revision,
-    )
-    assert FinalistList.create(PASSAGE, RUBRIC, (disqualified,)).finalists == ()
+
+
+def test_no_eligible_reviews_leaves_the_shortlist_empty() -> None:
+    assert FinalistList.create(PASSAGE, RUBRIC, (reviewed_take(None),)).finalists == ()
 
 
 @pytest.mark.parametrize("count", [-1, 0])

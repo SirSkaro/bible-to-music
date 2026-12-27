@@ -67,6 +67,8 @@ Read each row against the latest saved operation. Check origin before deciding w
 
 A failed task read may leave only an independently verified debit for the original job. A conflicting final set or job makes a combined report inadmissible. A storage failure rolls back all writes. None of these cases grants permission to submit.
 
+**When does arrival order matter?** [GenerationProgress.advance](../../src/bible_music/domain/generation_progress.py) states the replay rule. Once acceptance is known, a results-only report changes the recording facts and a receipt without results changes operation evidence. Neither can invalidate the other's preconditions when both are valid on that starting state. Combining them gives the same progress as either order, including a dispute for the same identified job. Before acceptance a receipt can supply the very fact needed to accept a results-only report. Preserve that dependency when separating retrieval and reconciliation. [Order and replay examples](../../tests/unit/domain/test_generation_progress.py)
+
 ## Conflicting evidence
 
 **F12 decision.** For an already accepted, identified job, a report can contain both a contradictory receipt and a valid final result set. Preserve the previous financial position and surface the discrepancy. Allow independently verified results for that same job to advance. A receipt above an **estimate** remains a real debit under ADR 0002. The conflicting case is a receipt above a **promised maximum** or one that contradicts a confirmed settlement.

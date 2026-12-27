@@ -7,6 +7,16 @@ from .usd import USD
 
 @dataclass(frozen=True, kw_only=True)
 class RunBalance:
+    """The unspent budget or overrun after all commitments in one run.
+
+    Conservation requires cap + overrun = committed + available.
+    Complementarity requires min(available, overrun) = 0. Together they
+    fix both nonnegative amounts. At the cap, reporting a cent in each
+    column would conserve funds but invent spending authority.
+
+    See ADR 0002, “Run balance”, for the separate bound on overruns.
+    """
+
     cap: USD
     reserved: USD
     calculated: USD
