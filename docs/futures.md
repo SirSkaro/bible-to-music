@@ -1,6 +1,6 @@
 # Bible Music futures roadmap
 
-**F10–F19 implemented.** Return to the producer for the [4.6.6e live enablement decision](roadmap.md#466e-enable-the-selected-provider) · Extra High. Use a fresh development workspace after [F12](#f12-separate-financial-and-generation-evidence). The installed desktop still submits speech only.
+**F10–F19 implemented.** Next is [4.6.6e.1 · Recovery timing and permanent loss](roadmap.md#466e-enable-the-selected-provider) · Extra High. Use a fresh development workspace after [F12](#f12-separate-financial-and-generation-evidence). The installed desktop still submits speech only.
 
 ## Generation and production runs
 
@@ -467,7 +467,7 @@ These were one-time searches for counterexamples. The general arguments depend o
 
 **Verification.** All 1,982 tests passed, including 483 domain tests. The behavioral portfolio had 1,313 unit, 429 component and 74 functional cases. Lint, 130 architecture tests and ten import contracts passed. The producer’s full mutation run confirmed 8,190 of 8,380 kills across 124 files, including 2,766 of 2,854 in the domain. All verdicts were fresh and every file cleared its configured floor.
 
-**Handoff.** Discuss [4.6.6e](roadmap.md#466e-enable-the-selected-provider) with the producer. Use the replay examples when testing recovery. The [F18 installation matrix](#f18-improve-test-vocabulary-isolation-and-cost) remains a separate observation about composition.
+**Handoff.** Use the replay examples when testing [workspace recovery](decisions/0024-workspace-generation-recovery.md), particularly when a provider reports deletion after identifying a result. The [F18 installation matrix](#f18-improve-test-vocabulary-isolation-and-cost) remains a separate observation about composition.
 
 ## Tooling sidequest. Change by component
 

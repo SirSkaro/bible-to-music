@@ -2,7 +2,7 @@
 
 The [creative principles](creative-principles.md) guide the six cycles below. See the [futures roadmap](futures.md) for design work on existing behavior and [longer-term production opportunities](production-opportunities.md) for ideas still open for exploration.
 
-**Next — [4.6.6e · Review live enablement with the producer](#466e-enable-the-selected-provider) · Extra High.** [WaveSpeed desktop recovery](#466d5-wavespeed-in-the-offline-desktop), [exact USD](#exact-usd-amounts) and the [generation futures round](futures.md#generation-and-production-runs) are implemented offline. Start a fresh development workspace for [F12’s disputed receipt field](decisions/0010-local-sqlite-persistence.md#offline-generation). The [one authorized purchase](wavespeed-o2-research.md#one-live-purchase) is complete. Hold fal funding. The installed desktop still submits speech only.
+**Next — [4.6.6e.1 · Recovery timing and permanent loss](#466e-enable-the-selected-provider) · Extra High.** The producer approved [automatic recovery across the workspace and on reopening](decisions/0024-workspace-generation-recovery.md). [WaveSpeed desktop recovery](#466d5-wavespeed-in-the-offline-desktop), [exact USD](#exact-usd-amounts) and the [generation futures round](futures.md#generation-and-production-runs) are implemented offline. Start a fresh development workspace for [F12’s disputed receipt field](decisions/0010-local-sqlite-persistence.md#offline-generation). The [one authorized purchase](wavespeed-o2-research.md#one-live-purchase) is complete. Hold fal funding. The installed desktop still submits speech only.
 
 ## At a glance
 
@@ -42,7 +42,8 @@ The [creative principles](creative-principles.md) guide the six cycles below. Se
 | Prepare, price, submit and recover one WaveSpeed O2 WAV through controlled HTTP | [Implemented offline · 4.6.6d.4](#466d-bounded-live-exploration) · [Replay examples](../tests/component/generation_adapter/test_wavespeed_generation.py) |
 | Recover one interrupted WaveSpeed download across desktop sessions and audition locally | [Implemented offline · 4.6.6d.5](#466d5-wavespeed-in-the-offline-desktop) |
 | Preserve exact USD estimates, reservations and settlements | [Implemented offline · Accounting](#exact-usd-amounts) |
-| Enable live generation in the installed desktop | [Deferred · 4.6.6e](#466e-enable-the-selected-provider) · One [WaveSpeed purchase](wavespeed-o2-research.md#one-live-purchase) verified outside the desktop |
+| Recover eligible purchases while working on another song and after reopening | [Planned · 4.6.6e.1–2](#466e-enable-the-selected-provider) · Manual Resume available offline |
+| Enable live generation in the installed desktop | [Planned · 4.6.6e.3](#466e-enable-the-selected-provider) · One [WaveSpeed purchase](wavespeed-o2-research.md#one-live-purchase) verified outside the desktop |
 | Coordinate generation, review, repair and ranking across restarts | [Planned · 5](#5-automated-production-and-review) |
 | Monitor a production run in the desktop workspace | [Planned · 6](#6-production-workspace-and-monitoring) |
 | Evaluate pronunciation and other rubric criteria with a targeted listener | [Needs labeled examples](#targeted-listening) |
@@ -311,7 +312,11 @@ Keep offline speech available throughout. Develop and verify 4.6.1–4.6.5 witho
 | 4.6.6d · Done | [Explore the selected API and prove the adapter offline](#466d-bounded-live-exploration) | See individual steps | High–Extra High |
 | Accounting · Implemented offline | [Preserve exact USD amounts](#exact-usd-amounts) | Moderate–large | Extra High |
 | F10–F19 · Implemented | [Review generation, production runs and domain laws](futures.md#generation-and-production-runs) | See individual steps | High–Extra High |
-| 4.6.6e · Decision next | [Enable the selected provider](#466e-enable-the-selected-provider) through the desktop | Depends on provider | Extra High |
+| 4.6.6e.1 · Next | [Respect provider timing and distinguish permanent loss](#466e-enable-the-selected-provider) | Moderate | Extra High |
+| 4.6.6e.2 | [Recover throughout the workspace and on reopening](decisions/0024-workspace-generation-recovery.md) | Moderate–large | Extra High |
+| 4.6.6e.2 · Design checkpoint | [Compare synchronous and async recovery if the examples expose friction](decisions/0024-workspace-generation-recovery.md#when-to-reconsider-synchronous-ports) | Small–moderate | High |
+| 4.6.6e.3 | [Enable WaveSpeed in the installed desktop](#466e-enable-the-selected-provider) | Small–moderate | High |
+| 4.6.6e.4 · Optional | Try one live desktop purchase with fresh producer authorization | Small | High |
 
 **From 4.4.** A generator gets the original run ID, operation ID and prepared request at submission. Reconciliation gets the saved progress, including any known job ID. Retrieval gets the progress and a stable result ID. Provider-specific URLs, credentials and job lookup details stay in the adapter. Supply a final result set only when it is stable. Check whether results can expire before that point. Revisit the contract if the provider requires incremental retrieval. Free speech and quoted generation use separate submission ports and share one ledger.
 
@@ -523,17 +528,25 @@ Keep the [cash comparison](generation-provider-comparison.md#cash-and-cost-per-k
 
 **What remains unknown.** A precise estimate still cannot establish the wallet debit. Require independent final evidence and keep [reconciliation](production-opportunities.md#reconcile-a-production-run) separate from recovery. If a future spending policy adds a cushion, show the estimate, amount held and reason separately.
 
-**Before 4.6.6e.** Revisit the [media exposure and open questions](wavespeed-o2-research.md#open-questions-before-installation) with the producer and enforce at least two seconds between WaveSpeed polls across repeated Resume actions before live use.
-
 **Scope.** [Switching accounts during work](production-opportunities.md#recovery-after-a-credential-change) remains the producer’s responsibility. Keep Settings available and allow credentials to change between pricing and admission. Keep [producer-directed reconciliation](production-opportunities.md#reconcile-a-production-run) independent of delivery and [model discovery](production-opportunities.md#settings-for-several-models) independent of request validation. Neither feature is required to demonstrate O2.
 
 Record dated observations separately from assumptions. Turn sanitized exchanges into offline contract tests. Replace identifiers and exclude credentials, signed URLs and private material. Keep all live traffic outside verification and mutation suites.
 
 ###### 4.6.6e Enable the selected provider
 
-Wire the verified provider through Settings, inspection, admission, submission and recovery. Preserve speech and existing take provenance. Demonstrate a stale quote, lost response, restart and local audition without provider access through controlled HTTP. Recover the original purchase with the saved generator and current access after a change of preference. Document remaining live uncertainties and require deliberate producer authorization for paid generation.
+**Decisions.** The producer accepts [link-based media access and unknown upstream fidelity](wavespeed-o2-research.md#open-questions-before-installation). Preserve the delivered WAV exactly. Keep the link transient and out of logs and views. Start with [synchronous application steps and workspace scheduling](decisions/0024-workspace-generation-recovery.md). Use controlled HTTP and virtual time throughout implementation.
+
+**4.6.6e.1 · Recovery timing and permanent loss.** Start with repeated Resume on the same prediction. Enforce [WaveSpeed’s two-second minimum](https://wavespeed.ai/docs/get-result) even when a fresh recovery instance needs a replacement link. Cover reopening, [temporary failures and Retry-After](https://wavespeed.ai/docs/errors-retries-timeouts). Keep manual Resume. Expose enough guidance for an automatic caller to wait or request attention without interpreting provider errors. Exercise the first eligible instant without sleeping.
+
+For a matching prediction and model, explicit provider deletion ends recovery. Before results are known, close delivery without inventing a result or claiming the song never existed. After a result is identified, preserve its identity and record permanent unavailability if still pending. Preserve saved takes, attempts and accounting in both cases. A missing key, HTTP 404, network timeout or expired link alone cannot establish permanent loss.
 
 Carry forward [F19’s replay examples](futures.md#f19-identify-and-test-domain-laws). The first final report determines retrieval order. Replaying the same results in a different order must preserve recorded outcomes. Once acceptance is established, check delivery both before and after the receipt. [Evidence transitions](decisions/0023-generation-authority-and-evidence.md#evidence-transitions)
+
+**4.6.6e.2 · Workspace recovery.** While arranging a second song, let the first finish and save locally without losing edits. Close with one pending, reopen after changing generator preference and recover the original purchase with current access. A manual check racing a timer must respect the same constraints. Stop automatic checks when intervention is needed. Reopening must never authorize submission. Compare the resulting tests against [ADR 0024’s async experiment criteria](decisions/0024-workspace-generation-recovery.md#when-to-reconsider-synchronous-ports) before proceeding.
+
+**4.6.6e.3 · Installed desktop.** Wire WaveSpeed through Settings, inspection, admission, submission and recovery. Preserve speech and existing take provenance. Demonstrate a stale quote, lost response, restart and local audition without provider access through controlled HTTP. Document remaining live uncertainties and require deliberate producer authorization for paid generation.
+
+**4.6.6e.4 · Optional live experiment.** Obtain fresh authorization for the exact request and spend before any purchase. Observe desktop submission, recovery and local playback. Record sanitized evidence separately from the offline suite.
 
 #### 4.7 From Scripture to two reviewable takes
 
