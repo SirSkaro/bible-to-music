@@ -1,6 +1,6 @@
 # Bible Music futures roadmap
 
-**Next — [F18. Improve test vocabulary, isolation and cost](#f18-improve-test-vocabulary-isolation-and-cost) · High.** Use a fresh development workspace after [F12](#f12-separate-financial-and-generation-evidence). Work through F18–F19 one cycle at a time. Then return to the producer for the [live enablement decision](roadmap.md#466e-enable-the-selected-provider). Keep this round offline. The installed desktop still submits speech only.
+**Next — [F19. Identify and test domain laws](#f19-identify-and-test-domain-laws) · Extra High.** Use a fresh development workspace after [F12](#f12-separate-financial-and-generation-evidence). After F19 return to the producer for the [live enablement decision](roadmap.md#466e-enable-the-selected-provider). Keep this round offline. The installed desktop still submits speech only.
 
 ## Generation and production runs
 
@@ -14,8 +14,8 @@
 | [F15](#f15-distill-production-accounting) | Which calculations belong together in a run balance? | Medium | Small–moderate | High | Implemented |
 | [F16](#f16-separate-arrangement-and-generation-presentation) | Can generation presentation change independently of creative direction? | High | Moderate | High | Implemented |
 | [F17](#f17-check-generator-composition) | Which combinations of capabilities are valid at startup? | Medium | Small–moderate | High | Implemented |
-| [F18](#f18-improve-test-vocabulary-isolation-and-cost) | What is the least expensive convincing example of each promise? | High | Moderate | High | Next |
-| [F19](#f19-identify-and-test-domain-laws) | Which domain rules have useful formal properties, and where do those properties stop holding? | Medium | Moderate | Extra High | Planned |
+| [F18](#f18-improve-test-vocabulary-isolation-and-cost) | What is the least expensive convincing example of each promise? | High | Moderate | High | Implemented |
+| [F19](#f19-identify-and-test-domain-laws) | Which domain rules have useful formal properties, and where do those properties stop holding? | Medium | Moderate | Extra High | Next |
 
 Start with the [working agreement](#working-agreement), [ADR 0023](decisions/0023-generation-authority-and-evidence.md) and [verification and handoff](#verification-and-handoff). F10 defines the unit of work for F12. F12 informs F14 and F15. Settle F13 before splitting the presenter in F16 and F14 before simplifying wiring in F17. Apply F18 to each touched example while its intent is clear. The [tooling sidequest](#tooling-sidequest-change-by-component) is independent.
 
@@ -246,7 +246,7 @@ The initializer went from 23/25 to 24/25 with the extra trigger example. The rem
 | --- | --- |
 | Settlement hides unfinished delivery or deletion discards the ledger. | The [restart example](../tests/acceptance/main/test_production_runs.py) finds both generations. The first finished without a receipt. The second settled without finishing. Deletion waits for Resume, then reopening still shows $3 calculated, $1.30 settled and four attempts used. |
 | Simultaneous offers spend the last $3 or last two attempts twice. | Two workers inspect before either admits the [controlled pair](../tests/acceptance/main/quoted_pair.py). Only one can acquire the remaining capacity. Both races passed ten consecutive repetitions. The [domain example](../tests/unit/domain/test_production_run.py) shows why a discount on five performances leaves money for a pair but only one attempt. |
-| A failed request leaves a partial link or lost holds. | [Storage examples](../tests/component/storage_adapter/test_arrangements.py) force failure during request insertion against both a new and a pre-existing run. Retrying the same operation succeeds. Other examples reject stale approval and changed limits. |
+| A failed request leaves a partial link or lost holds. | [Storage examples](../tests/component/storage_adapter/test_generation_admission.py) force failure during request insertion against both a new and a pre-existing run. Retrying the same operation succeeds. Other examples reject stale approval and changed limits. |
 | A changed contract silently accepts a different budget. | [Offer and submission tests](../tests/unit/app/generation/test_generation.py) bind separate doubles to the reader and ledger protocols. Omitting the named run after confirmation fails before a price check. |
 
 **Workspace compatibility.** The [schema](decisions/0010-local-sqlite-persistence.md#offline-generation) now names the association `plan_runs`. Start a fresh development workspace. Opening a temporary database created with the previous schema rejected it and preserved all 270,336 bytes.
@@ -255,7 +255,7 @@ The initializer went from 23/25 to 24/25 with the extra trigger example. The rem
 
 Focused mutation passed every file floor with 1,089/1,099 confirmed kills in the application, 11/11 in main and 1,073/1,083 in storage. History was enabled. The last storage run reused 493 kills. The full PyCharm mutation result is pending.
 
-**What mutation testing taught us.** The original offer and submission doubles accepted calls even when the port signatures changed. Separate signature-checked doubles now exercise the named plan, operation and run arguments (22/22 on the generation ports). Two random run IDs could let an ordering comparison pass by chance. The [storage example](../tests/component/storage_adapter/test_arrangements.py) now chooses the middle of three IDs and refuses both alternatives. The writer reached 196/198. Both survivors concern detecting changes to existing evidence and recordings. Revisit repeated evidence in F12.
+**What mutation testing taught us.** The original offer and submission doubles accepted calls even when the port signatures changed. Separate signature-checked doubles now exercise the named plan, operation and run arguments (22/22 on the generation ports). Two random run IDs could let an ordering comparison pass by chance. The [storage example](../tests/component/storage_adapter/test_generation_admission.py) now chooses the middle of three IDs and refuses both alternatives. The writer reached 196/198. Both survivors concern detecting changes to existing evidence and recordings. Revisit repeated evidence in F12.
 
 ## F11. Check recording integrity at the right boundary
 
@@ -395,22 +395,43 @@ All four files passed focused reruns with 310 fresh verdicts. The generation pre
 
 **Limits.** Startup checks the identity of a locally constructed recovery client. It cannot establish access to a remote job. Resume still checks each fresh client against the saved operation, independently of the workspace preference. The [WaveSpeed restart examples](../tests/acceptance/main/test_wavespeed_generation.py) cover changing preferences and reopening without the original generator. Keep submission authority out of recovery. No change to the ledger limit, domain, persistence, ports or live enablement.
 
-**Offline experiment.** Exercise the desktop composition with all eight subsets of direct Mureka, fal and WaveSpeed services. For each, inspect speech and all three O2 identities as saved preferences under two simulated ledger ceilings. All 64 offers matched expectations. With zero read costs and example prices of $0.10, $0.045 and $0.07, a $1 ceiling allowed each injected service to quote. A $0.044999999 ceiling left each at inspection only. Absent fal and WaveSpeed remained unavailable. Direct Mureka without a service still supported inspection. Speech stayed free. No credential read, session or admission was needed. Keep this as a one-off check alongside the [representative desktop scenario](decisions/0014-acceptance-test-driven-development.md#choosing-a-representative-adapter).
+**Offline experiment.** Exercise the desktop composition with all eight subsets of direct Mureka, fal and WaveSpeed services. For each, inspect speech and all three O2 identities as saved preferences under two simulated ledger ceilings. All 64 offers matched expectations. With zero read costs and example prices of $0.10, $0.045 and $0.07, a $1 ceiling allowed each injected service to quote. A $0.044999999 ceiling left each at inspection only. Absent fal and WaveSpeed remained unavailable. Direct Mureka without a service still supported inspection. Speech stayed free. No credential read, session or admission was needed. [F18](#f18-improve-test-vocabulary-isolation-and-cost) turned this experiment into an executable specification.
 
 **Verification.** 1,935 tests, lint, portfolio, 130 architecture tests and ten import contracts passed. The 1,773 behavioral examples comprise 1,292 unit, 423 component and 58 functional tests. Focused mutation runs used history with 246 fresh verdicts and zero reused kills on the final run. Desktop composition went from 24/26 to 26/26. Generation went from 204/220 to 215/220. Full mutation verification awaits the producer’s log.
 
 **Mutation findings.** Two distinct but equal identities must work even when preparation and recovery use different objects. Freeze a checked installation to preserve the pairing. Follow the existing `BillableWork` convention for the generator option union. A lazy type alias left eleven invalid operator substitutions unevaluated. The five remaining application survivors touch the keyword-only separator, two private frozen records and two comparisons of offer kinds. Only free and quoted proposals can carry a quote into that comparison today. Revisit it if another kind gains a quote.
 
-**For F18.** Keep the composition failures at unit scope. Start with the storage tests below and measure which verdicts a test-only edit actually invalidates. Preserve the [two-result fixture](../tests/acceptance/main/quoted_pair.py) for a lost reply followed by a confirmed empty result set. Defer model discovery, account tracking and a plugin framework.
-
 ## F18. Improve test vocabulary, isolation and cost
 
-Apply these checks while working F10–F17. Finish by reviewing the surviving mutations and the cost of a local change.
+**Implemented 26 December 2026.** The [installation matrix](../tests/functional/main/test_generator_installations.py) exercises the real desktop wiring, Settings and generation inspection. Eight subsets of three optional services × two ledger ceilings give 16 functional Q1 cases. Each inspects four saved preferences in named subtests. The 64 checks took 0.63 seconds in one focused run including collection. Suppressing fal when WaveSpeed was installed in a temporary copy broke exactly the four affected configurations.
 
-- **Addressed in F13.** The [quote tests](../tests/unit/app/generation/test_generation.py) prepare a fresh equal request on every call. Reinspect a revised price and authorize that estimate, even when the prepared objects have different Python identities. A changed count, input or price basis still matters. Check the next full mutation report for the original identity comparison.
-- Separate the [storage examples](../tests/component/storage_adapter/test_arrangements.py) for admission, progress, registration and deletion where their setup or reasons to fail differ. Share the minimum approved-song fixture. Check how [mutation history](../scripts/_verification/mutation_cache.py) invalidates previous kills before and after. Record fresh and cached counts for a representative change.
-- Try an exact dollar-string helper for ordinary monetary examples. Keep integer billionths visible for precision, mapping and range tests. Avoid floating point.
-- Preserve [WaveSpeed as the representative desktop scenario](decisions/0014-acceptance-test-driven-development.md#choosing-a-representative-adapter), the distinct multi-result case and provider-specific HTTP component examples. Revisit permutations before enabling a second paid provider. Keep restart sequences together when continuity is the promise.
+| Saved preference | Service absent | Installed, price fits | Installed, price too large |
+| --- | --- | --- | --- |
+| macOS speech | Always installed | Free | Free |
+| Direct Mureka O2 | Inspect | Quote two performances at a maximum | Inspect |
+| fal O2 | Unavailable | Quote one performance at an estimate | Inspect |
+| WaveSpeed O2 | Unavailable | Quote one performance at an estimate | Inspect |
+
+The [nine recovery examples](../tests/unit/main/test_desktop_entrypoint.py) cross free, preview-only and quoted options with absent, matching and mismatched recovery. Only preview may omit recovery. Keep [duplicate identities and mismatched submission](../tests/unit/app/generation/test_generation.py) at unit scope. The matrix checks Settings choices, installed recovery, preview identity and offer terms without credentials, sessions or admission. It adds no work to each mutant’s owning unit and component suite. Keep [WaveSpeed](decisions/0014-acceptance-test-driven-development.md#choosing-a-representative-adapter) for the representative desktop journey, the [quoted pair](../tests/acceptance/main/quoted_pair.py) for distinct multi-result behavior and the individual HTTP contracts for provider details. Revisit permutations before enabling a second paid route.
+
+**Storage examples.** Each example owns a fresh in-memory database. The [shared song](../tests/fixtures/approved_song.py) can stop at a plan, save an approval or render its request. [Approvals](../tests/component/storage_adapter/test_arrangements.py), [admission](../tests/component/storage_adapter/test_generation_admission.py), [progress](../tests/component/storage_adapter/test_generation_progress.py), [registration](../tests/component/storage_adapter/test_generation_registration.py) and [deletion](../tests/component/storage_adapter/test_generation_deletion.py) can now change separately. Keep one sequence when reopening, rollback or replay is the promise. Deleting one saved take prevents its replay while its sibling still resolves to the original. A separate example checks that a plan stays protected until the last pending recording is resolved.
+
+Use [exact dollar strings](../tests/fixtures/money.py) for ordinary worked amounts. The $3 hold settled at $1.75 now exercises those actual amounts. The old example used 3,000 and 1,750 billionths. Keep raw billionths for one-unit differences, mapping and limits. The [helper tests](../tests/quality/test_money_examples.py) reject fractional billionths instead of rounding.
+
+**Cost of a local edit.** In isolated copies, start with empty history for `production_runs.py` and `takes.py`. Rename only the test for the run that paid for planning and rerun the same mutations against the owning storage suite with that copy’s history.
+
+| Layout | Fresh baseline | Reused after rename | Fresh after rename | Confirmed kills |
+| --- | ---: | ---: | ---: | ---: |
+| Combined | 368 | 73 | 295 | 366/368 |
+| Split | 368 | 108 | 260 | 366/368 |
+
+The edit saved 35 executions, about 12% of the original rerun. [History](../scripts/_verification/mutation_cache.py) can reuse an attributed kill across a changed snapshot when the shared inputs, mutated source and killing test file still match. In the split baseline 76 kills belonged to the edited file, 182 had no recorded killing test and two mutants survived. All 260 needed fresh verdicts. Attribution depends on which test fails first. These counts describe one edit. Imported Python helpers can change without changing the killing file, so use fresh verdicts when a shared fixture changes behavior.
+
+**Mutation review.** Both layouts reached 243/244 for production runs and 123/124 for takes. The two identity substitutions still survive. [Progress](../src/bible_music/domain/generation_progress.py) reuses the immutable recording tuple on repeated reports, and SQLite’s disk-full error code is a small integer on the tested CPython build. Keep value comparisons. The [F13 revised-price example](../tests/unit/app/generation/test_generation.py) killed both identity substitutions for request and work. Fresh runs confirmed 215/220 for generation and 26/26 for desktop composition. The five application survivors are described in [F17](#f17-check-generator-composition).
+
+**Verification.** 1,967 tests, lint, portfolio, 130 architecture tests and ten import contracts passed. The 1,801 behavioral examples comprise 1,298 unit, 429 component and 74 functional tests. The full mutation run awaits the producer’s log.
+
+**For F19.** The matrix illustrates *non-interference* at the composition boundary. Hold the approved song, ledger ceiling, prices and preference fixed. Toggling an unrelated service preserves the selected offer’s kind, price, basis, performance count and confirmation availability wherever applicable. Settings choices and the set of recovery routes can change. This is a bounded observation about wiring, outside the domain. Carry forward the technique of naming exactly which observations must stay invariant and which inputs may vary.
 
 ## F19. Identify and test domain laws
 

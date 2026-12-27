@@ -45,6 +45,8 @@ Capture the option’s identity once for Settings, selection and recovery. A rec
 
 A saved preference can legitimately refer to an absent generator. Show new work as unavailable and keep the original preference until the producer changes it. Existing operations retain their own [recovery eligibility](0023-generation-authority-and-evidence.md#offers-history-and-recovery). All installed options use the same ledger limit for prices.
 
+The [recovery table](../../tests/unit/main/test_desktop_entrypoint.py) exercises each option above against absent, matching and mismatched recovery. The [offer matrix](../../tests/functional/main/test_generator_installations.py) varies installed services independently of the saved preference. Direct Mureka supports inspection even without its service. An absent fal or WaveSpeed service leaves its saved preference unavailable. A price above the ledger limit prevents a quote while preserving inspection and the installed recovery route. See [how these tests complement the desktop scenarios](0014-acceptance-test-driven-development.md#choosing-a-representative-adapter).
+
 ## Who calls Settings
 
 Settings brings several decisions together on one screen. Keep management of preferences in the application and reuse domain values where their meaning matters. A default budget could seed a new production run. Only the run can grant a reservation. Give each caller a [dedicated contract](0020-dedicated-business-contracts.md) for its own responsibility.

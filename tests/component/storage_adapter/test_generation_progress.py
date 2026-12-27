@@ -25,6 +25,7 @@ from bible_music.domain.scripture import (
 from bible_music.domain.usd import USD
 from bible_music.storage_adapter.production_runs import SqliteProductionRuns
 from bible_music.storage_adapter.sqlite import initialize_schema
+from tests.fixtures.money import dollars
 from tests.fixtures.verse import seed_verse_arrangement
 
 pytestmark = [pytest.mark.component, pytest.mark.q1]
@@ -38,8 +39,8 @@ REQUEST = GenerationRequest(
     "Solo",
 )
 JOB = Evidence(Status.ACCEPTED, "job")
-QUOTE = GenerationQuote(REQUEST, Generation(SONG, 2), RequestPrice(USD(3_000)))
-LIMITS = RunLimits(USD(3_000), 2, 0)
+QUOTE = GenerationQuote(REQUEST, Generation(SONG, 2), RequestPrice(dollars("3")))
+LIMITS = RunLimits(dollars("3"), 2, 0)
 
 
 @pytest.fixture
@@ -86,7 +87,7 @@ def test_losing_access_after_a_competing_send_cannot_release_the_pair(
     with pytest.raises(ValueError, match="fresh reservation"):
         ledger.reject_unsubmitted(run.run_id, "pair", QUOTE)
     pending = competitor.get(run.run_id)
-    assert pending.balance.reserved == USD(3_000)
+    assert pending.balance.reserved == dollars("3")
     assert pending.attempts[SONG].held == 2
     assert pending.operation("pair").evidence == Evidence(Status.UNCERTAIN)
 
@@ -123,16 +124,18 @@ def test_an_overlapping_report_cannot_replace_a_debit_or_block_the_final_set(
     recovery = SqliteProductionRuns(lambda: nullcontext(connection))
     assert recovery.progress(*pair).operation.evidence == JOB
     report = GenerationReport(Evidence(Status.SETTLED, "job", USD(0)), ("b", "a"))
-    ledger.record(*pair, Evidence(Status.SETTLED, charge=USD(1_750)))
+    ledger.record(*pair, Evidence(Status.SETTLED, charge=dollars("1.75")))
 
     results = recovery.record_progress(*pair, report)
     assert results.recordings == (Recording("b"), Recording("a"))
-    assert results.operation.evidence == Evidence(Status.SETTLED, "job", USD(1_750))
+    assert results.operation.evidence == Evidence(
+        Status.SETTLED, "job", dollars("1.75")
+    )
     assert results.operation.disputed_charge == USD(0)
     assert ledger.generations(SONG) == (results,)
     run = ledger.get(pair[0])
     assert run.operation("pair") == results.operation
-    assert run.balance.spent == USD(1_750)
+    assert run.balance.spent == dollars("1.75")
     assert run.remaining_attempts(SONG) == 0
 
 
@@ -147,7 +150,7 @@ def test_a_blank_loss_reason_cannot_hide_a_pending_result(
 
 @pytest.mark.parametrize(
     "charge, spent",
-    [(USD(1_750), USD(1_750)), (USD(3_001), USD(3_000))],
+    [(dollars("1.75"), dollars("1.75")), (dollars("3.001"), dollars("3"))],
     ids=["valid", "disputed"],
 )
 def test_a_failed_result_write_rolls_back_all_new_evidence(
@@ -168,7 +171,7 @@ def test_a_failed_result_write_rolls_back_all_new_evidence(
     with pytest.raises(ProductionRunStorageError):
         ledger.record_progress(*pair, finished)
     assert ledger.progress(*pair) == known
-    assert ledger.get(pair[0]).balance.calculated == USD(3_000)
+    assert ledger.get(pair[0]).balance.calculated == dollars("3")
     connection.execute("DROP TRIGGER interrupt_second")
     assert ledger.record_progress(*pair, finished).pending == ("a", "b")
     assert ledger.get(pair[0]).balance.spent == spent
@@ -178,17 +181,19 @@ def test_a_changed_set_cannot_amend_the_ledger_in_the_same_report(
     ledger: SqliteProductionRuns, pair: tuple[str, str]
 ) -> None:
     known = ledger.record_progress(*pair, GenerationReport(None, ("a", "b")))
-    changed = GenerationReport(Evidence(Status.SETTLED, "job", USD(75)), ("a", "c"))
+    changed = GenerationReport(
+        Evidence(Status.SETTLED, "job", dollars("0.075")), ("a", "c")
+    )
     with pytest.raises(ValueError, match="result"):
         ledger.record_progress(*pair, changed)
     assert ledger.progress(*pair) == known
-    assert ledger.get(pair[0]).balance.calculated == USD(3_000)
+    assert ledger.get(pair[0]).balance.calculated == dollars("3")
 
 
 def test_replaying_a_report_needs_no_writes_and_preserves_each_recording(
     connection: Connection, ledger: SqliteProductionRuns, pair: tuple[str, str]
 ) -> None:
-    receipt = Evidence(Status.SETTLED, "job", USD(1_750))
+    receipt = Evidence(Status.SETTLED, "job", dollars("1.75"))
     ledger.record_progress(*pair, GenerationReport(receipt, ("b", "a")))
     ledger.mark_unavailable(*pair, "b", "Expired")
     known = ledger.progress(*pair)
@@ -200,3 +205,36 @@ def test_replaying_a_report_needs_no_writes_and_preserves_each_recording(
     repeated = GenerationReport(Evidence(Status.ACCEPTED, "job"), ("a", "b", "a"))
     assert ledger.record_progress(*pair, repeated) == known
     assert ledger.progress(*pair) == known
+
+
+def test_a_known_job_and_results_survive_separately_from_retrieval(
+    ledger: SqliteProductionRuns, connection: Connection, pair: tuple[str, str]
+) -> None:
+    key = pair
+    assert ledger.progress(*key).request == REQUEST
+    reopened = SqliteProductionRuns(lambda: nullcontext(connection))
+    job = reopened.progress(*key)
+    assert job.recordings is None
+    assert job.operation.evidence == Evidence(Status.ACCEPTED, "job")
+    assert job.operation.calculated == dollars("3")
+
+    report = GenerationReport(
+        Evidence(Status.SETTLED, charge=dollars("1.75")), ("b", "a")
+    )
+    response = reopened.record_progress(*key, report)
+    assert response.recordings == (Recording("b"), Recording("a"))
+    assert ledger.generations(SONG) == (response,)
+    assert ledger.get(key[0]).balance.spent == dollars("1.75")
+    assert response.operation.evidence == Evidence(
+        Status.SETTLED, "job", dollars("1.75")
+    )
+    assert ledger.progress(*key) == response
+    assert ledger.record_progress(*key, report) == response
+
+    ledger.mark_unavailable(*key, "b", "Download expired.")
+    assert ledger.progress(*key).pending == ("a",)
+    ledger.mark_unavailable(*key, "a", "Provider removed it.")
+    assert ledger.progress(*key).recordings == (
+        Recording("b", unavailable="Download expired."),
+        Recording("a", unavailable="Provider removed it."),
+    )

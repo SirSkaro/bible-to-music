@@ -320,20 +320,47 @@ def test_miswired_services_fail_before_accessing_keys_or_providers(
     assert not service.mock_calls
 
 
-def test_the_desktop_cannot_sell_work_without_a_recovery_client() -> None:
+@pytest.mark.parametrize(
+    ("kind", "recovery", "legal"),
+    [
+        ("free", "absent", False),
+        ("free", "matching", True),
+        ("free", "different", False),
+        ("preview", "absent", True),
+        ("preview", "matching", True),
+        ("preview", "different", False),
+        ("quoted", "absent", False),
+        ("quoted", "matching", True),
+        ("quoted", "different", False),
+    ],
+)
+def test_only_a_preview_can_omit_recovery_and_any_recovery_must_match(
+    kind: str, recovery: str, legal: bool
+) -> None:
+    identity = GeneratorIdentity("studio", "song")
     preparation, submitter = Mock(), Mock()
-    preparation.identity.return_value = submitter.identity.return_value = (
-        GeneratorIdentity("studio", "song")
-    )
-    with pytest.raises(ValueError, match="recovery"):
-        desktop.InstalledGenerator(
-            "Studio", desktop.PreviewedGenerator(preparation, submitter)
+    preparation.identity.return_value = submitter.identity.return_value = identity
+    option = {
+        "free": desktop.FreeGenerator(preparation),
+        "preview": desktop.PreviewedGenerator(preparation),
+        "quoted": desktop.PreviewedGenerator(preparation, submitter),
+    }[kind]
+    recover = None
+    if recovery != "absent":
+        recover = Mock()
+        recover.return_value.identity.return_value = (
+            replace(identity)
+            if recovery == "matching"
+            else replace(identity, provider="other")
         )
 
-
-def test_free_generation_also_needs_recovery_for_an_interrupted_recording() -> None:
-    with pytest.raises(ValueError, match="recovery"):
-        desktop.InstalledGenerator("Speech", desktop.FreeGenerator(Mock()))
+    if legal:
+        installed = desktop.InstalledGenerator("Studio", option, recover)
+        assert installed.recover is recover
+        assert installed.option.identity == identity
+    else:
+        with pytest.raises(ValueError, match="recovery"):
+            desktop.InstalledGenerator("Studio", option, recover)
 
 
 def test_preview_cannot_replace_the_default_generator_under_a_different_label(
@@ -347,18 +374,6 @@ def test_preview_cannot_replace_the_default_generator_under_a_different_label(
         with pytest.raises(ValueError, match="Duplicate generator"):
             desktop.create_workspace_window(Path("work.sqlite"))
     window.assert_not_called()
-
-
-def test_a_preview_can_retain_recovery_for_earlier_work_by_the_same_generator() -> None:
-    preparation, recover = Mock(), Mock()
-    identity = GeneratorIdentity("studio", "song")
-    preparation.identity.return_value = identity
-    recover.return_value.identity.return_value = replace(identity)
-    installed = desktop.InstalledGenerator(
-        "Studio", desktop.PreviewedGenerator(preparation), recover
-    )
-    assert installed.recover is recover
-    assert installed.option.identity == identity
 
 
 def test_a_checked_installation_cannot_lose_its_recovery_factory() -> None:
