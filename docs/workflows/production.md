@@ -104,6 +104,12 @@ Choose **Resume generation** on an outstanding request when the original recover
 
 The [desktop examples](../../tests/acceptance/main/test_passages_home.py) use controlled generators. One request settles with only the first of two recordings saved. Resuming retrieves the second. Another request loses its first reply, acquires a job ID and delivers audio without a receipt. The producer can review the recording and reopen the same review.
 
+### Review a recovered pair
+
+In the [offline example](../roadmap.md#47-from-scripture-to-two-reviewable-takes), the producer changes direction while one recording is missing. **Resume generation** retrieves the second performance of the earlier arrangement. Open the song passage and select each take in turn. Check **Arrangement** for the original prompt and operation, then choose **Review selected take**. The first observation omits “with” from “We sing with joy give thanks.” The second matches the verse. Neither performance owes the repeated chorus approved later.
+
+Reopen the workspace with provider access unavailable. Select each take, open its saved review from history and choose **Play take**. Both recordings remain available even if the provider never confirmed the charge.
+
 ## Produce, review, and choose
 
 ```mermaid

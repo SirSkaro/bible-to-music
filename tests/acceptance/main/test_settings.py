@@ -213,14 +213,7 @@ def test_authorize_only_the_inspected_pair_within_the_plan_budget(
     producer.choose_generator("Mureka · O2")
     producer.enter_key(key)
     reads = local_keys.reads
-    producer.start_passage("Studio edition 2026", "Titus 1:1", "1 Begin again today.")
-    producer.preview_passage()
-    producer.save_passage()
-    producer.arrange_song_passage(1)
-    producer.fix_structure("Verse only")
-    producer.fix_prompt("Muted brass")
-    producer.preview_arrangement()
-    producer.approve_arrangement()
+    approve_verse(producer)
     producer.allow_attempts_per_song(1)
     producer.set_run_cap_cents(14)
     producer.inspect_request()
@@ -261,7 +254,7 @@ def test_authorize_only_the_inspected_pair_within_the_plan_budget(
     producer.arrange_song_passage(1)
     producer.generate_spoken_take()
     producer.expect_run_budget("$0.14", "$0.045", "$0.09", "$0.005")
-    producer.expect_spoken_words("Begin again today.")
+    producer.expect_spoken_words("We sing with joy give thanks.")
     traffic.complete()
 
 
@@ -273,7 +266,7 @@ def expect_pair(traffic: Exchanges, key: str, reply: object) -> None:
         reply,
         body={
             "model": "mureka-o2",
-            "lyrics": "[Verse]\nBegin again today.",
+            "lyrics": "[Verse]\nWe sing with joy give thanks.",
             "prompt": "Muted brass",
             "n": 2,
             "gender": "female",
@@ -282,22 +275,29 @@ def expect_pair(traffic: Exchanges, key: str, reply: object) -> None:
     )
 
 
-def authorize_pair(producer: PassagesScenario, key: str) -> None:
-    producer.open_workspace()
-    producer.choose_generator("Mureka · O2")
-    producer.enter_key(key)
-    producer.start_passage("Studio edition 2026", "Titus 1:1", "1 Begin again today.")
+def approve_verse(producer: PassagesScenario) -> tuple[str, str]:
+    producer.start_passage(
+        "Studio edition 2026", "Titus 1:1", "1 We sing with joy give thanks."
+    )
     producer.preview_passage()
     producer.save_passage()
     producer.arrange_song_passage(1)
     producer.fix_structure("Verse only")
     producer.fix_prompt("Muted brass")
     producer.preview_arrangement()
-    producer.approve_arrangement()
+    return producer.approve_arrangement()
+
+
+def authorize_pair(producer: PassagesScenario, key: str) -> tuple[str, str]:
+    producer.open_workspace()
+    producer.choose_generator("Mureka · O2")
+    producer.enter_key(key)
+    approval = approve_verse(producer)
     producer.allow_attempts_per_song(2)
     producer.set_run_cap_cents(9)
     producer.inspect_request()
     producer.request_performance()
+    return approval
 
 
 def test_losing_the_submission_reply_never_buys_another_pair_on_resume(
@@ -357,39 +357,29 @@ def test_resume_checks_the_saved_task_with_the_current_key_after_access_fails(
     traffic.complete()
 
 
-def test_resume_only_the_missing_original_then_audition_both_offline(
-    mureka_workspaces: tuple[PassagesScenario, PassagesScenario, Exchanges],
-    local_keys: LocalKeychain,
-    review_database: Path,
-    caplog: pytest.LogCaptureFixture,
+def expire_second_link(
+    traffic: Exchanges, key: str, signature: str, first: bytes, receipt: USD | None
 ) -> None:
-    producer, _, traffic = mureka_workspaces
-    first, second = REPEATED_WAV.read_bytes(), TERMINAL_WAV.read_bytes()
-    key, signature = token_hex(), token_hex()
-    expect_pair(traffic, key, {"id": "8100", "status": "preparing"})
-    authorize_pair(producer, key)
+    if receipt is not None:
+        traffic.charges["8100"] = receipt
     first_url = "https://audio.invalid/9101.wav"
     expired = f"https://audio.invalid/9102.wav?signature={signature}"
-    renewed = "https://audio.invalid/renewed.wav"
-    a = {"id": "9101", "wav_url": first_url}
-    b = {"id": "9102", "wav_url": expired}
+    saved = {"id": "9101", "wav_url": first_url}
+    pending = {"id": "9102", "wav_url": expired}
     traffic.expect(
         "GET",
         "/v1/song/query/8100",
         key,
-        {"id": "8100", "status": "succeeded", "choices": [a, b]},
+        {"id": "8100", "status": "succeeded", "choices": [saved, pending]},
     )
     traffic.expect("GET", first_url, None, first)
     traffic.expect("GET", expired, None, {"message": "Expired"}, status=403)
-    producer.resume_generation()
-    producer.expect_generation_progress(
-        "1 of 2 recordings saved", "1 recording to retrieve", "$0.09 calculated"
-    )
-    producer.expect_generation_status("1 of 2 recordings available")
-    traffic.complete()
-    producer.restart()
-    producer.open_source_passage("Titus 1:1")
-    producer.arrange_song_passage(1)
+
+
+def renew_second_link(traffic: Exchanges, key: str, second: bytes) -> None:
+    # The provider lists the missing choice first this time.
+    saved = {"id": "9101", "wav_url": "https://audio.invalid/9101.wav"}
+    renewed = "https://audio.invalid/renewed.wav"
     traffic.expect(
         "GET",
         "/v1/song/query/8100",
@@ -397,23 +387,89 @@ def test_resume_only_the_missing_original_then_audition_both_offline(
         {
             "id": "8100",
             "status": "succeeded",
-            "choices": [{"id": "9102", "wav_url": renewed}, a],
+            "choices": [{"id": "9102", "wav_url": renewed}, saved],
         },
     )
     traffic.expect("GET", renewed, None, second)
-    one, two = producer.resume_pair()
-    assert one != two
-    producer.expect_generation_progress("2 of 2 recordings saved", "$0.09 calculated")
-    producer.expect_generation_finished()
+
+
+@pytest.mark.parametrize(
+    ("receipt", "billing"),
+    [(None, "$0.09 calculated"), (USD(45_000_000), "$0.045 settled")],
+    ids=["calculated", "settled"],
+)
+def test_producer_recovers_a_pair_and_reviews_each_original_against_one_approval(
+    mureka_workspaces: tuple[PassagesScenario, PassagesScenario, Exchanges],
+    local_keys: LocalKeychain,
+    review_database: Path,
+    caplog: pytest.LogCaptureFixture,
+    receipt: USD | None,
+    billing: str,
+) -> None:
+    producer, _, traffic = mureka_workspaces
+    first, second = REPEATED_WAV.read_bytes(), TERMINAL_WAV.read_bytes()
+    key, signature = token_hex(), token_hex()
+    # The replay for the second WAV already includes "with".
+    producer.listener_hears("we sing joy give thanks")
+    expect_pair(traffic, key, {"id": "8100", "status": "preparing"})
+    approval = authorize_pair(producer, key)
+    operation = producer.only_generation_operation()
+    producer.expect_no_attempts_left()
     producer.expect_run_budget("$0.09", "$0.00", "$0.00", "$0.00", calculated="$0.09")
+
+    expire_second_link(traffic, key, signature, first, receipt)
+    producer.resume_generation()
+    producer.expect_generation_progress(
+        "1 of 2 recordings saved", "1 recording to retrieve", billing
+    )
+    producer.expect_generation_status("1 of 2 recordings available")
+    producer.back_to_song_passages()
+    producer.open_song_passage(1)
+    saved = producer.wait_for_only_take()
     traffic.complete()
+
+    producer.restart()
+    producer.open_source_passage("Titus 1:1")
+    producer.arrange_song_passage(1)
+    producer.fix_structure("Repeated Scripture chorus")
+    producer.fix_prompt("A different direction.")
+    producer.preview_arrangement()
+    assert producer.approve_arrangement() != approval
+    renew_second_link(traffic, key, second)
+    one, two = producer.resume_pair()
+    assert one == saved and one != two
+    assert producer.only_generation_operation() == operation
+    producer.expect_no_attempts_left()
+    producer.expect_generation_progress("2 of 2 recordings saved", billing)
+    producer.expect_generation_finished()
+    if receipt is None:
+        producer.expect_run_budget(
+            "$0.09", "$0.00", "$0.00", "$0.00", calculated="$0.09"
+        )
+    else:
+        producer.expect_run_budget("$0.09", "$0.045", "$0.00", "$0.045")
+    traffic.complete()
+
+    producer.back_to_song_passages()
+    producer.open_song_passage(1)
+    producer.expect_takes(one, two)
+    producer.open_registered_take(one)
+    omission = producer.review_original(
+        one, approval, operation, prompt="Muted brass", missing_word="with"
+    )
+    producer.open_registered_take(two)
+    match = producer.review_original(two, approval, operation, prompt="Muted brass")
+
     local_keys.locked = True
     producer.restart()
     producer.open_source_passage("Titus 1:1")
     producer.open_song_passage(1)
+    producer.expect_takes(one, two)
     producer.open_registered_take(one)
+    producer.expect_saved_review(omission)
     producer.audition_open_take(first)
     producer.open_registered_take(two)
+    producer.expect_saved_review(match)
     producer.audition_open_take(second)
     traffic.complete()
     for secret in (key, signature):

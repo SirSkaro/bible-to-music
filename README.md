@@ -133,6 +133,12 @@ Faster-whisper 1.2.1 uses an audio decoding argument that PyAV 19 removed. The p
 
 ## Offline use cases
 
+**From Scripture to two reviews.** The [desktop example](docs/workflows/production.md#review-a-recovered-pair) saves one performance, recovers the second after a restart and reviews both against the arrangement they performed. Run both billing cases with synthetic provider replies and recorded listener observations. No key, model download or purchase is needed.
+
+```sh
+.venv/bin/python -m pytest tests/acceptance/main/test_settings.py -k recovers_a_pair
+```
+
 **Production runs.** [Offline examples](tests/acceptance/main/test_production_runs.py) exercise a $10 budget, six attempts per song passage and one repair per take. The [accounting interface](src/bible_music/main/production.py) reserves artist work, listening and region repair, records evidence and reopens runs by ID. Only [generation](src/bible_music/app/generation/generation.py) reserves full performances, saving the approved request and holds together. The examples spend no money and generate no audio. [Run limits and recovery](docs/workflows/production.md#reserve-work-and-reconcile-charges)
 
 `BrowseTakes` lists registered takes by song passage. `GetTake` loads a registered take, its arrangement and the selected audio revision. `RegisterRepair` imports a complete WAV under an existing revision of the take. The desktop sends the selected audio revision in `ListenToTakeCommand`. `ListenToTake` loads the relevant take and arrangement, listens to verified audio, and saves a new review. The immutable `TakeReviewView` carries the exact revision identifiers, evidence, and ordered findings. A finding carries the applicable arranged or heard words, or both, and an audition window when its timing evidence supports one. `GetAuditionAudio` supplies the exact WAV separately from the review view. `ExportWav` uses the displayed review’s audio revision to export a verified copy. [Desktop review](docs/decisions/0013-offline-desktop-take-review.md)

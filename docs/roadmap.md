@@ -2,7 +2,7 @@
 
 The [creative principles](creative-principles.md) guide the six cycles below. See the [futures roadmap](futures.md) for design work on existing behavior and [longer-term production opportunities](production-opportunities.md) for ideas still open for exploration.
 
-**Next — [4.7 · From Scripture to two reviewable takes](#47-from-scripture-to-two-reviewable-takes) · High.** [4.6.6e.3](#466e-enable-the-selected-provider) installs WaveSpeed, verified with controlled HTTPS. **4.6.6e.4** is an optional live desktop experiment requiring fresh authorization. It does not block 4.7. The [one previous purchase](wavespeed-o2-research.md#one-live-purchase) was outside the desktop. Hold fal funding. Use a fresh development workspace for [4.6.6e.1’s recovery fields](decisions/0010-local-sqlite-persistence.md#offline-generation).
+**Next — [5 · Automated production and review](#5-automated-production-and-review).** [Cycle 4](#47-from-scripture-to-two-reviewable-takes) closes with an offline desktop example covering generation through review. [4.6.6e.3](#466e-enable-the-selected-provider) installs WaveSpeed, tested with controlled HTTPS. **4.6.6e.4** is on hold pending fresh authorization. The [one previous purchase](wavespeed-o2-research.md#one-live-purchase) was outside the desktop. Hold fal funding. Use a fresh development workspace for [4.6.6e.1’s recovery fields](decisions/0010-local-sqlite-persistence.md#offline-generation).
 
 ## At a glance
 
@@ -45,8 +45,8 @@ The [creative principles](creative-principles.md) guide the six cycles below. Se
 | Respect recovery deadlines across restarts and distinguish provider deletion from a failed lookup | [Implemented offline · 4.6.6e.1](decisions/0024-workspace-generation-recovery.md#timing-and-intervention) |
 | Recover eligible purchases while working on another song and after reopening | [Implemented offline · 4.6.6e.2](decisions/0024-workspace-generation-recovery.md) · WaveSpeed with free reads |
 | Enable live generation in the installed desktop | [Installed · 4.6.6e.3](#466e-enable-the-selected-provider) · WaveSpeed O2, tested offline. Live desktop purchase unverified |
-| Generate and review two takes across a restart | [Next · 4.7](#47-from-scripture-to-two-reviewable-takes) · Controlled pair |
-| Coordinate generation, review, repair and ranking across restarts | [Planned · 5](#5-automated-production-and-review) |
+| Generate and review two takes across a restart | [Demonstrated offline · 4.7](#47-from-scripture-to-two-reviewable-takes) · With and without a receipt |
+| Coordinate generation, review, repair and ranking across restarts | [Next · 5](#5-automated-production-and-review) |
 | Monitor a production run in the desktop workspace | [Planned · 6](#6-production-workspace-and-monitoring) |
 | Evaluate pronunciation and other rubric criteria with a targeted listener | [Needs labeled examples](#targeted-listening) |
 
@@ -211,7 +211,7 @@ The ledger records the accounting target. Offline generation binds the approved 
 
 ### 4. Generate and register takes
 
-**In progress.** Each implementation slice includes the desktop interaction that exercises it. The producer needs to see which arrangement will be performed, what the run can afford and what happened to the request. Let those interactions shape the use cases. [Cycle 6](#6-production-workspace-and-monitoring) brings monitoring together across the whole run.
+**Implemented.** The desktop shows which arrangement will be performed, what the run can afford and what happened to each request. The producer can review each saved original independently. [Cycle 6](#6-production-workspace-and-monitoring) brings monitoring together across the whole run.
 
 | Slice | Demonstration | Estimated effort | Recommended reasoning |
 | --- | --- | --- | --- |
@@ -221,9 +221,9 @@ The ledger records the accounting target. Offline generation binds the approved 
 | 4.4 · Done | [Recover interrupted work](#44-generation-progress-and-billing) without paying twice | Moderate–substantial | Extra High |
 | 4.5 · Done | [Protect work in progress](#45-when-an-action-is-allowed) during deletion and storage pressure | Small–moderate | High |
 | 4.6 · Installed | [Exercise Mureka offline](#46-mureka) and [evaluate fal and WaveSpeed with O2](#466-live-verification) | See estimates below | High to Extra High |
-| 4.7 · Next | [Prove the complete path](#47-from-scripture-to-two-reviewable-takes) through restart and review | Small–moderate | High |
+| 4.7 · Done | [Prove the complete path](#47-from-scripture-to-two-reviewable-takes) through restart and review | Small–moderate | High |
 
-Use **High** for changes with established contracts and local invariants. Budget **Extra High** for independent lifecycles in 4.4 and provider uncertainty in 4.6. Revisit the estimate for 4.7 if the selected provider changes the recovery contract.
+Use **High** for changes with established contracts and local invariants. Budget **Extra High** for independent lifecycles in 4.4 and provider uncertainty in 4.6.
 
 #### 4.1 One offline performance in the desktop
 
@@ -318,7 +318,7 @@ Keep offline speech available throughout. Develop and verify 4.6.1–4.6.5 witho
 | 4.6.6e.2 · Implemented offline | [Recover throughout the workspace and on reopening](decisions/0024-workspace-generation-recovery.md) | Moderate–large | Extra High |
 | 4.6.6e.2 · Compared offline | [Keep synchronous steps and desktop observation](decisions/0024-workspace-generation-recovery.md#when-to-reconsider-synchronous-ports) | Small–moderate | High |
 | 4.6.6e.3 · Installed | [Enable WaveSpeed in the installed desktop](#466e-enable-the-selected-provider) | Small–moderate | High |
-| 4.6.6e.4 · Optional | Try one live desktop purchase with fresh producer authorization | Small | High |
+| 4.6.6e.4 · On hold | Try one live desktop purchase with fresh producer authorization | Small | High |
 
 **From 4.4.** A generator gets the original run ID, operation ID and prepared request at submission. Reconciliation gets the saved progress, including any known job ID. Retrieval gets the progress and a stable result ID. Provider-specific URLs, credentials and job lookup details stay in the adapter. Supply a final result set only when it is stable. Check whether results can expire before that point. Revisit the contract if the provider requires incremental retrieval. Free speech and quoted generation use separate submission ports and share one ledger.
 
@@ -548,11 +548,20 @@ Record dated observations separately from assumptions. Turn sanitized exchanges 
 
 **Operational limits.** [Pricing evidence and open questions](wavespeed-o2-research.md#installed-desktop) support the assumption of zero-cost reads. Opening a workspace can immediately use the current key for outstanding jobs with a known ID. A missing ID can leave a reservation unresolved. Recovery never submits. The actual charge can differ from the estimate. Preserve calculated expenditure until independent reconciliation is justified.
 
-**4.6.6e.4 · Optional live experiment.** Obtain fresh authorization for the exact request and spend before any purchase. Observe desktop submission, recovery and local playback. Record sanitized evidence separately from the offline suite. Use an isolated workspace and the Settings entry for WaveSpeed. Check for one generation POST, the original prediction after reopening and local playback with provider access removed. Stop on an ambiguous response. Never purchase again to recover a missing ID.
+**4.6.6e.4 · Optional live experiment on hold.** Obtain fresh authorization for the exact request and spend before any purchase. Observe desktop submission, recovery and local playback. Record sanitized evidence separately from the offline suite. Use an isolated workspace and the Settings entry for WaveSpeed. Check for one generation POST, the original prediction after reopening and local playback with provider access removed. Stop on an ambiguous response. Never purchase again to recover a missing ID.
 
 #### 4.7 From Scripture to two reviewable takes
 
-Plan a supplied passage, approve an arrangement with a fixed prompt and request two performances through the desktop. Interrupt after saving the first. Reopen, recover the second and review both originals against the approved arrangement. Verify two distinct takes, two accepted attempts and one operation counted once, with or without settlement. Use a controlled two-choice request even if the selected live service generates one song at a time. Keep its actual contract intact. Reopen with the provider unavailable and audition both recordings from SQLite.
+**Demonstrated offline.** The [desktop example](../tests/acceptance/main/test_settings.py) starts with a supplied verse, approves a verse-only arrangement with the fixed prompt “Muted brass” and submits one request for two performances. The first WAV saves and the second link expires. After reopening, the producer approves a repeated chorus and a different prompt before choosing **Resume generation**. The provider lists the choices in reverse order. Only the missing WAV downloads. The first take keeps its identity.
+
+| Evidence for the same two attempts | Calculated | Settled | Reserved | Available under a $0.09 cap |
+| --- | --- | --- | --- | --- |
+| Accepted without a receipt | $0.09 | $0.00 | $0.00 | $0.00 |
+| $0.045 debit confirmed before the second download | $0.00 | $0.045 | $0.00 | $0.045 |
+
+In both cases the first recorded observation omits “with” and the second matches. Each saved review names its own take and original audio revision and the same earlier arrangement revision. After another restart with the key store locked, the producer reopens each review and plays the exact WAV from SQLite. The [controlled direct Mureka service](decisions/0014-acceptance-test-driven-development.md#choosing-a-representative-adapter) supplies the pair. Installed WaveSpeed still offers one performance per request.
+
+**Handoff to cycle 5.** The producer drives each step here. Keep the operation identity for recovery, the take and audio revision for review, and the performed arrangement for comparison. A finished delivery can have calculated expenditure. A second review or a new approval gives no authority to submit again. Reuse [workspace recovery](decisions/0024-workspace-generation-recovery.md) when deciding how automation should resume unfinished work.
 
 ### 5. Automated production and review
 

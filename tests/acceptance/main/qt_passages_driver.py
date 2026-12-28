@@ -502,13 +502,16 @@ class QtPassagesDriver:
         assert "Chorus · Lead · Scripture · word 19" in description
         assert description.endswith(f"\n{chorus}")
 
-    def approve_arrangement(self) -> None:
+    def approve_arrangement(self) -> tuple[str, str]:
         self._click("approveArrangement")
         assert self._wait_until(self._button("previewArrangement").isEnabled)
         assert not self._button("approveArrangement").isEnabled()
         assert self._window is not None
         preview = self._window.findChild(QPlainTextEdit, "arrangementPreview")
-        assert "Approved" in preview.toPlainText()
+        heading = preview.toPlainText().splitlines()[0]
+        label, identity, revision = heading.split(" · ")
+        assert label == "Approved arrangement" and revision.startswith("revision ")
+        return identity, revision.removeprefix("revision ")
 
     def authorize_refrain(self, refrain: str) -> None:
         assert self._window is not None
@@ -688,17 +691,29 @@ class QtPassagesDriver:
     def try_resume_again(self) -> None:
         self._repeat_click("resumeGeneration")
 
+    def only_generation_operation(self) -> str:
+        assert self._window is not None
+        operations = self._window.findChild(QComboBox, "generationOperation")
+        assert operations.isVisible() and operations.count() == 1
+        _, _, operation = operations.currentText().partition(" · Request ")
+        assert operation
+        return operation
+
     def expect_saved_matching_review(self) -> None:
+        evidence = self._open_saved_review()
+        assert "Outcome: Matches arrangement" in evidence, evidence
+
+    def expect_saved_review(self, evidence: str) -> None:
+        assert self._open_saved_review() == evidence
+
+    def _open_saved_review(self) -> str:
         assert self._window is not None
         history = self._window.findChild(QListWidget, "reviewHistory")
         assert history.count() == 1
         history.setCurrentRow(0)
         self._click("openHistoryReview")
         self._expect_review_status("Saved review opened.")
-        evidence = self._window.findChild(
-            QPlainTextEdit, "reviewEvidence"
-        ).toPlainText()
-        assert "Outcome: Matches arrangement" in evidence, evidence
+        return self._window.findChild(QPlainTextEdit, "reviewEvidence").toPlainText()
 
     def generate_first_of_pair(self) -> str:
         assert self._window is not None
@@ -876,14 +891,46 @@ class QtPassagesDriver:
         assert "macOS speech" in text and "22050" in text
         assert f"Lyrics sent\n{lyrics}" in text
 
+    def review_original(
+        self,
+        take_id: str,
+        approval: tuple[str, str],
+        operation: str,
+        *,
+        prompt: str,
+        missing_word: str | None = None,
+    ) -> str:
+        assert self._window is not None
+        revisions = self._window.findChild(QComboBox, "audioRevisions")
+        assert revisions.currentText() == "Original"
+        original = revisions.currentData()
+        request = self._window.findChild(
+            QPlainTextEdit, "takeArrangement"
+        ).toPlainText()
+        assert f"Operation · {operation}" in request.splitlines()
+        assert f"Approved prompt\n{prompt}\nPrompt sent verbatim" in request
+        evidence = self._review_selected_take()
+        lines = evidence.splitlines()
+        identity, revision = approval
+        assert f"Take: {take_id}" in lines
+        assert f"Audio revision: {original}" in lines
+        assert f"Arrangement: {identity} (revision {revision})" in lines
+        if missing_word is None:
+            assert "Outcome: Matches arrangement" in lines
+        else:
+            assert "Outcome: Omitted lyrics" in lines
+            assert f"Missing word: {missing_word}" in lines
+        return evidence
+
     def review_and_expect_match(self) -> None:
+        evidence = self._review_selected_take()
+        assert "Outcome: Matches arrangement" in evidence, evidence
+
+    def _review_selected_take(self) -> str:
         assert self._window is not None
         self._click("reviewSelectedTake")
         self._expect_review_status("Review saved.")
-        evidence = self._window.findChild(
-            QPlainTextEdit, "reviewEvidence"
-        ).toPlainText()
-        assert "Outcome: Matches arrangement" in evidence, evidence
+        return self._window.findChild(QPlainTextEdit, "reviewEvidence").toPlainText()
 
     def _preference(self) -> QComboBox:
         self._click("settings")
