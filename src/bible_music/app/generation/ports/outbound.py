@@ -54,6 +54,8 @@ class RecoveryTimingReader(Protocol):
 
 
 class GenerationRecords(Protocol):
+    def pause_automatic_checks(self, run_id: str, operation_id: str) -> None: ...
+
     def mark_unavailable(
         self, run_id: str, operation_id: str, result_id: str, reason: str
     ) -> None: ...
@@ -189,3 +191,7 @@ class GenerationSnapshotReader(Protocol):
     ) -> tuple[Optional[ProductionRun], tuple[GenerationProgress, ...]]:
         """Read the plan's run and this song's operations at the same instant."""
         ...
+
+
+class RecoveryScheduleReader(RecoveryTimingReader, Protocol):
+    def outstanding_generations(self) -> tuple[GenerationProgress, ...]: ...

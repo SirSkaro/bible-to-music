@@ -116,7 +116,7 @@ class QtPassagesDriver:
         assert self._window is not None
         usage = self._window.findChild(QLabel, "workspaceRecordingUsage")
         assert usage is not None and usage.isVisible()
-        assert f"{used_bytes:,} bytes used" in usage.text()
+        assert self._wait_until(lambda: f"{used_bytes:,} bytes used" in usage.text())
         assert f"{limit_bytes:,} byte limit" in usage.text()
         if overage_bytes:
             assert f"{overage_bytes:,} bytes over" in usage.text()
@@ -431,6 +431,17 @@ class QtPassagesDriver:
         assert passage is not None and passage.isVisible()
         assert passage.toPlainText() == text
 
+    def wait_for_only_take(self) -> str:
+        assert self._window is not None
+        browser = self._window.findChild(QTreeWidget, "takeBrowser")
+        assert browser is not None and browser.isVisible()
+        assert self._wait_until(
+            lambda: browser.topLevelItemCount() > 0 and browser.isEnabled()
+        )
+        only = browser.topLevelItem(0).child(0).text(0)
+        self.expect_takes(only)
+        return only
+
     def expect_takes(self, *take_names: str) -> None:
         assert self._window is not None
         browser = self._window.findChild(QTreeWidget, "takeBrowser")
@@ -651,7 +662,9 @@ class QtPassagesDriver:
     def expect_generation_status(self, message: str) -> None:
         assert self._window is not None
         status = self._window.findChild(QLabel, "generationStatus")
-        assert status.isVisible() and message in status.text(), status.text()
+        assert self._wait_until(
+            lambda: status.isVisible() and message in status.text()
+        ), status.text()
 
     def expect_generation_finished(self) -> None:
         assert self._window is not None
@@ -821,7 +834,9 @@ class QtPassagesDriver:
         assert self._window is not None
         status = self._window.findChild(QLabel, "generationStatus")
         assert self._wait_until(self._button("previewArrangement").isEnabled)
-        assert status.text().startswith("Saved take "), status.text()
+        assert self._wait_until(lambda: status.text().startswith("Saved take ")), (
+            status.text()
+        )
         return status.text().removeprefix("Saved take ")
 
     def expect_spoken_words(self, *lines: str) -> None:

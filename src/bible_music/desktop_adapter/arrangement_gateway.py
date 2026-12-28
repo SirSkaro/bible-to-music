@@ -62,6 +62,7 @@ from .generation_presenter import (
     Offer,
     RequestPreview,
 )
+from .workspace_recovery import WorkspaceRecovery
 
 
 class QtArrangementGateway(BackgroundGateway):
@@ -73,6 +74,7 @@ class QtArrangementGateway(BackgroundGateway):
         inspect_generation: InspectGenerationPort,
         generate: GenerateTakesPort,
         resume: ResumeGenerationPort,
+        recovery: Optional[WorkspaceRecovery] = None,
     ) -> None:
         super().__init__(
             (
@@ -92,6 +94,7 @@ class QtArrangementGateway(BackgroundGateway):
         self._inspect_generation = inspect_generation
         self._generate = generate
         self._resume = resume
+        self._recovery = recovery
 
     def inspect_generation(
         self,
@@ -109,7 +112,8 @@ class QtArrangementGateway(BackgroundGateway):
                 offer=_offer(inspection.offer),
                 operations=tuple(
                     HistoryEntry(
-                        result=_operation(entry.progress), can_resume=entry.can_resume
+                        result=present_operation(entry.progress),
+                        can_resume=entry.can_resume,
                     )
                     for entry in inspection.history.entries
                 ),
@@ -135,7 +139,14 @@ class QtArrangementGateway(BackgroundGateway):
             confirmation=consent.confirmation,
         )
 
-        self._perform(lambda: _operation(self._generate(command)), saved, failed)
+        def submitted(result: GenerationResult) -> None:
+            if self._recovery:
+                self._recovery.wake()
+            saved(result)
+
+        self._perform(
+            lambda: present_operation(self._generate(command)), submitted, failed
+        )
 
     def resume(
         self,
@@ -145,7 +156,24 @@ class QtArrangementGateway(BackgroundGateway):
         failed: Callable[[str], None],
     ) -> None:
         command = ResumeGenerationCommand(run_id, operation_id)
-        self._perform(lambda: _operation(self._resume(command)), saved, failed)
+        recovery = self._recovery
+        if recovery and not recovery.begin_manual((run_id, operation_id)):
+            failed("Already recovering this request.")
+            return
+
+        def finish[T](callback: Callable[[T], None]) -> Callable[[T], None]:
+            def deliver(value: T) -> None:
+                if recovery:
+                    recovery.end_manual()
+                callback(value)
+
+            return deliver
+
+        self._perform(
+            lambda: present_operation(self._resume(command)),
+            finish(saved),
+            finish(failed),
+        )
 
     def latest(
         self,
@@ -228,7 +256,7 @@ def _preview(view: RequestPreviewView) -> RequestPreview:
     )
 
 
-def _operation(view: GenerationProgressView) -> GenerationResult:
+def present_operation(view: GenerationProgressView) -> GenerationResult:
     return GenerationResult(
         run_id=view.run_id,
         operation_id=view.operation_id,

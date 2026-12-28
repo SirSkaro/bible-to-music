@@ -88,6 +88,8 @@ Choose **Back to song passages**, select the song and choose **Open song passage
 
 After an interruption, open **Arrange song passage** and select the outstanding request. Its history stays visible even if the preference for new work cannot be read. **Resume generation** is available when the original generator’s recovery implementation is installed. It checks that operation and retrieves any missing recordings still available. A new **Generate take** spends a fresh attempt. Local speech has no remote job history or download service. [Recovery behavior and controlled examples](docs/workflows/production.md#resume-generation)
 
+In the [offline WaveSpeed examples](tests/acceptance/main/test_wavespeed_generation.py), eligible purchases continue while you work on another song and when you reopen the workspace. Closing waits for active checks. A missing key or full disk can pause automatic checks. Resolve the problem and choose **Resume generation** for that request. [Workspace recovery](docs/decisions/0024-workspace-generation-recovery.md)
+
 Use **Recording limit…** in Passages to set the workspace limit in bytes. Passages shows the stored recording usage, available space on disk, and any overage. Open a saved source passage to see the recording usage for its plan revision. [Storage-aware production](docs/workflows/production.md#storage-aware-production)
 
 Choose **Delete take…** from an open take or **Delete passage plan…** from a saved source passage. Review the affected data and estimated reusable recording space before confirming. Outstanding generation protects its plan. If the affected records change, preview plan deletion again. [Production deletion](docs/workflows/production.md#deletion-and-passage-cleanup)

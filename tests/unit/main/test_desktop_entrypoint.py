@@ -1,5 +1,6 @@
 from collections.abc import Iterator
 from dataclasses import FrozenInstanceError, replace
+from decimal import Decimal
 from pathlib import Path
 from sqlite3 import OperationalError
 from unittest.mock import Mock, patch
@@ -383,3 +384,22 @@ def test_a_checked_installation_cannot_lose_its_recovery_factory() -> None:
     )
     with pytest.raises(FrozenInstanceError):
         installed.recover = None
+
+
+@pytest.mark.parametrize("reads", [None, Decimal("0.01"), Decimal("0.00")])
+def test_only_a_service_with_free_reads_can_start_workspace_observation(
+    workspace: tuple[Mock, Mock],
+    reads: Decimal | None,
+) -> None:
+    window, _ = workspace
+    service = Mock(reads_usd=reads)
+    with patch.object(desktop, "WorkspaceRecovery") as observe:
+        desktop.create_workspace_window(
+            Path("studio.sqlite"), wavespeed_service=service
+        )
+    if reads == 0:
+        assert window.call_args.kwargs["recovery"] is observe.return_value
+    else:
+        observe.assert_not_called()
+        assert window.call_args.kwargs["recovery"] is None
+    service.session.assert_not_called()

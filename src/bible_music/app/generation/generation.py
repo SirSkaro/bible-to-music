@@ -422,6 +422,9 @@ class ResumeGeneration:
 
     def __call__(self, command: ResumeGenerationCommand) -> GenerationProgressView:
         progress = self._records.progress(command.run_id, command.operation_id)
+        return self.resume(progress)
+
+    def resume(self, progress: GenerationProgress) -> GenerationProgressView:
         if not progress.outstanding:
             return generation_progress(progress)
         open_recovery = self._recovery.get(progress.request.generator)
@@ -439,7 +442,7 @@ class ResumeGeneration:
             try:
                 report = generator.reconcile(progress)
                 progress = self._records.record_progress(
-                    command.run_id, command.operation_id, report
+                    progress.run_id, progress.operation.reservation.operation_id, report
                 )
             except RecoveryFailed as error:
                 failures.append(str(error))
@@ -465,7 +468,10 @@ def _retrieve(
             takes.register_generated_take(run_id, operation_id, take, performance)
         except RecordingUnavailable as error:
             records.mark_unavailable(run_id, operation_id, result_id, str(error))
-        except (RecoveryFailed, RegistrationFailed) as error:
+        except RegistrationFailed as error:
+            records.pause_automatic_checks(run_id, operation_id)
+            failures.append(str(error))
+        except RecoveryFailed as error:
             failures.append(str(error))
     if progress.pending:
         progress = records.progress(run_id, operation_id)

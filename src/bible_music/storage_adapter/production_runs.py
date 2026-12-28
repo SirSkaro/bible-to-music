@@ -41,6 +41,15 @@ from .preferences import read_preference
 from .recording_storage import read_recording_storage
 from .sqlite import write_transaction
 
+# Match the whole operation so a partial delivery still includes its saved results.
+OUTSTANDING_GENERATION = """
+    ((op.status <> 'REJECTED' AND coalesce(request.results_known, 0) = 0
+      AND request.delivery_loss IS NULL)
+     OR EXISTS (SELECT 1 FROM generation_results AS pending
+                WHERE pending.run_id = op.run_id AND pending.operation_id = op.operation_id
+                  AND pending.take_id IS NULL AND pending.unavailable IS NULL))
+"""
+
 
 class SqliteProductionRuns:
     # One INTEGER column holds one amount. Derived totals can be larger.
@@ -204,6 +213,10 @@ class SqliteProductionRuns:
         with self._workspace() as connection:
             return _song_history(connection, song)
 
+    def outstanding_generations(self) -> tuple[GenerationProgress, ...]:
+        with self._workspace() as connection:
+            return tuple(_generations(connection, OUTSTANDING_GENERATION, ()))
+
     def claim_check(
         self, run_id: str, operation_id: str, now: float, next_check: float
     ) -> int | None:
@@ -231,6 +244,14 @@ class SqliteProductionRuns:
                        check_failures = ?, automatic_check = ?
                    WHERE run_id = ? AND operation_id = ?""",
                 (after, failures, automatic, run_id, operation_id),
+            )
+
+    def pause_automatic_checks(self, run_id: str, operation_id: str) -> None:
+        with self._workspace() as connection:
+            connection.execute(
+                """UPDATE generation_requests SET automatic_check = 0
+                   WHERE run_id = ? AND operation_id = ?""",
+                (run_id, operation_id),
             )
 
     def next_automatic_check(self, run_id: str, operation_id: str) -> float | None:

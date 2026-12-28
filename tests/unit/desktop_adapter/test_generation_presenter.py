@@ -239,3 +239,20 @@ def test_accepted_work_awaiting_results_never_claims_a_release() -> None:
     assert waiting.outcome == "Generation pending"
     assert "$3.00 calculated from the maximum" in waiting.progress
     assert "Restore" not in HistoryEntry(waiting, can_resume=True).progress
+
+
+def test_another_purchase_finishing_preserves_the_selected_status_but_a_changed_offer_needs_review() -> (
+    None
+):
+    selected = completed_generation(("selected",))
+    other = replace(selected, operation_id="other", take_ids=("late",))
+    offer = Offer("quoted", 1, 10, None, preview=PREVIEW, confirmation="then")
+    state = GenerationState(
+        offer, (HistoryEntry(selected, False),), 0, inspecting=True, status="Earlier"
+    )
+    changed = replace(offer, price_billionths=20, confirmation="now")
+    updated = state.inspected(GenerationInspection(changed, state.operations))
+    refreshed = updated.refreshed(state, {("run", "other"): other})
+    assert not refreshed.inspecting
+    assert refreshed.status == "Earlier"
+    assert refreshed.selection == state.selection

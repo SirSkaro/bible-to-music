@@ -20,3 +20,8 @@ class GenerationOfferQuery:
 class InspectGenerationQuery:
     song: SongPassage
     approval: ArrangementRevision
+
+
+@dataclass(frozen=True)
+class RecoveryScheduleQuery:
+    """Which workspace purchases are due now, and when is the next check?"""

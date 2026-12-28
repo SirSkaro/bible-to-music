@@ -77,3 +77,24 @@ def test_approval_reports_storage_failure_for_the_displayed_proposal(
     assert qt_wait(lambda: bool(errors))
     approve.assert_called_once_with(ApproveArrangementCommand(SONG, "fifth"))
     assert errors == ["Could not save."]
+
+
+def test_manual_resume_joins_the_workspace_exclusion_until_the_worker_finishes(
+    qt_wait: Callable[[Callable[[], bool]], bool],
+) -> None:
+    recovery = Mock()
+    recovery.begin_manual.side_effect = [False, True]
+    resume = Mock(side_effect=ValueError("Failed lookup"))
+    gateway = QtArrangementGateway(
+        Mock(), Mock(), Mock(), Mock(), Mock(), resume, recovery
+    )
+    errors: list[str] = []
+    gateway.resume("run", "one", Mock(), errors.append)
+    assert errors == ["Already recovering this request."]
+    resume.assert_not_called()
+    recovery.end_manual.assert_not_called()
+    gateway.resume("run", "two", Mock(), errors.append)
+    assert qt_wait(lambda: len(errors) == 2)
+    assert errors[1] == "Failed lookup"
+    recovery.begin_manual.assert_called_with(("run", "two"))
+    recovery.end_manual.assert_called_once_with()

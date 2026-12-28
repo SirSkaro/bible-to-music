@@ -5,14 +5,28 @@ from unittest.mock import Mock
 
 import pytest
 
-from bible_music.app.generation.commands import ResumeGenerationCommand
-from bible_music.app.generation.errors import RecordingUnavailable, RecoveryFailed
+from bible_music.app.generation.commands import (
+    RecoverDueGenerationCommand,
+    ResumeGenerationCommand,
+)
+from bible_music.app.generation.errors import (
+    RecordingUnavailable,
+    RecoveryFailed,
+    RegistrationFailed,
+)
 from bible_music.app.generation.generation import GetGenerationHistory, ResumeGeneration
 from bible_music.app.generation.mapping.generation import (
     generation_history,
     generation_progress,
 )
-from bible_music.app.generation.queries import GenerationHistoryQuery
+from bible_music.app.generation.queries import (
+    GenerationHistoryQuery,
+    RecoveryScheduleQuery,
+)
+from bible_music.app.generation.recovery import (
+    GetRecoverySchedule,
+    RecoverDueGeneration,
+)
 from bible_music.domain.arrangement import ArrangementRevision
 from bible_music.domain.generation_progress import (
     GenerationProgress,
@@ -337,3 +351,123 @@ def test_loss_without_a_result_explains_why_a_settled_job_no_longer_needs_resume
     assert result.charge_billionths == 1750
     recovery.reconcile.assert_called_once_with(job)
     recovery.retrieve.assert_not_called()
+
+
+def test_workspace_schedule_orders_due_jobs_and_wakes_for_the_earliest_delay() -> None:
+    ledger = Mock()
+    accepted = HELD.advance(GenerationReport(SETTLED))
+    ledger.outstanding_generations.return_value = tuple(
+        replace(accepted, run_id=run)
+        for run in ("later", "now", "earlier", "next", "paused")
+    )
+    times = {"later": 130, "now": 100, "earlier": 0, "next": 100.001, "paused": None}
+    ledger.next_automatic_check.side_effect = lambda run, op: times[run]
+    schedule = GetRecoverySchedule(ledger, {REQUEST.generator}, lambda: 100.0)
+
+    view = schedule(RecoveryScheduleQuery())
+
+    assert [(job.run_id, job.operation_id) for job in view.due] == [
+        ("earlier", "pair"),
+        ("now", "pair"),
+    ]
+    assert view.wake_at_ms == 100_001
+
+
+@pytest.mark.parametrize(
+    "original",
+    [
+        HELD,
+        HELD.advance(GenerationReport(Evidence(Status.UNCERTAIN))),
+        HELD.advance(GenerationReport(Evidence(Status.ACCEPTED))),
+        replace(
+            HELD,
+            request=replace(REQUEST, generator=GeneratorIdentity("manual", "Studio")),
+        ).advance(GenerationReport(SETTLED)),
+        HELD.advance(GenerationReport(SETTLED, ())),
+        GenerationProgress(
+            "run",
+            REQUEST,
+            HELD.operation.record(Evidence(Status.ACCEPTED, "job")),
+            SAVED,
+        ),
+    ],
+)
+def test_automatic_checks_need_outstanding_work_and_an_installed_timed_job_route(
+    original: GenerationProgress,
+) -> None:
+    ledger = Mock()
+    ledger.outstanding_generations.return_value = (original,)
+    ledger.next_automatic_check.return_value = 0
+    schedule = GetRecoverySchedule(ledger, {REQUEST.generator}, lambda: 100.0)
+
+    view = schedule(RecoveryScheduleQuery())
+
+    assert not view.due and view.wake_at_ms is None
+    ledger.next_automatic_check.assert_not_called()
+
+
+@pytest.mark.parametrize("deadline", [None, 100.0001, 100.0, 0])
+def test_a_wakeup_rechecks_eligibility_before_opening_the_saved_job(
+    deadline: float | None,
+) -> None:
+    ledger, generator, takes = Mock(), Mock(), Mock()
+    partial = HELD.advance(GenerationReport(SETTLED, ("first",)))
+    ledger.progress.return_value = partial
+    ledger.next_automatic_check.return_value = deadline
+    schedule = GetRecoverySchedule(ledger, {REQUEST.generator}, lambda: 100.0)
+    resume = ResumeGeneration(ledger, route(generator), takes)
+    check = RecoverDueGeneration(ledger, schedule, resume)
+    generator.retrieve.side_effect = RecoveryFailed("Try later.")
+
+    view = check(RecoverDueGenerationCommand("run", "pair"))
+
+    ledger.next_automatic_check.assert_called_once_with("run", "pair")
+    generator.submit.assert_not_called()
+    if deadline in (0, 100.0):
+        generator.retrieve.assert_called_once_with(partial, "first")
+        assert view.progress == generation_progress(partial, ("Try later.",))
+    else:
+        assert view.progress is None
+        generator.identity.assert_not_called()
+
+
+def test_registration_failure_stops_automatic_downloads_until_manual_resume() -> None:
+    ledger, generator, takes = Mock(), Mock(), Mock()
+    pending = HELD.advance(GenerationReport(SETTLED, ("first",)))
+    ledger.progress.return_value = pending
+    generator.retrieve.return_value = b"audio"
+    takes.register_generated_take.side_effect = RegistrationFailed("Disk full")
+
+    result = ResumeGeneration(ledger, route(generator), takes)(COMMAND)
+
+    assert result.pending == ("first",) and result.failures == ("Disk full",)
+    ledger.pause_automatic_checks.assert_called_once_with("run", "pair")
+
+
+def test_a_workspace_wakeup_cannot_be_redirected_or_rescheduled_in_place() -> None:
+    query = RecoveryScheduleQuery()
+    assert query == RecoveryScheduleQuery()
+    command = RecoverDueGenerationCommand("run", "pair")
+    ledger = Mock()
+    ledger.outstanding_generations.return_value = (
+        HELD.advance(GenerationReport(SETTLED)),
+    )
+    ledger.next_automatic_check.return_value = 0
+    discover = GetRecoverySchedule(ledger, {REQUEST.generator}, lambda: 100.0)
+    schedule = discover(query)
+    ledger.progress.return_value = HELD
+    check = RecoverDueGeneration(
+        ledger,
+        discover,
+        ResumeGeneration(ledger, {}, Mock()),
+    )(command)
+    with pytest.raises(FrozenInstanceError):
+        query.song = SONG
+    with pytest.raises(FrozenInstanceError):
+        command.run_id = "other"
+    with pytest.raises(FrozenInstanceError):
+        schedule.due[0].operation_id = "other"
+    with pytest.raises(FrozenInstanceError):
+        schedule.wake_at_ms = 0
+    with pytest.raises(FrozenInstanceError):
+        check.progress = generation_progress(HELD)

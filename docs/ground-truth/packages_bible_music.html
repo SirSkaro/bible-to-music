@@ -76,6 +76,9 @@
           class queries {
           }
           style queries fill:#99DDFF
+          class recovery {
+          }
+          style recovery fill:#99DDFF
           class submission {
           }
           style submission fill:#99DDFF
@@ -376,6 +379,9 @@
           class take_review_presenter {
           }
           style take_review_presenter fill:#AAAA00
+          class workspace_recovery {
+          }
+          style workspace_recovery fill:#AAAA00
           class domain {
           }
           style domain fill:#EEDD88
@@ -612,6 +618,13 @@
           outbound --> take
           queries --> arrangement
           queries --> scripture
+          recovery --> commands
+          recovery --> generation
+          recovery --> outbound
+          recovery --> queries
+          recovery --> views
+          recovery --> generation_progress
+          recovery --> generation_request
           submission --> errors
           submission --> outbound
           submission --> generation_progress
@@ -833,6 +846,7 @@
           arrangement_gateway --> arrangement_presenter
           arrangement_gateway --> background
           arrangement_gateway --> generation_presenter
+          arrangement_gateway --> workspace_recovery
           arrangement_gateway --> arrangement
           arrangement_gateway --> creative_direction
           arrangement_gateway --> scripture
@@ -867,12 +881,14 @@
           passages --> inbound
           passages --> queries
           passages --> views
+          passages --> arrangement_gateway
           passages --> arrangement_presenter
           passages --> arranging
           passages --> passage_planner
           passages --> production_deletion
           passages --> settings
           passages --> take_review
+          passages --> workspace_recovery
           passages --> scripture
           playback --> take_review_gateway_contract
           production_deletion --> views
@@ -901,6 +917,12 @@
           take_review_gateway --> take
           take_review_presenter --> keeper_presenter
           take_review_presenter --> take_review_gateway_contract
+          workspace_recovery --> commands
+          workspace_recovery --> inbound
+          workspace_recovery --> queries
+          workspace_recovery --> views
+          workspace_recovery --> errors
+          workspace_recovery --> background
           arrangement --> creative_direction
           arrangement --> lyric_words
           arrangement --> scripture
@@ -1022,6 +1044,7 @@
           desktop --> arranging
           desktop --> generation
           desktop --> outbound
+          desktop --> recovery
           desktop --> delete_passage_plan
           desktop --> list_passages
           desktop --> preview_passage
@@ -1059,6 +1082,7 @@
           desktop --> take_review
           desktop --> take_review_gateway
           desktop --> take_review_presenter
+          desktop --> workspace_recovery
           desktop --> offline_artist
           desktop --> scripture
           desktop --> scripture_parsing
@@ -1126,6 +1150,7 @@
           production_deletion --> scripture
           production_deletion --> take
           production_deletion --> finalists
+          production_deletion --> production_runs
           production_deletion --> sqlite
           production_deletion --> takes
           production_runs --> errors

@@ -202,6 +202,7 @@ class ArrangementPresenter[Song]:
 
     def __init__(self, gateway: ArrangementGateway[Song]) -> None:
         self._gateway = gateway
+        self._changes: dict[tuple[str, str], GenerationResult] = {}
         self._recorded = Subject[tuple[str, ...]]()
         self._state = BehaviorSubject(_State[Song]())
         self._vm = self._state.pipe(operators.map(_State.view))
@@ -305,6 +306,24 @@ class ArrangementPresenter[Song]:
             self._generation_done,
         )
 
+    def recovered(self, result: GenerationResult) -> None:
+        """Refresh a displayed request without reopening the creative brief."""
+        if result.take_ids:
+            self._recorded.on_next(result.take_ids)
+        state = self._state.value
+        if state.approval is None or state.closing:
+            return
+        key = result.run_id, result.operation_id
+        if state.busy:
+            self._changes[key] = result
+        elif any(
+            (entry.result.run_id, entry.result.operation_id) == key
+            and entry.result != result
+            for entry in state.generation.operations
+        ):
+            self._changes[key] = result
+            self._refresh_generation(replace(state, busy=True))
+
     def _generated(self, result: GenerationResult) -> None:
         if result.take_ids:
             self._recorded.on_next(result.take_ids)
@@ -316,21 +335,29 @@ class ArrangementPresenter[Song]:
 
     def _refresh_generation(self, state: _State[Song]) -> None:
         self._state.on_next(state)
+        changes, self._changes = self._changes, {}
         # Only an approval or a generation result can trigger this lookup.
         self._gateway.inspect_generation(
             cast(Song, state.song),
             cast(Arrangement, state.approval),
-            self._inspected,
+            lambda inspection: self._inspected(inspection, changes),
             self._inspection_failed,
         )
 
-    def _inspected(self, inspection: GenerationInspection) -> None:
+    def _inspected(
+        self,
+        inspection: GenerationInspection,
+        changes: dict[tuple[str, str], GenerationResult],
+    ) -> None:
         state = self._state.value
-        self._state.on_next(
-            replace(
-                state, busy=False, generation=state.generation.inspected(inspection)
-            )
-        )
+        if self._changes and not state.closing:
+            self._changes = changes | self._changes
+            self._refresh_generation(state)
+            return
+        generation = state.generation.inspected(inspection)
+        if changes:
+            generation = generation.refreshed(state.generation, changes)
+        self._state.on_next(replace(state, busy=False, generation=generation))
 
     def _inspection_failed(self, reason: str) -> None:
         state = self._state.value

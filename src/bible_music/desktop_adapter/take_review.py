@@ -131,6 +131,9 @@ class TakeReviewWindow(QWidget):
     def browse(self) -> None:
         self._presenter.browse()
 
+    def refresh_catalog(self) -> None:
+        self._presenter.refresh_catalog()
+
     def restrict_to_catalog(self) -> None:
         for widget in (
             self._take_id,

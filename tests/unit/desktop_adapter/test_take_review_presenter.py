@@ -734,3 +734,43 @@ def test_open_take_distinguishes_approved_direction_from_generated_input(
     assert "Lyrics sent\nSing\nagain." in shown
     assert "Run · run-1" in shown
     assert "Operation · operation-2" in shown
+
+
+def test_a_late_recording_refreshes_the_catalog_without_stopping_playback_or_changing_selection() -> (
+    None
+):
+    gateway = Mock(spec_set=TakeReviewGateway)
+    playback = Mock()
+    presenter = _presenter(gateway, playback)
+    views: list[TakeReviewVm] = []
+    presenter.vm.subscribe(views.append)
+    presenter.browse()
+    gateway.browse_takes.call_args.args[0]((SongPassageTakes(PASSAGE, ("older",)),))
+    presenter.select_browsed_take("older")
+    playback.stop.reset_mock()
+
+    presenter.refresh_catalog()
+    gateway.browse_takes.call_args.args[0](
+        (SongPassageTakes(PASSAGE, ("older", "new")),)
+    )
+
+    assert views[-1].catalog[0].take_ids == ("older", "new")
+    assert views[-1].browsed_take_id == "older" and views[-1].idle
+    playback.stop.assert_not_called()
+
+
+def test_arrivals_during_a_catalog_read_coalesce_into_a_fresh_read() -> None:
+    gateway = Mock(spec_set=TakeReviewGateway)
+    presenter = _presenter(gateway, Mock())
+    views: list[TakeReviewVm] = []
+    presenter.vm.subscribe(views.append)
+    presenter.browse()
+    presenter.refresh_catalog()
+    presenter.refresh_catalog()
+    assert gateway.browse_takes.call_count == 1
+    gateway.browse_takes.call_args.args[0](())
+    assert gateway.browse_takes.call_count == 2 and not views[-1].idle
+    gateway.browse_takes.call_args.args[0]((SongPassageTakes(PASSAGE, ("one", "two")),))
+    assert gateway.browse_takes.call_count == 2 and views[-1].idle
+    assert views[-1].catalog[0].take_ids == ("one", "two")
+    assert views[-1].status == "Takes listed."

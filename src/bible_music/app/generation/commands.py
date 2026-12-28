@@ -20,3 +20,9 @@ class GenerateTakesCommand:
 class ResumeGenerationCommand:
     run_id: str
     operation_id: str
+
+
+@dataclass(frozen=True)
+class RecoverDueGenerationCommand:
+    run_id: str
+    operation_id: str

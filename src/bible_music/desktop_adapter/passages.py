@@ -51,12 +51,14 @@ from bible_music.domain.scripture import (
     SongPassage,
 )
 
+from .arrangement_gateway import present_operation
 from .arrangement_presenter import ArrangementPresenter
 from .arranging import ArrangementEditor
 from .passage_planner import PassagePlanner
 from .production_deletion import confirm_deletion, deletion_description
 from .settings import SettingsActions, SettingsDialog
 from .take_review import TakeReviewWindow
+from .workspace_recovery import WorkspaceRecovery
 
 
 class PassagePlanDeletionActions(NamedTuple):
@@ -82,6 +84,7 @@ class PassagesWindow(QWidget):
         deletion: PassagePlanDeletionActions,
         arranging: ArrangementPresenter[SongPassage],
         settings: SettingsActions,
+        recovery: WorkspaceRecovery | None = None,
     ) -> None:
         super().__init__()
         self._list_passages = list_passages
@@ -113,6 +116,15 @@ class PassagesWindow(QWidget):
         self._arrangement = ArrangementEditor(arranging)
         subscription = arranging.recorded.subscribe(self._takes_recorded)
         self.destroyed.connect(subscription.dispose)
+        self._recovery = recovery
+        if recovery:
+            recovery.drained.connect(self.close)
+            recovery.problem.connect(self._show_error)
+            updates = recovery.updates.subscribe(
+                lambda progress: arranging.recovered(present_operation(progress))
+            )
+            self.destroyed.connect(updates.dispose)
+            recovery.wake()
         self._arrangement.back.connect(
             lambda: self._pages.setCurrentWidget(self._detail)
         )
@@ -366,6 +378,8 @@ class PassagesWindow(QWidget):
             self._show_review(self._song_passage_review(song.song_passage), item.text())
 
     def _takes_recorded(self, take_ids: tuple[str, ...]) -> None:
+        if self._review is not None and self._review.isVisible():
+            self._review.refresh_catalog()
         self._refresh_recording_storage()
         if self._selected is not None:
             self._show_passage_recording_usage(self._selected)
@@ -415,7 +429,9 @@ class PassagesWindow(QWidget):
 
     def closeEvent(self, event: QCloseEvent) -> None:
         self._closing = True
-        if self._review is not None and not self._review.close():
+        if self._recovery and not self._recovery.request_close():
+            event.ignore()
+        elif self._review is not None and not self._review.close():
             event.ignore()
         elif not self._planner.close() or not self._arrangement.close():
             event.ignore()

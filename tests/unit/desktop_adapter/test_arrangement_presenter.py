@@ -667,3 +667,118 @@ def test_an_outstanding_request_without_a_recovery_route_stays_visible(
     assert "Restore the original generator" in editor.generation.progress
     editor.presenter.resume()
     editor.gateway.resume.assert_not_called()
+
+
+def test_recovery_keeps_the_current_approval_and_inspected_request(
+    editor: Editor,
+) -> None:
+    done = completed_generation(("first",))
+    pending = replace(done, take_ids=(), outstanding=True, pending=1)
+    editor.operations = (HistoryEntry(pending, True),)
+    editor.offer = Offer("quoted", 1, 30, None, preview=PREVIEW, confirmation="terms")
+    editor.open(JAZZ_CHORUS)
+    editor.presenter.inspect_request(True)
+    before = editor.view
+
+    editor.operations = (HistoryEntry(done, False),)
+    editor.presenter.recovered(done)
+
+    assert editor.view.description == before.description
+    assert editor.view.directions == before.directions
+    assert editor.generation.inspecting
+    assert not editor.generation.can_resume
+    assert editor.generation.status == "Saved take first"
+
+
+def test_recovery_blocks_actions_on_the_old_request_until_inspection_finishes(
+    editor: Editor,
+) -> None:
+    done = completed_generation(("first",))
+    accepted = replace(
+        done,
+        status="ACCEPTED",
+        charge_billionths=None,
+        calculated_billionths=3_000_000_000,
+        awaiting_results=True,
+        take_ids=(),
+        outstanding=True,
+    )
+    editor.operations = (HistoryEntry(accepted, can_resume=True),)
+    editor.open(JAZZ_CHORUS)
+    assert editor.generation.generate_enabled and editor.generation.can_resume
+    editor.gateway.inspect_generation.side_effect = None
+
+    editor.presenter.recovered(done)
+    assert editor.view.busy and not editor.generation.generate_enabled
+    editor.presenter.resume()
+    editor.presenter.generate()
+    editor.gateway.resume.assert_not_called()
+    editor.gateway.generate.assert_not_called()
+
+    inspected = editor.gateway.inspect_generation.call_args.args[2]
+    inspected(GenerationInspection(editor.offer, (HistoryEntry(done, False),)))
+    assert not editor.view.busy and editor.generation.generate_enabled
+    assert not editor.generation.can_resume
+    assert "$1.75 settled" in editor.generation.progress
+
+
+def test_a_commit_during_inspection_refreshes_before_exposing_the_stale_result(
+    editor: Editor,
+) -> None:
+    old = completed_generation(("older",))
+    done = completed_generation(("new",))
+    pending = replace(done, take_ids=(), outstanding=True, pending=1)
+    editor.gateway.inspect_generation.side_effect = None
+    editor.open(JAZZ_CHORUS)
+    first = editor.gateway.inspect_generation.call_args.args[2]
+    editor.presenter.recovered(old)
+    editor.presenter.recovered(done)
+    first(GenerationInspection(editor.offer, (HistoryEntry(pending, True),)))
+    assert editor.view.busy
+    second = editor.gateway.inspect_generation.call_args.args[2]
+    second(GenerationInspection(editor.offer, (HistoryEntry(done, False),)))
+    assert not editor.view.busy
+    assert editor.generation.status == "Saved take new"
+    assert not editor.generation.can_resume
+
+
+def test_only_changed_evidence_for_a_displayed_request_triggers_inspection(
+    editor: Editor,
+) -> None:
+    done = completed_generation(("saved",))
+    pending = replace(done, take_ids=(), outstanding=True, pending=1)
+    editor.operations = (HistoryEntry(pending, True),)
+    editor.open(JAZZ_CHORUS)
+    editor.gateway.inspect_generation.reset_mock()
+    before = editor.view
+    editor.presenter.recovered(replace(done, run_id="other"))
+    editor.presenter.recovered(replace(done, operation_id="other"))
+    editor.presenter.recovered(replace(pending))
+    assert editor.view == before
+    editor.gateway.inspect_generation.assert_not_called()
+
+
+def test_a_late_save_leaves_the_draft_intact_and_announces_the_new_recording(
+    editor: Editor,
+) -> None:
+    heard: list[tuple[str, ...]] = []
+    editor.presenter.recorded.subscribe(heard.append)
+    editor.open(JAZZ_CHORUS)
+    editor.presenter.edit(replace(editor.view.directions, prompt="A work in progress"))
+    draft = editor.view
+    editor.presenter.recovered(completed_generation(("new",)))
+    assert heard == [("new",)]
+    assert editor.view == draft
+
+
+def test_close_while_refreshing_never_starts_another_inspection(editor: Editor) -> None:
+    editor.gateway.inspect_generation.side_effect = None
+    editor.open(JAZZ_CHORUS)
+    editor.presenter.recovered(completed_generation(("one",)))
+    assert not editor.presenter.request_close()
+    editor.presenter.recovered(completed_generation(("two",)))
+    editor.gateway.inspect_generation.call_args.args[2](
+        GenerationInspection(editor.offer, ())
+    )
+    assert editor.view.closed
+    assert editor.gateway.inspect_generation.call_count == 1

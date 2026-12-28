@@ -1,6 +1,6 @@
 # Bible Music futures roadmap
 
-**F10–F19 implemented.** Next is [4.6.6e.2 · Workspace recovery](roadmap.md#466e-enable-the-selected-provider) · Extra High. Use a fresh development workspace for [the recovery fields](decisions/0010-local-sqlite-persistence.md#offline-generation). The installed desktop still submits speech only.
+**F10–F19 implemented.** Next is [4.6.6e.3 · Installed WaveSpeed desktop](roadmap.md#466e-enable-the-selected-provider) · High. Use a fresh development workspace for [the recovery fields](decisions/0010-local-sqlite-persistence.md#offline-generation). The installed desktop still submits speech only.
 
 ## Generation and production runs
 

@@ -6,10 +6,12 @@ from functools import partial
 from pathlib import Path
 
 import pytest
+from PySide6.QtCore import QTimer
 
 from bible_music.credential_adapter.credentials import SystemCredentials
 from bible_music.main.desktop import create_workspace_window
 from bible_music.storage_adapter.sqlite import connect
+from bible_music.storage_adapter.wavpack import WavPackCodec
 from tests.fixtures.wavespeed import WaveSpeedStudio
 
 from .conftest import REPEATED_WAV, LocalKeychain
@@ -24,14 +26,49 @@ def wavespeed(local_keys: LocalKeychain) -> WaveSpeedStudio:
     return WaveSpeedStudio(SystemCredentials(lambda: local_keys))
 
 
+class Alarm(QTimer):
+    """Deliver timer events on the GUI thread using the provider's virtual clock."""
+
+    def __init__(self, now: Callable[[], float]) -> None:
+        super().__init__()
+        self._now = now
+        self.deadline: float | None = None
+
+    def start(self, milliseconds: int) -> None:
+        self.deadline = self._now() + milliseconds / 1000
+
+    def stop(self) -> None:
+        self.deadline = None
+
+    def fire(self) -> None:
+        assert self.deadline is not None and self.deadline <= self._now()
+        self.stop()
+        self.timeout.emit()
+
+
+@pytest.fixture
+def alarms() -> list[Alarm]:
+    return []
+
+
 @pytest.fixture
 def producer(
     review_database: Path,
     qt_wait: Callable[[Callable[[], bool]], bool],
     monkeypatch: pytest.MonkeyPatch,
     wavespeed: WaveSpeedStudio,
+    alarms: list[Alarm],
 ) -> Iterator[PassagesScenario]:
-    create = partial(create_workspace_window, wavespeed_service=wavespeed.service)
+    def timer() -> Alarm:
+        alarm = Alarm(wavespeed.service.now)
+        alarms.append(alarm)
+        return alarm
+
+    create = partial(
+        create_workspace_window,
+        wavespeed_service=wavespeed.service,
+        recovery_timer=timer,
+    )
     with closing(
         QtPassagesDriver(review_database, qt_wait, monkeypatch, create)
     ) as driver:
@@ -48,13 +85,18 @@ def inspect_estimate(producer: PassagesScenario, amount: str) -> None:
     )
 
 
-def inspect_song(producer: PassagesScenario) -> None:
+def inspect_song(producer: PassagesScenario, *, two_songs: bool = False) -> None:
     producer.open_workspace()
     producer.choose_generator("WaveSpeed · Mureka O2")
     producer.start_passage(
-        "Studio edition 2026", "Titus 1:1", "1 The dawn lights the valley"
+        "Studio edition 2026",
+        "Titus 1:1-2" if two_songs else "Titus 1:1",
+        "1 The dawn lights the valley" + (" 2 The hills sing." if two_songs else ""),
     )
     producer.allow_any_word()
+    if two_songs:
+        producer.preview_passage()
+        producer.pin_cut_after("valley")
     producer.preview_passage()
     producer.save_passage()
     producer.arrange_song_passage(1)
@@ -401,4 +443,212 @@ def test_deletion_after_a_broken_link_retires_the_known_recording(
         "$0.07 calculated", "WaveSpeed deleted the prediction"
     )
     producer.expect_no_attempts_left()
+    wavespeed.complete()
+
+
+def test_the_first_song_arrives_while_the_producer_directs_the_second(
+    producer: PassagesScenario, wavespeed: WaveSpeedStudio, alarms: list[Alarm]
+) -> None:
+    inspect_song(producer, two_songs=True)
+    producer.set_recording_limit(1_000_000)
+    wavespeed.list_price_estimate()
+    wavespeed.accept()
+    producer.request_performance()
+    producer.back_to_song_passages()
+    producer.arrange_song_passage(2)
+    producer.fix_structure("Verse only")
+    producer.fix_prompt("Quiet piano")
+
+    audio = REPEATED_WAV.read_bytes()
+    wavespeed.deliver(audio)
+    wavespeed.advance(2)
+    alarms[-1].fire()
+    producer.expect_recording_usage(len(WavPackCodec().encode(audio)), 1_000_000)
+    producer.preview_arrangement()
+    producer.approve_arrangement()
+    producer.inspect_estimate(
+        "$0.07",
+        generator="wavespeed · song · mureka-o2",
+        settings="WAV · No separate vocal preference",
+        prompt="Quiet piano",
+        lyrics="[Verse]\nThe hills sing.",
+    )
+    producer.back_to_song_passages()
+    producer.arrange_song_passage(1)
+    producer.expect_generation_progress("1 of 1 recording saved")
+    producer.expect_generation_finished()
+    wavespeed.complete()
+
+
+def test_reopening_finishes_the_original_purchase_without_visiting_the_song(
+    producer: PassagesScenario,
+    wavespeed: WaveSpeedStudio,
+    alarms: list[Alarm],
+    qt_wait: Callable[[Callable[[], bool]], bool],
+) -> None:
+    inspect_song(producer)
+    producer.set_recording_limit(1_000_000)
+    alarms[-1].fire()
+    wavespeed.list_price_estimate()
+    wavespeed.accept()
+    producer.request_performance()
+    wavespeed.rate_limit(7)
+    alarms[-1].fire()
+    assert qt_wait(lambda: alarms[-1].deadline == 107)
+    wavespeed.complete()
+    producer.close()
+    assert alarms[-1].deadline is None
+
+    wavespeed.replace_key()
+    wavespeed.advance(6)
+    producer.open_workspace()
+    producer.choose_generator("macOS speech")
+    alarms[-1].fire()
+    assert qt_wait(lambda: alarms[-1].deadline == 107)
+    wavespeed.complete()
+
+    wavespeed.advance(1)
+    audio = REPEATED_WAV.read_bytes()
+    wavespeed.deliver(audio)
+    alarms[-1].fire()
+    producer.expect_recording_usage(len(WavPackCodec().encode(audio)), 1_000_000)
+    producer.open_source_passage("Titus 1:1")
+    producer.arrange_song_passage(1)
+    producer.expect_generation_progress("$0.07 calculated", "1 of 1 recording saved")
+    producer.expect_generation_finished()
+    wavespeed.complete()
+
+
+def test_the_selected_request_finishes_as_the_producer_inspects_a_newer_approval(
+    producer: PassagesScenario,
+    wavespeed: WaveSpeedStudio,
+    alarms: list[Alarm],
+) -> None:
+    inspect_song(producer)
+    wavespeed.list_price_estimate()
+    wavespeed.accept()
+    producer.request_performance()
+    producer.fix_prompt("Quiet piano")
+    producer.preview_arrangement()
+    producer.approve_arrangement()
+    producer.expect_generation_progress("Awaiting results")
+
+    wavespeed.deliver(REPEATED_WAV.read_bytes())
+    alarms[-1].fire()
+    take = producer.wait_for_saved_take()
+    producer.expect_generation_progress("$0.07 calculated", "1 of 1 recording saved")
+    producer.expect_generation_finished()
+    producer.back_to_song_passages()
+    producer.open_song_passage(1)
+    producer.expect_takes(take)
+    wavespeed.complete()
+
+
+def test_manual_resume_during_automatic_retrieval_cannot_start_a_second_download(
+    producer: PassagesScenario,
+    wavespeed: WaveSpeedStudio,
+    alarms: list[Alarm],
+    qt_wait: Callable[[Callable[[], bool]], bool],
+) -> None:
+    inspect_song(producer)
+    wavespeed.list_price_estimate()
+    wavespeed.accept()
+    producer.request_performance()
+    with wavespeed.interrupt_download() as reply:
+        alarms[-1].fire()
+        assert qt_wait(reply.requested)
+        wavespeed.advance(3)
+        producer.resume_generation()
+        producer.expect_generation_status("Already recovering")
+        producer.back_to_song_passages()
+        producer.request_close_while_busy()
+    producer.wait_for_close()
+    assert alarms[-1].deadline is None
+    wavespeed.complete()
+
+
+def test_a_second_song_finishes_during_a_slow_download_and_only_the_first_needs_recovery(
+    producer: PassagesScenario,
+    wavespeed: WaveSpeedStudio,
+    alarms: list[Alarm],
+    qt_wait: Callable[[Callable[[], bool]], bool],
+) -> None:
+    inspect_song(producer, two_songs=True)
+    producer.set_recording_limit(1_000_000)
+    wavespeed.list_price_estimate()
+    wavespeed.accept()
+    producer.request_performance()
+    audio = REPEATED_WAV.read_bytes()
+    with wavespeed.interrupt_download() as reply:
+        alarms[-1].fire()
+        assert qt_wait(reply.requested)
+        wavespeed.advance(3)
+        producer.back_to_song_passages()
+        producer.arrange_song_passage(2)
+        producer.fix_structure("Verse only")
+        producer.fix_prompt("Quiet piano")
+        producer.preview_arrangement()
+        producer.approve_arrangement()
+        producer.inspect_estimate(
+            "$0.07",
+            generator="wavespeed · song · mureka-o2",
+            settings="WAV · No separate vocal preference",
+            prompt="Quiet piano",
+            lyrics="[Verse]\nThe hills sing.",
+        )
+        wavespeed.accept_second_song()
+        producer.request_performance()
+        wavespeed.deliver_second_song(audio)
+        alarms[-1].fire()
+        producer.wait_for_saved_take()
+        producer.expect_generation_finished()
+        producer.expect_run_budget(
+            "$1.00", "$0.00", "$0.00", "$0.86", calculated="$0.14"
+        )
+        producer.request_close_while_busy()
+    producer.wait_for_close()
+    wavespeed.complete()
+
+    wavespeed.advance(2)
+    wavespeed.deliver(audio)
+    producer.open_workspace()
+    producer.open_source_passage("Titus 1:1-2")
+    producer.open_song_passage(1)
+    alarms[-1].fire()
+    producer.expect_recording_usage(2 * len(WavPackCodec().encode(audio)), 1_000_000)
+    producer.open_registered_take(producer.wait_for_only_take())
+    producer.audition_open_take(audio)
+    wavespeed.complete()
+
+
+def test_a_full_disk_pauses_automatic_downloads_until_manual_resume(
+    producer: PassagesScenario,
+    wavespeed: WaveSpeedStudio,
+    alarms: list[Alarm],
+) -> None:
+    inspect_song(producer)
+    wavespeed.list_price_estimate()
+    wavespeed.accept()
+    producer.request_performance()
+    producer.reopen_without_disk_space()
+    producer.open_source_passage("Titus 1:1")
+    producer.arrange_song_passage(1)
+    audio = REPEATED_WAV.read_bytes()
+    wavespeed.deliver(audio)
+    alarms[-1].fire()
+    producer.expect_generation_status("disk is full")
+    producer.expect_generation_progress("1 recording to retrieve")
+    wavespeed.complete()
+
+    wavespeed.advance(30)
+    producer.restart()
+    alarms[-1].fire()
+    producer.open_source_passage("Titus 1:1")
+    producer.arrange_song_passage(1)
+    producer.expect_generation_progress("1 recording to retrieve")
+    wavespeed.complete()
+    wavespeed.deliver(audio)
+    producer.resume_generation()
+    producer.wait_for_saved_take()
+    producer.expect_generation_finished()
     wavespeed.complete()

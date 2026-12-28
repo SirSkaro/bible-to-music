@@ -282,6 +282,19 @@ class GenerationState(NamedTuple):
             inspecting=False,
         )
 
+    def refreshed(
+        self, previous: Self, changes: dict[tuple[str, str], GenerationResult]
+    ) -> Self:
+        state = replace(
+            self, inspecting=previous.inspecting and self.offer == previous.offer
+        )
+        if self.selection:
+            selected = self.selection.result
+            result = changes.get((selected.run_id, selected.operation_id))
+            if result:
+                return replace(state, status=result.outcome)
+        return state
+
     def inspection_failed(self, reason: str) -> Self:
         return GenerationState(status=f"{self.status} {reason}".strip())
 

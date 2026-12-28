@@ -28,6 +28,8 @@ The template fits providers that acknowledge a job and deliver originals later. 
 
 [ResumeGeneration](../../src/bible_music/app/generation/generation.py) selects a recovery factory by saved generator identity. Each call can open a fresh session with the current credential and no submission authority. Temporary links stay within that command.
 
+**Workspace recovery.** [GetRecoverySchedule](../../src/bible_music/app/generation/recovery.py) is a local query. Its result contains due run and operation identities and the next future deadline. RecoverDueGeneration is a command. A wake-up grants no authority by itself. Recheck the saved request, recovery route and deadline, returning no progress for a stale wake-up. Manual Resume can retry paused work. Both execute the same recovery step. See [ADR 0024](0024-workspace-generation-recovery.md) for why observation remains in the driver.
+
 The cleanup query names a song passage and a retention choice. The cleanup command also names the saved shortlist used for the preview. This gives the writer enough information to check the producer’s choice and preserve it in the transaction that removes the other takes. [SQLite persistence](0010-local-sqlite-persistence.md)
 
 **Reason.** App use cases coordinate domain operations and should be able to receive the inputs they need from a real provider or a test double through the same contract. An adapter translates technical representations at the boundary. The producer-facing view follows what the caller needs to see.

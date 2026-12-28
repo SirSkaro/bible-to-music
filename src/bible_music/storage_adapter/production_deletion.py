@@ -26,6 +26,7 @@ from bible_music.domain.scripture import PassagePlanRevision, SongPassage
 from bible_music.domain.take import AudioRevisionRef
 
 from .finalists import read_keeper_selection, write_keeper_selection
+from .production_runs import OUTSTANDING_GENERATION
 from .sqlite import write_transaction
 from .takes import read_song_passage_take_ids
 
@@ -244,14 +245,10 @@ def _passage_plan_contents(
     ):
         raise PassagePlanNotFound("The selected passage plan is unavailable.")
     pending = connection.execute(
-        """SELECT op.source_start FROM plan_runs AS r JOIN paid_operations AS op USING (run_id)
+        f"""SELECT op.source_start FROM plan_runs AS r JOIN paid_operations AS op USING (run_id)
            LEFT JOIN generation_requests AS request USING (run_id, operation_id)
-           LEFT JOIN generation_results AS result USING (run_id, operation_id)
            WHERE r.plan_id = ? AND r.plan_revision = ? AND op.kind = 'generation'
-           AND ((op.status <> 'REJECTED' AND coalesce(request.results_known, 0) = 0
-                 AND request.delivery_loss IS NULL)
-                OR (result.result_id IS NOT NULL AND result.take_id IS NULL
-                    AND result.unavailable IS NULL)) ORDER BY op.source_start LIMIT 1""",
+             AND {OUTSTANDING_GENERATION} ORDER BY op.source_start LIMIT 1""",
         key,
     ).fetchone()
     if pending is not None:

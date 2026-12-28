@@ -88,3 +88,22 @@ class GenerationOfferView(View):
 class GenerationInspectionView(View):
     offer: GenerationOfferView
     history: GenerationHistoryView
+
+
+@dataclass(frozen=True)
+class DueGenerationView(View):
+    run_id: str
+    operation_id: str
+
+
+@dataclass(frozen=True)
+class RecoveryScheduleView(View):
+    due: tuple[DueGenerationView, ...]
+    wake_at_ms: int | None
+
+
+@dataclass(frozen=True)
+class RecoveryCheckView(View):
+    """A stale wake-up can finish without attempting recovery."""
+
+    progress: GenerationProgressView | None

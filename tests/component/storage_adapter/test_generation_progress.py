@@ -292,3 +292,24 @@ def test_a_late_deletion_retires_only_pending_results_in_the_saved_order(
         Recording("b", unavailable="Earlier loss."),
         Recording("a", unavailable="Deleted."),
     )
+
+
+def test_workspace_recovery_reads_whole_unfinished_requests_only(
+    ledger: SqliteProductionRuns, pair: tuple[str, str]
+) -> None:
+    assert ledger.outstanding_generations() == (ledger.progress(*pair),)
+    ledger.record_progress(*pair, GenerationReport(None, ("first", "second")))
+    ledger.mark_unavailable(*pair, "first", "Retired")
+    assert ledger.outstanding_generations() == (ledger.progress(*pair),)
+    ledger.mark_unavailable(*pair, "second", "Lost")
+    assert ledger.outstanding_generations() == ()
+
+
+def test_a_local_pause_preserves_the_provider_deadline_for_manual_recovery(
+    ledger: SqliteProductionRuns, pair: tuple[str, str]
+) -> None:
+    ledger.schedule_check(*pair, 107, failures=2, automatic=True)
+    ledger.pause_automatic_checks(*pair)
+    assert ledger.next_automatic_check(*pair) is None
+    assert ledger.claim_check(*pair, 106, 108) is None
+    assert ledger.claim_check(*pair, 107, 109) == 2

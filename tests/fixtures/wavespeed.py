@@ -24,6 +24,9 @@ class HeldReply:
         self._requested.set()
         assert self._released.wait(15), "Desktop did not release the reply"
 
+    def requested(self) -> bool:
+        return self._requested.is_set()
+
     def wait_for_request(self) -> None:
         assert self._requested.wait(2), "Provider did not receive the request"
 
@@ -128,3 +131,22 @@ class WaveSpeedStudio:
 
     def complete(self) -> None:
         self._traffic.complete()
+
+    def accept_second_song(self) -> None:
+        song = capture("o2-created")["body"]
+        song.update(lyrics="[Verse]\nThe hills sing.", prompt="Quiet piano")
+        price = capture("o2-one-wav")["body"]
+        price["input"] = song
+        self._traffic.replay("o2-one-wav", body=price)
+        created = capture("o2-created")["reply"]
+        created["data"].update(input=song, id="1" * 32)
+        self._traffic.replay("o2-created", body=song, reply=created)
+
+    def deliver_second_song(self, audio: bytes) -> None:
+        completed = capture("o2-completed")["reply"]
+        data = completed["data"]
+        api = data["urls"]["get"].replace(data["id"], "1" * 32)
+        media = data["outputs"][0].replace(".wav", "-second.wav")
+        data.update(id="1" * 32, outputs=[media], urls={"get": api})
+        self._traffic.replay("o2-completed", url=api, reply=completed)
+        self._traffic.expect("GET", media, audio)

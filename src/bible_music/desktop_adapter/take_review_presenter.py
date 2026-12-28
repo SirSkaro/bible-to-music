@@ -155,6 +155,7 @@ class TakeReviewPresenter:
         *,
         keeper_gateway: KeeperGateway,
     ) -> None:
+        self._refresh_pending = False
         self._gateway = gateway
         self._playback = playback
         self._state = BehaviorSubject(_State(gateway.listener_available()))
@@ -275,6 +276,24 @@ class TakeReviewPresenter:
     def browse(self) -> None:
         self._perform(
             "Loading registered takes…", self._gateway.browse_takes, self._catalog
+        )
+
+    def refresh_catalog(self) -> None:
+        """A committed take can arrive while another review operation owns the worker."""
+        state = self._state.value
+        if not state.idle:
+            self._refresh_pending = True
+            return
+        self._state.on_next(replace(state, phase=_ScreenPhase.WORKING))
+        self._gateway.browse_takes(partial(self._complete, self._refreshed), self._fail)
+
+    def _refreshed(self, passages: tuple[SongPassageTakes, ...]) -> _State:
+        state = self._state.value
+        listed = self._catalog(passages)
+        return replace(
+            listed,
+            browsed_take_id=state.browsed_take_id,
+            status=state.status if state.catalog else listed.status,
         )
 
     def delete_take(self, confirm: Callable[[str, str, str], bool]) -> None:
@@ -562,16 +581,16 @@ class TakeReviewPresenter:
         if state.phase is _ScreenPhase.FINISHING:
             self._state.on_next(replace(state, phase=_ScreenPhase.CLOSED))
             return
-        self._state.on_next(replace(apply(result), phase=_ScreenPhase.IDLE))
+        self._idle(apply(result))
+
+    def _idle(self, state: _State) -> None:
+        self._state.on_next(replace(state, phase=_ScreenPhase.IDLE))
+        if self._refresh_pending:
+            self._refresh_pending = False
+            self.refresh_catalog()
 
     def _fail(self, message: str) -> None:
-        self._state.on_next(
-            replace(
-                self._state.value,
-                phase=_ScreenPhase.IDLE,
-                status=message,
-            )
-        )
+        self._idle(replace(self._state.value, status=message))
 
     def _show_status(self, message: str) -> None:
         self._state.on_next(replace(self._state.value, status=message))

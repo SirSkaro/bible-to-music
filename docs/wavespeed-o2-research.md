@@ -115,6 +115,7 @@ The [production run](../src/bible_music/domain/production_run.py) already suppor
 2. **Done.** [One approved purchase](#one-live-purchase) established trial access, early billing and recovery of one WAV. The $0.07 estimate matched this debit. [Pricing is recalculated at submission](https://wavespeed.ai/docs/pricing-api). Keep the estimate distinct from a guaranteed maximum.
 3. **Done.** [Controlled HTTP](#offline-adapter) covers the purchase and retrieval contract. Exercise repeated billing pages with the future reconciliation feature.
 4. **Done.** The [desktop scenarios](../tests/acceptance/main/test_wavespeed_generation.py) replay sanitized exchanges with a synthetic key and WAV. A discount, lost submission reply, truncated download and replacement key are scripted variations. [Recovery after reopening](roadmap.md#466d5-wavespeed-in-the-offline-desktop) yields one playable take for one submission and one attempt without settlement evidence. The installed desktop still submits speech only.
+5. **Done offline.** The [workspace observer](decisions/0024-workspace-generation-recovery.md) runs when the service is installed with zero read cost. Controlled time and two synthetic jobs demonstrate bounded concurrent recovery, a delayed retry, restart and a paused download after local registration fails. These scenarios add no live pricing or availability evidence.
 
 ## Other work through one account
 

@@ -268,6 +268,9 @@
           class Directions {
           }
           style Directions fill:#AAAA00
+          class DueGenerationView {
+          }
+          style DueGenerationView fill:#99DDFF
           class Ending {
           }
           style Ending fill:#AAAA00
@@ -535,6 +538,12 @@
           class GetRecordingStorageQuery {
           }
           style GetRecordingStorageQuery fill:#99DDFF
+          class GetRecoverySchedule {
+          }
+          style GetRecoverySchedule fill:#99DDFF
+          class GetRecoverySchedulePort {
+          }
+          style GetRecoverySchedulePort fill:#99DDFF
           class GetSavedTakeReview {
           }
           style GetSavedTakeReview fill:#99DDFF
@@ -994,12 +1003,33 @@
           class RecordingUnavailable {
           }
           style RecordingUnavailable fill:#99DDFF
+          class RecoverDueGeneration {
+          }
+          style RecoverDueGeneration fill:#99DDFF
+          class RecoverDueGenerationCommand {
+          }
+          style RecoverDueGenerationCommand fill:#99DDFF
+          class RecoverDueGenerationPort {
+          }
+          style RecoverDueGenerationPort fill:#99DDFF
+          class RecoveryCheckView {
+          }
+          style RecoveryCheckView fill:#99DDFF
           class RecoveryChecks {
           }
           style RecoveryChecks fill:#99DDFF
           class RecoveryFailed {
           }
           style RecoveryFailed fill:#99DDFF
+          class RecoveryScheduleQuery {
+          }
+          style RecoveryScheduleQuery fill:#99DDFF
+          class RecoveryScheduleReader {
+          }
+          style RecoveryScheduleReader fill:#99DDFF
+          class RecoveryScheduleView {
+          }
+          style RecoveryScheduleView fill:#99DDFF
           class RecoveryTimingReader {
           }
           style RecoveryTimingReader fill:#99DDFF
@@ -1573,12 +1603,18 @@
           class WorkspaceRecordingStorage {
           }
           style WorkspaceRecordingStorage fill:#EEDD88
+          class WorkspaceRecovery {
+          }
+          style WorkspaceRecovery fill:#AAAA00
           class _AlignmentPaths {
           }
           style _AlignmentPaths fill:#EEDD88
           class _BackgroundTask {
           }
           style _BackgroundTask fill:#AAAA00
+          class _Check {
+          }
+          style _Check fill:#AAAA00
           class _Heading {
           }
           style _Heading fill:#AAAA00
@@ -1629,12 +1665,16 @@
           PerformanceGenerator --|> RecordingRetrieval
           PerformanceGenerator --|> RequestPreparation
           QuotedSubmission --|> RecordingRetrieval
+          RecoveryScheduleReader --|> RecoveryTimingReader
           AllowanceView --|> View
+          DueGenerationView --|> View
           GenerationHistoryEntryView --|> View
           GenerationHistoryView --|> View
           GenerationInspectionView --|> View
           GenerationOfferView --|> View
           GenerationProgressView --|> View
+          RecoveryCheckView --|> View
+          RecoveryScheduleView --|> View
           RequestPreviewView --|> View
           OutstandingGeneration --|> PassageStorageError
           BoundaryConflictView --|> View
@@ -1695,6 +1735,8 @@
           QtArrangementGateway --|> BackgroundGateway
           QtPassageGateway --|> BackgroundGateway
           QtTakeReviewGateway --|> BackgroundGateway
+          WorkspaceRecovery --|> BackgroundGateway
+          _Check --|> BackgroundGateway
           WordTiming --|> TimeSpan
           FalSubmission --|> QuotedJobSubmission
           TemporaryFailure --|> RecoveryFailed

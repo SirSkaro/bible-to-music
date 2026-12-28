@@ -8,6 +8,7 @@ from pathlib import Path
 from sqlite3 import Error
 from typing import Optional
 
+from PySide6.QtCore import QTimer
 from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
 from PySide6.QtWidgets import QApplication
 
@@ -28,6 +29,10 @@ from bible_music.app.generation.generation import (
 )
 from bible_music.app.generation.ports.outbound import (
     GenerationRecovery,
+)
+from bible_music.app.generation.recovery import (
+    GetRecoverySchedule,
+    RecoverDueGeneration,
 )
 from bible_music.app.passage_planning.delete_passage_plan import (
     DeletePassagePlan,
@@ -105,6 +110,7 @@ from bible_music.desktop_adapter.take_review_gateway import (
     TakeDeletionActions,
 )
 from bible_music.desktop_adapter.take_review_presenter import TakeReviewPresenter
+from bible_music.desktop_adapter.workspace_recovery import WorkspaceRecovery
 from bible_music.domain.offline_artist import OfflineArtist
 from bible_music.domain.scripture import SongPassage
 from bible_music.domain.scripture_parsing import GreedyScriptureParser
@@ -118,7 +124,7 @@ from bible_music.generation_adapter.mureka_generation import (
 )
 from bible_music.generation_adapter.mureka_http import MurekaService
 from bible_music.generation_adapter.speech import SpokenPerformance, speak
-from bible_music.generation_adapter.wavespeed import WaveSpeedPreparation
+from bible_music.generation_adapter.wavespeed import WAVESPEED_O2, WaveSpeedPreparation
 from bible_music.generation_adapter.wavespeed_generation import (
     WaveSpeedRecovery,
     WaveSpeedSubmission,
@@ -294,6 +300,7 @@ def create_workspace_window(
     mureka_service: Optional[MurekaService] = None,
     fal_service: Optional[FalService] = None,
     wavespeed_service: Optional[WaveSpeedService] = None,
+    recovery_timer: Callable[[], QTimer] = QTimer,
 ) -> PassagesWindow:
     connection = partial(connect, database)
     with connection() as opened:
@@ -339,18 +346,31 @@ def create_workspace_window(
         if item.recover is not None
     }
     generated_takes = SqliteTakeStore(connection, WavPackCodec())
+    resume = ResumeGeneration(ledger, recovery, generated_takes)
+    observation = None
+    if wavespeed_service is not None and wavespeed_service.reads_usd == 0:
+        now = wavespeed_service.now
+        schedule = GetRecoverySchedule(ledger, {WAVESPEED_O2}, now)
+        observation = WorkspaceRecovery(
+            schedule,
+            RecoverDueGeneration(ledger, schedule, resume),
+            now,
+            recovery_timer(),
+        )
     gateway = QtArrangementGateway(
         PreviewArrangement(arrangements, OfflineArtist(), preview),
         ApproveArrangement(arrangements, preview),
         LatestArrangement(arrangements),
         InspectGeneration(ledger, selection, arrangements, recovery.keys()),
         GenerateTakes(arrangements, ledger, selection, generated_takes),
-        ResumeGeneration(ledger, recovery, generated_takes),
+        resume,
+        observation,
     )
     window = PassagesWindow(
         ListPassages(store),
         planner,
         arranging=ArrangementPresenter(gateway),
+        recovery=observation,
         settings=SettingsActions(
             InspectPreferences(preferences),
             SelectGenerator(preferences),
