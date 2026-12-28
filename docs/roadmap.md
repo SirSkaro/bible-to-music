@@ -2,7 +2,7 @@
 
 The [creative principles](creative-principles.md) guide the six cycles below. See the [futures roadmap](futures.md) for design work on existing behavior and [longer-term production opportunities](production-opportunities.md) for ideas still open for exploration.
 
-**Next — [4.6.6e.3 · Installed WaveSpeed desktop](#466e-enable-the-selected-provider) · High.** [Workspace recovery](decisions/0024-workspace-generation-recovery.md) and the [observation experiment](decisions/0024-workspace-generation-recovery.md#when-to-reconsider-synchronous-ports) are complete offline. Use a fresh development workspace for [4.6.6e.1’s recovery fields](decisions/0010-local-sqlite-persistence.md#offline-generation). The [one authorized purchase](wavespeed-o2-research.md#one-live-purchase) is complete. Hold fal funding. The installed desktop still submits speech only.
+**Next — [4.7 · From Scripture to two reviewable takes](#47-from-scripture-to-two-reviewable-takes) · High.** [4.6.6e.3](#466e-enable-the-selected-provider) installs WaveSpeed, verified with controlled HTTPS. **4.6.6e.4** is an optional live desktop experiment requiring fresh authorization. It does not block 4.7. The [one previous purchase](wavespeed-o2-research.md#one-live-purchase) was outside the desktop. Hold fal funding. Use a fresh development workspace for [4.6.6e.1’s recovery fields](decisions/0010-local-sqlite-persistence.md#offline-generation).
 
 ## At a glance
 
@@ -44,7 +44,8 @@ The [creative principles](creative-principles.md) guide the six cycles below. Se
 | Preserve exact USD estimates, reservations and settlements | [Implemented offline · Accounting](#exact-usd-amounts) |
 | Respect recovery deadlines across restarts and distinguish provider deletion from a failed lookup | [Implemented offline · 4.6.6e.1](decisions/0024-workspace-generation-recovery.md#timing-and-intervention) |
 | Recover eligible purchases while working on another song and after reopening | [Implemented offline · 4.6.6e.2](decisions/0024-workspace-generation-recovery.md) · WaveSpeed with free reads |
-| Enable live generation in the installed desktop | [Planned · 4.6.6e.3](#466e-enable-the-selected-provider) · One [WaveSpeed purchase](wavespeed-o2-research.md#one-live-purchase) verified outside the desktop |
+| Enable live generation in the installed desktop | [Installed · 4.6.6e.3](#466e-enable-the-selected-provider) · WaveSpeed O2, tested offline. Live desktop purchase unverified |
+| Generate and review two takes across a restart | [Next · 4.7](#47-from-scripture-to-two-reviewable-takes) · Controlled pair |
 | Coordinate generation, review, repair and ranking across restarts | [Planned · 5](#5-automated-production-and-review) |
 | Monitor a production run in the desktop workspace | [Planned · 6](#6-production-workspace-and-monitoring) |
 | Evaluate pronunciation and other rubric criteria with a targeted listener | [Needs labeled examples](#targeted-listening) |
@@ -186,7 +187,7 @@ For example, in 120 words an eligible sentence ending at 89 wins over a semicolo
 
 ### 3. Production runs and limits
 
-**Available through the offline application interface.** [Start and reopen a run](../src/bible_music/main/production.py) without Qt, credentials or a provider. [Headless examples](../tests/acceptance/main/test_production_runs.py) exercise the real composition and SQLite. See the [worked budget](workflows/production.md#reserve-work-and-reconcile-charges) for the effect of each decision. The [desktop](#464-paid-generation-authority) now shows the run budget alongside generation. Live submission remains disabled.
+**Available through the offline application interface.** [Start and reopen a run](../src/bible_music/main/production.py) without Qt, credentials or a provider. [Headless examples](../tests/acceptance/main/test_production_runs.py) exercise the real composition and SQLite. See the [worked budget](workflows/production.md#reserve-work-and-reconcile-charges) for the effect of each decision. The [desktop](#464-paid-generation-authority) now shows the run budget alongside generation. WaveSpeed uses this same ledger.
 
 The [production run](../src/bible_music/domain/production_run.py) owns the caps and one ledger. Each run specifies its budget in [exact USD](#exact-usd-amounts), attempts per song passage and repairs per take. Reserve the full request price **before every billable operation**. A maximum or an estimate can supply that price. Missing prices block submission. Artist work and listening need funds. Full performances also require one attempt per choice against the exact song passage. Region regeneration holds a repair slot on the parent revision’s take. [F10](futures.md#f10-admit-generation-through-one-application-contract) retired the standalone generation reservation. [GenerateTakes](../src/bible_music/app/generation/generation.py) saves the prepared request with its holds. First admission links the plan revision to the named run that paid for planning or starts a new run when none is specified. All arrangements for the same song draw from the same attempts.
 
@@ -219,8 +220,8 @@ The ledger records the accounting target. Offline generation binds the approved 
 | 4.3 · Done | [Register several performances](#43-several-performances-from-one-request) from one request | Small | High |
 | 4.4 · Done | [Recover interrupted work](#44-generation-progress-and-billing) without paying twice | Moderate–substantial | Extra High |
 | 4.5 · Done | [Protect work in progress](#45-when-an-action-is-allowed) during deletion and storage pressure | Small–moderate | High |
-| 4.6 · In progress | [Exercise Mureka offline](#46-mureka) and [evaluate fal and WaveSpeed with O2](#466-live-verification) | See estimates below | High to Extra High |
-| 4.7 | [Prove the complete path](#47-from-scripture-to-two-reviewable-takes) through restart and review | Small–moderate | High |
+| 4.6 · Installed | [Exercise Mureka offline](#46-mureka) and [evaluate fal and WaveSpeed with O2](#466-live-verification) | See estimates below | High to Extra High |
+| 4.7 · Next | [Prove the complete path](#47-from-scripture-to-two-reviewable-takes) through restart and review | Small–moderate | High |
 
 Use **High** for changes with established contracts and local invariants. Budget **Extra High** for independent lifecycles in 4.4 and provider uncertainty in 4.6. Revisit the estimate for 4.7 if the selected provider changes the recovery contract.
 
@@ -316,7 +317,7 @@ Keep offline speech available throughout. Develop and verify 4.6.1–4.6.5 witho
 | 4.6.6e.1 · Implemented offline | [Respect provider timing and distinguish permanent loss](#466e-enable-the-selected-provider) | Moderate | Extra High |
 | 4.6.6e.2 · Implemented offline | [Recover throughout the workspace and on reopening](decisions/0024-workspace-generation-recovery.md) | Moderate–large | Extra High |
 | 4.6.6e.2 · Compared offline | [Keep synchronous steps and desktop observation](decisions/0024-workspace-generation-recovery.md#when-to-reconsider-synchronous-ports) | Small–moderate | High |
-| 4.6.6e.3 · Next | [Enable WaveSpeed in the installed desktop](#466e-enable-the-selected-provider) | Small–moderate | High |
+| 4.6.6e.3 · Installed | [Enable WaveSpeed in the installed desktop](#466e-enable-the-selected-provider) | Small–moderate | High |
 | 4.6.6e.4 · Optional | Try one live desktop purchase with fresh producer authorization | Small | High |
 
 **From 4.4.** A generator gets the original run ID, operation ID and prepared request at submission. Reconciliation gets the saved progress, including any known job ID. Retrieval gets the progress and a stable result ID. Provider-specific URLs, credentials and job lookup details stay in the adapter. Supply a final result set only when it is stable. Check whether results can expire before that point. Revisit the contract if the provider requires incremental retrieval. Free speech and quoted generation use separate submission ports and share one ledger.
@@ -352,13 +353,13 @@ The [billing schema](mureka-api-contract.md#settings-and-account-identity) inclu
 
 **Implemented offline · High reasoning.** In a workspace that prefers Mureka · O2, approve or reopen a song and inspect **Request preview** beside **Arrangement**. The [desktop example](../tests/acceptance/main/test_settings.py) reopens a repeated chorus and verbatim prompt with the key store locked. A new approval with an oversized prompt replaces the preview with an explanation. Editing removes the old input. Existing operations remain recoverable even when the current input is incompatible.
 
-The [offer query](../src/bible_music/app/generation/generation.py) reads the workspace preference once per offer. The editor combines this proposal with a [single snapshot of allowance and history](futures.md#f13-distinguish-offers-history-and-recovery). Both queries check the displayed approval against the latest saved revision before rendering. [RequestPreparation](../src/bible_music/app/generation/ports/outbound.py) can render without submission or recovery. Only speech is registered for free submission. The [composition root](../src/bible_music/main/desktop.py) wires the [offline vocal artist](../src/bible_music/artist_adapter/vocals.py) into [Mureka preparation](../src/bible_music/generation_adapter/mureka.py). No credential, provider traffic, operation or reservation. [SupplyKey](../src/bible_music/app/settings/credentials.py) stays unwired.
+The [offer query](../src/bible_music/app/generation/generation.py) reads the workspace preference once per offer. The editor combines this proposal with a [single snapshot of allowance and history](futures.md#f13-distinguish-offers-history-and-recovery). Both queries check the displayed approval against the latest saved revision before rendering. [RequestPreparation](../src/bible_music/app/generation/ports/outbound.py) can render without submission or recovery. Only speech is registered for free submission. The [composition root](../src/bible_music/main/desktop.py) wires the [offline vocal artist](../src/bible_music/artist_adapter/vocals.py) into [Mureka preparation](../src/bible_music/generation_adapter/mureka.py). Preparing a request uses no credential, provider traffic, operation or reservation. The installed WaveSpeed service uses [SupplyKey](../src/bible_music/app/settings/credentials.py) only for authenticated work.
 
 The preview uses two performances, the published default. The minimum and input grammar remain open. The [rendering decisions](mureka-api-contract.md#preparing-the-approved-arrangement) are local assumptions. Keep [vendor controls](production-opportunities.md#generation-controls) deferred.
 
 ##### 4.6.4 Paid generation authority
 
-**Implemented offline · Extra High reasoning.** The [desktop example](../tests/acceptance/main/test_settings.py) uses real O2 preparation, Qt and SQLite with a controlled quote. The installed workbench still has no Mureka submission capability. A missing maximum leaves the proposed pair inspectable with zero submittable performances. The production run keeps its original history and **Resume generation** even when one attempt remains. Use a fresh development workspace for the new schema.
+**Implemented offline · Extra High reasoning.** The [desktop example](../tests/acceptance/main/test_settings.py) uses real O2 preparation, Qt and SQLite with a controlled quote. Direct Mureka submission remains disabled. A missing maximum leaves the proposed pair inspectable with zero submittable performances. The production run keeps its original history and **Resume generation** even when one attempt remains. Use a fresh development workspace for the new schema.
 
 | Decision | Outcome in the controlled example |
 | --- | --- |
@@ -373,7 +374,7 @@ The preview uses two performances, the published default. The minimum and input 
 
 ##### 4.6.5 Submission and recovery
 
-**Implemented offline · Extra High reasoning.** The [desktop scenarios](../tests/acceptance/main/test_settings.py) now exercise the [Mureka adapter](../src/bible_music/generation_adapter/mureka_generation.py) through Qt, Settings, SQLite and WavPack. Tests supply a synthetic credential store, [expected HTTP exchanges](../tests/fixtures/mureka.py), a whole-request maximum and independent task-specific settlement evidence. No network transport is installed.
+**Implemented offline · Extra High reasoning.** The [desktop scenarios](../tests/acceptance/main/test_settings.py) now exercise the [Mureka adapter](../src/bible_music/generation_adapter/mureka_generation.py) through Qt, Settings, SQLite and WavPack. Tests supply a synthetic credential store, [expected HTTP exchanges](../tests/fixtures/mureka.py), a whole-request maximum and independent task-specific settlement evidence. The installed desktop has no direct Mureka transport.
 
 | Interruption or change | What the examples prove |
 | --- | --- |
@@ -436,7 +437,7 @@ Keep the [cash comparison](generation-provider-comparison.md#cash-and-cost-per-k
 
 ###### 4.6.6c.1 fal HTTP communication
 
-**Implemented offline · High reasoning · $0.** The [fal adapter](../src/bible_music/generation_adapter/fal_generation.py) implements the existing quoted submission and recovery ports. Its [contract examples](../tests/component/generation_adapter/test_fal_generation.py) use synthetic replies based on [public documentation](generation-provider-comparison.md#what-fal-would-have-to-prove). No live observation, key, provider selection or desktop change. The [installed desktop](../src/bible_music/main/desktop.py) still submits and recovers speech alone.
+**Implemented offline · High reasoning · $0.** The [fal adapter](../src/bible_music/generation_adapter/fal_generation.py) implements the existing quoted submission and recovery ports. Its [contract examples](../tests/component/generation_adapter/test_fal_generation.py) use synthetic replies based on [public documentation](generation-provider-comparison.md#what-fal-would-have-to-prove). No live observation, key, provider selection or desktop change. The [installed desktop](../src/bible_music/main/desktop.py) has no fal service.
 
 | Evidence | Adapter behavior |
 | --- | --- |
@@ -479,7 +480,7 @@ Keep the [cash comparison](generation-provider-comparison.md#cash-and-cost-per-k
 
 **23 December 2026 · [WaveSpeed purchase and recovery](wavespeed-o2-research.md#one-live-purchase) · $0.07 spent.** One approved O2 submission for 2 Peter 2:1–3 in electro swing. The trial balance fell from $1.00 to $0.93. A fresh process recovered the same prediction and two downloads matched byte for byte. WavPack restored the complete WAV. The single debit was already visible during processing. Five sanitized exchanges extend the discovery examples. This completes the authorized purchase. No more live spending without separate approval.
 
-**Before enabling WaveSpeed.** The observed media link worked without credentials. Agree on acceptable exposure with the producer. Preserve the exact file locally and distinguish delivered PCM from evidence of native lossless generation. Link renewal, expiry, failed-job refunds and settlement finality remain open. No further purchase is needed for the offline work.
+**WaveSpeed installation decision.** The producer accepts that the observed media link worked without credentials. Preserve the exact file locally and distinguish delivered PCM from evidence of native lossless generation. Link renewal, expiry, failed-job refunds and settlement finality remain open. No further purchase is needed for the offline work.
 
 | Step | Evidence to leave for the next step | Effort | Reasoning |
 | --- | --- | --- | --- |
@@ -502,7 +503,7 @@ Keep the [cash comparison](generation-provider-comparison.md#cash-and-cost-per-k
 
 ###### 4.6.6d.5 WaveSpeed in the offline desktop
 
-**Implemented offline · High · $0.** Select **WaveSpeed · Mureka O2** in the [controlled workspace](../tests/acceptance/main/test_wavespeed_generation.py). The [composition root](../src/bible_music/main/desktop.py) adds a preparation strategy, a quoted submission bound to the workspace ledger and a fresh recovery adapter per Resume only when given a WaveSpeed service. The [fixture](../tests/fixtures/wavespeed.py) supplies a synthetic key through Settings and zero read cost. The installed desktop still manages direct Mureka keys only. No real credential, billing search or generation is needed.
+**Implemented offline · High · $0.** Select **WaveSpeed · Mureka O2** in the [controlled workspace](../tests/acceptance/main/test_wavespeed_generation.py). The [composition root](../src/bible_music/main/desktop.py) binds quoted submission to the workspace ledger and opens a fresh recovery adapter per Resume. [4.6.6e.3](#466e-enable-the-selected-provider) now runs these examples through the installed service. No real credential, billing search or generation is needed.
 
 | Producer action | Evidence from the desktop and [controlled traffic](../tests/fixtures/wavespeed_http.py) |
 | --- | --- |
@@ -541,11 +542,13 @@ Record dated observations separately from assumptions. Turn sanitized exchanges 
 
 **4.6.6e.2 · Implemented offline.** [Discover due purchases](../src/bible_music/app/generation/recovery.py) across the workspace and recover each under its original identity. [One desktop timer and two workers](../src/bible_music/desktop_adapter/workspace_recovery.py) let a second song finish during a slow download. A time limit on status reads cannot prevent overlapping downloads. Hold each operation through registration. On reopening, respect backoff, skip finished work and use current access for the original generator. [Examples](../tests/acceptance/main/test_wavespeed_generation.py) cover missing IDs, interruption, full disk, navigation, selection and draft preservation. Both designs passed the [reactive comparison](decisions/0024-workspace-generation-recovery.md#when-to-reconsider-synchronous-ports). Keep the synchronous application steps.
 
-**Handoff to 4.6.6e.3.** [Composition](../src/bible_music/main/desktop.py) already installs the observer with an injected WaveSpeed service whose read cost is zero. Confirm the read-cost assumption before enabling it. Opening a workspace with eligible jobs can use the current key and issue reads immediately. Keep setup, preview and history local. Verify the real Settings key target, which still defaults to direct Mureka, against the installed WaveSpeed service. Keep the virtual timer and provider fixture at the external boundaries. Test the installed wiring with controlled requests. No live credentials, traffic or spending are required for development.
+**4.6.6e.3 · Installed · High · $0 spent.** The [desktop](../src/bible_music/main/desktop.py) defaults to macOS speech. Direct Mureka remains preview-only. **WaveSpeed · Mureka O2** can buy one WAV. The [two key panels](decisions/0022-provider-settings-and-credentials.md#credential-handling) bind to separate provider IDs regardless of preference. The workbench never reads the research key. Opening Settings checks local status. Preview and history stay local. Authorizing sends the lyrics and prompt for pricing and permits a purchase on matching terms.
 
-**4.6.6e.3 · Installed desktop.** Wire WaveSpeed through Settings, inspection, admission, submission and recovery. Preserve speech and existing take provenance. Demonstrate a stale quote, lost response, restart and local audition without provider access through controlled HTTP. Document remaining live uncertainties and require deliberate producer authorization for paid generation.
+**What the tests establish.** [Desktop scenarios](../tests/acceptance/main/test_wavespeed_generation.py) use the installed service with a controlled HTTPS connection, OS store, clock and alarm. A direct Mureka key alone sends no request to WaveSpeed. Replace the WaveSpeed key, authorize once and remove it independently. The existing scenarios cover changed estimates, a lost reply, recovery after switching to speech and local audition with locked credentials. Keep [the absent-service example](decisions/0014-acceptance-test-driven-development.md#choosing-a-representative-adapter) when changing installation defaults.
 
-**4.6.6e.4 · Optional live experiment.** Obtain fresh authorization for the exact request and spend before any purchase. Observe desktop submission, recovery and local playback. Record sanitized evidence separately from the offline suite.
+**Operational limits.** [Pricing evidence and open questions](wavespeed-o2-research.md#installed-desktop) support the assumption of zero-cost reads. Opening a workspace can immediately use the current key for outstanding jobs with a known ID. A missing ID can leave a reservation unresolved. Recovery never submits. The actual charge can differ from the estimate. Preserve calculated expenditure until independent reconciliation is justified.
+
+**4.6.6e.4 · Optional live experiment.** Obtain fresh authorization for the exact request and spend before any purchase. Observe desktop submission, recovery and local playback. Record sanitized evidence separately from the offline suite. Use an isolated workspace and the Settings entry for WaveSpeed. Check for one generation POST, the original prediction after reopening and local playback with provider access removed. Stop on an ambiguous response. Never purchase again to recover a missing ID.
 
 #### 4.7 From Scripture to two reviewable takes
 

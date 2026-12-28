@@ -34,12 +34,18 @@ from bible_music.app.settings.views import KeyStatusView
 from bible_music.domain.generation_request import GeneratorIdentity
 
 
-class SettingsActions(NamedTuple):
-    inspect: InspectPreferencesPort
-    select: SelectGeneratorPort
+class ProviderKeyActions(NamedTuple):
+    label: str
+    notice: str
     inspect_key: InspectKeyPort
     save_key: SaveKeyPort
     remove_key: RemoveKeyPort
+
+
+class SettingsActions(NamedTuple):
+    inspect: InspectPreferencesPort
+    select: SelectGeneratorPort
+    keys: tuple[ProviderKeyActions, ...]
 
 
 class SettingsDialog(QDialog):
@@ -56,9 +62,13 @@ class SettingsDialog(QDialog):
         self._message = QLabel()
         layout.addWidget(self._message)
         layout.addWidget(
-            QLabel("Mureka generation is unavailable until paid work is supported.")
+            QLabel(
+                "Key changes apply immediately for this OS user, even in closed workspaces."
+            )
         )
-        layout.addWidget(self._key_controls())
+        self._keys = tuple(_ProviderKey(key) for key in actions.keys)
+        for panel in self._keys:
+            layout.addWidget(panel)
         buttons = QHBoxLayout()
         layout.addLayout(buttons)
         buttons.addStretch()
@@ -87,8 +97,8 @@ class SettingsDialog(QDialog):
                     self._choices.setCurrentIndex(index)
         except (PreferenceError, ValueError) as error:
             self._message.setText(str(error))
-        self._key_error.clear()
-        self._inspect_key()
+        for panel in self._keys:
+            panel.refresh()
         super().open()
 
     def _selection_changed(self, index: int) -> None:
@@ -102,12 +112,15 @@ class SettingsDialog(QDialog):
             return
         self.accept()
 
-    def _key_controls(self) -> QGroupBox:
-        group = QGroupBox("Mureka API key · All workspaces for this OS user")
-        layout = QVBoxLayout(group)
-        layout.addWidget(
-            QLabel("Key changes apply immediately, even in closed workspaces.")
-        )
+
+class _ProviderKey(QGroupBox):
+    def __init__(self, actions: ProviderKeyActions) -> None:
+        super().__init__(f"{actions.label} API key")
+        self._actions = actions
+        layout = QVBoxLayout(self)
+        notice = QLabel(actions.notice)
+        notice.setWordWrap(True)
+        layout.addWidget(notice)
         self._status = QLabel()
         self._status.setObjectName("credentialStatus")
         self._status.setWordWrap(True)
@@ -124,9 +137,8 @@ class SettingsDialog(QDialog):
         self._remove_key.setObjectName("removeKey")
         self._remove_key.clicked.connect(self._confirm_removal)
         buttons.addWidget(self._remove_key)
-        return group
 
-    def _inspect_key(self) -> None:
+    def refresh(self) -> None:
         try:
             self._show_key(self._actions.inspect_key(InspectKeyQuery()))
         except CredentialUnavailable:
@@ -157,7 +169,7 @@ class SettingsDialog(QDialog):
     def _enter_key(self) -> None:
         key, accepted = QInputDialog.getText(
             self,
-            "Save Mureka API key",
+            f"Save {self.title()}",
             "This replaces any saved key for all workspaces, including closed ones.\n"
             "Keep a copy in case replacement fails. Enter the new key.",
             QLineEdit.EchoMode.Password,
@@ -173,7 +185,7 @@ class SettingsDialog(QDialog):
     def _confirm_removal(self) -> None:
         answer = QMessageBox.question(
             self,
-            "Remove Mureka API key",
+            f"Remove {self.title()}",
             "Remove the key for all workspaces, including closed ones?",
             defaultButton=QMessageBox.StandardButton.No,
         )

@@ -134,6 +134,7 @@ def test_a_key_is_shared_even_when_another_workspace_is_closed(
     second.expect_key_status("No key")
     local_keys.locked = True
     second.expect_key_status("unavailable")
+    second.expect_key_status("unavailable", provider="WaveSpeed")
     second.choose_generator("macOS speech")
     second.restart()
     second.expect_preference("macOS speech")

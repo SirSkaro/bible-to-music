@@ -242,7 +242,7 @@ def test_the_workspace_can_switch_generators_without_opening_the_keychain(
     window, resume = workspace
     desktop.create_workspace_window(Path("work.sqlite"))
     actions = window.call_args.kwargs["settings"]
-    speech, mureka = actions.inspect(InspectPreferencesQuery()).choices
+    speech, mureka, wavespeed = actions.inspect(InspectPreferencesQuery()).choices
     assert speech.label == "macOS speech" and speech.selected
     assert (mureka.provider, mureka.engine, mureka.model, mureka.label) == (
         "mureka",
@@ -250,11 +250,28 @@ def test_the_workspace_can_switch_generators_without_opening_the_keychain(
         "mureka-o2",
         "Mureka · O2",
     )
+    assert wavespeed.label == "WaveSpeed · Mureka O2" and not wavespeed.selected
+    assert window.call_args.kwargs["recovery"] is not None
+    direct, hosted = actions.keys
+    assert direct.label == "Mureka" and "Preview only" in direct.notice
+    assert hosted.label == "WaveSpeed" and "paid generation" in hosted.notice
+    assert "recording link" in hosted.notice and "automatically" in hosted.notice
     actions.select(
         SelectGeneratorCommand(GeneratorIdentity("mureka", "song", "mureka-o2"))
     )
     recovery = resume.call_args.args[1]
-    assert {identity.provider for identity in recovery} == {"apple"}
+    assert {identity.provider for identity in recovery} == {"apple", "wavespeed"}
+
+
+def test_without_wavespeed_no_hosted_key_or_automatic_reads_are_offered(
+    workspace: tuple[Mock, Mock],
+) -> None:
+    window, resume = workspace
+    desktop.create_workspace_window(Path("offline.sqlite"), install_wavespeed=None)
+    assert window.call_args.kwargs["recovery"] is None
+    actions = window.call_args.kwargs["settings"]
+    assert [key.label for key in actions.keys] == ["Mureka"]
+    assert {identity.provider for identity in resume.call_args.args[1]} == {"apple"}
 
 
 def test_injected_services_recover_their_own_work_with_fresh_clients(
@@ -268,9 +285,10 @@ def test_injected_services_recover_their_own_work_with_fresh_clients(
         Path("studio.sqlite"),
         mureka_service=mureka_service,
         fal_service=fal_service,
-        wavespeed_service=wavespeed_service,
+        install_wavespeed=lambda _: wavespeed_service,
     )
     studio = window.call_args.kwargs["settings"]
+    assert "Preview only" not in studio.keys[0].notice
     *_, fal, wavespeed = studio.inspect(InspectPreferencesQuery()).choices
     assert (fal.provider, fal.model, fal.label) == (
         "fal",
@@ -315,7 +333,7 @@ def test_miswired_services_fail_before_accessing_keys_or_providers(
         )
         with pytest.raises(ValueError, match=reason):
             desktop.create_workspace_window(
-                Path("work.sqlite"), wavespeed_service=service
+                Path("work.sqlite"), install_wavespeed=lambda _: service
             )
     window.assert_not_called()
     assert not service.mock_calls
@@ -395,7 +413,7 @@ def test_only_a_service_with_free_reads_can_start_workspace_observation(
     service = Mock(reads_usd=reads)
     with patch.object(desktop, "WorkspaceRecovery") as observe:
         desktop.create_workspace_window(
-            Path("studio.sqlite"), wavespeed_service=service
+            Path("studio.sqlite"), install_wavespeed=lambda _: service
         )
     if reads == 0:
         assert window.call_args.kwargs["recovery"] is observe.return_value

@@ -114,7 +114,7 @@ def test_offers_depend_only_on_the_preferred_service_and_ledger_ceiling(
             Path("studio.sqlite"),
             mureka_service=mureka if MUREKA in installed else None,
             fal_service=fal if FAL in installed else None,
-            wavespeed_service=wavespeed if WAVESPEED in installed else None,
+            install_wavespeed=(lambda _: wavespeed) if WAVESPEED in installed else None,
         )
         settings = window.call_args.kwargs["settings"].inspect(
             InspectPreferencesQuery()

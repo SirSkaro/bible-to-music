@@ -1,11 +1,14 @@
-"""Launch the offline desktop workbench with a local SQLite workspace."""
+"""Launch the desktop workbench with a local SQLite workspace."""
 
 import argparse
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
+from decimal import Decimal
 from functools import partial
+from http.client import HTTPSConnection
 from pathlib import Path
 from sqlite3 import Error
+from time import time
 from typing import Optional
 
 from PySide6.QtCore import QTimer
@@ -102,7 +105,7 @@ from bible_music.desktop_adapter.passages import (
     PassagesWindow,
 )
 from bible_music.desktop_adapter.playback import QtAudioPlayback
-from bible_music.desktop_adapter.settings import SettingsActions
+from bible_music.desktop_adapter.settings import ProviderKeyActions, SettingsActions
 from bible_music.desktop_adapter.take_review import TakeReviewWindow
 from bible_music.desktop_adapter.take_review_gateway import (
     Keepers,
@@ -294,12 +297,68 @@ def _song_generators(
         )
 
 
+def _provider_keys(
+    credentials: SystemCredentials, provider: str, label: str, notice: str
+) -> ProviderKeyActions:
+    return ProviderKeyActions(
+        label,
+        notice,
+        InspectKey(credentials, provider),
+        SaveKey(credentials, provider),
+        RemoveKey(credentials, provider),
+    )
+
+
+def _settings(
+    preferences: GeneratorPreferences,
+    credentials: SystemCredentials,
+    mureka: Optional[MurekaService],
+    wavespeed: Optional[WaveSpeedService],
+) -> SettingsActions:
+    keys = [
+        _provider_keys(
+            credentials,
+            O2.provider,
+            "Mureka",
+            "Direct Mureka · Preview only. No key required."
+            if mureka is None
+            else "For direct Mureka requests.",
+        )
+    ]
+    if wavespeed is not None:
+        keys.append(
+            _provider_keys(
+                credentials,
+                WAVESPEED_O2.provider,
+                "WaveSpeed",
+                "WaveSpeed · Mureka O2 uses paid generation. Authorizing sends the lyrics "
+                "and prompt. Anyone with the recording link can download it. "
+                "Opening a workspace can automatically check jobs and download recordings.",
+            )
+        )
+    return SettingsActions(
+        InspectPreferences(preferences), SelectGenerator(preferences), tuple(keys)
+    )
+
+
+def _wavespeed(credentials: SystemCredentials) -> WaveSpeedService:
+    # One observed O2 purchase included status checks and repeat WAV retrieval.
+    return WaveSpeedService(
+        HTTPSConnection,
+        partial(SupplyKey, credentials, WAVESPEED_O2.provider),
+        reads_usd=Decimal(0),
+        now=time,
+    )
+
+
 def create_workspace_window(
     database: Path,
     listener: Optional[BlindListener] = None,
     mureka_service: Optional[MurekaService] = None,
     fal_service: Optional[FalService] = None,
-    wavespeed_service: Optional[WaveSpeedService] = None,
+    install_wavespeed: Optional[
+        Callable[[SystemCredentials], WaveSpeedService]
+    ] = _wavespeed,
     recovery_timer: Callable[[], QTimer] = QTimer,
 ) -> PassagesWindow:
     connection = partial(connect, database)
@@ -322,6 +381,9 @@ def create_workspace_window(
     preview = ArrangementPreview()
     ledger = SqliteProductionRuns(connection)
     credentials = SystemCredentials(system_keyring)
+    wavespeed_service = (
+        install_wavespeed(credentials) if install_wavespeed is not None else None
+    )
     speech = SpokenPerformance(speak)
     default = InstalledGenerator("macOS speech", FreeGenerator(speech), lambda: speech)
     installed = (
@@ -371,13 +433,7 @@ def create_workspace_window(
         planner,
         arranging=ArrangementPresenter(gateway),
         recovery=observation,
-        settings=SettingsActions(
-            InspectPreferences(preferences),
-            SelectGenerator(preferences),
-            InspectKey(credentials, O2.provider),
-            SaveKey(credentials, O2.provider),
-            RemoveKey(credentials, O2.provider),
-        ),
+        settings=_settings(preferences, credentials, mureka_service, wavespeed_service),
         open_existing_takes=partial(_wire_existing_takes, database, listener),
         open_song_passage=partial(_wire_song_passage, database, listener),
         recording_storage=GetRecordingStorage(storage, disk),

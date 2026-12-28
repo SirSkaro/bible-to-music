@@ -19,7 +19,7 @@ The [creative principles](docs/creative-principles.md) explain how the producer 
 
 One main run workspace should show the current passage, artist controls, selected QA model, progress, outstanding costs and remaining attempts alongside the audition queue. The producer sets one dollar cap for the run and a full-generation attempt limit for each song passage. Each billable operation reserves its full price before submission. Acceptance counts that amount as calculated expenditure until a receipt confirms the debit. A restart reconciles the original operation before more money is committed. [Production workflow and decision points](docs/workflows/production.md)
 
-**[Settings](docs/decisions/0022-provider-settings-and-credentials.md)** saves a workspace’s preferred generator and manages the Mureka API key for the current OS user. Generation stays offline. Mureka · O2 offers an offline request preview with submission disabled. No key is needed to try the workbench or run the tests. [Scripted HTTP examples](docs/roadmap.md#465-submission-and-recovery) exercise submission, key rotation and interrupted downloads offline. Use a fresh development workspace for the current generation schema.
+**[Settings](docs/decisions/0022-provider-settings-and-credentials.md)** selects a generator for each workspace. Speech is the offline default. **WaveSpeed · Mureka O2** can spend real money after you authorize a request. Opening a workspace with unfinished WaveSpeed purchases can contact the provider immediately. No key is needed to try the offline workbench or run the tests.
 
 ## The domain model
 
@@ -43,7 +43,7 @@ The workbench is a Python modular monolith using Clean Architecture and ports an
 | --- | --- |
 | Domain | Validates a passage plan, preserves an arrangement’s permitted lyrics, accounts for reservations and selects eligible finalists. Plain Python expresses these rules. |
 | Application | Coordinates planning, arrangement, generation, run reservations, review, repair and audition. Owns the ports each use case needs. |
-| Adapters | `desktop_adapter` provides the PySide6 workbench, `scripture_adapter` resolves references in the offline Bible edition, `generation_adapter` renders speech, prepares Mureka input and translates scripted generation and recovery exchanges, `listener_adapter` translates local Whisper results, and `storage_adapter` owns SQLite persistence and verified audio. |
+| Adapters | `desktop_adapter` provides the PySide6 workbench, `scripture_adapter` resolves references in the offline Bible edition, `generation_adapter` renders speech, prepares Mureka input and handles WaveSpeed submission and recovery, `listener_adapter` translates local Whisper results, and `storage_adapter` owns SQLite persistence and verified audio. |
 | Composition root | `bible_music.main.desktop` wires the desktop, passage planning, arrangement, generation and review use cases, local Scripture lookup and listener, and workspace storage. `bible_music.main.production` wires the offline run ledger to SQLite independently of Qt. |
 
 The storage adapter reconstitutes aggregates from SQLite by identity or exact revision reference. It restores compressed recordings and verifies the original WAV bytes against the recording's checksum. The desktop reads audition audio through an application query and plays it from memory. [Review inputs and playback](docs/decisions/0013-offline-desktop-take-review.md) · [Aggregate lifecycle](docs/decisions/0016-explicit-aggregate-lifecycle.md) · [Audio compression](docs/decisions/0017-lossless-wavpack-storage.md)
@@ -70,17 +70,27 @@ Open a take from the list to see its arrangement and review history for the sele
 
 Select a saved song passage and choose **Arrange song passage**. Fix, guide or delegate structure, genre and prompt independently. Choose **Preview arrangement** to inspect the artist’s proposal, then **Approve arrangement** to save the exact performance instructions in the workspace. Reopen the same song passage to see the latest approval. This step runs offline and creates no recording. [Direct the artist](docs/workflows/production.md#direct-the-artist)
 
-On **Passages**, open **Settings…**. Choose **macOS speech** (the default) or **Mureka · O2** and use **Save preference**. **Close** discards an unsaved choice. The preference applies to new work in this workspace. Mureka keeps **Generate** disabled. To make a spoken take, select speech explicitly. Existing recordings and **Resume generation** keep their original generator.
+On **Passages**, open **Settings…**. Choose a generator and use **Save preference**. **Close** discards an unsaved choice. The preference applies to new work in this workspace. Existing recordings and **Resume generation** keep their original generator.
 
-With Mureka selected, approve or reopen an arrangement and choose **Request preview** to inspect the lyrics, exact prompt, requested model, vocal preference and two proposed performances. Conflicts appear in the generation panel. Inspection works without a key, spends no attempts and makes no network requests. [Rendering assumptions and limits](docs/mureka-api-contract.md#preparing-the-approved-arrangement)
+| Generator | What you can do |
+| --- | --- |
+| **macOS speech** | Make one spoken take offline. This is the default. |
+| **WaveSpeed · Mureka O2** | Preview one WAV locally. To purchase it, use **Save key…** under **WaveSpeed API key** and authorize the estimate in the arrangement editor. |
+| **Mureka · O2** | Preview a pair through the direct Mureka renderer. Direct submission is disabled. A Mureka key cannot pay for WaveSpeed. |
 
-**Save key…**, **Replace key…** and **Remove key…** take effect immediately across all workspaces for this OS user, including closed ones. **Configured locally** says only that a key is stored. Settings never contacts Mureka. If the OS store is unavailable, restore access and reopen Settings. A failed replacement can leave no key on macOS. Keep a separate secure copy. [OS backends and limitations](docs/decisions/0022-provider-settings-and-credentials.md#credential-handling)
+With direct **Mureka · O2** selected, approve or reopen an arrangement and choose **Request preview** to inspect the lyrics, exact prompt, requested model, vocal preference and two proposed performances. Conflicts appear in the generation panel. Inspection works without a key, spends no attempts and makes no network requests. [Rendering assumptions and limits](docs/mureka-api-contract.md#preparing-the-approved-arrangement)
 
-[Avoid switching provider accounts](docs/production-opportunities.md#recovery-after-a-credential-change) while work is pending. The scripted generation examples use the current key to recover a saved job. Changing accounts can charge a different wallet or interrupt recovery. Local playback needs no key.
+**Save key…**, **Replace key…** and **Remove key…** take effect immediately for the named provider across all workspaces for this OS user, including closed ones. **Configured locally** says only that a key is stored. Settings checks only the local store. If the OS store is unavailable, restore access and reopen Settings. A failed replacement can leave no key on macOS. Keep a separate secure copy. [OS backends and limitations](docs/decisions/0022-provider-settings-and-credentials.md#credential-handling)
+
+[Avoid switching provider accounts](docs/production-opportunities.md#recovery-after-a-credential-change) while work is pending. WaveSpeed uses the current key to recover a saved job. Changing accounts can charge a different wallet or interrupt recovery. Local playback needs no key.
 
 Open a **fresh development workspace** for [recovery timing and permanent delivery loss](docs/decisions/0010-local-sqlite-persistence.md#offline-generation). Older databases remain untouched. [Workspace policy](docs/decisions/0010-local-sqlite-persistence.md#development-schema-policy)
 
-Set **Run cap (US cents)** and **Attempts per song in this plan** on the approved arrangement. The first admission fixes both limits for the plan revision. Each song has its own attempts. All songs share the budget. The cap defaults to zero. The display separates calculated expenditure, settled charges, reservations and available funds. It shows at least two decimal places and keeps all significant digits down to $0.000000001. [Controlled examples](docs/workflows/production.md#authorize-a-quoted-request-offline) exercise a maximum for a direct Mureka pair and an estimate for one WaveSpeed O2 performance. Only the examples install paid submission.
+Set **Run cap (US cents)** and **Attempts per song in this plan** on the approved arrangement. The first admission fixes both limits for the plan revision. Each song has its own attempts. All songs share the budget. The cap defaults to zero. The display separates calculated expenditure, settled charges, reservations and available funds. It shows at least two decimal places and keeps all significant digits down to $0.000000001.
+
+**To buy a WaveSpeed performance**, choose **Request preview** and check the lyrics, prompt, count and price. **Authorize 1 performance · $0.07 estimate** sends the lyrics and prompt for pricing and can purchase the song immediately if the price matches. A changed price requires another preview and authorization. The final charge can differ. The workspace records calculated spending. [Worked example](docs/workflows/production.md#authorize-a-quoted-request)
+
+**Recording privacy.** Anyone with the provider’s recording link may be able to download it. Bible Music keeps the link in memory only and saves the delivered WAV in the workspace. Check that you may send the text to the provider. [Exposure and fidelity](docs/wavespeed-o2-research.md#open-questions-before-installation)
 
 On macOS with a local system voice, **Start run and generate take** uses one attempt at no charge and reads the arranged lyrics aloud into a recording. **Generate take** uses the same run after a restart. One voice reads the lines in order, including repeats. It ignores musical direction and reads simultaneous parts in sequence.
 
@@ -88,7 +98,7 @@ Choose **Back to song passages**, select the song and choose **Open song passage
 
 After an interruption, open **Arrange song passage** and select the outstanding request. Its history stays visible even if the preference for new work cannot be read. **Resume generation** is available when the original generator’s recovery implementation is installed. It checks that operation and retrieves any missing recordings still available. A new **Generate take** spends a fresh attempt. Local speech has no remote job history or download service. [Recovery behavior and controlled examples](docs/workflows/production.md#resume-generation)
 
-In the [offline WaveSpeed examples](tests/acceptance/main/test_wavespeed_generation.py), eligible purchases continue while you work on another song and when you reopen the workspace. Closing waits for active checks. A missing key or full disk can pause automatic checks. Resolve the problem and choose **Resume generation** for that request. [Workspace recovery](docs/decisions/0024-workspace-generation-recovery.md)
+WaveSpeed checks eligible purchases and retrieves recordings while you work on another song and when you reopen the workspace, even if you now prefer speech. Closing waits for active checks. A missing key or full disk can pause automatic checks. Resolve the problem and choose **Resume generation** for that request. [Workspace recovery](docs/decisions/0024-workspace-generation-recovery.md)
 
 Use **Recording limit…** in Passages to set the workspace limit in bytes. Passages shows the stored recording usage, available space on disk, and any overage. Open a saved source passage to see the recording usage for its plan revision. [Storage-aware production](docs/workflows/production.md#storage-aware-production)
 

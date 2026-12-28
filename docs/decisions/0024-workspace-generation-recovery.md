@@ -1,6 +1,6 @@
 # ADR 0024 · Schedule generation recovery across the workspace
 
-**Status.** Accepted for [4.6.6e](../roadmap.md#466e-enable-the-selected-provider). Implemented in the offline WaveSpeed desktop examples. The installed desktop still submits speech only.
+**Status.** Accepted for [4.6.6e](../roadmap.md#466e-enable-the-selected-provider). Installed for WaveSpeed in 4.6.6e.3 and exercised with controlled HTTP. Opening a workspace can start authenticated recovery before the producer opens a song.
 
 ## What does completion mean?
 
@@ -21,7 +21,7 @@ The [generation commands](../../src/bible_music/app/generation/ports/inbound.py)
 
 **4.6.6e.2 · Implemented offline.** The [workspace driver](../../src/bible_music/desktop_adapter/workspace_recovery.py) sets one single-shot timer on opening, on submission and after manual Resume. The [application query](../../src/bible_music/app/generation/recovery.py) returns due requests in deadline order and the earliest future deadline in Unix milliseconds. Qt accounts for time spent delivering the result, bounds the delay to the timer’s range and checks again on wake-up. No eligible work leaves the timer idle. A wake-up during discovery invalidates that snapshot. A completed check triggers fresh discovery.
 
-For a request to be due at time `t`, it must be outstanding, have a job ID, have an installed automatic recovery route and have a saved check time `d ≤ t`. The next wake-up is the minimum of the strictly future deadlines, rounded up. A missing deadline means paused. The [composition root](../../src/bible_music/main/desktop.py) enables observation for the injected WaveSpeed service only when reads are known to be free. A price for a finite number of reads cannot authorize unlimited polling. Manual recovery remains a separate capability.
+For a request to be due at time `t`, it must be outstanding, have a job ID, have an installed automatic recovery route and have a saved check time `d ≤ t`. The next wake-up is the minimum of the strictly future deadlines, rounded up. A missing deadline means paused. The [composition root](../../src/bible_music/main/desktop.py) enables observation for WaveSpeed only when the service specifies zero read cost. The [installed assumption](../wavespeed-o2-research.md#installed-desktop) draws on pricing documentation and the observed wallet after one purchase. A positive or unknown cost disables automatic observation. A price for a finite number of reads cannot authorize unlimited polling. Manual recovery remains a separate capability.
 
 **Two different guards.** The application reloads progress and rechecks eligibility before a scheduled step. The provider’s durable claim enforces frequency across restarts. The desktop holds the pair `(run_id, operation_id)` through registration, even if a download outlasts the claim. An overlapping Resume reports that recovery is already in progress. A manual check occupies its key too. This exclusion belongs to one open workspace window. Independent processes share the durable claim and idempotent registration, but can overlap on a long transfer.
 

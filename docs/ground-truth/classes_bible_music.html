@@ -955,6 +955,9 @@
           class ProposeSongBoundariesQuery {
           }
           style ProposeSongBoundariesQuery fill:#99DDFF
+          class ProviderKeyActions {
+          }
+          style ProviderKeyActions fill:#AAAA00
           class QtArrangementGateway {
           }
           style QtArrangementGateway fill:#AAAA00
@@ -1624,6 +1627,9 @@
           class _Proposal {
           }
           style _Proposal fill:#99DDFF
+          class _ProviderKey {
+          }
+          style _ProviderKey fill:#AAAA00
           class _Reconcile {
           }
           style _Reconcile fill:#99DDFF
@@ -1770,10 +1776,10 @@
           ProductionRuns --> ReserveRegionRepairPort : reserve_region_repair
           ProductionRuns --> SettleOperationPort : settle
           ProductionRuns --> StartProductionRunPort : start
-          SettingsActions --> InspectKeyPort : inspect_key
+          ProviderKeyActions --> InspectKeyPort : inspect_key
           SettingsActions --> InspectPreferencesPort : inspect
-          SettingsActions --> RemoveKeyPort : remove_key
-          SettingsActions --> SaveKeyPort : save_key
+          ProviderKeyActions --> RemoveKeyPort : remove_key
+          ProviderKeyActions --> SaveKeyPort : save_key
           SettingsActions --> SelectGeneratorPort : select
           Keepers --> ChooseKeeperPort : choose_keeper
           Keepers --> CleanUpSongPassagePort : clean_up

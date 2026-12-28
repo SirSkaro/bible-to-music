@@ -9,7 +9,7 @@ import pytest
 from PySide6.QtCore import QTimer
 
 from bible_music.credential_adapter.credentials import SystemCredentials
-from bible_music.main.desktop import create_workspace_window
+from bible_music.main import desktop
 from bible_music.storage_adapter.sqlite import connect
 from bible_music.storage_adapter.wavpack import WavPackCodec
 from tests.fixtures.wavespeed import WaveSpeedStudio
@@ -22,8 +22,14 @@ pytestmark = [pytest.mark.acceptance, pytest.mark.functional, pytest.mark.q2]
 
 
 @pytest.fixture
-def wavespeed(local_keys: LocalKeychain) -> WaveSpeedStudio:
-    return WaveSpeedStudio(SystemCredentials(lambda: local_keys))
+def wavespeed(
+    local_keys: LocalKeychain, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[WaveSpeedStudio]:
+    """The installed desktop must never fall back to real keys or live HTTPS."""
+    studio = WaveSpeedStudio(SystemCredentials(lambda: local_keys))
+    monkeypatch.setattr(desktop, "HTTPSConnection", studio.connect)
+    yield studio
+    studio.complete()
 
 
 class Alarm(QTimer):
@@ -60,15 +66,12 @@ def producer(
     alarms: list[Alarm],
 ) -> Iterator[PassagesScenario]:
     def timer() -> Alarm:
-        alarm = Alarm(wavespeed.service.now)
+        alarm = Alarm(wavespeed.now)
         alarms.append(alarm)
         return alarm
 
-    create = partial(
-        create_workspace_window,
-        wavespeed_service=wavespeed.service,
-        recovery_timer=timer,
-    )
+    monkeypatch.setattr(desktop, "time", wavespeed.now)
+    create = partial(desktop.create_workspace_window, recovery_timer=timer)
     with closing(
         QtPassagesDriver(review_database, qt_wait, monkeypatch, create)
     ) as driver:
@@ -88,6 +91,11 @@ def inspect_estimate(producer: PassagesScenario, amount: str) -> None:
 def inspect_song(producer: PassagesScenario, *, two_songs: bool = False) -> None:
     producer.open_workspace()
     producer.choose_generator("WaveSpeed · Mureka O2")
+    producer.enter_key("test-key", provider="WaveSpeed")
+    arrange_song(producer, two_songs=two_songs)
+
+
+def arrange_song(producer: PassagesScenario, *, two_songs: bool = False) -> None:
     producer.start_passage(
         "Studio edition 2026",
         "Titus 1:1-2" if two_songs else "Titus 1:1",
@@ -109,12 +117,48 @@ def inspect_song(producer: PassagesScenario, *, two_songs: bool = False) -> None
     inspect_estimate(producer, "$0.07")
 
 
+def test_the_installed_generator_uses_only_its_own_settings_key(
+    producer: PassagesScenario, wavespeed: WaveSpeedStudio, local_keys: LocalKeychain
+) -> None:
+    producer.open_workspace()
+    producer.expect_preference("macOS speech")
+    producer.enter_key("direct-only", provider="Mureka")
+    producer.expect_key_status("No key", provider="WaveSpeed")
+    producer.choose_generator("WaveSpeed · Mureka O2")
+    reads = local_keys.reads
+    arrange_song(producer)
+    assert local_keys.reads == reads
+    producer.request_performance()
+    producer.expect_generation_status("Price check unavailable. Nothing submitted.")
+    wavespeed.complete()
+
+    producer.restart()
+    producer.enter_key("old-key", provider="WaveSpeed")
+    producer.expect_key_status("Configured locally", provider="WaveSpeed")
+    producer.enter_key("test-key", provider="WaveSpeed")
+    producer.open_source_passage("Titus 1:1")
+    producer.arrange_song_passage(1)
+    producer.allow_attempts_per_song(1)
+    producer.set_run_cap_cents(100)
+    inspect_estimate(producer, "$0.07")
+    wavespeed.complete()
+    wavespeed.list_price_estimate()
+    wavespeed.accept()
+    producer.request_performance()
+    producer.expect_generation_progress("$0.07 calculated", "Awaiting results")
+    producer.restart()
+    producer.remove_key(provider="WaveSpeed")
+    producer.expect_key_status("No key", provider="WaveSpeed")
+    producer.expect_key_status("Configured locally", provider="Mureka")
+    assert local_keys.keys == {("Bible Music", "mureka"): "direct-only"}
+    wavespeed.complete()
+
+
 def test_a_changed_estimate_needs_fresh_consent_and_a_receipt_is_optional(
     producer: PassagesScenario, wavespeed: WaveSpeedStudio, local_keys: LocalKeychain
 ) -> None:
     audio = REPEATED_WAV.read_bytes()
     inspect_song(producer)
-    assert "wavespeed" not in local_keys.lookups
     wavespeed.complete()
 
     wavespeed.incomplete_estimate()
@@ -284,7 +328,10 @@ def test_an_outstanding_request_survives_reopening_without_its_generator(
     producer.close()
     wavespeed.complete()
 
-    with closing(QtPassagesDriver(review_database, qt_wait, monkeypatch)) as offline:
+    without_wavespeed = partial(desktop.create_workspace_window, install_wavespeed=None)
+    with closing(
+        QtPassagesDriver(review_database, qt_wait, monkeypatch, without_wavespeed)
+    ) as offline:
         offline.open_workspace()
         offline.open_source_passage("Titus 1:1")
         offline.arrange_song_passage(1)

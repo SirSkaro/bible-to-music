@@ -10,6 +10,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (
     QComboBox,
     QFileDialog,
+    QGroupBox,
     QInputDialog,
     QLabel,
     QLineEdit,
@@ -961,37 +962,53 @@ class QtPassagesDriver:
         assert preview.isVisible() and "Begin again today." in preview.toPlainText()
         assert not self._button("generateTake").isEnabled()
 
-    def expect_key_status(self, status: str) -> None:
+    def _key_group(self, provider: str) -> QGroupBox:
         self._preference()
         assert self._window is not None
-        message = self._window.findChild(QLabel, "credentialStatus")
+        for group in self._window.findChildren(QGroupBox):
+            if group.isVisible() and group.title().startswith(f"{provider} API key"):
+                return group
+        raise AssertionError(f"No visible key controls for {provider}")
+
+    def expect_key_status(self, status: str, *, provider: str = "Mureka") -> None:
+        group = self._key_group(provider)
+        message = group.findChild(QLabel, "credentialStatus")
         assert message.isVisible() and status in message.text(), message.text()
+        for label in group.findChildren(QLabel):
+            if label.wordWrap():
+                assert label.height() >= label.heightForWidth(label.width()), (
+                    label.text()
+                )
         if "unavailable" in status:
-            assert not self._button("saveKey").isEnabled()
-            assert not self._button("removeKey").isEnabled()
+            assert not group.findChild(QPushButton, "saveKey").isEnabled()
+            assert not group.findChild(QPushButton, "removeKey").isEnabled()
         self._click("cancelPreference")
 
-    def enter_key(self, value: str, *, confirm: bool = True) -> None:
-        self._preference()
+    def enter_key(
+        self, value: str, *, provider: str = "Mureka", confirm: bool = True
+    ) -> None:
+        group = self._key_group(provider)
 
         def enter(
             parent: QWidget, title: str, prompt: str, mode: QLineEdit.EchoMode
         ) -> tuple[str, bool]:
             assert mode == QLineEdit.EchoMode.Password
+            assert f"{provider} API key" in title
             assert "all workspaces" in prompt and "closed" in prompt
             return value, confirm
 
         with self._monkeypatch.context() as dialog:
             dialog.setattr(QInputDialog, "getText", enter)
-            self._click("saveKey")
+            group.findChild(QPushButton, "saveKey").click()
         self._click("cancelPreference")
 
-    def remove_key(self, *, confirm: bool = True) -> None:
-        self._preference()
+    def remove_key(self, *, provider: str = "Mureka", confirm: bool = True) -> None:
+        group = self._key_group(provider)
 
         def answer(
             parent: QWidget, title: str, prompt: str, **options: object
         ) -> QMessageBox.StandardButton:
+            assert f"{provider} API key" in title
             assert "all workspaces" in prompt and "closed" in prompt
             return (
                 QMessageBox.StandardButton.Yes
@@ -1001,5 +1018,5 @@ class QtPassagesDriver:
 
         with self._monkeypatch.context() as dialog:
             dialog.setattr(QMessageBox, "question", answer)
-            self._click("removeKey")
+            group.findChild(QPushButton, "removeKey").click()
         self._click("cancelPreference")

@@ -26,7 +26,11 @@ from bible_music.app.settings.views import (
     KeyStatusView,
     PreferencesView,
 )
-from bible_music.desktop_adapter.settings import SettingsActions, SettingsDialog
+from bible_music.desktop_adapter.settings import (
+    ProviderKeyActions,
+    SettingsActions,
+    SettingsDialog,
+)
 from bible_music.domain.generation_request import GeneratorIdentity
 
 pytestmark = [pytest.mark.component, pytest.mark.q2]
@@ -35,7 +39,7 @@ pytestmark = [pytest.mark.component, pytest.mark.q2]
 @pytest.fixture
 def settings(qt_app: QApplication) -> Iterator[tuple[SettingsDialog, Mock]]:
     parent = QWidget()
-    actions = Mock(spec=SettingsActions)
+    actions = Mock(spec=[*SettingsActions._fields, *ProviderKeyActions._fields])
     actions.inspect.return_value = PreferencesView(
         (
             GeneratorChoiceView("Speech", "apple", "macOS speech", None, True),
@@ -43,7 +47,16 @@ def settings(qt_app: QApplication) -> Iterator[tuple[SettingsDialog, Mock]]:
         )
     )
     actions.inspect_key.return_value = KeyStatusView(False)
-    dialog = SettingsDialog(actions, parent)
+    key = ProviderKeyActions(
+        "Mureka",
+        "Preview only",
+        actions.inspect_key,
+        actions.save_key,
+        actions.remove_key,
+    )
+    dialog = SettingsDialog(
+        SettingsActions(actions.inspect, actions.select, (key,)), parent
+    )
     dialog.open()
     try:
         yield dialog, actions
@@ -109,6 +122,10 @@ def test_key_management_is_immediate_and_never_displays_the_value(
     dialog, actions = settings
     save = dialog.findChild(QPushButton, "saveKey")
     remove = dialog.findChild(QPushButton, "removeKey")
+    notice = next(
+        label for label in dialog.findChildren(QLabel) if label.text() == "Preview only"
+    )
+    assert notice.isVisible() and notice.wordWrap()
     assert "No key" in labels(dialog)
     assert save.text() == "Save key…" and save.isEnabled() and not remove.isEnabled()
     assert "even in closed workspaces" in labels(dialog)

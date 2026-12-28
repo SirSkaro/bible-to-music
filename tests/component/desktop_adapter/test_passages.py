@@ -48,6 +48,7 @@ from bible_music.desktop_adapter.passage_presenter import (
     PassagePresenter,
 )
 from bible_music.desktop_adapter.passages import PassagesWindow
+from bible_music.desktop_adapter.settings import SettingsActions
 from bible_music.desktop_adapter.take_review import TakeReviewWindow
 from bible_music.desktop_adapter.take_review_gateway_contract import (
     AudioPlayback,
@@ -178,7 +179,7 @@ def workspace_screen(
         set_recording_limit=workspace.set_recording_limit,
         deletion=workspace.deletion,
         arranging=ArrangementPresenter(workspace.arranging),
-        settings=Mock(),
+        settings=SettingsActions(Mock(), Mock(), ()),
     )
     screen.show()
     try:
