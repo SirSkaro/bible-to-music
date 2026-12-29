@@ -11,6 +11,7 @@ from ..commands import (
     ListenToTakeCommand,
     RecordRubricReviewCommand,
     RegisterRepairCommand,
+    ResumeAutomaticReviewCommand,
     SetRecordingLimitCommand,
 )
 from ..queries import (
@@ -23,16 +24,19 @@ from ..queries import (
     GetRecordingStorageQuery,
     GetSavedTakeReviewQuery,
     GetTakeQuery,
+    ListPendingReviewsQuery,
     ListSavedTakeReviewsQuery,
     PreviewSongPassageCleanupQuery,
     PreviewTakeDeletionQuery,
 )
 from ..views import (
     AuditionAudioView,
+    AutomaticReviewView,
     BrowseTakesView,
     ExportWavView,
     FinalistListView,
     KeeperSelectionView,
+    PendingReviewsView,
     RecordingStorageView,
     RubricReviewView,
     SavedKeeperView,
@@ -147,3 +151,13 @@ class ChooseKeeperPort(Protocol):
 
 class ExportKeeperPort(Protocol):
     def __call__(self, command: ExportKeeperCommand) -> ExportWavView: ...
+
+
+class ListPendingReviewsPort(Protocol):
+    def __call__(self, query: ListPendingReviewsQuery) -> PendingReviewsView: ...
+
+
+class ResumeAutomaticReviewPort(Protocol):
+    def __call__(
+        self, command: ResumeAutomaticReviewCommand
+    ) -> AutomaticReviewView: ...

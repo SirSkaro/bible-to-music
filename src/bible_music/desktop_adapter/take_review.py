@@ -25,6 +25,7 @@ from reactivex.disposable import SingleAssignmentDisposable
 
 from .keeper_controls import KeeperControls
 from .production_deletion import choose_retained_takes, confirm_deletion
+from .take_review_gateway_contract import AudioRevisionReference, ReviewSummary
 from .take_review_presenter import (
     AudioRevisionRow,
     ReviewRow,
@@ -130,6 +131,9 @@ class TakeReviewWindow(QWidget):
 
     def browse(self) -> None:
         self._presenter.browse()
+
+    def review_saved(self, ref: AudioRevisionReference, summary: ReviewSummary) -> None:
+        self._presenter.review_saved(ref, summary)
 
     def refresh_catalog(self) -> None:
         self._presenter.refresh_catalog()

@@ -774,3 +774,35 @@ def test_arrivals_during_a_catalog_read_coalesce_into_a_fresh_read() -> None:
     assert gateway.browse_takes.call_count == 2 and views[-1].idle
     assert views[-1].catalog[0].take_ids == ("one", "two")
     assert views[-1].status == "Takes listed."
+
+
+@pytest.mark.parametrize("during_open", [False, True])
+def test_late_blind_review_updates_only_its_open_original_without_interrupting_playback(
+    original_take: RegisteredTake, during_open: bool
+) -> None:
+    session = Audition()
+    session.presenter.take_id_edited(original_take.take_id)
+    session.presenter.open_take()
+    _, _, opened, _ = session.gateway.open_take.call_args.args
+    take = OpenedTake(original_take, (), AudioLoad(None))
+    if not during_open:
+        opened(take)
+    session.playback.stop.reset_mock()
+    ref = original_take.performance.audio
+    saved = ReviewSummary(
+        "auto", "Local", "full_mix", "match", "2026-11-20T12:00:00+00:00"
+    )
+    session.presenter.review_saved(ref, saved)
+    if during_open:
+        opened(take)
+    session.presenter.select_history_review("auto")
+    session.presenter.review_saved(ref, saved)
+    session.presenter.review_saved(
+        replace(ref, revision="repair"), replace(saved, review_id="other")
+    )
+    session.presenter.review_saved(
+        replace(ref, take_id="another"), replace(saved, review_id="another")
+    )
+    assert [item.review_id for item in session.view.history] == ["auto"]
+    assert session.view.history_review_id == "auto"
+    session.playback.stop.assert_not_called()

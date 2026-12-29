@@ -263,6 +263,11 @@ class ArrangementPresenter[Song]:
         if not state.busy and generation is not state.generation:
             self._state.on_next(replace(state, generation=generation))
 
+    def set_automatic_review(self, enabled: bool) -> None:
+        self._change_generation(
+            replace(self._state.value.generation, automatic_review=enabled)
+        )
+
     def set_attempts(self, attempts: int) -> None:
         self._change_generation(self._state.value.generation.set_attempts(attempts))
 
@@ -284,7 +289,11 @@ class ArrangementPresenter[Song]:
         consent = state.generation.consent()
         if consent is None:
             return
-        self._state.on_next(state.generating("Generating…"))
+        self._state.on_next(
+            replace(
+                state, generation=replace(state.generation, automatic_review=False)
+            ).generating("Generating…")
+        )
         self._gateway.generate(
             state.song,
             state.approval,

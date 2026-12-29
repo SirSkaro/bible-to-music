@@ -67,11 +67,13 @@ class RecordedListener:
     def __init__(
         self, repeated_chorus: tuple[ObservedWord, ...] = REPEATED_CHORUS_WITH_OMISSION
     ) -> None:
+        self.calls = 0
         self._repeated_chorus = repeated_chorus
 
     def listen(
         self, audio: bytes, neutral_id: str
     ) -> tuple[str, tuple[ObservedWord, ...]]:
+        self.calls += 1
         assert neutral_id.startswith("clip-")
         if audio == TERMINAL_WAV.read_bytes():
             return "Recorded listener", tuple(

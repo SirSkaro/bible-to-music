@@ -195,3 +195,11 @@ class SavedKeeperSelectionLookup(Protocol):
 
 class SavedKeeperLookup(Protocol):
     def find_keeper(self, song_passage: SongPassage) -> AudioRevisionRef | None: ...
+
+
+class AutomaticReviewStore(Protocol):
+    def pending_originals(self) -> tuple[AudioRevisionRef, ...]: ...
+
+    def complete_automatic_review(self, review: TakeReview) -> bool:
+        """Save only if this exact original is still due after listening."""
+        ...

@@ -382,6 +382,9 @@
           class workspace_recovery {
           }
           style workspace_recovery fill:#AAAA00
+          class workspace_reviews {
+          }
+          style workspace_reviews fill:#AAAA00
           class domain {
           }
           style domain fill:#EEDD88
@@ -777,7 +780,9 @@
           listen_to_take --> errors
           listen_to_take --> take_review_view
           listen_to_take --> outbound
+          listen_to_take --> queries
           listen_to_take --> views
+          listen_to_take --> take
           listen_to_take --> take_review
           browse_takes_view --> song_passage_view
           browse_takes_view --> scripture
@@ -788,6 +793,8 @@
           song_passage_cleanup --> deletion_impact
           song_passage_cleanup --> views
           song_passage_cleanup --> production_deletion
+          take_review_view --> views
+          take_review_view --> take
           take_review_view --> take_review
           take_view --> song_passage_view
           take_view --> arrangement
@@ -889,6 +896,7 @@
           passages --> settings
           passages --> take_review
           passages --> workspace_recovery
+          passages --> workspace_reviews
           passages --> scripture
           playback --> take_review_gateway_contract
           production_deletion --> views
@@ -902,6 +910,7 @@
           settings --> generation_request
           take_review --> keeper_controls
           take_review --> production_deletion
+          take_review --> take_review_gateway_contract
           take_review --> take_review_presenter
           take_review_gateway --> commands
           take_review_gateway --> errors
@@ -923,6 +932,15 @@
           workspace_recovery --> views
           workspace_recovery --> errors
           workspace_recovery --> background
+          workspace_reviews --> commands
+          workspace_reviews --> errors
+          workspace_reviews --> inbound
+          workspace_reviews --> queries
+          workspace_reviews --> views
+          workspace_reviews --> background
+          workspace_reviews --> take_review_gateway
+          workspace_reviews --> take_review_gateway_contract
+          workspace_reviews --> take
           arrangement --> creative_direction
           arrangement --> lyric_words
           arrangement --> scripture
@@ -1083,9 +1101,12 @@
           desktop --> take_review_gateway
           desktop --> take_review_presenter
           desktop --> workspace_recovery
+          desktop --> workspace_reviews
+          desktop --> generation_request
           desktop --> offline_artist
           desktop --> scripture
           desktop --> scripture_parsing
+          desktop --> take
           desktop --> fal
           desktop --> fal_generation
           desktop --> fal_http

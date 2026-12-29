@@ -32,6 +32,7 @@ from bible_music.app.generation.generation import (
 )
 from bible_music.app.generation.ports.outbound import (
     GenerationRecovery,
+    TakeRegistration,
 )
 from bible_music.app.generation.recovery import (
     GetRecoverySchedule,
@@ -79,7 +80,11 @@ from bible_music.app.take_review.keeper_selection import (
     GetKeeperSelection,
 )
 from bible_music.app.take_review.list_saved_take_reviews import ListSavedTakeReviews
-from bible_music.app.take_review.listen_to_take import ListenToTake
+from bible_music.app.take_review.listen_to_take import (
+    ListenToTake,
+    ListPendingReviews,
+    ResumeAutomaticReview,
+)
 from bible_music.app.take_review.ports.outbound import BlindListener
 from bible_music.app.take_review.queries import (
     BrowseExistingTakesQuery,
@@ -114,9 +119,12 @@ from bible_music.desktop_adapter.take_review_gateway import (
 )
 from bible_music.desktop_adapter.take_review_presenter import TakeReviewPresenter
 from bible_music.desktop_adapter.workspace_recovery import WorkspaceRecovery
+from bible_music.desktop_adapter.workspace_reviews import WorkspaceReviews
+from bible_music.domain.generation_request import GeneratedPerformance
 from bible_music.domain.offline_artist import OfflineArtist
 from bible_music.domain.scripture import SongPassage
 from bible_music.domain.scripture_parsing import GreedyScriptureParser
+from bible_music.domain.take import Take
 from bible_music.generation_adapter.fal import FalPreparation
 from bible_music.generation_adapter.fal_generation import FalRecovery, FalSubmission
 from bible_music.generation_adapter.fal_http import FalService
@@ -351,6 +359,27 @@ def _wavespeed(credentials: SystemCredentials) -> WaveSpeedService:
     )
 
 
+@dataclass(frozen=True)
+class _NotifyRegistration:
+    """Wake the workspace after each commit, even during a multi-result transfer."""
+
+    store: TakeRegistration
+    notify: Callable[[], None]
+
+    def register_generated_take(
+        self,
+        run_id: str,
+        operation_id: str,
+        take: Take,
+        performance: GeneratedPerformance,
+    ) -> str:
+        registered = self.store.register_generated_take(
+            run_id, operation_id, take, performance
+        )
+        self.notify()
+        return registered
+
+
 def create_workspace_window(
     database: Path,
     listener: Optional[BlindListener] = None,
@@ -408,7 +437,15 @@ def create_workspace_window(
         if item.recover is not None
     }
     generated_takes = SqliteTakeStore(connection, WavPackCodec())
-    resume = ResumeGeneration(ledger, recovery, generated_takes)
+    reviews = SqliteTakeReviewStore(connection)
+    listening = WorkspaceReviews(
+        ListPendingReviews(reviews),
+        ResumeAutomaticReview(generated_takes, generated_takes, listener, reviews)
+        if listener is not None
+        else None,
+    )
+    registration = _NotifyRegistration(generated_takes, listening.registered.emit)
+    resume = ResumeGeneration(ledger, recovery, registration)
     observation = None
     if wavespeed_service is not None and wavespeed_service.reads_usd == 0:
         now = wavespeed_service.now
@@ -424,7 +461,7 @@ def create_workspace_window(
         ApproveArrangement(arrangements, preview),
         LatestArrangement(arrangements),
         InspectGeneration(ledger, selection, arrangements, recovery.keys()),
-        GenerateTakes(arrangements, ledger, selection, generated_takes),
+        GenerateTakes(arrangements, ledger, selection, registration),
         resume,
         observation,
     )
@@ -433,6 +470,7 @@ def create_workspace_window(
         planner,
         arranging=ArrangementPresenter(gateway),
         recovery=observation,
+        reviews=listening,
         settings=_settings(preferences, credentials, mureka_service, wavespeed_service),
         open_existing_takes=partial(_wire_existing_takes, database, listener),
         open_song_passage=partial(_wire_song_passage, database, listener),

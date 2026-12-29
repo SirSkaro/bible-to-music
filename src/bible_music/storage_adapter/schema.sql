@@ -148,8 +148,12 @@ CREATE TABLE "take_reviews" (
     outcome TEXT NOT NULL CHECK (
         outcome IN ('MATCH', 'OMISSION', 'LYRIC_DIFFERENCES', 'INCONCLUSIVE')
     ),
-    created_at TEXT NOT NULL
+    created_at TEXT NOT NULL,
+    automatic INTEGER NOT NULL DEFAULT 0 CHECK (automatic IN (0, 1))
 );
+
+CREATE UNIQUE INDEX one_automatic_review_per_original
+    ON take_reviews (take_id, audio_revision) WHERE automatic = 1;
 
 CREATE INDEX take_reviews_revision_history
     ON take_reviews (take_id, audio_revision, created_at DESC, review_id);
@@ -451,6 +455,7 @@ CREATE TABLE generation_requests (
     lead_vocal TEXT,
     check_after REAL NOT NULL DEFAULT 0,
     check_failures INTEGER NOT NULL DEFAULT 0,
+    automatic_review INTEGER NOT NULL DEFAULT 0 CHECK (automatic_review IN (0, 1)),
     automatic_check INTEGER NOT NULL DEFAULT 1 CHECK (automatic_check IN (0, 1)),
     delivery_loss TEXT CHECK (length(trim(delivery_loss)) > 0),
     results_known INTEGER NOT NULL DEFAULT 0 CHECK (results_known IN (0, 1)),
@@ -474,6 +479,19 @@ CREATE TABLE generation_results (
     FOREIGN KEY (run_id, operation_id)
         REFERENCES generation_requests (run_id, operation_id) ON DELETE CASCADE
 ) STRICT;
+
+-- Registration creates the obligation without a separate scheduling write.
+CREATE VIEW pending_original_reviews AS
+SELECT take.take_id, take.audio_revision, take.arrangement_id,
+       take.arrangement_revision, result.position
+FROM generation_results AS result
+JOIN generation_requests AS request USING (run_id, operation_id)
+JOIN registered_takes AS take USING (take_id)
+WHERE request.automatic_review = 1 AND NOT EXISTS (
+    SELECT 1 FROM take_reviews AS review
+    WHERE review.take_id = take.take_id AND review.audio_revision = take.audio_revision
+      AND review.automatic = 1
+);
 
 -- Every deletion path retires the result. A later status check cannot restore it.
 CREATE TRIGGER retire_deleted_performance BEFORE DELETE ON registered_takes

@@ -1,6 +1,7 @@
 """Synthetic exchanges from docs/mureka-api-contract.md. No network fallback."""
 
 import json
+from collections.abc import Callable
 from urllib.request import Request
 
 from bible_music.domain.usd import USD
@@ -13,7 +14,9 @@ class Exchanges:
         self.charges: dict[str, USD] = {}
         self._expected: list[tuple[str, str, str | None, object]] = []
         self._received: list[tuple[str, str, str | None, object]] = []
-        self._replies: list[tuple[int, bytes] | None] = []
+        self._replies: list[
+            tuple[tuple[int, bytes] | None, Callable[[], None] | None]
+        ] = []
 
     def expect(
         self,
@@ -24,11 +27,12 @@ class Exchanges:
         *,
         body: object = None,
         status: int = 200,
+        before_reply: Callable[[], None] | None = None,
     ) -> None:
         url = ORIGIN + path if path.startswith("/") else path
         self._expected.append((method, url, f"Bearer {key}" if key else None, body))
         data = reply if isinstance(reply, bytes) else json.dumps(reply).encode()
-        self._replies.append(None if reply is None else (status, data))
+        self._replies.append((None if reply is None else (status, data), before_reply))
 
     def __call__(self, request: Request) -> tuple[int, bytes]:
         body = None
@@ -44,7 +48,9 @@ class Exchanges:
             )
         )
         self.verify()
-        reply = self._replies.pop(0)
+        reply, before = self._replies.pop(0)
+        if before is not None:
+            before()
         if reply is None:
             raise TimeoutError("Lost reply")
         return reply

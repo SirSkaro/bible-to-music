@@ -162,6 +162,7 @@ def test_admit_register_and_settle_one_performance_in_the_same_run() -> None:
             LIMITS,
             operation_id="request",
             run_id=None,
+            automatic_review=True,
         )
         generator.prepare.assert_called_once_with(APPROVAL)
         approvals.latest_arrangement.assert_called_once_with(SONG)
@@ -171,7 +172,9 @@ def test_admit_register_and_settle_one_performance_in_the_same_run() -> None:
 
     generator.submit.side_effect = perform
     takes.register_generated_take.return_value = "registered"
-    result = GenerateTakes(approvals, ledger, selected(generator), takes)(COMMAND)
+    result = GenerateTakes(approvals, ledger, selected(generator), takes)(
+        replace(COMMAND, automatic_review=True)
+    )
     ledger.record_progress.assert_called_once_with(held.run_id, "request", report)
     run_id, operation, take, performance = takes.register_generated_take.call_args.args
     assert (run_id, operation) == (held.run_id, "request")
@@ -393,6 +396,7 @@ def test_accepted_pair_costs_two_attempts_regardless_of_usable_recordings(
         LIMITS,
         operation_id="request",
         run_id=None,
+        automatic_review=False,
     )
     generator.submit.assert_called_once_with(progress.run_id, "request", REQUEST)
     ledger.record_progress.assert_called_once_with(
@@ -813,7 +817,7 @@ def test_only_the_inspected_terms_reach_submission_after_admission(
     )
     assert result.outstanding and result.held_billionths == 90
     pair.ledger.admit.assert_called_once_with(
-        quote, limits, operation_id="request", run_id=run_id
+        quote, limits, operation_id="request", run_id=run_id, automatic_review=False
     )
     pair.provider.submit_quoted.assert_called_once_with(
         original.run_id, "request", quote
@@ -928,6 +932,7 @@ def test_even_a_zero_quote_requires_confirmation_and_all_its_slots() -> None:
         LIMITS,
         operation_id="request",
         run_id=None,
+        automatic_review=False,
     )
     pair.provider.submit_quoted.assert_not_called()
 

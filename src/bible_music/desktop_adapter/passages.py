@@ -59,6 +59,7 @@ from .production_deletion import confirm_deletion, deletion_description
 from .settings import SettingsActions, SettingsDialog
 from .take_review import TakeReviewWindow
 from .workspace_recovery import WorkspaceRecovery
+from .workspace_reviews import WorkspaceReviews
 
 
 class PassagePlanDeletionActions(NamedTuple):
@@ -84,6 +85,7 @@ class PassagesWindow(QWidget):
         deletion: PassagePlanDeletionActions,
         arranging: ArrangementPresenter[SongPassage],
         settings: SettingsActions,
+        reviews: WorkspaceReviews,
         recovery: WorkspaceRecovery | None = None,
     ) -> None:
         super().__init__()
@@ -116,6 +118,10 @@ class PassagesWindow(QWidget):
         self._arrangement = ArrangementEditor(arranging)
         subscription = arranging.recorded.subscribe(self._takes_recorded)
         self.destroyed.connect(subscription.dispose)
+        self._reviews = reviews
+        self._add_review_status(layout)
+        reviews.drained.connect(self.close)
+        reviews.wake()
         self._recovery = recovery
         if recovery:
             recovery.drained.connect(self.close)
@@ -134,6 +140,16 @@ class PassagesWindow(QWidget):
         new_passage.saved.connect(self._show_source)
         self.show_home()
         self.resize(self.sizeHint().boundedTo(self.screen().availableGeometry().size()))
+
+    def _add_review_status(self, layout: QVBoxLayout) -> None:
+        label = QLabel()
+        label.setObjectName("automaticReviewStatus")
+        label.setTextFormat(Qt.TextFormat.PlainText)
+        label.setWordWrap(True)
+        label.hide()
+        layout.addWidget(label)
+        self._reviews.status.connect(label.setText)
+        self._reviews.status.connect(lambda message: label.setVisible(bool(message)))
 
     def _make_home(self, new_passage_page: PassagePlanner) -> QWidget:
         page = QWidget()
@@ -405,6 +421,7 @@ class PassagesWindow(QWidget):
         review.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         review.destroyed.connect(self._review_closed)
         self._review = review
+        self._reviews.saved.connect(review.review_saved)
         self._delete_plan_button.setEnabled(False)
         review.show()
         review.browse()
@@ -429,7 +446,9 @@ class PassagesWindow(QWidget):
 
     def closeEvent(self, event: QCloseEvent) -> None:
         self._closing = True
-        if self._recovery and not self._recovery.request_close():
+        reviews_done = self._reviews.request_close()
+        recovery_done = self._recovery is None or self._recovery.request_close()
+        if not reviews_done or not recovery_done:
             event.ignore()
         elif self._review is not None and not self._review.close():
             event.ignore()

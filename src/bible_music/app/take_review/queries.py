@@ -69,3 +69,8 @@ class GetFinalistsQuery:
     rubric_name: str
     rubric_revision: str
     count: int = 3
+
+
+@dataclass(frozen=True)
+class ListPendingReviewsQuery:
+    """Find registered originals still awaiting their requested blind review."""

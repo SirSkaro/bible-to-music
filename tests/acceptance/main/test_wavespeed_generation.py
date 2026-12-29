@@ -699,3 +699,37 @@ def test_a_full_disk_pauses_automatic_downloads_until_manual_resume(
     producer.wait_for_saved_take()
     producer.expect_generation_finished()
     wavespeed.complete()
+
+
+def test_reopening_reviews_the_purchased_original_before_the_producer_visits_the_song(
+    producer: PassagesScenario,
+    wavespeed: WaveSpeedStudio,
+    alarms: list[Alarm],
+) -> None:
+    producer.listener_hears("The dawn the valley")
+    inspect_song(producer)
+    producer.review_generated_recordings_automatically()
+    wavespeed.list_price_estimate()
+    wavespeed.accept()
+    producer.request_performance()
+    producer.close()
+
+    wavespeed.deliver(REPEATED_WAV.read_bytes())
+    producer.open_workspace()
+    alarms[-1].fire()
+    producer.expect_automatic_review_saved()
+    producer.open_source_passage("Titus 1:1")
+    producer.open_song_passage(1)
+    take = producer.wait_for_only_take()
+    producer.open_registered_take(take)
+    evidence = producer.audition_saved_omission("lights")
+
+    producer.restart()
+    producer.open_source_passage("Titus 1:1")
+    producer.open_song_passage(1)
+    producer.expect_takes(take)
+    producer.open_registered_take(take)
+    producer.expect_saved_review(evidence)
+    producer.close()
+    producer.expect_listens(1)
+    wavespeed.complete()

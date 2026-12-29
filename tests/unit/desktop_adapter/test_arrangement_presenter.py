@@ -782,3 +782,17 @@ def test_close_while_refreshing_never_starts_another_inspection(editor: Editor) 
     )
     assert editor.view.closed
     assert editor.gateway.inspect_generation.call_count == 1
+
+
+def test_local_review_consent_applies_to_one_generation_only(editor: Editor) -> None:
+    editor.open(JAZZ_CHORUS)
+    assert not editor.generation.automatic_review
+    editor.presenter.set_automatic_review(True)
+    assert editor.generation.automatic_review
+    editor.presenter.generate()
+    _, _, consent, saved, _ = editor.gateway.generate.call_args.args
+    assert consent.automatic_review
+    saved(completed_generation(("first",)))
+    assert not editor.generation.automatic_review
+    editor.presenter.generate()
+    assert not editor.gateway.generate.call_args.args[2].automatic_review

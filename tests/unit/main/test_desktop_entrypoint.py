@@ -421,3 +421,50 @@ def test_only_a_service_with_free_reads_can_start_workspace_observation(
         observe.assert_not_called()
         assert window.call_args.kwargs["recovery"] is None
     service.session.assert_not_called()
+
+
+@pytest.mark.parametrize("configured", [False, True])
+def test_submission_and_recovery_wake_the_same_local_listener_after_each_commit(
+    workspace: tuple[Mock, Mock], configured: bool
+) -> None:
+    window, resume = workspace
+    listener = Mock() if configured else None
+    with (
+        patch.object(desktop, "SqliteTakeStore") as takes,
+        patch.object(desktop, "SqliteTakeReviewStore") as evidence,
+        patch.object(desktop, "GenerateTakes") as generate,
+        patch.object(desktop, "ListPendingReviews") as pending,
+        patch.object(desktop, "ResumeAutomaticReview") as review,
+        patch.object(desktop, "WorkspaceReviews") as background,
+    ):
+        desktop.create_workspace_window(Path("work.sqlite"), listener=listener)
+    pending.assert_called_once_with(evidence.return_value)
+    if configured:
+        review.assert_called_once_with(
+            takes.return_value, takes.return_value, listener, evidence.return_value
+        )
+    else:
+        review.assert_not_called()
+    background.assert_called_once_with(
+        pending.return_value, review.return_value if configured else None
+    )
+    assert window.call_args.kwargs["reviews"] is background.return_value
+    registration = generate.call_args.args[-1]
+    assert resume.call_args.args[-1] is registration
+    notify = background.return_value.registered.emit
+    takes.return_value.register_generated_take.side_effect = [
+        ValueError("Rolled back"),
+        "saved",
+    ]
+    take, performance = Mock(), Mock()
+    with pytest.raises(ValueError, match="Rolled back"):
+        registration.register_generated_take("run", "operation", take, performance)
+    notify.assert_not_called()
+    assert (
+        registration.register_generated_take("run", "operation", take, performance)
+        == "saved"
+    )
+    takes.return_value.register_generated_take.assert_called_with(
+        "run", "operation", take, performance
+    )
+    notify.assert_called_once_with()

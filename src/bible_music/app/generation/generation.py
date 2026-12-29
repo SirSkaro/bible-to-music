@@ -239,6 +239,7 @@ class GenerateTakes:
             limits,
             operation_id=command.operation_id,
             run_id=command.run_id,
+            automatic_review=command.automatic_review,
         )
         key = run.run_id, command.operation_id
         try:

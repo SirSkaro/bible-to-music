@@ -14,6 +14,7 @@ from .keeper_presenter import KeeperContext, KeeperPaneVm, KeeperPresenter
 from .take_review_gateway_contract import (
     AudioPlayback,
     AudioRevision,
+    AudioRevisionReference,
     AuditionAudio,
     AuditionWindow,
     Finding,
@@ -155,6 +156,7 @@ class TakeReviewPresenter:
         *,
         keeper_gateway: KeeperGateway,
     ) -> None:
+        self._arrivals: dict[AudioRevisionReference, ReviewSummary] = {}
         self._refresh_pending = False
         self._gateway = gateway
         self._playback = playback
@@ -277,6 +279,16 @@ class TakeReviewPresenter:
         self._perform(
             "Loading registered takes…", self._gateway.browse_takes, self._catalog
         )
+
+    def review_saved(self, ref: AudioRevisionReference, summary: ReviewSummary) -> None:
+        """A listen can finish between reading history and rendering it."""
+        state = self._state.value
+        if state.idle:
+            updated = _with_review(state, ref, summary)
+            if updated is not state:
+                self._state.on_next(updated)
+        else:
+            self._arrivals[ref] = summary
 
     def refresh_catalog(self) -> None:
         """A committed take can arrive while another review operation owns the worker."""
@@ -584,6 +596,9 @@ class TakeReviewPresenter:
         self._idle(apply(result))
 
     def _idle(self, state: _State) -> None:
+        for ref, summary in self._arrivals.items():
+            state = _with_review(state, ref, summary)
+        self._arrivals.clear()
         self._state.on_next(replace(state, phase=_ScreenPhase.IDLE))
         if self._refresh_pending:
             self._refresh_pending = False
@@ -594,6 +609,21 @@ class TakeReviewPresenter:
 
     def _show_status(self, message: str) -> None:
         self._state.on_next(replace(self._state.value, status=message))
+
+
+def _with_review(
+    state: _State, ref: AudioRevisionReference, summary: ReviewSummary
+) -> _State:
+    if (
+        state.take is None
+        or state.take.performance.audio != ref
+        or summary in state.history
+    ):
+        return state
+    history = sorted(
+        (*state.history, summary), key=lambda item: item.created_at, reverse=True
+    )
+    return replace(state, history=tuple(history))
 
 
 def _keeper_context(state: _State) -> KeeperContext:

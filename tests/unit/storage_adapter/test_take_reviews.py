@@ -45,3 +45,18 @@ def test_unavailable_connection_is_reported_as_a_history_failure() -> None:
         store.list_for_revision(AudioRevisionRef("take", "original"))
 
     assert error.value.__cause__ is failure
+
+
+def test_automatic_review_discovery_and_completion_report_storage_failures() -> None:
+    failure = OperationalError("database unavailable")
+    store = SqliteTakeReviewStore(Mock(side_effect=failure))
+    with pytest.raises(
+        TakeReviewStorageError, match="list pending blind reviews"
+    ) as read:
+        store.pending_originals()
+    assert read.value.__cause__ is failure
+    with pytest.raises(
+        TakeReviewStorageError, match="save automatic blind review"
+    ) as write:
+        store.complete_automatic_review(Mock())
+    assert write.value.__cause__ is failure

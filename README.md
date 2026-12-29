@@ -70,6 +70,8 @@ Open a take from the list to see its arrangement and review history for the sele
 
 Select a saved song passage and choose **Arrange song passage**. Fix, guide or delegate structure, genre and prompt independently. Choose **Preview arrangement** to inspect the artist’s proposal, then **Approve arrangement** to save the exact performance instructions in the workspace. Reopen the same song passage to see the latest approval. This step runs offline and creates no recording. [Direct the artist](docs/workflows/production.md#direct-the-artist)
 
+For a local blind review of each new original, check **Review generated recordings automatically** before generating. The choice applies to this request only. You can work on another song while the listener runs. Open the take’s review history to audition findings. If [local Whisper](#listen-to-one-original-wav) is unavailable, set it up and reopen the workspace to resume. You can always play a saved recording without the listener. This feature requires a [fresh development workspace](docs/decisions/0010-local-sqlite-persistence.md#development-schema-policy).
+
 On **Passages**, open **Settings…**. Choose a generator and use **Save preference**. **Close** discards an unsaved choice. The preference applies to new work in this workspace. Existing recordings and **Resume generation** keep their original generator.
 
 | Generator | What you can do |

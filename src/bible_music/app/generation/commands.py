@@ -14,6 +14,7 @@ class GenerateTakesCommand:
     budget: USD = ZERO_USD
     confirmation: str | None = None
     run_id: str | None = None
+    automatic_review: bool = False
 
 
 @dataclass(frozen=True)

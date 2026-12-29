@@ -3,24 +3,34 @@ from unittest.mock import create_autospec
 
 import pytest
 
-from bible_music.app.take_review.commands import ListenToTakeCommand
+from bible_music.app.take_review.commands import (
+    ListenToTakeCommand,
+    ResumeAutomaticReviewCommand,
+)
 from bible_music.app.take_review.errors import (
     TakeAudioUnavailable,
     TakeReviewInputNotFound,
 )
-from bible_music.app.take_review.listen_to_take import ListenToTake
+from bible_music.app.take_review.listen_to_take import (
+    ListenToTake,
+    ListPendingReviews,
+    ResumeAutomaticReview,
+)
 from bible_music.app.take_review.ports.outbound import (
+    AutomaticReviewStore,
     BlindListener,
     TakeReviewLookup,
     TakeReviewStore,
     VerifiedTakeAudio,
 )
+from bible_music.app.take_review.queries import ListPendingReviewsQuery
 from bible_music.app.take_review.views import (
     AuditionWindowView,
     ExpectedWordView,
     FindingView,
     TimingPrecisionView,
 )
+from bible_music.app.views import TakeAudioReferenceView
 from bible_music.domain.take import AudioRevisionRef
 from bible_music.domain.take_review import EvidenceSource, ListenerObservation
 
@@ -172,3 +182,66 @@ def test_live_review_rejects_unrelated_revisions_before_listening(
         listen(ListenToTakeCommand(observation.audio_revision))
 
     listener.listen.assert_not_called()
+
+
+def test_resuming_an_original_is_independent_of_a_deliberate_second_opinion(
+    registered_take: tuple[TakeReviewLookup, ListenerObservation],
+) -> None:
+    lookup, observation = registered_take
+    ref = observation.audio_revision
+    audio = create_autospec(VerifiedTakeAudio, instance=True)
+    audio.read_audio.return_value = b"the original"
+    listener = create_autospec(BlindListener, instance=True)
+    listener.listen.return_value = "local", observation.words
+    store = create_autospec(AutomaticReviewStore, instance=True)
+    store.pending_originals.return_value = (ref,)
+    store.complete_automatic_review.return_value = True
+    pending = ListPendingReviews(store)(ListPendingReviewsQuery())
+    assert pending.originals == (TakeAudioReferenceView(ref.take_id, ref.revision),)
+    resume = ResumeAutomaticReview(lookup, audio, listener, store)
+    result = resume(ResumeAutomaticReviewCommand(ref))
+    listener.listen.assert_called_once()
+    content, neutral = listener.listen.call_args.args
+    assert content == b"the original" and neutral.startswith("clip-")
+    assert ref.take_id not in neutral
+    (saved,) = store.complete_automatic_review.call_args.args
+    assert saved.audio_revision == ref
+    assert saved.observation.source == EvidenceSource.FULL_MIX
+    assert saved.observation.words == observation.words
+    assert result.saved is not None
+    assert result.saved.review_id == saved.review_id
+    assert result.saved.listener == "local"
+    assert result.saved.created_at == saved.created_at.isoformat(
+        timespec="microseconds"
+    )
+
+    store.pending_originals.return_value = ()
+    assert resume(ResumeAutomaticReviewCommand(ref)).saved is None
+    listener.listen.assert_called_once()
+    store.complete_automatic_review.assert_called_once()
+
+
+def test_an_original_retired_during_listening_is_never_announced_as_saved(
+    registered_take: tuple[TakeReviewLookup, ListenerObservation],
+) -> None:
+    lookup, observation = registered_take
+    ref = observation.audio_revision
+    store = create_autospec(AutomaticReviewStore, instance=True)
+    store.pending_originals.return_value = (ref,)
+    store.complete_automatic_review.return_value = False
+    listener = create_autospec(BlindListener, instance=True)
+    listener.listen.return_value = "local", observation.words
+    resume = ResumeAutomaticReview(
+        lookup, create_autospec(VerifiedTakeAudio, instance=True), listener, store
+    )
+    assert (
+        resume(ResumeAutomaticReviewCommand(replace(ref, revision="repair"))).saved
+        is None
+    )
+    assert (
+        resume(ResumeAutomaticReviewCommand(replace(ref, take_id="another"))).saved
+        is None
+    )
+    listener.listen.assert_not_called()
+    assert resume(ResumeAutomaticReviewCommand(ref)).saved is None
+    store.complete_automatic_review.assert_called_once()

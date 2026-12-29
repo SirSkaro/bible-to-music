@@ -136,6 +136,12 @@
           class Authority {
           }
           style Authority fill:#EEDD88
+          class AutomaticReviewStore {
+          }
+          style AutomaticReviewStore fill:#99DDFF
+          class AutomaticReviewView {
+          }
+          style AutomaticReviewView fill:#99DDFF
           class BackgroundGateway {
           }
           style BackgroundGateway fill:#AAAA00
@@ -676,6 +682,15 @@
           class ListPassagesView {
           }
           style ListPassagesView fill:#99DDFF
+          class ListPendingReviews {
+          }
+          style ListPendingReviews fill:#99DDFF
+          class ListPendingReviewsPort {
+          }
+          style ListPendingReviewsPort fill:#99DDFF
+          class ListPendingReviewsQuery {
+          }
+          style ListPendingReviewsQuery fill:#99DDFF
           class ListSavedTakeReviews {
           }
           style ListSavedTakeReviews fill:#99DDFF
@@ -838,6 +853,9 @@
           class PassagesWindow {
           }
           style PassagesWindow fill:#AAAA00
+          class PendingReviewsView {
+          }
+          style PendingReviewsView fill:#99DDFF
           class PerformanceGenerator {
           }
           style PerformanceGenerator fill:#99DDFF
@@ -1129,6 +1147,15 @@
           class ReserveRegionRepairPort {
           }
           style ReserveRegionRepairPort fill:#99DDFF
+          class ResumeAutomaticReview {
+          }
+          style ResumeAutomaticReview fill:#99DDFF
+          class ResumeAutomaticReviewCommand {
+          }
+          style ResumeAutomaticReviewCommand fill:#99DDFF
+          class ResumeAutomaticReviewPort {
+          }
+          style ResumeAutomaticReviewPort fill:#99DDFF
           class ResumeGeneration {
           }
           style ResumeGeneration fill:#99DDFF
@@ -1609,12 +1636,18 @@
           class WorkspaceRecovery {
           }
           style WorkspaceRecovery fill:#AAAA00
+          class WorkspaceReviews {
+          }
+          style WorkspaceReviews fill:#AAAA00
           class _AlignmentPaths {
           }
           style _AlignmentPaths fill:#EEDD88
           class _BackgroundTask {
           }
           style _BackgroundTask fill:#AAAA00
+          class _BlindReview {
+          }
+          style _BlindReview fill:#99DDFF
           class _Check {
           }
           style _Check fill:#AAAA00
@@ -1624,6 +1657,9 @@
           class _MatchedWord {
           }
           style _MatchedWord fill:#EEDD88
+          class _NotifyRegistration {
+          }
+          style _NotifyRegistration fill:#DDDDDD
           class _Proposal {
           }
           style _Proposal fill:#99DDFF
@@ -1714,6 +1750,7 @@
           AudioRevisionView --|> View
           AuditionAudioView --|> View
           AuditionWindowView --|> View
+          AutomaticReviewView --|> View
           BrowseTakesView --|> View
           ExpectedWordView --|> View
           ExportWavView --|> View
@@ -1724,6 +1761,7 @@
           KeeperSelectionView --|> View
           ObservedWordView --|> View
           PassageRecordingUsageView --|> View
+          PendingReviewsView --|> View
           ProducerRubricView --|> View
           RecordingStorageView --|> View
           RubricReviewView --|> View
@@ -1743,6 +1781,7 @@
           QtTakeReviewGateway --|> BackgroundGateway
           WorkspaceRecovery --|> BackgroundGateway
           _Check --|> BackgroundGateway
+          WorkspaceReviews --|> BackgroundGateway
           WordTiming --|> TimeSpan
           FalSubmission --|> QuotedJobSubmission
           TemporaryFailure --|> RecoveryFailed
@@ -1755,6 +1794,7 @@
           FreeGenerator --> PerformanceGenerator : generator
           _Submission --> RecordingRetrieval : recordings
           PreviewedGenerator --> RequestPreparation : preparation
+          _NotifyRegistration --> TakeRegistration : store
           GenerationInspectionView --> GenerationHistoryView : history
           GenerationInspectionView --> GenerationOfferView : offer
           GenerationHistoryEntryView --> GenerationProgressView : progress
@@ -1907,6 +1947,7 @@
           ListenToTakeCommand --> AudioRevisionRef : audio_revision
           RecordRubricReviewCommand --> AudioRevisionRef : audio_revision
           RegisterRepairCommand --> AudioRevisionRef : parent
+          ResumeAutomaticReviewCommand --> AudioRevisionRef : audio_revision
           GetAudioRevisionQuery --> AudioRevisionRef : audio_revision
           GetAuditionAudioQuery --> AudioRevisionRef : audio_revision
           ListSavedTakeReviewsQuery --> AudioRevisionRef : audio_revision

@@ -113,9 +113,11 @@ class GenerationLedger(GenerationRecords, PlanRunReader, Protocol):
         operation_id: str,
         *,
         run_id: Optional[str] = None,
+        automatic_review: bool,
     ) -> ProductionRun:
         """Link the plan, reserve and save the approved request in one transaction.
 
+        Save the instruction for local blind review of each original here.
         Honor a named run. Only a new run takes its repair limit from these defaults.
         """
         ...

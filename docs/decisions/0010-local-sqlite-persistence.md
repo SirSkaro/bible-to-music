@@ -56,6 +56,14 @@ A single ordered read restores the limits and operations together. Rebuild spend
 
 The [preference store](../../src/bible_music/storage_adapter/preferences.py) saves a single generator identity in `workspace_generator`. A fresh workspace has no selection and uses the application default. An unreadable preference must fail visibly. A saved selection with no installed generator blocks new work until the producer chooses an available one. Credentials stay in the [OS store](0022-provider-settings-and-credentials.md#credential-handling). Recover admitted work from the request, independently of the preference.
 
+### Automatic review identity
+
+The [schema](../../src/bible_music/storage_adapter/schema.sql) stores the instruction on the admitted generation request and the completion marker on the immutable review. For this single local opinion, the automatic request is identified by the generated take and its original revision. Each registered take belongs to at most one result. Distinct takes may contain identical WAVs.
+
+`pending_original_reviews` computes the set of registered, opted-in originals minus those with a committed automatic review. Registration alone makes work discoverable. No queue write or acknowledgment can get lost between commits. A manual review, a later arrangement approval and a repaired revision leave this set unchanged.
+
+Run inference outside the write transaction. [Completion](../../src/bible_music/storage_adapter/take_reviews.py) takes the write lock and checks the exact original and arrangement again. A deletion or competing completion makes the result stale. Otherwise save the automatic marker, observation and findings together. A partial unique index enforces at most one automatic review per original while preserving deliberate second opinions. Concurrent or interrupted inference can repeat. Only one automatic assessment can commit.
+
 ### Offline generation
 
 The [generation ledger](../../src/bible_music/storage_adapter/production_runs.py) links one production run to one saved passage plan revision in `plan_runs`. Both the plan revision and run ID are unique. Speech and quoted work share this association. Start a fresh development workspace for [F10](../futures.md#f10-admit-generation-through-one-application-contract). The old `offline_runs` layout allowed a generation operation without the corresponding request.

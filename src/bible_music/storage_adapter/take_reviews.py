@@ -70,6 +70,43 @@ class SqliteTakeReviewStore:
                 f"Could not list reviews for take {audio_revision.take_id!r}."
             ) from error
 
+    def pending_originals(self) -> tuple[AudioRevisionRef, ...]:
+        try:
+            with self._connect() as connection:
+                rows = connection.execute(
+                    """SELECT take_id, audio_revision FROM pending_original_reviews
+                       ORDER BY position"""
+                )
+                return tuple(AudioRevisionRef(*row) for row in rows)
+        except Error as error:
+            raise TakeReviewStorageError(
+                "Could not list pending blind reviews."
+            ) from error
+
+    def complete_automatic_review(self, review: TakeReview) -> bool:
+        """Recheck after inference under the same lock as the evidence write."""
+        try:
+            with self._connect() as connection, write_transaction(connection):
+                pending = connection.execute(
+                    """SELECT 1 FROM pending_original_reviews
+                       WHERE take_id = ? AND audio_revision = ?
+                         AND arrangement_id = ? AND arrangement_revision = ?""",
+                    (
+                        review.audio_revision.take_id,
+                        review.audio_revision.revision,
+                        review.arrangement_revision.arrangement_id,
+                        review.arrangement_revision.revision,
+                    ),
+                ).fetchone()
+                if pending is None:
+                    return False
+                _insert_review(connection, review, automatic=True)
+                return True
+        except Error as error:
+            raise TakeReviewStorageError(
+                "Could not save automatic blind review."
+            ) from error
+
     def save_if_absent(self, review: TakeReview) -> TakeReview:
         try:
             with self._connect() as connection, write_transaction(connection):
@@ -184,13 +221,15 @@ def _timing(row: Row) -> TimeSpan | None:
     return None if start is None else TimeSpan(start, row["end_ms"])
 
 
-def _insert_review(connection: Connection, review: TakeReview) -> None:
+def _insert_review(
+    connection: Connection, review: TakeReview, *, automatic: bool = False
+) -> None:
     connection.execute(
         """
         INSERT INTO take_reviews (
             review_id, take_id, audio_revision, arrangement_id, arrangement_revision,
-            listener, evidence_source, outcome, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            listener, evidence_source, outcome, created_at, automatic
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             review.review_id,
@@ -202,6 +241,7 @@ def _insert_review(connection: Connection, review: TakeReview) -> None:
             review.observation.source.name,
             review.outcome.name,
             review.created_at.isoformat(timespec="microseconds"),
+            automatic,
         ),
     )
     connection.executemany(

@@ -95,7 +95,10 @@ def deletion(
         connection.executescript("""
             INSERT INTO take_audio_repairs (take_id, revision, parent_revision, duration_ms, join_cues_ms)
             VALUES ('repaired-take', 'repair', 'original', 2500, '[1100]');
-            INSERT INTO take_reviews VALUES
+            INSERT INTO take_reviews (
+                review_id, take_id, audio_revision, arrangement_id, arrangement_revision,
+                listener, evidence_source, outcome, created_at
+            ) VALUES
                 ('blind', 'repaired-take', 'repair', 'chorus', '2', 'Replay', 'FULL_MIX',
                  'MATCH', '2026-01-01T12:30:00.000000+00:00'),
                 ('legacy', 'no-registered-take', 'legacy-audio', 'unsung', '1', 'Replay',

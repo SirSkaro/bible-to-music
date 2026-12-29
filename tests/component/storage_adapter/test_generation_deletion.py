@@ -25,9 +25,15 @@ from bible_music.domain.production_run import (
     Status,
 )
 from bible_music.domain.take import Take
+from bible_music.domain.take_review import (
+    EvidenceSource,
+    ListenerObservation,
+    TakeReview,
+)
 from bible_music.domain.usd import USD
 from bible_music.storage_adapter.production_deletion import SqliteProductionDeletion
 from bible_music.storage_adapter.production_runs import SqliteProductionRuns
+from bible_music.storage_adapter.take_reviews import SqliteTakeReviewStore
 from bible_music.storage_adapter.takes import SqliteTakeStore
 from bible_music.storage_adapter.wavpack import WavPackCodec
 from tests.fixtures.approved_song import (
@@ -131,6 +137,7 @@ def saved_pair(connection: Connection) -> tuple[str, str, str]:
         GenerationQuote(rendered(), Generation(SONG, 2), RequestPrice(USD(0))),
         RunLimits(USD(0), 2, 0),
         "pair",
+        automatic_review=True,
     )
     ledger.record_progress(
         run.run_id,
@@ -199,3 +206,20 @@ def test_permanent_loss_lifts_plan_protection_even_when_results_were_never_known
     )
     deletion.delete_passage_plan(plan, confirmation)
     assert ledger.get(run.run_id).attempts[SONG].remaining == 0
+
+
+def test_deleting_a_take_during_listening_cannot_resurrect_its_evidence(
+    connection: Connection, saved_pair: tuple[str, str, str]
+) -> None:
+    _, first, second = saved_pair
+    reviews = SqliteTakeReviewStore(lambda: nullcontext(connection))
+    original, other = reviews.pending_originals()
+    assert (original.take_id, other.take_id) == (first, second)
+    takes = SqliteTakeStore(lambda: nullcontext(connection), WavPackCodec())
+    take, approval = takes.load(original)
+    observation = ListenerObservation(original, "local", EvidenceSource.FULL_MIX, ())
+    late = TakeReview.create(take, approval, observation)
+    SqliteProductionDeletion(lambda: nullcontext(connection)).delete_take(first)
+    assert not reviews.complete_automatic_review(late)
+    assert reviews.find(late.review_id) is None
+    assert reviews.pending_originals() == (other,)

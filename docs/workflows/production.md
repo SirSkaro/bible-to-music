@@ -104,6 +104,14 @@ Choose **Resume generation** on an outstanding request when the original recover
 
 The [desktop examples](../../tests/acceptance/main/test_passages_home.py) use controlled generators. One request settles with only the first of two recordings saved. Resuming retrieves the second. Another request loses its first reply, acquires a job ID and delivers audio without a receipt. The producer can review the recording and reopen the same review.
 
+### Automatic blind review
+
+Before authorizing generation, check **Review generated recordings automatically** to request one local blind review per original in this request. The checkbox starts clear and resets when you submit. An unchecked request leaves review entirely manual. Resuming generation preserves the choice made at admission.
+
+You can leave the song. Each saved original becomes available to the local listener independently, even if another download is still running or a charge remains unconfirmed. The workspace reports listening, success or a pause. Open the take’s history to read the findings and audition the phrase. **Review selected take** requests another opinion.
+
+Closing the workspace lets the active local listen finish. Opening it again discovers the remaining originals. If the listener is unavailable, [set up Whisper](../../README.md#listen-to-one-original-wav) and reopen. An interrupted listen can run again. A saved automatic review survives restart. Deleting a take cancels its pending review. Only the original is covered, so review a repair separately.
+
 ### Review a recovered pair
 
 In the [offline example](../roadmap.md#47-from-scripture-to-two-reviewable-takes), the producer changes direction while one recording is missing. **Resume generation** retrieves the second performance of the earlier arrangement. Open the song passage and select each take in turn. Check **Arrangement** for the original prompt and operation, then choose **Review selected take**. The first observation omits “with” from “We sing with joy give thanks.” The second matches the verse. Neither performance owes the repeated chorus approved later.
@@ -124,7 +132,8 @@ flowchart TD
     B -->|Yes| G[Generate take]
     B -->|No| F[Rank eligible recordings]
     I[Open registered take] --> L[Listen blind]
-    G --> L
+    G -->|Automatic review requested| L
+    G -->|Manual review| I
     L --> R[Compare and review full revision]
     R --> D{Review outcome}
     D -->|Eligible| F

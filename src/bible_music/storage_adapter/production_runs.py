@@ -107,6 +107,7 @@ class SqliteProductionRuns:
         operation_id: str,
         *,
         run_id: str | None = None,
+        automatic_review: bool = False,
     ) -> ProductionRun:
         request, work = quote.request, quote.work
         reservation = Reservation(operation_id, quote.price, work)
@@ -139,7 +140,9 @@ class SqliteProductionRuns:
                     "INSERT INTO plan_runs (plan_id, plan_revision, run_id) VALUES (?, ?, ?)",
                     (plan.plan_id, plan.revision, run.run_id),
                 )
-            _insert_request(connection, run.run_id, operation_id, request)
+            _insert_request(
+                connection, run.run_id, operation_id, request, automatic_review
+            )
             return updated
 
     def begin_submission(
@@ -331,13 +334,17 @@ def _save_evidence(
 
 
 def _insert_request(
-    connection: Connection, run_id: str, operation_id: str, request: GenerationRequest
+    connection: Connection,
+    run_id: str,
+    operation_id: str,
+    request: GenerationRequest,
+    automatic_review: bool,
 ) -> None:
     connection.execute(
         """INSERT INTO generation_requests
            (run_id, operation_id, arrangement_id, arrangement_revision,
-            provider, generator, model, lyrics, prompt, settings, lead_vocal)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            provider, generator, model, lyrics, prompt, settings, lead_vocal, automatic_review)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (
             run_id,
             operation_id,
@@ -350,6 +357,7 @@ def _insert_request(
             request.prompt,
             request.settings,
             request.lead_vocal,
+            automatic_review,
         ),
     )
 

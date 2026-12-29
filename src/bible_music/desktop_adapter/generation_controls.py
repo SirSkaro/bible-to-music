@@ -2,6 +2,7 @@
 
 from PySide6.QtCore import QSignalBlocker, Qt
 from PySide6.QtWidgets import (
+    QCheckBox,
     QComboBox,
     QHBoxLayout,
     QLabel,
@@ -53,6 +54,13 @@ class GenerationControls:
         self._generate.setObjectName("generateTake")
         self._generate.clicked.connect(presenter.generate)
         row.addWidget(self._generate)
+        self._automatic = QCheckBox("Review generated recordings automatically")
+        self._automatic.setObjectName("automaticReview")
+        self._automatic.setToolTip(
+            "Local blind listening for each original in this request only. No extra charge."
+        )
+        self._automatic.toggled.connect(presenter.set_automatic_review)
+        panel.addWidget(self._automatic)
         history = QHBoxLayout()
         panel.addLayout(history)
         self._operations = QComboBox()
@@ -87,6 +95,9 @@ class GenerationControls:
         self._cap.setEnabled(view.limits_editable)
         with QSignalBlocker(self._cap):
             self._cap.setValue(view.proposed_cap_cents)
+        with QSignalBlocker(self._automatic):
+            self._automatic.setChecked(view.automatic_review)
+        self._automatic.setEnabled(view.generate_enabled)
         self._generate.setText(view.generate_label)
         self._generate.setEnabled(view.generate_enabled)
         with QSignalBlocker(self._operations):

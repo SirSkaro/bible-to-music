@@ -2,7 +2,7 @@
 
 The [creative principles](creative-principles.md) guide the six cycles below. See the [futures roadmap](futures.md) for design work on existing behavior and [longer-term production opportunities](production-opportunities.md) for ideas still open for exploration.
 
-**Next — [5.1 · Automatic blind review](#51-automatic-blind-review).** [Cycle 4](#47-from-scripture-to-two-reviewable-takes) closes with an offline desktop example covering generation through review. [4.6.6e.3](#466e-enable-the-selected-provider) installs WaveSpeed, tested with controlled HTTPS. **4.6.6e.4** is on hold pending fresh authorization. The [one previous purchase](wavespeed-o2-research.md#one-live-purchase) was outside the desktop. Hold fal funding. Use a fresh development workspace for [4.6.6e.1’s recovery fields](decisions/0010-local-sqlite-persistence.md#offline-generation).
+**Next — [5.2 · Production objectives](#5255-production-decisions).** [5.1](#51-automatic-blind-review) adds optional local blind review of generated originals. [Cycle 4](#47-from-scripture-to-two-reviewable-takes) closes with an offline desktop example covering generation through review. [4.6.6e.3](#466e-enable-the-selected-provider) installs WaveSpeed, tested with controlled HTTPS. **4.6.6e.4** is on hold pending fresh authorization. The [one previous purchase](wavespeed-o2-research.md#one-live-purchase) was outside the desktop. Hold fal funding. Use a fresh development workspace for [5.1’s review fields](decisions/0010-local-sqlite-persistence.md#automatic-review-identity).
 
 ## At a glance
 
@@ -46,14 +46,15 @@ The [creative principles](creative-principles.md) guide the six cycles below. Se
 | Recover eligible purchases while working on another song and after reopening | [Implemented offline · 4.6.6e.2](decisions/0024-workspace-generation-recovery.md) · WaveSpeed with free reads |
 | Enable live generation in the installed desktop | [Installed · 4.6.6e.3](#466e-enable-the-selected-provider) · WaveSpeed O2, tested offline. Live desktop purchase unverified |
 | Generate and review two takes across a restart | [Demonstrated offline · 4.7](#47-from-scripture-to-two-reviewable-takes) · With and without a receipt |
-| Automatically review each original from an authorized request | [Next · 5.1](#51-automatic-blind-review) |
+| Automatically review each original from an authorized request | [Available · 5.1](#51-automatic-blind-review) |
+| Express success and delegated work for one song | [Next · 5.2](#5255-production-decisions) |
 | Coordinate generation, review, repair and ranking across restarts | [Planned · 5](#5-automated-production-and-review) |
 | Monitor a production run in the desktop workspace | [Planned · 6](#6-production-workspace-and-monitoring) |
 | Evaluate pronunciation and other rubric criteria with a targeted listener | [Needs labeled examples](#targeted-listening) |
 
 ## Available today
 
-The desktop workbench opens a registered take by ID from SQLite. A deliberate review uses local Whisper large-v2 on CPU. The blind listener receives the verified WAV and a neutral ID, and the app compares the observed words with the arranged placements. It reports uniquely located omissions, substitutions, and unplanned lyrics. An inconclusive review can still show clear findings and the arranged and heard lyrics for each unresolved difference that can be located. [Try the offline review screen](../README.md#try-the-offline-take-review-screen)
+The desktop workbench opens a registered take by ID from SQLite. Manual and [automatic](#51-automatic-blind-review) blind reviews use local Whisper large-v2 on CPU. The blind listener receives the verified WAV and a neutral ID, and the app compares the observed words with the arranged placements. It reports uniquely located omissions, substitutions, and unplanned lyrics. An inconclusive review can still show clear findings and the arranged and heard lyrics for each unresolved difference that can be located. [Try the offline review screen](../README.md#try-the-offline-take-review-screen)
 
 ### Passages home
 
@@ -572,7 +573,7 @@ In both cases the first recorded observation omits “with” and the second mat
 
 | Slice | Demonstration | Effort | Reasoning |
 | --- | --- | --- | --- |
-| 5.1 | [Review generated originals automatically](#51-automatic-blind-review) | Moderate | High |
+| 5.1 | Available · [Review generated originals automatically](#51-automatic-blind-review) | Moderate | High |
 | 5.2 | Express a song’s production objective and the work authorized to pursue it | Substantial | Extra High |
 | 5.3 | Screen recordings under a versioned rubric and explain machine judgments | Substantial | Extra High |
 | 5.4 | Decide when to continue, stop, defer a repair or ask the producer | Substantial | Extra High |
@@ -585,13 +586,19 @@ In both cases the first recorded observation omits “with” and the second mat
 
 #### 5.1 Automatic blind review
 
-**Proposed interaction.** Opt in to **Review generated recordings automatically** for one generation request. Save that intention with admission. Review each original as soon as it is registered, even if other recordings or a receipt are missing. Use local Whisper off the UI thread and let the producer work on another song. An unchecked request leaves today's deliberate review available. Grant no further generation, paid listening, rubric judgment or repair.
+**Available.** Check [Review generated recordings automatically](workflows/production.md#automatic-blind-review) for one request. The local listener works off the UI thread. Leave it unchecked to review manually. Neither path authorizes another purchase, targeted assessment, repair or eligibility decision.
 
-**First desktop example.** Submit one authorized request with automatic review enabled. Close before delivery. On reopening, recover the original purchase, register its WAV and save a blind review without opening the song. Open the omission finding and audition the phrase. Reopen again and verify one submission, one registration and no second listen after the review committed. Use [controlled WaveSpeed exchanges](../tests/acceptance/main/test_wavespeed_generation.py) and recorded observations as in [4.7](#47-from-scripture-to-two-reviewable-takes).
+| Offline desktop example | What it demonstrates |
+| --- | --- |
+| [WaveSpeed across two restarts](../tests/acceptance/main/test_wavespeed_generation.py) | Close before delivery. Reopen, recover the original purchase and review the WAV without visiting the song. Audition the omission of “lights”. Reopen again with one take, one purchase and one listen. |
+| [Two performances and a stalled download](../tests/acceptance/main/test_settings.py) | The first review finishes while the second download is blocked. After the link expires, reopen and resume. Only the missing original needs a review. Neither listen waits for a receipt. |
+| [Immediate speech delivery](../tests/acceptance/main/test_passages_home.py) | A later approval changes the lyric sequence. The original matches the earlier arrangement. A deliberate second opinion still works. |
 
-**New request and resumption need separate commands.** [ListenToTake](../src/bible_music/app/take_review/listen_to_take.py) creates a fresh observation and [review ID](../src/bible_music/domain/take_review.py) on every successful call. [save_if_absent](../src/bible_music/storage_adapter/take_reviews.py) checks that ID. Calling ListenToTake again after a crash can therefore save a second review. Give resumption a stable identity for the requested listen to the exact take and audio revision. A deliberate second opinion must still be possible. Neither identical WAV bytes nor the existence of an unrelated review identifies that request.
+**Recovery.** [Admission](decisions/0010-local-sqlite-persistence.md#automatic-review-identity) saves the instruction. Each registered original identifies one requested listen. Discovery subtracts committed automatic reviews. A manual opinion or identical WAV bytes cannot satisfy another request. Save the marker and evidence atomically after checking the original still exists. Interrupted local inference can repeat. A deleted take cannot acquire a late review.
 
-**Recovery cases.** Discover unfinished work from durable facts, including a crash after registration but before scheduling, and after saving a review but before notifying the desktop. An interrupted local inference may have to run again. Prevent duplicate committed evidence for that request. Exercise immediate delivery, [a partially recovered pair](#47-from-scripture-to-two-reviewable-takes), a later approval, a missing listener and deletion while work is pending. Preserve manual audition. Avoid an automatic retry loop on a missing model. Compare the [workspace recovery design](decisions/0024-workspace-generation-recovery.md) before introducing another scheduler.
+**Architectural finding.** [Wake on each registration](decisions/0013-offline-desktop-take-review.md#automatic-blind-review). A generation response can arrive much later than the first committed recording. The desktop also scans on workspace open. It needs neither a polling timer for listening nor a durable workflow engine. The listener sees only verified audio and a neutral identifier.
+
+**Handoff to 5.2.** Keep the explicit opt-in and manual controls. Start with an offline example of the producer expressing success and authorizing a bounded amount of work for one song. Consider creative approval separately from the lyric sequence and delegated direction. A saved blind review is evidence. It says nothing by itself about musical merit or whether to commission another take. Revisit the one-listen identity when a request can authorize several listeners or billable work.
 
 #### 5.2–5.5 Production decisions
 
@@ -603,7 +610,7 @@ In both cases the first recorded observation omits “with” and the second mat
 
 **Screening.** Separate what the listener heard, how it differs from the arrangement, what it means under the rubric and which action to take. A machine may screen out a revision under delegated criteria. Preserve the evidence, reason, reviewer and rubric revision. Today's [rubric review](../src/bible_music/domain/rubric_review.py) requires the producer's testimony about the full mix and marked joins. Keep that testimony truthful. Decide how machine assessments and producer corrections interact before combining them in a ranking. A blind transcript match alone cannot establish musical quality.
 
-**Decision policy.** Intersect the actions allowed by creative direction, delegated work, resource limits, workflow state and available tools. A model can recommend an action within that set. Recheck authority at execution. Test what makes the process stop even when a step costs nothing, a rejection releases its holds or the artist keeps revisiting the same choices. Waiting for new evidence should leave the workflow idle.
+**Decision policy.** Intersect the actions allowed by creative direction, delegated work, resource limits, workflow state and available tools. Explore [stacking strategies](production-opportunities.md#stacking-production-strategies) so a cheap rule can resolve clear cases before consulting a model. A model can recommend an action within that set. Recheck authority at execution. Test what makes the process stop even when a step costs nothing, a rejection releases its holds or the artist keeps revisiting the same choices. Waiting for new evidence should leave the workflow idle.
 
 **Termination example to test.** Suppose every proposed submission is rejected before acceptance. The ledger correctly releases the money and slots each time. Neither remaining balance nor remaining attempts decreases. Explore [how to bound autonomous decisions](production-opportunities.md#when-autonomous-production-should-pause) across restarts while preserving recovery of existing purchases.
 

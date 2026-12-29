@@ -656,6 +656,7 @@ def test_a_later_approval_cannot_change_a_performance_already_requested(
     producer.preview_arrangement()
     producer.approve_arrangement()
 
+    producer.review_generated_recordings_automatically()
     with producer.while_generating_spoken_take() as editor:
         editor.open_source_passage("Example 1:1–2")
         editor.arrange_song_passage(2)
@@ -667,6 +668,7 @@ def test_a_later_approval_cannot_change_a_performance_already_requested(
 
     take = producer.wait_for_saved_take()
     producer.expect_spoken_words("Begin", "again today.", "Begin")
+    producer.expect_automatic_review_saved()
     producer.restart()
     producer.open_source_passage("Example 1:1–2")
     producer.arrange_song_passage(2)
@@ -675,7 +677,9 @@ def test_a_later_approval_cannot_change_a_performance_already_requested(
     producer.open_song_passage(2)
     producer.open_registered_take(take)
     producer.expect_spoken_request(prompt, "Begin\nagain today.\nBegin")
+    producer.expect_saved_matching_review()
     producer.review_and_expect_match()
+    producer.expect_listens(2)
 
 
 def test_producer_gets_two_distinct_takes_for_one_request_even_with_identical_audio(

@@ -14,6 +14,16 @@ When a take has a [generation request](0010-local-sqlite-persistence.md#offline-
 
 **Review selected take** asks `ListenToTake` to load that take and its arrangement for the exact audio revision. The use case checks the revision references and passes the verified WAV bytes and a neutral ID through the blind-listener port. The optional local Whisper adapter reports ordered words, estimated word times, and listener provenance. [Listener setup](../../README.md#listen-to-one-original-wav)
 
+### Automatic blind review
+
+**Decision for [5.1](../roadmap.md#51-automatic-blind-review).** Save the producer’s local listening instruction with generation admission. Keep it outside the provider request, price and approval. The application has two distinct commands. `ListenToTake` creates a deliberate opinion on the selected revision. `ResumeAutomaticReview` checks that an original still needs its requested listen. Both use [the same blind comparison](../../src/bible_music/app/take_review/listen_to_take.py) with the performed arrangement. A blind review supplies evidence only. It grants no authority to spend, repair, rank or discard.
+
+**Wake-up and recovery.** [Composition](../../src/bible_music/main/desktop.py) decorates the registration port shared by submission and recovery. It signals the desktop after each successful registration. Waiting for generation progress would delay the first review behind a slow second download. A queued Qt signal carries no audio or authority. A missed signal is recoverable because the workspace also queries [pending originals](0010-local-sqlite-persistence.md#automatic-review-identity) on open.
+
+**Execution.** Like [generation recovery](0024-workspace-generation-recovery.md), the [workspace listener](../../src/bible_music/desktop_adapter/workspace_reviews.py) drives synchronous application ports off the UI thread. Local listening needs no polling deadline. Serialize automatic listens to limit concurrent checkpoint loads. Coalesce arrivals during a scan or listen. A failed listen pauses that original for this session. Finish active work on close and leave queued originals for next time. Merge a saved summary only into the matching revision’s history, preserving playback and selection.
+
+Reconsider the request identity before offering multiple automatic opinions, targeted checks or paid listening. A paid retry would require separate financial authorization and reconciliation.
+
 ### Lyric comparison
 
 The [domain](../../src/bible_music/domain/lyric_words.py) identifies lyric words in arrangements and transcriptions after Unicode compatibility normalization (NFKC). Letters and numbers start words. Combining marks stay with the preceding letters. A straight or curly apostrophe or a hyphen-minus (`-`) joins parts within a word. A Unicode hyphen (`‐`) or em dash (`—`) separates words. The arrangement keeps the producer’s original text for display and tracks each expected word's placement and Scripture position when present.

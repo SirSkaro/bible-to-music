@@ -156,6 +156,7 @@ class GenerationConsent(NamedTuple):
     attempts_per_song: int
     budget_billionths: int
     confirmation: Optional[str]
+    automatic_review: bool = False
 
 
 class Offer(NamedTuple):
@@ -252,6 +253,7 @@ class GenerationVm(NamedTuple):
     selected: int
     progress: str
     can_resume: bool
+    automatic_review: bool
 
 
 class GenerationState(NamedTuple):
@@ -264,6 +266,7 @@ class GenerationState(NamedTuple):
     proposed_cap_cents: int = 0
     inspecting: bool = False
     status: str = ""
+    automatic_review: bool = False
 
     def inspected(self, inspection: GenerationInspection) -> Self:
         operations = inspection.operations
@@ -348,6 +351,7 @@ class GenerationState(NamedTuple):
             attempts_per_song=current.limit,
             budget_billionths=current.budget_billionths,
             confirmation=self.offer.confirmation,
+            automatic_review=self.automatic_review,
         )
 
     def view(self, *, busy: bool) -> GenerationVm:
@@ -368,4 +372,5 @@ class GenerationState(NamedTuple):
             selected=self.selected if self.selected is not None else -1,
             progress=operation.progress if operation else "",
             can_resume=self.recovery is not None,
+            automatic_review=self.automatic_review,
         )

@@ -21,8 +21,14 @@ from bible_music.domain.production_run import (
     Status,
 )
 from bible_music.domain.take import Take
+from bible_music.domain.take_review import (
+    EvidenceSource,
+    ListenerObservation,
+    TakeReview,
+)
 from bible_music.domain.usd import USD
 from bible_music.storage_adapter.arrangements import SqliteArrangementStore
+from bible_music.storage_adapter.take_reviews import SqliteTakeReviewStore
 from bible_music.storage_adapter.takes import SqliteTakeStore
 from bible_music.storage_adapter.wavpack import WavPackCodec
 from tests.fixtures.approved_song import (
@@ -270,3 +276,57 @@ def test_another_window_registers_the_same_result_while_the_first_encodes_it(
     result = first.register_generated_take(run.run_id, "solo", candidate, audio)
     assert result == winner.original_audio.ref.take_id
     assert second.list_take_ids_for_song_passage(SONG) == (result,)
+
+
+def test_each_requested_original_is_due_once_even_across_partial_delivery(
+    connection: Connection, wav: bytes
+) -> None:
+    ledger = ledger_for_approval(connection)
+    limits = RunLimits(USD(0), 3, 0)
+    run = ledger.admit(
+        GenerationQuote(rendered(), Generation(SONG, 2), RequestPrice(USD(0))),
+        limits,
+        "pair",
+        automatic_review=True,
+    )
+    ledger.record_progress(
+        run.run_id, "pair", GenerationReport(Evidence(Status.ACCEPTED), ("a", "b"))
+    )
+    takes = SqliteTakeStore(lambda: nullcontext(connection), WavPackCodec())
+    reviews = SqliteTakeReviewStore(lambda: nullcontext(connection))
+    assert reviews.pending_originals() == ()
+
+    def register(operation: str, result: str) -> Take:
+        take = Take.create(TERMINAL.revision, sha256(wav).hexdigest())
+        takes.register_generated_take(
+            run.run_id, operation, take, GeneratedPerformance(result, wav)
+        )
+        return take
+
+    first = register("pair", "a")
+    ref = first.original_audio.ref
+    assert reviews.pending_originals() == (ref,)
+    observation = ListenerObservation(ref, "recorded", EvidenceSource.FULL_MIX, ())
+    manual = TakeReview.create(first, TERMINAL, observation)
+    reviews.save_if_absent(manual)
+    assert reviews.pending_originals() == (ref,)
+    automatic = TakeReview.create(first, TERMINAL, observation)
+    assert reviews.complete_automatic_review(automatic)
+    assert not reviews.complete_automatic_review(
+        TakeReview.create(first, TERMINAL, observation)
+    )
+    assert reviews.find(automatic.review_id) == automatic
+    assert len(reviews.list_for_revision(ref)) == 2
+    register("pair", "a")
+    assert reviews.pending_originals() == ()
+    ledger.admit(
+        GenerationQuote(rendered(), Generation(SONG, 1), RequestPrice(USD(0))),
+        limits,
+        "manual",
+    )
+    ledger.record_progress(
+        run.run_id, "manual", GenerationReport(Evidence(Status.ACCEPTED), ("b",))
+    )
+    register("manual", "b")
+    second = register("pair", "b")
+    assert reviews.pending_originals() == (second.original_audio.ref,)

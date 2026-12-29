@@ -3,6 +3,7 @@ from dataclasses import replace
 from unittest.mock import Mock
 
 import pytest
+from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import (
     QApplication,
     QInputDialog,
@@ -93,6 +94,17 @@ EARLIER = SavedPassageView(
 )
 
 
+class Listening(QObject):
+    status = Signal(str)
+    drained = Signal()
+    saved = Signal(object, object)
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.wake = Mock()
+        self.request_close = Mock(return_value=True)
+
+
 class Workspace:
     def __init__(self) -> None:
         self.passages = (PLAN, EARLIER)
@@ -101,6 +113,7 @@ class Workspace:
         self.unavailable = False
         self.browse_finished: Callable[[], None] | None = None
         self.hold_browse = False
+        self.automatic = Listening()
         self.review: TakeReviewWindow | None = None
         self.recording_storage = Mock(
             return_value=RecordingStorageView(
@@ -180,6 +193,7 @@ def workspace_screen(
         deletion=workspace.deletion,
         arranging=ArrangementPresenter(workspace.arranging),
         settings=SettingsActions(Mock(), Mock(), ()),
+        reviews=workspace.automatic,
     )
     screen.show()
     try:
@@ -579,3 +593,18 @@ def test_generating_refreshes_both_workspace_and_song_plan_recording_totals(
     assert "20 bytes over" in screen.findChild(QLabel, "workspaceRecordingUsage").text()
     screen.findChild(QPushButton, "backToSongPassages").click()
     assert "144 bytes used" in screen.findChild(QLabel, "passageRecordingUsage").text()
+
+
+def test_workspace_discovers_requested_listens_on_open_and_waits_for_an_active_review_on_close(
+    workspace_screen: tuple[PassagesWindow, Workspace],
+) -> None:
+    screen, workspace = workspace_screen
+    workspace.automatic.wake.assert_called_once_with()
+    status = screen.findChild(QLabel, "automaticReviewStatus")
+    assert not status.isVisible()
+    workspace.automatic.status.emit("Listening locally")
+    assert status.isVisible() and status.text() == "Listening locally"
+    workspace.automatic.request_close.side_effect = [False, True]
+    assert not screen.close()
+    workspace.automatic.drained.emit()
+    assert not screen.isVisible()

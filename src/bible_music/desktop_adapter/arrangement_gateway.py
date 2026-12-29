@@ -137,6 +137,7 @@ class QtArrangementGateway(BackgroundGateway):
             operation_id=uuid4().hex,
             budget=USD(consent.budget_billionths),
             confirmation=consent.confirmation,
+            automatic_review=consent.automatic_review,
         )
 
         def submitted(result: GenerationResult) -> None:

@@ -239,3 +239,13 @@ class SavedKeeperView(View):
 class KeeperSelectionView(View):
     rubrics: tuple[ProducerRubricView, ...]
     saved: SavedKeeperView | None
+
+
+@dataclass(frozen=True)
+class PendingReviewsView(View):
+    originals: tuple[TakeAudioReferenceView, ...]
+
+
+@dataclass(frozen=True)
+class AutomaticReviewView(View):
+    saved: SavedTakeReviewSummaryView | None

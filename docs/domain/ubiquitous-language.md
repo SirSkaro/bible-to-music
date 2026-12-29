@@ -54,6 +54,7 @@ The producer pastes the numbered text through the end of the final verse. The wo
 
 | Term | Meaning in this project |
 | --- | --- |
+| **Automatic blind review** | One requested local listen for each original from a particular generation request. Compare with the performed arrangement. Resumption continues the same request. A manual second opinion is independent. [Review identity](../decisions/0010-local-sqlite-persistence.md#automatic-review-identity) |
 | **Listener observation** | What a listener reports hearing in the specified audio. A blind observation uses audio and a neutral identifier. Record the model or human source, audio revision, heard words and any word timings. |
 | **Lyric word** | One word used to compare what the arrangement calls for with what the listener heard. For example, `Don’t` is one word and `give—thanks` is two. Each expected word keeps its placement. Words from the same Scripture position share that position. A custom refrain has no Scripture positions. [Comparison rules](../decisions/0013-offline-desktop-take-review.md#lyric-comparison) |
 | **Word timing** · value object | A reported start and end in milliseconds together with the precision of those bounds. A listener can report a word without a timing. In that case its precision is also unknown. |

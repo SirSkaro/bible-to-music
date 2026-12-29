@@ -3,6 +3,7 @@ from contextlib import closing
 from functools import partial
 from pathlib import Path
 from secrets import token_hex
+from threading import Event
 
 import pytest
 
@@ -288,7 +289,9 @@ def approve_verse(producer: PassagesScenario) -> tuple[str, str]:
     return producer.approve_arrangement()
 
 
-def authorize_pair(producer: PassagesScenario, key: str) -> tuple[str, str]:
+def authorize_pair(
+    producer: PassagesScenario, key: str, *, automatic_review: bool = False
+) -> tuple[str, str]:
     producer.open_workspace()
     producer.choose_generator("Mureka · O2")
     producer.enter_key(key)
@@ -296,6 +299,8 @@ def authorize_pair(producer: PassagesScenario, key: str) -> tuple[str, str]:
     producer.allow_attempts_per_song(2)
     producer.set_run_cap_cents(9)
     producer.inspect_request()
+    if automatic_review:
+        producer.review_generated_recordings_automatically()
     producer.request_performance()
     return approval
 
@@ -358,7 +363,13 @@ def test_resume_checks_the_saved_task_with_the_current_key_after_access_fails(
 
 
 def expire_second_link(
-    traffic: Exchanges, key: str, signature: str, first: bytes, receipt: USD | None
+    traffic: Exchanges,
+    key: str,
+    signature: str,
+    first: bytes,
+    receipt: USD | None,
+    *,
+    before_expiry: Callable[[], None] | None = None,
 ) -> None:
     if receipt is not None:
         traffic.charges["8100"] = receipt
@@ -373,7 +384,14 @@ def expire_second_link(
         {"id": "8100", "status": "succeeded", "choices": [saved, pending]},
     )
     traffic.expect("GET", first_url, None, first)
-    traffic.expect("GET", expired, None, {"message": "Expired"}, status=403)
+    traffic.expect(
+        "GET",
+        expired,
+        None,
+        {"message": "Expired"},
+        status=403,
+        before_reply=before_expiry,
+    )
 
 
 def renew_second_link(traffic: Exchanges, key: str, second: bytes) -> None:
@@ -513,4 +531,53 @@ def test_a_disputed_receipt_stays_visible_after_both_recordings_are_saved(
     )
     producer.expect_generation_finished()
     producer.expect_run_budget("$0.09", "$0.00", "$0.00", "$0.00", calculated="$0.09")
+    traffic.complete()
+
+
+def test_the_first_review_can_finish_while_the_second_recording_is_still_downloading(
+    mureka_workspaces: tuple[PassagesScenario, PassagesScenario, Exchanges],
+) -> None:
+    producer, _, traffic = mureka_workspaces
+    key = token_hex()
+    producer.listener_hears("we sing joy give thanks")
+    expect_pair(traffic, key, {"id": "8100", "status": "preparing"})
+    authorize_pair(producer, key, automatic_review=True)
+    release = Event()
+
+    def wait_for_first_review() -> None:
+        assert release.wait(5)
+
+    expire_second_link(
+        traffic,
+        key,
+        token_hex(),
+        REPEATED_WAV.read_bytes(),
+        None,
+        before_expiry=wait_for_first_review,
+    )
+    try:
+        producer.start_resume()
+        producer.expect_automatic_review_saved()
+        producer.expect_generation_status("Resuming")
+        producer.expect_listens(1)
+    finally:
+        release.set()
+        producer.wait_for_generation()
+
+    producer.expect_generation_progress(
+        "1 of 2 recordings saved", "1 recording to retrieve"
+    )
+    producer.restart()
+    producer.open_source_passage("Titus 1:1")
+    producer.arrange_song_passage(1)
+    renew_second_link(traffic, key, TERMINAL_WAV.read_bytes())
+    one, two = producer.resume_pair()
+    producer.expect_automatic_review_saved()
+    producer.back_to_song_passages()
+    producer.open_song_passage(1)
+    producer.open_registered_take(one)
+    producer.audition_saved_omission("with")
+    producer.open_registered_take(two)
+    producer.expect_saved_matching_review()
+    producer.expect_listens(2)
     traffic.complete()

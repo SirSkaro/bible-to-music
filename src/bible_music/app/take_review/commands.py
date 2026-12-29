@@ -68,3 +68,8 @@ class ExportKeeperCommand:
     song_passage: SongPassage
     expected_keeper: AudioRevisionRef
     destination: str
+
+
+@dataclass(frozen=True)
+class ResumeAutomaticReviewCommand:
+    audio_revision: AudioRevisionRef

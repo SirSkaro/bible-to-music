@@ -508,7 +508,7 @@ class QtTakeReviewGateway(BackgroundGateway):
 
     def _review_history(self, revision: AudioRevisionRef) -> tuple[ReviewSummary, ...]:
         history = self._list_saved_reviews(ListSavedTakeReviewsQuery(revision))
-        return tuple(_review_summary(review) for review in history.reviews)
+        return tuple(present_review_summary(review) for review in history.reviews)
 
 
 def _song_passage_takes(browse: BrowseTakesView) -> tuple[SongPassageTakes, ...]:
@@ -604,7 +604,7 @@ def _registered_take(take: TakeView) -> RegisteredTake:
     )
 
 
-def _review_summary(review: SavedTakeReviewSummaryView) -> ReviewSummary:
+def present_review_summary(review: SavedTakeReviewSummaryView) -> ReviewSummary:
     return ReviewSummary(
         review.review_id,
         review.listener,

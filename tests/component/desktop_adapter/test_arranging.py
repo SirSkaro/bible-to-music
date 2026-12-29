@@ -5,6 +5,7 @@ from unittest.mock import Mock
 import pytest
 from PySide6.QtWidgets import (
     QApplication,
+    QCheckBox,
     QComboBox,
     QLabel,
     QLineEdit,
@@ -476,11 +477,15 @@ def test_editor_shows_generation_only_for_an_approval_and_reports_refusal(
     limit = editor.findChild(QSpinBox, "attemptsPerSong")
     assert limit.minimum() == 1 and limit.value() == 3
     limit.setValue(7)
+    review = editor.findChild(QCheckBox, "automaticReview")
+    assert review.isVisible() and not review.isChecked()
+    review.click()
     actions.generate.side_effect = ValueError("Workspace recording limit reached.")
     button.click()
     assert not button.isEnabled()
     assert qt_wait(editor.isEnabled)
     command = actions.generate.call_args.args[0]
+    assert command.automatic_review and not review.isChecked()
     assert command.song == SONG and command.attempts_per_song == 7
     assert command.approval == ArrangementRevision("fifth", "1")
     assert command.operation_id

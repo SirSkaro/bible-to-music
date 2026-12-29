@@ -8,6 +8,7 @@ from PySide6.QtCore import QBuffer, QCoreApplication, QEvent, Qt, QTimer
 from PySide6.QtMultimedia import QMediaPlayer
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (
+    QCheckBox,
     QComboBox,
     QFileDialog,
     QGroupBox,
@@ -34,7 +35,7 @@ from bible_music.domain.generation_request import (
     GenerationRequest,
 )
 from bible_music.domain.production_run import Evidence, Status
-from bible_music.domain.take_review import ObservedWord
+from bible_music.domain.take_review import ObservedWord, TimingPrecision, WordTiming
 from bible_music.domain.usd import ZERO_USD
 from bible_music.main import desktop
 
@@ -866,9 +867,39 @@ class QtPassagesDriver:
         assert status == reason, status
         assert tuple(self._spoken) == before
 
+    def review_generated_recordings_automatically(self) -> None:
+        assert self._window is not None
+        option = self._window.findChild(QCheckBox, "automaticReview")
+        assert option is not None and option.isVisible() and not option.isChecked()
+        assert option.text() == "Review generated recordings automatically"
+        option.click()
+
+    def expect_automatic_review_saved(self) -> None:
+        assert self._window is not None
+        status = self._window.findChild(QLabel, "automaticReviewStatus")
+        assert self._wait_until(
+            lambda: status.isVisible() and "Blind review saved" in status.text()
+        )
+
+    def audition_saved_omission(self, word: str) -> str:
+        evidence = self._open_saved_review()
+        assert f"Missing word: {word}" in evidence
+        self._click("playFinding")
+        self._expect_review_status("Playing audition window.")
+        return evidence
+
+    def expect_listens(self, count: int) -> None:
+        assert self._listener is not None and self._listener.calls == count
+
     def listener_hears(self, words: str) -> None:
         self._listener = RecordedListener(
-            tuple(ObservedWord(word) for word in words.split())
+            tuple(
+                ObservedWord(
+                    word,
+                    WordTiming(i * 200, i * 200 + 150, TimingPrecision.APPROXIMATE),
+                )
+                for i, word in enumerate(words.split())
+            )
         )
 
     @contextmanager

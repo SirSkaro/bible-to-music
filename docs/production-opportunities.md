@@ -21,6 +21,12 @@ Keep the [offline boundary strategy](decisions/0021-replaceable-artist-strategie
 
 Keep examples where several divisions work. Record which cuts the producer kept, moved or removed and why. Compare the time to reach approval and the amount of intervention alongside the producer’s assessment of cohesion. A strategy that earns approval quickly still needs to respect every fixed choice. Introduce [billable operation safeguards](roadmap.md#3-production-runs-and-limits) before any paid proposal.
 
+## Stacking production strategies
+
+Try a cheap rule first. For example, several well-supported omissions across different lines might justify recommending another performance. Let the rule abstain when the evidence is ambiguous or a strong performance might merit a repair. Only then ask a reasoning model to weigh the alternatives, if authorized. Preserve which strategy decided, its evidence and why it deferred. An unavailable model should leave the decision open.
+
+Compare this combination with each strategy alone on the same recordings. Count model calls avoided, cost, time and promising takes missed in producer spot checks. Apply the same [authority and stopping rules](#when-autonomous-production-should-pause) to the whole sequence. A handoff grants no new permissions or retries.
+
 ## When autonomous production should pause
 
 Before automating retries in [cycle 5](roadmap.md#5-automated-production-and-review), ask what forces a sequence of decisions to end. A strategy might use a simple rule about omissions across several lines or ask a model to weigh repair against another performance. Exercise both against the same authority and stopping rules. A recommendation to regenerate cannot authorize a purchase.

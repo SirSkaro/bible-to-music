@@ -1,3 +1,5 @@
+from bible_music.app.views import TakeAudioReferenceView
+from bible_music.domain.take import AudioRevisionRef
 from bible_music.domain.take_review import (
     EvidenceSource,
     Finding,
@@ -13,6 +15,7 @@ from ..views import (
     ExpectedWordView,
     FindingView,
     ObservedWordView,
+    PendingReviewsView,
     ReviewOutcomeView,
     SavedTakeReviewSummaryView,
     TakeReviewView,
@@ -49,6 +52,24 @@ def to_saved_take_review_summary_view(
         _EVIDENCE_SOURCES[evidence_source],
         _OUTCOMES[outcome],
         created_at,
+    )
+
+
+def to_pending_reviews_view(
+    originals: tuple[AudioRevisionRef, ...],
+) -> PendingReviewsView:
+    return PendingReviewsView(
+        tuple(TakeAudioReferenceView(ref.take_id, ref.revision) for ref in originals)
+    )
+
+
+def to_review_summary_view(review: TakeReview) -> SavedTakeReviewSummaryView:
+    return to_saved_take_review_summary_view(
+        review.review_id,
+        review.observation.listener,
+        review.observation.source,
+        review.outcome,
+        review.created_at.isoformat(timespec="microseconds"),
     )
 
 
