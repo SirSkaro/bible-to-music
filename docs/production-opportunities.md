@@ -21,6 +21,16 @@ Keep the [offline boundary strategy](decisions/0021-replaceable-artist-strategie
 
 Keep examples where several divisions work. Record which cuts the producer kept, moved or removed and why. Compare the time to reach approval and the amount of intervention alongside the producer’s assessment of cohesion. A strategy that earns approval quickly still needs to respect every fixed choice. Introduce [billable operation safeguards](roadmap.md#3-production-runs-and-limits) before any paid proposal.
 
+## When autonomous production should pause
+
+Before automating retries in [cycle 5](roadmap.md#5-automated-production-and-review), ask what forces a sequence of decisions to end. A strategy might use a simple rule about omissions across several lines or ask a model to weigh repair against another performance. Exercise both against the same authority and stopping rules. A recommendation to regenerate cannot authorize a purchase.
+
+Try a provider that always rejects before acceptance, a free listener repeatedly returning inconclusive evidence and an artist alternating between two previously tried treatments. Each step can be legal and leave the song no closer to a keeper. A new proposal ID alone is poor evidence of progress.
+
+Explore a **ranking function** for termination. For each uninterrupted sequence of autonomous decisions, can we identify a nonnegative integer that strictly decreases on each step? One candidate is a finite allowance for decisions before the producer must intervene. A narrower allowance for retries without progress needs a precise definition of progress and a bound on how often progress can reset the allowance. Compare both with stopping immediately when the same unresolved decision recurs.
+
+Reopen just before the bound and check that restarting grants no extra work. A pause should explain the obstacle and preserve the strongest candidates. Keep recovery of existing purchases available. Waiting for a provider or the producer can take indefinitely long, so distinguish a bound on new decisions from a guarantee of delivery.
+
 ## Generation controls
 
 [Cycle 4](roadmap.md#46-mureka) starts with a small set of choices. The producer has used Mureka O2 because other models tended toward gospel regardless of the intended genre. Preserve the freedom to pair the same artist with a different generator, such as Suno or a local engine.
