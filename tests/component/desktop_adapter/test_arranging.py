@@ -51,6 +51,10 @@ from bible_music.desktop_adapter.generation_presenter import (
     HistoryEntry,
     Offer,
 )
+from bible_music.desktop_adapter.objective_presenter import (
+    Generator,
+    ObjectiveInspection,
+)
 from bible_music.domain.arrangement import ArrangementRevision
 from bible_music.domain.creative_direction import (
     Authority,
@@ -132,6 +136,8 @@ def connected_editor(qt_app: QApplication) -> Iterator[tuple[ArrangementEditor, 
         actions.inspect_generation,
         actions.generate,
         actions.resume,
+        inspect_objective=actions.inspect_objective,
+        save_objective=actions.save_objective,
     )
     editor = ArrangementEditor(ArrangementPresenter(gateway))
     gateway.setParent(editor)
@@ -942,3 +948,57 @@ def test_authorizing_a_quote_keeps_the_initial_limits_and_requires_review_on_cha
     )
     assert tabs.currentIndex() == 0 and not button.isEnabled()
     assert cap.value() == 125 and "$0.095 maximum" in message.text()
+
+
+def test_the_objective_tab_keeps_manual_controls_separate(
+    song_editor: SongEditor,
+) -> None:
+    song_editor.editor.show()
+    song_editor.open(JAZZ_CHORUS)
+    tabs = song_editor.editor.findChild(QTabWidget, "arrangementDetails")
+    assert tabs.isTabVisible(2)
+    tabs.setCurrentIndex(2)
+    song_editor.gateway.inspect_objective.call_args.args[1](
+        ObjectiveInspection(Generator("local", "speech", None), None)
+    )
+    manual = song_editor.editor.findChild(QPushButton, "generateTake")
+    assert not manual.isVisible()
+    count = song_editor.editor.findChild(QSpinBox, "objectiveCount")
+    review = song_editor.editor.findChild(QCheckBox, "objectiveReview")
+    save = song_editor.editor.findChild(QPushButton, "saveObjective")
+    assert count.minimum() == count.value() == 1
+    assert not review.isChecked()
+    assert save.text() == "Save objective"
+    status = song_editor.editor.findChild(QLabel, "objectiveStatus")
+    assert status.wordWrap() and "reserves no funds or attempts" in status.text()
+    count.setValue(2_147_483_647)
+    assert count.value() == 2_147_483_647
+    count.setValue(5)
+    review.click()
+    save.click()
+    song, draft, saved, _ = song_editor.gateway.save_objective.call_args.args
+    assert song == SONG and draft.count == 5 and draft.automatic_review
+    saved(draft)
+    assert not save.isEnabled()
+    count.setValue(6)
+    assert save.isEnabled()
+    tabs.setCurrentIndex(0)
+    assert manual.isVisible()
+    assert not song_editor.editor.findChild(QLabel, "generationStatus").isVisible()
+    assert not song_editor.editor.findChild(QCheckBox, "automaticReview").isChecked()
+
+
+def test_a_close_waits_for_the_objective_save(song_editor: SongEditor) -> None:
+    song_editor.editor.show()
+    song_editor.open(JAZZ_CHORUS)
+    tabs = song_editor.editor.findChild(QTabWidget, "arrangementDetails")
+    tabs.setCurrentIndex(2)
+    song_editor.gateway.inspect_objective.call_args.args[1](
+        ObjectiveInspection(Generator("local", "speech", None), None)
+    )
+    song_editor.editor.findChild(QPushButton, "saveObjective").click()
+    _, draft, saved, _ = song_editor.gateway.save_objective.call_args.args
+    assert not song_editor.editor.close()
+    assert song_editor.editor.isVisible()
+    saved(draft)
+    assert not song_editor.editor.isVisible()

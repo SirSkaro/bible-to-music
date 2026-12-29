@@ -2,7 +2,7 @@
 
 The [creative principles](creative-principles.md) guide the six cycles below. See the [futures roadmap](futures.md) for design work on existing behavior and [longer-term production opportunities](production-opportunities.md) for ideas still open for exploration.
 
-**Next — [5.2 · Production objectives](#5255-production-decisions).** [5.1](#51-automatic-blind-review) adds optional local blind review of generated originals. [Cycle 4](#47-from-scripture-to-two-reviewable-takes) closes with an offline desktop example covering generation through review. [4.6.6e.3](#466e-enable-the-selected-provider) installs WaveSpeed, tested with controlled HTTPS. **4.6.6e.4** is on hold pending fresh authorization. The [one previous purchase](wavespeed-o2-research.md#one-live-purchase) was outside the desktop. Hold fal funding. Use a fresh development workspace for [5.1’s review fields](decisions/0010-local-sqlite-persistence.md#automatic-review-identity).
+**Next · [5.2.2 · Delegate bounded work](#52-production-objectives).** Save a fixed batch in 5.2.1 without authorizing a purchase. [5.1](#51-automatic-blind-review) adds optional local blind review of generated originals. [Cycle 4](#47-from-scripture-to-two-reviewable-takes) closes with an offline desktop example covering generation through review. [4.6.6e.3](#466e-enable-the-selected-provider) installs WaveSpeed, tested with controlled HTTPS. **4.6.6e.4** is on hold pending fresh authorization. The [one previous purchase](wavespeed-o2-research.md#one-live-purchase) was outside the desktop. Hold fal funding. Use a fresh development workspace for [5.2.1’s production objectives](decisions/0010-local-sqlite-persistence.md#production-objectives).
 
 ## At a glance
 
@@ -47,7 +47,8 @@ The [creative principles](creative-principles.md) guide the six cycles below. Se
 | Enable live generation in the installed desktop | [Installed · 4.6.6e.3](#466e-enable-the-selected-provider) · WaveSpeed O2, tested offline. Live desktop purchase unverified |
 | Generate and review two takes across a restart | [Demonstrated offline · 4.7](#47-from-scripture-to-two-reviewable-takes) · With and without a receipt |
 | Automatically review each original from an authorized request | [Available · 5.1](#51-automatic-blind-review) |
-| Express success and delegated work for one song | [Next · 5.2](#5255-production-decisions) |
+| Save and reopen a fixed batch for one song | [Available · 5.2.1](#52-production-objectives) |
+| Delegate a bounded request against an objective and a run | [Next · 5.2.2](#52-production-objectives) |
 | Coordinate generation, review, repair and ranking across restarts | [Planned · 5](#5-automated-production-and-review) |
 | Monitor a production run in the desktop workspace | [Planned · 6](#6-production-workspace-and-monitoring) |
 | Evaluate pronunciation and other rubric criteria with a targeted listener | [Needs labeled examples](#targeted-listening) |
@@ -610,10 +611,14 @@ In both cases the first recorded observation omits “with” and the second mat
 
 | Slice | Offline desktop demonstration | Effort | Reasoning |
 | --- | --- | --- | --- |
-| 5.2.1 | Save and reopen an intention to commission five performances of one exact approved arrangement with one generator. Show the count and optional automatic blind review. Saving alone authorizes no purchase, reserves nothing and starts no work. | Moderate | High |
+| 5.2.1 | Available · [Save and reopen](workflows/production.md#save-a-production-objective) an intention to commission five performances of one exact approved arrangement with one generator. Show the count and optional automatic blind review. Saving alone authorizes no purchase, reserves nothing and starts no work. | Moderate | High |
 | 5.2.2 | Explicitly delegate bounded work. Admit one request against both the objective and the run. Show how much authority remains and explain any refusal. Keep manual generation available independently. | Substantial | Extra High |
 | 5.2.3 | Pause new work, resume within remaining authority or stop permanently. Distinguish a producer stop from success. Continue recovery and already-requested reviews in every case. | Moderate | High |
 | 5.2.4 | Interrupt and reopen production for two songs sharing a run. Account for unresolved purchases, an unavailable recording and intervention on one song while the other can proceed. | Moderate | High |
+
+**5.2.1 evidence.** In the [WaveSpeed example](../tests/acceptance/main/test_wavespeed_generation.py) save five performances and automatic blind review with one proposed attempt. Change the workspace preference to speech. The objective retains WaveSpeed while manual speech still offers a fresh run. In the [locked key store example](../tests/acceptance/main/test_settings.py) a three-performance target survives a new approval with an invalid prompt for the two-performance renderer. Neither example needs credentials or a provider exchange.
+
+**Handoff to 5.2.2.** The [objective](../src/bible_music/domain/production_objective.py) has an identity before any run exists. Each save appends an intention. [Only the latest per song is current](decisions/0010-local-sqlite-persistence.md#production-objectives). No objective has been started. Keep the [save port](../src/bible_music/app/production_objectives/ports/outbound.py) free of admission. Use the saved objective ID for delegation, never a lookup of whichever objective is now latest in place of the one the producer saw. Check that the named objective is still current at admission. Decide how saving a successor should interact with an already delegated objective before allowing both. Keep already-admitted work linked to the original objective. Manual generation continues to own its separate review choice.
 
 **Count commissions.** Five accepted performance choices satisfy a batch of five even if only four WAVs arrive and three reviews finish. Show the loss and outstanding review separately. No sixth purchase. A pair counts twice. Never round a batch up to fit a provider's minimum.
 
@@ -627,7 +632,7 @@ In both cases the first recorded observation omits “with” and the second mat
 
 **Satisficing.** After fixed batches, seek a requested number of qualifying distinct takes. For example, seek three within twelve delegated performances even if the run allows twenty. Explore a producer-defined early stopping rule for an exceptional first result. Keep the number to audition independent of the stopping rule. Stop commissioning further work when satisfied and account for every outstanding purchase. A song awaiting judgment can coexist with another that is still progressing.
 
-**5.5 restart policy.** Recover existing operations and resume requested local reviews on open. For new purchases consider a global producer preference across workspaces. Proposed default pending a decision in 5.5 is to wait for explicit resumption. Automatic continuation applies only to previously started, active objectives. Recheck all authority before admission. Opening a workspace cannot activate a saved intention, undo a pause or revive a stopped objective.
+**5.5 restart policy.** Recover existing operations and resume requested local reviews on open. For new purchases use a global producer preference across workspaces. **Default to waiting for explicit resumption.** Opting in changes when existing authority can be exercised. It grants no additional authority. Automatic continuation applies only to previously started, active objectives. Recheck all authority before admission. Opening a workspace cannot activate a saved intention, undo a pause or revive a stopped objective.
 
 **Screening.** Separate what the listener heard, how it differs from the arrangement, what it means under the rubric and which action to take. A machine may screen out a revision under delegated criteria. Preserve the evidence, reason, reviewer and rubric revision. Today's [rubric review](../src/bible_music/domain/rubric_review.py) requires the producer's testimony about the full mix and marked joins. Keep that testimony truthful. Decide how machine assessments and producer corrections interact before combining them in a ranking. A blind transcript match alone cannot establish musical quality.
 
@@ -670,6 +675,8 @@ Compare ordinary Python with a LangGraph adapter under the same offline crash, p
 Distinguish vocal isolation for evidence or editing, local rendering and region regeneration. Each can have its own price, authority and producer preference. Investigate local stem separation in SoundCraft before paying a provider. Check whether the separated tracks preserve the full mix at the joins. A render or regenerated region creates a child audio revision of the same take. Review the whole new mix, repaired phrase and both joins where applicable before ranking. Keep the parent available. New runs started by [GenerateTakes](../src/bible_music/app/generation/generation.py) currently allow zero region repairs per take. [Surgical repair workflow](production-opportunities.md#recording-quality-and-surgical-repair)
 
 **5.9 · Exploration.** The producer sometimes tried 5–20 performances in a genre, tweaking prompts before pivoting, and sometimes explored several genres concurrently. Leave the number flexible. With six attempts authorized and four used, changing genre leaves two. After six, even a free new treatment grants zero additional performances.
+
+**Lyric sequence.** Sometimes changing the sequence made a song work in a few attempts after the previous form repeatedly failed. In 5.9 test a producer who delegates a new chorus placement alongside one who fixes the sequence and delegates only musical treatment. Both require Scripture as written. A genre pivot alone gives no permission to change the sequence.
 
 **Worked example for both approval choices.** Preserve the approved lyrics, section placements and voices. Delegate genre and prompt. After four electro-swing attempts the artist proposes dark folk. With individual review, wait for the producer. With exploration authorized, the artist can pivot within the brief, subject to separate authority for the purchase. In both cases record the exact arrangement performed and the authority for using it. Fixing a form such as “single terminal chorus” alone may leave open which words form that chorus. Test that distinction before automating changes to the lyric sequence.
 

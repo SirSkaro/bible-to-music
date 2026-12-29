@@ -56,6 +56,12 @@ A single ordered read restores the limits and operations together. Rebuild spend
 
 The [preference store](../../src/bible_music/storage_adapter/preferences.py) saves a single generator identity in `workspace_generator`. A fresh workspace has no selection and uses the application default. An unreadable preference must fail visibly. A saved selection with no installed generator blocks new work until the producer chooses an available one. Credentials stay in the [OS store](0022-provider-settings-and-credentials.md#credential-handling). Recover admitted work from the request, independently of the preference.
 
+### Production objectives
+
+An intention can precede the first run. The [objective store](../../src/bible_music/storage_adapter/production_objectives.py) appends each immutable objective under a new identity and references the exact approval. That approval already identifies the song, including the plan revision and edition-bound range. Check the latest approval for that song inside the write transaction. Store the generator identity, target count and review choice independently of workspace preferences, generation requests and run limits.
+
+The most recent save for a song is current. Reopening joins through **the saved approval**, even when another arrangement has since been approved. Save order distinguishes successive intentions with identical terms. Earlier records remain addressable by identity. [Plan deletion](../../tests/component/storage_adapter/test_production_objectives.py) includes every objective in the confirmed impact and cascades from deleted approvals. A concurrent save invalidates the preview. Use a fresh development workspace for 5.2.1.
+
 ### Automatic review identity
 
 The [schema](../../src/bible_music/storage_adapter/schema.sql) stores the instruction on the admitted generation request and the completion marker on the immutable review. For this single local opinion, the automatic request is identified by the generated take and its original revision. Each registered take belongs to at most one result. Distinct takes may contain identical WAVs.

@@ -96,6 +96,8 @@ max-complexity = 10
 
 [tool.ruff.lint.per-file-ignores]
 # Cosmic Ray 8.9.0 mutates type unions as binary operations.
+"src/bible_music/app/production_objectives/ports/outbound.py" = ["UP045"]
+"src/bible_music/storage_adapter/production_objectives.py" = ["UP045"]
 "src/bible_music/app/settings/ports/outbound.py" = ["UP045"]
 "src/bible_music/credential_adapter/credentials.py" = ["UP045"]
 "src/bible_music/storage_adapter/preferences.py" = ["UP045"]
@@ -169,6 +171,7 @@ forbidden_modules = [
     "bible_music.app.passage_planning.list_passages",
     "bible_music.app.passage_planning.preview_passage",
     "bible_music.app.passage_planning.save_passage",
+    "bible_music.app.production_objectives.objectives",
     "bible_music.app.production_runs.runs",
     "bible_music.app.take_review.browse_takes",
     "bible_music.app.take_review.clean_up_song_passage",
@@ -192,6 +195,7 @@ type = "forbidden"
 source_modules = [
     "bible_music.desktop_adapter.arrangement_presenter",
     "bible_music.desktop_adapter.generation_presenter",
+    "bible_music.desktop_adapter.objective_presenter",
     "bible_music.desktop_adapter.take_review_presenter",
     "bible_music.desktop_adapter.keeper_presenter",
     "bible_music.desktop_adapter.passage_presenter",
@@ -200,6 +204,7 @@ forbidden_modules = [
     "bible_music.app", "bible_music.domain",
     "bible_music.desktop_adapter.arranging", "bible_music.desktop_adapter.arrangement_gateway",
     "bible_music.desktop_adapter.generation_controls",
+    "bible_music.desktop_adapter.objective_controls",
     "bible_music.desktop_adapter.take_review", "bible_music.desktop_adapter.take_review_gateway",
     "bible_music.desktop_adapter.passage_planner", "bible_music.desktop_adapter.passage_gateway",
     "bible_music.desktop_adapter.playback", "PySide6",

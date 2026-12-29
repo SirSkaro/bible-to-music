@@ -19,6 +19,7 @@ import pytest
 from bible_music.app import arranging as arranging_app
 from bible_music.app import generation as generation_app
 from bible_music.app import passage_planning as passage_planning_app
+from bible_music.app import production_objectives as production_objectives_app
 from bible_music.app import production_runs as production_runs_app
 from bible_music.app import settings as settings_app
 from bible_music.app import take_review as take_review_app
@@ -48,6 +49,7 @@ APPLICATIONS = (
     arranging_app,
     generation_app,
     passage_planning_app,
+    production_objectives_app,
     production_runs_app,
     settings_app,
     take_review_app,

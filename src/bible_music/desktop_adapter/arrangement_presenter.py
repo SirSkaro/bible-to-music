@@ -15,6 +15,7 @@ from .generation_presenter import (
     GenerationState,
     GenerationVm,
 )
+from .objective_presenter import Batch, ObjectiveInspection, ObjectiveState, ObjectiveVm
 
 
 class Direction(NamedTuple):
@@ -51,6 +52,21 @@ class Arrangement(NamedTuple):
 
 
 class ArrangementGateway[Song](Protocol):
+    def inspect_objective(
+        self,
+        song: Song,
+        loaded: Callable[[ObjectiveInspection], None],
+        failed: Callable[[str], None],
+    ) -> None: ...
+
+    def save_objective(
+        self,
+        song: Song,
+        draft: Batch,
+        saved: Callable[[Batch], None],
+        failed: Callable[[str], None],
+    ) -> None: ...
+
     def inspect_generation(
         self,
         song: Song,
@@ -162,6 +178,8 @@ class ArrangementVm:
     busy: bool
     closed: bool
     generation: GenerationVm
+    objective_available: bool
+    objective: Optional[ObjectiveVm]
 
 
 class _State[Song](NamedTuple):
@@ -173,6 +191,7 @@ class _State[Song](NamedTuple):
     closing: bool = False
     approval: Optional[Arrangement] = None
     generation: GenerationState = GenerationState()
+    objective: Optional[ObjectiveState] = None
 
     def working(self) -> "_State[Song]":
         return _State(self.song, busy=True, directions=self.directions)
@@ -194,6 +213,8 @@ class _State[Song](NamedTuple):
             busy=self.busy,
             closed=self.closing and not self.busy,
             generation=self.generation.view(busy=self.busy),
+            objective_available=self.approval is not None,
+            objective=self.objective.view() if self.objective else None,
         )
 
 
@@ -263,6 +284,60 @@ class ArrangementPresenter[Song]:
         if not state.busy and generation is not state.generation:
             self._state.on_next(replace(state, generation=generation))
 
+    def open_objective(self) -> None:
+        state = self._state.value
+        if state.busy or state.approval is None or state.song is None:
+            return
+        self._state.on_next(
+            replace(
+                state,
+                busy=True,
+                objective=ObjectiveState(),
+                generation=state.generation.inspect_request(False),
+            )
+        )
+        approval = state.approval
+        self._gateway.inspect_objective(
+            state.song,
+            lambda inspection: self._objective_done(
+                ObjectiveState.opened(
+                    approval.arrangement_id, approval.revision, inspection
+                )
+            ),
+            lambda reason: self._objective_done(ObjectiveState(error=reason)),
+        )
+
+    def edit_objective(self, count: int, automatic_review: bool) -> None:
+        state = self._state.value
+        objective = state.objective
+        if not state.busy and objective and objective.draft:
+            draft = replace(
+                objective.draft, count=count, automatic_review=automatic_review
+            )
+            self._state.on_next(
+                replace(state, objective=ObjectiveState(draft, objective.saved))
+            )
+
+    def save_objective(self) -> None:
+        state = self._state.value
+        objective = state.objective
+        if state.busy or state.song is None or not objective or not objective.changed:
+            return
+        self._state.on_next(replace(state, busy=True))
+        self._gateway.save_objective(
+            state.song,
+            cast(Batch, objective.draft),
+            lambda saved: self._objective_done(ObjectiveState(saved, saved)),
+            lambda reason: self._objective_done(replace(objective, error=reason)),
+        )
+
+    def _objective_done(self, objective: ObjectiveState) -> None:
+        state = replace(self._state.value, objective=objective)
+        if self._changes and not state.closing:
+            self._refresh_generation(state)
+        else:
+            self._state.on_next(replace(state, busy=False))
+
     def set_automatic_review(self, enabled: bool) -> None:
         self._change_generation(
             replace(self._state.value.generation, automatic_review=enabled)
@@ -275,9 +350,15 @@ class ArrangementPresenter[Song]:
         self._change_generation(self._state.value.generation.set_cap_cents(cap))
 
     def inspect_request(self, inspecting: bool) -> None:
-        self._change_generation(
-            self._state.value.generation.inspect_request(inspecting)
-        )
+        state = self._state.value
+        if not state.busy:
+            self._state.on_next(
+                replace(
+                    state,
+                    objective=None,
+                    generation=state.generation.inspect_request(inspecting),
+                )
+            )
 
     def select_operation(self, index: int) -> None:
         self._change_generation(self._state.value.generation.select(index))

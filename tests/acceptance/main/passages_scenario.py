@@ -107,6 +107,19 @@ class PassagesScenario(Protocol):
 
     def approve_arrangement(self) -> tuple[str, str]: ...
 
+    def save_production_objective(
+        self, count: int, *, automatic_review: bool
+    ) -> None: ...
+
+    def expect_production_objective(
+        self,
+        approval: tuple[str, str],
+        generator: str,
+        count: int,
+        *,
+        automatic_review: bool,
+    ) -> None: ...
+
     def authorize_refrain(self, refrain: str) -> None: ...
 
     def fix_prompt(self, prompt: str) -> None: ...

@@ -19,6 +19,7 @@ def plan_deletion_confirmation(
 def to_deletion_impact_view(impact: DeletionImpact) -> DeletionImpactView:
     return DeletionImpactView(
         take_ids=impact.take_ids,
+        objective_ids=impact.objective_ids,
         audio_revisions=tuple(
             TakeAudioReferenceView(audio.take_id, audio.revision)
             for audio in impact.audio_revisions

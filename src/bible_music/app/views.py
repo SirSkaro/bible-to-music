@@ -27,6 +27,7 @@ class DeletionImpactView(View):
     rubric_review_ids: tuple[str, ...]
     finalist_list_ids: tuple[str, ...]
     encoded_recording_bytes_to_remove: int
+    objective_ids: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)

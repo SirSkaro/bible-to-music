@@ -84,6 +84,21 @@ CREATE TABLE approved_arrangements (
         REFERENCES arrangement_revisions (arrangement_id, revision) ON DELETE CASCADE
 );
 
+-- Saving a new intention preserves earlier ones. Its approval identifies the song.
+CREATE TABLE production_objectives (
+    position INTEGER PRIMARY KEY,
+    objective_id TEXT NOT NULL UNIQUE,
+    arrangement_id TEXT NOT NULL,
+    revision TEXT NOT NULL,
+    provider TEXT NOT NULL,
+    engine TEXT NOT NULL,
+    model TEXT,
+    performances INTEGER NOT NULL CHECK (performances > 0),
+    automatic_review INTEGER NOT NULL CHECK (automatic_review IN (0, 1)),
+    FOREIGN KEY (arrangement_id, revision)
+        REFERENCES approved_arrangements (arrangement_id, revision) ON DELETE CASCADE
+);
+
 -- Registration and the original recording must both exist at commit.
 CREATE TABLE registered_takes (
     take_id TEXT PRIMARY KEY NOT NULL,

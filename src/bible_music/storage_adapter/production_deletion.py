@@ -191,6 +191,16 @@ def _read_deletion_impact(
         """,
         (take_keys,),
     ).fetchall()
+    removed = dumps(_arrangement_keys(removed_arrangements))
+    objectives = connection.execute(
+        """
+        SELECT objective_id FROM production_objectives
+        WHERE (arrangement_id, revision) IN (
+            SELECT value ->> 0, value ->> 1 FROM json_each(?)
+        ) ORDER BY position
+        """,
+        (removed,),
+    )
     blind_reviews = connection.execute(
         """
         SELECT review_id FROM take_reviews
@@ -200,7 +210,7 @@ def _read_deletion_impact(
            )
         ORDER BY review_id
         """,
-        (take_keys, dumps(_arrangement_keys(removed_arrangements))),
+        (take_keys, removed),
     )
     rubric_ids = tuple(
         review_id
@@ -226,6 +236,7 @@ def _read_deletion_impact(
         ),
         removed_arrangements=removed_arrangements,
         retained_arrangements=retained_arrangements,
+        objective_ids=tuple(identity for (identity,) in objectives),
         blind_review_ids=tuple(review_id for (review_id,) in blind_reviews),
         rubric_review_ids=rubric_ids,
         finalist_list_ids=tuple(list_id for (list_id,) in lists),

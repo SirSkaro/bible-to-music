@@ -163,9 +163,10 @@ def test_inspect_an_approved_song_offline_with_the_key_store_locked(
     prompt = "  Muted brass.\nPiano\u00a0solo.  "
     producer.fix_prompt(prompt)
     producer.preview_arrangement()
-    producer.approve_arrangement()
+    approval = producer.approve_arrangement()
     lyrics = "[Chorus]\nBegin\n\n[Verse]\nagain today.\n\n[Chorus]\nBegin"
     producer.expect_prepared_request(lyrics, prompt, "female", 2)
+    producer.save_production_objective(3, automatic_review=False)
     producer.restart()
     producer.open_source_passage("Titus 1:1")
     producer.arrange_song_passage(1)
@@ -176,6 +177,9 @@ def test_inspect_an_approved_song_offline_with_the_key_store_locked(
     producer.preview_arrangement()
     producer.approve_arrangement()
     producer.expect_request_conflict("prompt", "1025", "1024")
+    producer.expect_production_objective(
+        approval, "mureka · song · mureka-o2", 3, automatic_review=False
+    )
     assert local_keys.reads == reads
 
 

@@ -40,6 +40,7 @@ def deletion_description(deletion: DeletionImpactView) -> tuple[str, str]:
                 *(f"Rubric review · {review}" for review in deletion.rubric_review_ids),
             ),
         ),
+        ("Production objectives", deletion.objective_ids),
         ("Saved finalist lists", deletion.finalist_list_ids),
     )
     counts = (f"{label} · {len(entries)}" for label, entries in sections)

@@ -48,6 +48,10 @@ from bible_music.app.passage_planning.preview_passage import (
     ProposeSongBoundaries,
 )
 from bible_music.app.passage_planning.save_passage import SavePassage
+from bible_music.app.production_objectives.objectives import (
+    InspectProductionObjective,
+    SaveProductionObjective,
+)
 from bible_music.app.settings.credentials import (
     InspectKey,
     RemoveKey,
@@ -149,6 +153,7 @@ from bible_music.storage_adapter.finalists import SqliteFinalistStore
 from bible_music.storage_adapter.passages import SqlitePassageStore
 from bible_music.storage_adapter.preferences import SqlitePreferences
 from bible_music.storage_adapter.production_deletion import SqliteProductionDeletion
+from bible_music.storage_adapter.production_objectives import SqliteProductionObjectives
 from bible_music.storage_adapter.production_runs import SqliteProductionRuns
 from bible_music.storage_adapter.recording_storage import (
     LocalWorkspaceDiskSpace,
@@ -456,6 +461,7 @@ def create_workspace_window(
             now,
             recovery_timer(),
         )
+    objectives = SqliteProductionObjectives(connection)
     gateway = QtArrangementGateway(
         PreviewArrangement(arrangements, OfflineArtist(), preview),
         ApproveArrangement(arrangements, preview),
@@ -464,6 +470,8 @@ def create_workspace_window(
         GenerateTakes(arrangements, ledger, selection, registration),
         resume,
         observation,
+        inspect_objective=InspectProductionObjective(objectives, preferences),
+        save_objective=SaveProductionObjective(objectives),
     )
     window = PassagesWindow(
         ListPassages(store),

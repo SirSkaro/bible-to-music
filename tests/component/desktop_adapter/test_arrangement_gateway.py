@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from copy import replace
 from unittest.mock import Mock
 
 import pytest
@@ -8,12 +9,31 @@ from bible_music.app.arranging.commands import ApproveArrangementCommand
 from bible_music.app.arranging.errors import ArrangementStorageError
 from bible_music.app.arranging.queries import LatestArrangementQuery
 from bible_music.app.arranging.views import LatestArrangementView
+from bible_music.app.production_objectives.commands import (
+    SaveProductionObjectiveCommand,
+)
+from bible_music.app.production_objectives.queries import (
+    InspectProductionObjectiveQuery,
+)
+from bible_music.app.production_objectives.views import (
+    GeneratorView,
+    ObjectiveInspectionView,
+    ProductionObjectiveView,
+)
+from bible_music.app.views import ArrangementRevisionView, SongPassageView
 from bible_music.desktop_adapter.arrangement_gateway import QtArrangementGateway
 from bible_music.desktop_adapter.arrangement_presenter import (
     Arrangement,
     Brief,
     Direction,
 )
+from bible_music.desktop_adapter.objective_presenter import (
+    Batch,
+    Generator,
+    ObjectiveInspection,
+)
+from bible_music.domain.arrangement import ArrangementRevision
+from bible_music.domain.generation_request import GeneratorIdentity
 from bible_music.domain.scripture import (
     PassagePlanRevision,
     ScriptureRange,
@@ -36,7 +56,16 @@ def test_latest_reads_the_selected_song_off_thread_and_delivers_on_the_gui_threa
         lookups.append((QThread.isMainThread(), query))
         return LatestArrangementView(None)
 
-    gateway = QtArrangementGateway(Mock(), Mock(), latest, Mock(), Mock(), Mock())
+    gateway = QtArrangementGateway(
+        Mock(),
+        Mock(),
+        latest,
+        Mock(),
+        Mock(),
+        Mock(),
+        inspect_objective=Mock(),
+        save_objective=Mock(),
+    )
     gateway.latest(
         SONG,
         lambda result: results.append((QThread.isMainThread(), result)),
@@ -52,7 +81,16 @@ def test_preview_rejects_conflicting_directions_before_it_calls_the_artist(
     qt_wait: Callable[[Callable[[], bool]], bool],
 ) -> None:
     preview = Mock()
-    gateway = QtArrangementGateway(preview, Mock(), Mock(), Mock(), Mock(), Mock())
+    gateway = QtArrangementGateway(
+        preview,
+        Mock(),
+        Mock(),
+        Mock(),
+        Mock(),
+        Mock(),
+        inspect_objective=Mock(),
+        save_objective=Mock(),
+    )
     errors: list[str] = []
     brief = Brief(
         Direction("Delegated"),
@@ -71,7 +109,16 @@ def test_approval_reports_storage_failure_for_the_displayed_proposal(
     qt_wait: Callable[[Callable[[], bool]], bool],
 ) -> None:
     approve = Mock(side_effect=ArrangementStorageError("Could not save."))
-    gateway = QtArrangementGateway(Mock(), approve, Mock(), Mock(), Mock(), Mock())
+    gateway = QtArrangementGateway(
+        Mock(),
+        approve,
+        Mock(),
+        Mock(),
+        Mock(),
+        Mock(),
+        inspect_objective=Mock(),
+        save_objective=Mock(),
+    )
     errors: list[str] = []
     gateway.approve(SONG, "fifth", Mock(), errors.append)
     assert qt_wait(lambda: bool(errors))
@@ -86,7 +133,15 @@ def test_manual_resume_joins_the_workspace_exclusion_until_the_worker_finishes(
     recovery.begin_manual.side_effect = [False, True]
     resume = Mock(side_effect=ValueError("Failed lookup"))
     gateway = QtArrangementGateway(
-        Mock(), Mock(), Mock(), Mock(), Mock(), resume, recovery
+        Mock(),
+        Mock(),
+        Mock(),
+        Mock(),
+        Mock(),
+        resume,
+        recovery,
+        inspect_objective=Mock(),
+        save_objective=Mock(),
     )
     errors: list[str] = []
     gateway.resume("run", "one", Mock(), errors.append)
@@ -98,3 +153,59 @@ def test_manual_resume_joins_the_workspace_exclusion_until_the_worker_finishes(
     assert errors[1] == "Failed lookup"
     recovery.begin_manual.assert_called_with(("run", "two"))
     recovery.end_manual.assert_called_once_with()
+
+
+def test_objective_uses_the_displayed_generator_even_if_the_preference_changes(
+    qt_wait: Callable[[Callable[[], bool]], bool],
+) -> None:
+    generator = GeneratorView("studio", "song", "o2")
+    prior = ProductionObjectiveView(
+        "earlier",
+        SongPassageView("plan", "2", "edition", 4, 8),
+        ArrangementRevisionView("jazz", "1"),
+        GeneratorView("local", "speech", None),
+        1,
+        False,
+    )
+    inspect = Mock(return_value=ObjectiveInspectionView(generator, prior))
+    save = Mock(
+        return_value=replace(
+            prior, generator=generator, performances=5, automatic_review=True
+        )
+    )
+    gateway = QtArrangementGateway(
+        Mock(),
+        Mock(),
+        Mock(),
+        Mock(),
+        Mock(),
+        Mock(),
+        inspect_objective=inspect,
+        save_objective=save,
+    )
+    inspections: list[ObjectiveInspection] = []
+    results: list[Batch] = []
+    errors: list[str] = []
+    gateway.inspect_objective(SONG, inspections.append, errors.append)
+    assert qt_wait(lambda: bool(inspections))
+    inspect.assert_called_once_with(InspectProductionObjectiveQuery(SONG))
+    assert inspections == [
+        ObjectiveInspection(
+            Generator("studio", "song", "o2"),
+            Batch("jazz", "1", Generator("local", "speech", None), 1, False),
+        )
+    ]
+    draft = Batch("jazz", "1", inspections[0].preferred, 5, True)
+    gateway.save_objective(SONG, draft, results.append, errors.append)
+    assert qt_wait(lambda: bool(results))
+    save.assert_called_once_with(
+        SaveProductionObjectiveCommand(
+            SONG,
+            ArrangementRevision("jazz", "1"),
+            GeneratorIdentity("studio", "song", "o2"),
+            5,
+            True,
+        )
+    )
+    assert results == [draft]
+    assert not errors

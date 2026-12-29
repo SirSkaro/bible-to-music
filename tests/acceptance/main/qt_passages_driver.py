@@ -514,6 +514,42 @@ class QtPassagesDriver:
         assert label == "Approved arrangement" and revision.startswith("revision ")
         return identity, revision.removeprefix("revision ")
 
+    def _open_objective(self) -> None:
+        assert self._window is not None
+        tabs = self._window.findChild(QTabWidget, "arrangementDetails")
+        assert tabs.tabText(2) == "Production objective" and tabs.isTabVisible(2)
+        tabs.setCurrentIndex(2)
+        assert self._wait_until(self._button("previewArrangement").isEnabled)
+
+    def save_production_objective(self, count: int, *, automatic_review: bool) -> None:
+        self._open_objective()
+        assert self._window is not None
+        self._window.findChild(QSpinBox, "objectiveCount").setValue(count)
+        self._window.findChild(QCheckBox, "objectiveReview").setChecked(
+            automatic_review
+        )
+        self._click("saveObjective")
+        assert self._wait_until(self._button("previewArrangement").isEnabled)
+
+    def expect_production_objective(
+        self,
+        approval: tuple[str, str],
+        generator: str,
+        count: int,
+        *,
+        automatic_review: bool,
+    ) -> None:
+        self._open_objective()
+        assert self._window is not None
+        summary = self._window.findChild(QLabel, "savedObjective")
+        assert summary.isVisible()
+        text = summary.text()
+        assert f"{count} performances" in text and generator in text, text
+        assert f"{approval[0]} · revision {approval[1]}" in text
+        review = "Automatic blind review" if automatic_review else "Manual review"
+        assert review in text and "No work authorized" in text, text
+        self._window.findChild(QTabWidget, "arrangementDetails").setCurrentIndex(0)
+
     def authorize_refrain(self, refrain: str) -> None:
         assert self._window is not None
         field = self._window.findChild(QLineEdit, "authorizedRefrain")
@@ -999,7 +1035,7 @@ class QtPassagesDriver:
     ) -> None:
         assert self._window is not None
         tabs = self._window.findChild(QTabWidget, "arrangementDetails")
-        assert tabs is not None and tabs.count() == 2
+        assert tabs is not None and tabs.isTabVisible(1)
         assert tabs.tabText(1) == "Request preview"
         approved = self._window.findChild(QPlainTextEdit, "arrangementPreview")
         revision = approved.toPlainText().splitlines()[0]

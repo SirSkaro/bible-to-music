@@ -136,6 +136,39 @@
           class views {
           }
           style views fill:#99DDFF
+          class production_objectives {
+          }
+          style production_objectives fill:#99DDFF
+          class commands {
+          }
+          style commands fill:#99DDFF
+          class errors {
+          }
+          style errors fill:#99DDFF
+          class mapping {
+          }
+          style mapping fill:#99DDFF
+          class objective {
+          }
+          style objective fill:#99DDFF
+          class objectives {
+          }
+          style objectives fill:#99DDFF
+          class ports {
+          }
+          style ports fill:#99DDFF
+          class inbound {
+          }
+          style inbound fill:#99DDFF
+          class outbound {
+          }
+          style outbound fill:#99DDFF
+          class queries {
+          }
+          style queries fill:#99DDFF
+          class views {
+          }
+          style views fill:#99DDFF
           class production_runs {
           }
           style production_runs fill:#99DDFF
@@ -346,6 +379,12 @@
           class keeper_presenter {
           }
           style keeper_presenter fill:#AAAA00
+          class objective_controls {
+          }
+          style objective_controls fill:#AAAA00
+          class objective_presenter {
+          }
+          style objective_presenter fill:#AAAA00
           class passage_gateway {
           }
           style passage_gateway fill:#AAAA00
@@ -421,6 +460,9 @@
           class production_deletion {
           }
           style production_deletion fill:#EEDD88
+          class production_objective {
+          }
+          style production_objective fill:#EEDD88
           class production_run {
           }
           style production_run fill:#EEDD88
@@ -544,6 +586,9 @@
           class production_deletion {
           }
           style production_deletion fill:#99DDFF
+          class production_objectives {
+          }
+          style production_objectives fill:#99DDFF
           class production_runs {
           }
           style production_runs fill:#99DDFF
@@ -688,6 +733,25 @@
           save_passage --> views
           save_passage --> passage_plan
           save_passage --> scripture_parsing
+          views --> view_validation
+          views --> views
+          commands --> arrangement
+          commands --> generation_request
+          commands --> scripture
+          objective --> song_passage_view
+          objective --> views
+          objective --> generation_request
+          objective --> production_objective
+          objectives --> commands
+          objectives --> objective
+          objectives --> outbound
+          objectives --> queries
+          objectives --> views
+          objectives --> production_objective
+          outbound --> generation_request
+          outbound --> production_objective
+          outbound --> scripture
+          queries --> scripture
           views --> view_validation
           views --> views
           commands --> take
@@ -847,20 +911,29 @@
           arrangement_gateway --> inbound
           arrangement_gateway --> queries
           arrangement_gateway --> views
+          arrangement_gateway --> commands
+          arrangement_gateway --> errors
+          arrangement_gateway --> inbound
+          arrangement_gateway --> queries
+          arrangement_gateway --> views
           arrangement_gateway --> errors
           arrangement_gateway --> errors
           arrangement_gateway --> errors
           arrangement_gateway --> arrangement_presenter
           arrangement_gateway --> background
           arrangement_gateway --> generation_presenter
+          arrangement_gateway --> objective_presenter
           arrangement_gateway --> workspace_recovery
           arrangement_gateway --> arrangement
           arrangement_gateway --> creative_direction
+          arrangement_gateway --> generation_request
           arrangement_gateway --> scripture
           arrangement_gateway --> usd
           arrangement_presenter --> generation_presenter
+          arrangement_presenter --> objective_presenter
           arranging --> arrangement_presenter
           arranging --> generation_controls
+          arranging --> objective_controls
           arranging --> creative_direction
           arranging --> scripture
           generation_controls --> arrangement_presenter
@@ -868,6 +941,8 @@
           keeper_controls --> keeper_presenter
           keeper_controls --> take_review_gateway_contract
           keeper_presenter --> take_review_gateway_contract
+          objective_controls --> arrangement_presenter
+          objective_controls --> objective_presenter
           passage_gateway --> commands
           passage_gateway --> errors
           passage_gateway --> inbound
@@ -961,6 +1036,9 @@
           production_deletion --> arrangement
           production_deletion --> finalist_list
           production_deletion --> take
+          production_objective --> arrangement
+          production_objective --> generation_request
+          production_objective --> scripture
           production_run --> generation_request
           production_run --> recording_storage
           production_run --> run_balance
@@ -1067,6 +1145,7 @@
           desktop --> list_passages
           desktop --> preview_passage
           desktop --> save_passage
+          desktop --> objectives
           desktop --> credentials
           desktop --> preferences
           desktop --> browse_takes
@@ -1125,6 +1204,7 @@
           desktop --> passages
           desktop --> preferences
           desktop --> production_deletion
+          desktop --> production_objectives
           desktop --> production_runs
           desktop --> recording_storage
           desktop --> rubric_reviews
@@ -1174,6 +1254,14 @@
           production_deletion --> production_runs
           production_deletion --> sqlite
           production_deletion --> takes
+          production_objectives --> errors
+          production_objectives --> arrangement
+          production_objectives --> generation_request
+          production_objectives --> production_objective
+          production_objectives --> scripture
+          production_objectives --> _song_passage
+          production_objectives --> arrangements
+          production_objectives --> sqlite
           production_runs --> errors
           production_runs --> arrangement
           production_runs --> generation_progress

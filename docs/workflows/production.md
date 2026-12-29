@@ -48,6 +48,16 @@ With **Mureka · O2** selected, approve or reopen an arrangement and select **Re
 
 Each provider has its own global key controls. Saving, replacing or removing a key applies immediately across all the current OS user’s workspaces. Cancel the password prompt or decline removal to leave the key alone. A missing key and an inaccessible store have separate messages. Neither prevents selecting speech or playing a saved take. No provider call, connection check or spending authorization follows a settings change. [Settings authority](../domain/conditional-authority.md#settings-and-generation-history)
 
+## Save a production objective
+
+After approval, open **Production objective**. Check the arrangement ID, revision and generator. Set **Performances** to the number you want commissioned. Select **Automatic blind review** if you want each original reviewed when the batch is eventually authorized. The first draft proposes one performance with manual review. Choose **Save objective**. The summary shows **No work authorized**.
+
+For example, plan five WaveSpeed performances even when you have only one attempt available. Saving needs no price, key, run or spare capacity. It reserves nothing, starts no work and cannot change the manual review checkbox. To generate manually, return to **Arrangement** or **Request preview** and follow the usual authorization steps. Manual purchases remain separate.
+
+Reopen the song and select **Production objective** to see the saved batch. A new approval or generator preference changes the proposed terms below the summary. **Save new objective** makes the changed intention current and preserves the earlier record. Leaving the tab discards unsaved edits. Deleting the passage plan removes all of its saved objectives after [confirmation](../domain/conditional-authority.md#delete-and-clean-up).
+
+[Offline example](../../tests/acceptance/main/test_wavespeed_generation.py) · [Delegating work is planned for 5.2.2](../roadmap.md#52-production-objectives)
+
 ## Authorize a quoted request
 
 For **WaveSpeed · Mureka O2**, save the key under **WaveSpeed API key** in Settings. A direct Mureka key and an exploration credential are separate entries. **Request preview** needs no key. **Authorize** sends the full lyrics and prompt to WaveSpeed for pricing. If the estimate matches and admission succeeds, the same action authorizes a single purchase. A missing key can produce **Price check unavailable. Nothing submitted.** Check the WaveSpeed key in Settings before trying again.

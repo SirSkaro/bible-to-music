@@ -33,6 +33,21 @@ from bible_music.app.generation.views import (
     GenerationProgressView,
     RequestPreviewView,
 )
+from bible_music.app.production_objectives.commands import (
+    SaveProductionObjectiveCommand,
+)
+from bible_music.app.production_objectives.errors import ObjectiveStorageError
+from bible_music.app.production_objectives.ports.inbound import (
+    InspectProductionObjectivePort,
+    SaveProductionObjectivePort,
+)
+from bible_music.app.production_objectives.queries import (
+    InspectProductionObjectiveQuery,
+)
+from bible_music.app.production_objectives.views import (
+    GeneratorView,
+    ProductionObjectiveView,
+)
 from bible_music.app.production_runs.errors import ProductionRunStorageError
 from bible_music.app.settings.errors import PreferenceError
 from bible_music.app.take_review.errors import TakeReviewStorageError
@@ -43,6 +58,7 @@ from bible_music.domain.creative_direction import (
     Latitude,
     ProducerBrief,
 )
+from bible_music.domain.generation_request import GeneratorIdentity
 from bible_music.domain.scripture import SongPassage
 from bible_music.domain.usd import USD
 
@@ -62,6 +78,7 @@ from .generation_presenter import (
     Offer,
     RequestPreview,
 )
+from .objective_presenter import Batch, Generator, ObjectiveInspection
 from .workspace_recovery import WorkspaceRecovery
 
 
@@ -75,6 +92,9 @@ class QtArrangementGateway(BackgroundGateway):
         generate: GenerateTakesPort,
         resume: ResumeGenerationPort,
         recovery: Optional[WorkspaceRecovery] = None,
+        *,
+        inspect_objective: InspectProductionObjectivePort,
+        save_objective: SaveProductionObjectivePort,
     ) -> None:
         super().__init__(
             (
@@ -82,6 +102,7 @@ class QtArrangementGateway(BackgroundGateway):
                 ArrangementStorageError,
                 ProductionRunStorageError,
                 PreferenceError,
+                ObjectiveStorageError,
                 TakeReviewStorageError,
                 GenerationRejected,
                 GenerationFailed,
@@ -95,6 +116,38 @@ class QtArrangementGateway(BackgroundGateway):
         self._generate = generate
         self._resume = resume
         self._recovery = recovery
+        self._inspect_objective = inspect_objective
+        self._save_objective = save_objective
+
+    def inspect_objective(
+        self,
+        song: SongPassage,
+        loaded: Callable[[ObjectiveInspection], None],
+        failed: Callable[[str], None],
+    ) -> None:
+        def read() -> ObjectiveInspection:
+            view = self._inspect_objective(InspectProductionObjectiveQuery(song))
+            return ObjectiveInspection(
+                _generator(view.preferred), _batch(view.saved) if view.saved else None
+            )
+
+        self._perform(read, loaded, failed)
+
+    def save_objective(
+        self,
+        song: SongPassage,
+        draft: Batch,
+        saved: Callable[[Batch], None],
+        failed: Callable[[str], None],
+    ) -> None:
+        command = SaveProductionObjectiveCommand(
+            song,
+            ArrangementRevision(draft.arrangement_id, draft.revision),
+            GeneratorIdentity(*draft.generator),
+            draft.count,
+            draft.automatic_review,
+        )
+        self._perform(lambda: _batch(self._save_objective(command)), saved, failed)
 
     def inspect_generation(
         self,
@@ -314,4 +367,18 @@ def _present(view: ArrangementView) -> Arrangement:
             latitude=brief.latitude,
             refrain=brief.refrain,
         ),
+    )
+
+
+def _generator(view: GeneratorView) -> Generator:
+    return Generator(view.provider, view.engine, view.model)
+
+
+def _batch(view: ProductionObjectiveView) -> Batch:
+    return Batch(
+        view.approval.arrangement_id,
+        view.approval.revision,
+        _generator(view.generator),
+        view.performances,
+        view.automatic_review,
     )

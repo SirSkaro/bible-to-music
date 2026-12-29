@@ -8,6 +8,12 @@
 
 **Recording limit.** Before starting a new take, check whether stored recording bytes are below the workspace limit. Save the result of an admitted operation when disk space allows and show any overage. The workspace measures disk space independently of the recording limit. [Storage-aware production](../workflows/production.md#storage-aware-production)
 
+## Intention and authority
+
+A [production objective](../domain/ubiquitous-language.md#running-production) belongs to one song. A run can fund many songs, and one song can have successive objectives without resetting its attempt count. Saving an intention can precede a run and survive changes to creative direction. Its identity distinguishes even two requests for the same batch at different times. Keep the objective and run as separate roots.
+
+[Saving](../../src/bible_music/app/production_objectives/objectives.py) needs only an objective writer. Inspection reads the saved objective and the current generator preference. Neither use case can reserve resources, submit a request or start listening. Keep [delegation](../roadmap.md#52-production-objectives) explicit and recheck both the objective and the run at admission. Recovery concerns work already admitted.
+
 ## Offline accounting contract
 
 The [production run](../../src/bible_music/domain/production_run.py) decides whether the whole operation fits. All four kinds of work compete for the same funds. [Accounting commands](../../src/bible_music/app/production_runs/commands.py) can reserve an artist proposal, a listen to an exact audio revision or a region repair on a take. Only [GenerateTakes](../../src/bible_music/app/generation/generation.py) can start a generation. The [SQLite adapter](0010-local-sqlite-persistence.md#offline-generation) commits the approved request, run association, price and attempts together. This makes every new generation on a saved plan identifiable after a crash. [ADR 0023](0023-generation-authority-and-evidence.md)

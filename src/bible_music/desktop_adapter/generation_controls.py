@@ -83,8 +83,8 @@ class GenerationControls:
         self._status.setWordWrap(True)
         layout.addWidget(self._status)
 
-    def render(self, view: GenerationVm) -> None:
-        self._panel.setVisible(bool(view.offer))
+    def render(self, view: GenerationVm, *, visible: bool) -> None:
+        self._panel.setVisible(visible and bool(view.offer))
         self._speech.setVisible(view.speech_available)
         self._offer.setText(view.offer)
         with QSignalBlocker(self._attempts):
@@ -109,4 +109,4 @@ class GenerationControls:
         self._progress.setVisible(bool(view.progress))
         self._resume.setVisible(view.can_resume)
         self._status.setText(view.status)
-        self._status.setVisible(bool(view.status))
+        self._status.setVisible(visible and bool(view.status))

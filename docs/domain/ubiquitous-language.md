@@ -92,6 +92,8 @@ The producer pastes the numbered text through the end of the final verse. The wo
 
 | Term | Meaning in this project |
 | --- | --- |
+| **Production objective** · aggregate root | What would count as success for one song passage. Each saved intention has its own identity. The latest is current. Saving it grants no authority to generate or review. An objective can exist before a run. |
+| **Fixed batch** | An objective to commission a positive whole number of performances of one approved arrangement revision with one generator. It records whether to review the originals automatically. Count accepted performances even if a recording never arrives. |
 | **Production run** · aggregate root | One production with a spending cap, attempts per song passage and repairs per take. It grants funds and any required slots together. A run may pay for artist work before the first song passage exists. All generation in a run names one passage plan revision. |
 | **Plan’s production run** | The run associated with a saved passage plan revision at first [generation admission](conditional-authority.md#generate-and-recover). It can already contain artist charges and holds. Speech and quoted generation use the same funds and attempts across arrangements. |
 | **Exact USD** · value object | A nonnegative amount in whole billionths of a US dollar. One cent is 10,000,000 billionths. The same amount can appear in a cap, price, reservation or receipt. Its role and the evidence behind it determine what the producer can do. |

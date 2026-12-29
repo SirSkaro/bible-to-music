@@ -95,7 +95,9 @@ def inspect_song(producer: PassagesScenario, *, two_songs: bool = False) -> None
     arrange_song(producer, two_songs=two_songs)
 
 
-def arrange_song(producer: PassagesScenario, *, two_songs: bool = False) -> None:
+def arrange_song(
+    producer: PassagesScenario, *, two_songs: bool = False
+) -> tuple[str, str]:
     producer.start_passage(
         "Studio edition 2026",
         "Titus 1:1-2" if two_songs else "Titus 1:1",
@@ -111,10 +113,41 @@ def arrange_song(producer: PassagesScenario, *, two_songs: bool = False) -> None
     producer.fix_structure("Verse only")
     producer.fix_prompt("Bright acoustic folk")
     producer.preview_arrangement()
-    producer.approve_arrangement()
+    approval = producer.approve_arrangement()
     producer.allow_attempts_per_song(1)
     producer.set_run_cap_cents(100)
     inspect_estimate(producer, "$0.07")
+    return approval
+
+
+def test_saving_a_production_objective_commissions_nothing(
+    producer: PassagesScenario, wavespeed: WaveSpeedStudio, local_keys: LocalKeychain
+) -> None:
+    producer.open_workspace()
+    producer.choose_generator("WaveSpeed · Mureka O2")
+    approval = arrange_song(producer)
+    reads = local_keys.reads
+    producer.save_production_objective(5, automatic_review=True)
+    producer.expect_production_objective(
+        approval, "wavespeed · song · mureka-o2", 5, automatic_review=True
+    )
+    producer.allow_attempts_per_song(2)
+    producer.set_run_cap_cents(50)
+    assert local_keys.reads == reads
+    producer.restart()
+    assert local_keys.reads == reads
+    producer.choose_generator("macOS speech")
+    reads = local_keys.reads
+    producer.open_source_passage("Titus 1:1")
+    producer.arrange_song_passage(1)
+    producer.expect_production_objective(
+        approval, "wavespeed · song · mureka-o2", 5, automatic_review=True
+    )
+    producer.expect_offline_offer(remaining=3)
+    producer.back_to_song_passages()
+    assert "Production objectives · 1" in producer.delete_source_passage()
+    assert local_keys.reads == reads
+    wavespeed.complete()
 
 
 def test_the_installed_generator_uses_only_its_own_settings_key(

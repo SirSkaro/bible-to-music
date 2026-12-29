@@ -23,6 +23,7 @@ from bible_music.domain.scripture import SongPassage
 
 from .arrangement_presenter import ArrangementPresenter, ArrangementVm, Directions
 from .generation_controls import GenerationControls
+from .objective_controls import ObjectiveControls
 
 
 class ArrangementEditor(QWidget):
@@ -128,11 +129,9 @@ class ArrangementEditor(QWidget):
         self._request.setObjectName("requestPreview")
         self._request.setReadOnly(True)
         self._details.addTab(self._request, "Request preview")
-        self._details.currentChanged.connect(
-            lambda: self._presenter.inspect_request(
-                self._details.currentWidget() is self._request
-            )
-        )
+        self._objective = ObjectiveControls(self._presenter)
+        self._details.addTab(self._objective, "Production objective")
+        self._details.currentChanged.connect(self._select_detail)
         layout.addWidget(self._details)
         buttons = QHBoxLayout()
         layout.addLayout(buttons)
@@ -145,6 +144,13 @@ class ArrangementEditor(QWidget):
         self._approve_button.setObjectName("approveArrangement")
         self._approve_button.clicked.connect(self._presenter.approve)
         buttons.addWidget(self._approve_button)
+
+    def _select_detail(self) -> None:
+        current = self._details.currentWidget()
+        if current is self._objective:
+            self._presenter.open_objective()
+        else:
+            self._presenter.inspect_request(current is self._request)
 
     def open_song(self, song: SongPassage, heading: str, text: str) -> None:
         if self._presenter.open_song(song):
@@ -190,11 +196,18 @@ class ArrangementEditor(QWidget):
                 self._details.indexOf(self._request),
                 bool(view.generation.request_preview),
             )
-            self._details.setCurrentWidget(
-                self._request if view.generation.inspecting else self._description
+            self._details.setTabVisible(
+                self._details.indexOf(self._objective), view.objective_available
             )
-        self._details.tabBar().setVisible(bool(view.generation.request_preview))
-        self._generation.render(view.generation)
+            if view.objective:
+                self._objective.render(view.objective)
+                self._details.setCurrentWidget(self._objective)
+            else:
+                self._details.setCurrentWidget(
+                    self._request if view.generation.inspecting else self._description
+                )
+        self._details.tabBar().setVisible(view.objective_available)
+        self._generation.render(view.generation, visible=view.objective is None)
 
     def _restore(self, fields: Directions) -> None:
         with ExitStack() as blockers:

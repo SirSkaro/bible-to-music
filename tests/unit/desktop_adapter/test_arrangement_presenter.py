@@ -20,6 +20,11 @@ from bible_music.desktop_adapter.generation_presenter import (
     HistoryEntry,
     Offer,
 )
+from bible_music.desktop_adapter.objective_presenter import (
+    Batch,
+    Generator,
+    ObjectiveInspection,
+)
 from tests.fixtures.arrangement_presentations import (
     DELEGATED_BRIEF,
     JAZZ_CHORUS,
@@ -796,3 +801,156 @@ def test_local_review_consent_applies_to_one_generation_only(editor: Editor) -> 
     assert not editor.generation.automatic_review
     editor.presenter.generate()
     assert not editor.gateway.generate.call_args.args[2].automatic_review
+
+
+def test_only_an_approval_can_open_an_objective_and_inspection_never_saves(
+    editor: Editor,
+) -> None:
+    editor.open()
+    assert not editor.view.objective_available
+    editor.presenter.open_objective()
+    editor.open(JAZZ_CHORUS)
+    assert editor.view.objective_available
+    editor.gateway.inspect_objective.assert_not_called()
+    editor.presenter.open_objective()
+    assert editor.view.busy
+    song, loaded, _ = editor.gateway.inspect_objective.call_args.args
+    assert song == SONG
+    loaded(ObjectiveInspection(Generator("apple", "speech", None), None))
+    assert not editor.view.busy
+    objective = editor.view.objective
+    assert objective.generator == "apple · speech"
+    assert objective.count == 1 and not objective.automatic_review
+    assert objective.can_save and not objective.saved
+    editor.gateway.save_objective.assert_not_called()
+
+
+def test_save_freezes_the_approved_choices_without_toggling_manual_review(
+    editor: Editor,
+) -> None:
+    editor.open(JAZZ_CHORUS)
+    editor.presenter.open_objective()
+    studio = Generator("studio", "song", "o2")
+    editor.gateway.inspect_objective.call_args.args[1](
+        ObjectiveInspection(studio, None)
+    )
+    editor.presenter.edit_objective(5, True)
+    editor.presenter.save_objective()
+    assert editor.view.busy
+    editor.presenter.save_objective()
+    editor.gateway.save_objective.assert_called_once()
+    song, draft, saved, _ = editor.gateway.save_objective.call_args.args
+    assert song == SONG
+    assert draft == Batch("fifth", "3", studio, 5, True)
+    saved(draft)
+    assert not editor.view.busy
+    assert not editor.generation.automatic_review
+    assert editor.view.objective.saved == (
+        "5 performances · studio · song · o2 · Automatic blind review\n"
+        "Arrangement fifth · revision 3 · No work authorized"
+    )
+    assert not editor.view.objective.can_save
+    editor.gateway.generate.assert_not_called()
+
+
+def test_leaving_the_objective_returns_to_the_manual_offer_without_commissioning(
+    editor: Editor,
+) -> None:
+    editor.open(JAZZ_CHORUS)
+    editor.presenter.open_objective()
+    generator = Generator("local", "speech", None)
+    earlier = Batch("earlier", "1", generator, 1, False)
+    editor.gateway.inspect_objective.call_args.args[1](
+        ObjectiveInspection(generator, earlier)
+    )
+    objective = editor.view.objective
+    assert (
+        objective.saved
+        == "1 performance · local · speech · Manual review\nArrangement earlier · revision 1 · No work authorized"
+    )
+    assert objective.arrangement == "Arrangement fifth · revision 3"
+    assert objective.can_save
+    editor.presenter.inspect_request(False)
+    assert editor.view.objective is None
+    assert editor.generation.generate_enabled
+    editor.presenter.save_objective()
+    editor.gateway.save_objective.assert_not_called()
+
+
+def test_failed_inspection_cannot_save_old_choices(editor: Editor) -> None:
+    editor.open(JAZZ_CHORUS)
+    editor.presenter.open_objective()
+    editor.presenter.open_objective()
+    editor.presenter.edit_objective(3, True)
+    editor.presenter.save_objective()
+    editor.gateway.inspect_objective.assert_called_once()
+    editor.gateway.inspect_objective.call_args.args[2]("Workspace unavailable")
+    view = editor.view.objective
+    assert not editor.view.busy and view.error == "Workspace unavailable"
+    assert not view.can_save and not view.generator and not view.saved
+    assert view.count == 1 and not view.automatic_review
+    editor.presenter.edit_objective(5, True)
+    editor.presenter.save_objective()
+    editor.gateway.save_objective.assert_not_called()
+
+
+def test_reopening_saves_only_a_distinct_intention_and_keeps_failed_edits(
+    editor: Editor,
+) -> None:
+    editor.open(JAZZ_CHORUS)
+    original = Batch("fifth", "3", Generator("service", "song", "v2"), 2, True)
+    editor.presenter.open_objective()
+    editor.gateway.inspect_objective.call_args.args[1](
+        ObjectiveInspection(original.generator, original)
+    )
+    view = editor.view.objective
+    assert view.count == 2 and view.automatic_review and not view.can_save
+    assert "2 performances" in view.saved
+    editor.presenter.save_objective()
+    editor.gateway.save_objective.assert_not_called()
+    editor.presenter.edit_objective(2, False)
+    editor.presenter.save_objective()
+    editor.presenter.edit_objective(6, True)
+    editor.presenter.inspect_request(False)
+    editor.gateway.save_objective.call_args.args[3]("Save failed")
+    view = editor.view.objective
+    assert view.count == 2 and not view.automatic_review
+    assert view.saved == original.description
+    assert view.error == "Save failed" and view.can_save
+
+
+@pytest.mark.parametrize("closing", [True, False])
+def test_recovery_during_an_objective_lookup_refreshes_only_an_open_editor(
+    editor: Editor, closing: bool
+) -> None:
+    editor.open(JAZZ_CHORUS)
+    editor.presenter.open_objective()
+    editor.presenter.recovered(completed_generation(("new",)))
+    if closing:
+        assert not editor.presenter.request_close()
+    editor.gateway.inspect_objective.call_args.args[1](
+        ObjectiveInspection(Generator("local", "speech", None), None)
+    )
+    assert editor.view.closed == closing
+    assert editor.gateway.inspect_generation.call_count == (1 if closing else 2)
+    assert editor.view.objective.generator == "local · speech"
+
+
+def test_opening_an_objective_withdraws_manual_price_confirmation(
+    editor: Editor,
+) -> None:
+    editor.offer = Offer(
+        "quoted", 2, 90_000_000, None, preview=PREVIEW, confirmation="inspected"
+    )
+    editor.open(JAZZ_CHORUS)
+    editor.presenter.set_cap_cents(9)
+    editor.presenter.inspect_request(True)
+    assert editor.generation.generate_enabled
+    editor.presenter.open_objective()
+    editor.gateway.inspect_objective.call_args.args[1](
+        ObjectiveInspection(Generator("studio", "song", "o2"), None)
+    )
+    assert not editor.generation.inspecting
+    assert not editor.generation.generate_enabled
+    editor.presenter.generate()
+    editor.gateway.generate.assert_not_called()

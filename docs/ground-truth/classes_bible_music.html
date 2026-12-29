@@ -145,6 +145,9 @@
           class BackgroundGateway {
           }
           style BackgroundGateway fill:#AAAA00
+          class Batch {
+          }
+          style Batch fill:#AAAA00
           class BibleEdition {
           }
           style BibleEdition fill:#EEDD88
@@ -463,6 +466,9 @@
           class GenerationVm {
           }
           style GenerationVm fill:#AAAA00
+          class Generator {
+          }
+          style Generator fill:#AAAA00
           class GeneratorChoiceView {
           }
           style GeneratorChoiceView fill:#99DDFF
@@ -472,12 +478,18 @@
           class GeneratorPreference {
           }
           style GeneratorPreference fill:#99DDFF
+          class GeneratorPreference {
+          }
+          style GeneratorPreference fill:#99DDFF
           class GeneratorPreferences {
           }
           style GeneratorPreferences fill:#99DDFF
           class GeneratorSelection {
           }
           style GeneratorSelection fill:#99DDFF
+          class GeneratorView {
+          }
+          style GeneratorView fill:#99DDFF
           class GetAudioRevision {
           }
           style GetAudioRevision fill:#99DDFF
@@ -601,6 +613,15 @@
           class InspectPreferencesQuery {
           }
           style InspectPreferencesQuery fill:#99DDFF
+          class InspectProductionObjective {
+          }
+          style InspectProductionObjective fill:#99DDFF
+          class InspectProductionObjectivePort {
+          }
+          style InspectProductionObjectivePort fill:#99DDFF
+          class InspectProductionObjectiveQuery {
+          }
+          style InspectProductionObjectiveQuery fill:#99DDFF
           class InstalledGenerator {
           }
           style InstalledGenerator fill:#DDDDDD
@@ -748,6 +769,30 @@
           class MurekaSubmission {
           }
           style MurekaSubmission fill:#EE8866
+          class ObjectiveControls {
+          }
+          style ObjectiveControls fill:#AAAA00
+          class ObjectiveInspection {
+          }
+          style ObjectiveInspection fill:#AAAA00
+          class ObjectiveInspectionView {
+          }
+          style ObjectiveInspectionView fill:#99DDFF
+          class ObjectiveReader {
+          }
+          style ObjectiveReader fill:#99DDFF
+          class ObjectiveState {
+          }
+          style ObjectiveState fill:#AAAA00
+          class ObjectiveStorageError {
+          }
+          style ObjectiveStorageError fill:#99DDFF
+          class ObjectiveVm {
+          }
+          style ObjectiveVm fill:#AAAA00
+          class ObjectiveWriter {
+          }
+          style ObjectiveWriter fill:#99DDFF
           class ObservedWord {
           }
           style ObservedWord fill:#EEDD88
@@ -952,6 +997,12 @@
           class ProducerRubricView {
           }
           style ProducerRubricView fill:#99DDFF
+          class ProductionObjective {
+          }
+          style ProductionObjective fill:#EEDD88
+          class ProductionObjectiveView {
+          }
+          style ProductionObjectiveView fill:#99DDFF
           class ProductionRun {
           }
           style ProductionRun fill:#EEDD88
@@ -1237,6 +1288,15 @@
           class SavePassagePort {
           }
           style SavePassagePort fill:#99DDFF
+          class SaveProductionObjective {
+          }
+          style SaveProductionObjective fill:#99DDFF
+          class SaveProductionObjectiveCommand {
+          }
+          style SaveProductionObjectiveCommand fill:#99DDFF
+          class SaveProductionObjectivePort {
+          }
+          style SaveProductionObjectivePort fill:#99DDFF
           class SavedKeeper {
           }
           style SavedKeeper fill:#AAAA00
@@ -1432,6 +1492,9 @@
           class SqliteProductionDeletion {
           }
           style SqliteProductionDeletion fill:#99DDFF
+          class SqliteProductionObjectives {
+          }
+          style SqliteProductionObjectives fill:#99DDFF
           class SqliteProductionRuns {
           }
           style SqliteProductionRuns fill:#99DDFF
@@ -1730,6 +1793,9 @@
           SongBoundaryView --|> View
           SourceEndpointView --|> View
           VerseView --|> View
+          GeneratorView --|> View
+          ObjectiveInspectionView --|> View
+          ProductionObjectiveView --|> View
           ConfirmAcceptance --|> _Reconcile
           ConfirmRejection --|> _Reconcile
           ReportTimeout --|> _Reconcile
@@ -1807,6 +1873,8 @@
           SongBoundaryView --> ScriptureWordView : before
           PassagePlanPreviewView --> SourceEndpointView : source_endpoint
           ScriptureWordView --> WordEndingView : ending
+          ObjectiveInspectionView --> GeneratorView : preferred
+          ProductionObjectiveView --> GeneratorView : generator
           ProductionRuns --> ConfirmAcceptancePort : accept
           ProductionRuns --> ConfirmRejectionPort : reject
           ProductionRuns --> GetProductionRunPort : get
@@ -1841,8 +1909,10 @@
           SavedTakeReviewSummaryView --> ReviewOutcomeView : outcome
           TakeReviewView --> ReviewOutcomeView : outcome
           AuditionWindowView --> TimingPrecisionView : precision
+          ProductionObjectiveView --> ArrangementRevisionView : approval
           PassagePlanDeletionView --> DeletionImpactView : impact
           SongPassageCleanupView --> DeletionImpactView : deletion
+          ProductionObjectiveView --> SongPassageView : song
           SongAttemptsView --> SongPassageView : song
           SongPassageTakesView --> SongPassageView : song_passage
           TakeView --> SongPassageView : song_passage
@@ -1856,8 +1926,10 @@
           GenerateTakesCommand --> ArrangementRevision : approval
           GenerationOfferQuery --> ArrangementRevision : approval
           InspectGenerationQuery --> ArrangementRevision : approval
+          SaveProductionObjectiveCommand --> ArrangementRevision : approval
           Arrangement --> ArrangementRevision : revision
           GenerationRequest --> ArrangementRevision : approval
+          ProductionObjective --> ArrangementRevision : approval
           RubricReview --> ArrangementRevision : arrangement_revision
           Take --> ArrangementRevision : arrangement_revision
           TakeReview --> ArrangementRevision : arrangement_revision
@@ -1878,8 +1950,10 @@
           Prediction --> GenerationReport : report
           GenerationProgress --> GenerationRequest : request
           GenerationQuote --> GenerationRequest : request
+          SaveProductionObjectiveCommand --> GeneratorIdentity : generator
           SelectGeneratorCommand --> GeneratorIdentity : generator
           GenerationRequest --> GeneratorIdentity : generator
+          ProductionObjective --> GeneratorIdentity : generator
           _Selection --> BibleEdition : edition
           BoundaryConflict --> BoundaryConflictKind : kind
           PassagePlan --> PassagePlanApproval : approval
@@ -1923,6 +1997,8 @@
           GenerationHistoryQuery --> SongPassage : song
           GenerationOfferQuery --> SongPassage : song
           InspectGenerationQuery --> SongPassage : song
+          SaveProductionObjectiveCommand --> SongPassage : song
+          InspectProductionObjectiveQuery --> SongPassage : song
           ChooseKeeperCommand --> SongPassage : song_passage
           CleanUpSongPassageCommand --> SongPassage : song_passage
           ExportKeeperCommand --> SongPassage : song_passage
@@ -1934,6 +2010,7 @@
           LyricSequence --> SongPassage : song_passage
           FinalistEntry --> SongPassage : song_passage
           FinalistList --> SongPassage : song_passage
+          ProductionObjective --> SongPassage : song
           Generation --> SongPassage : song
           RubricReview --> SongPassage : song_passage
           PlannedSongPassage --> WordEnding : ending
