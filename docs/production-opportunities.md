@@ -37,6 +37,14 @@ Explore a **ranking function** for termination. For each uninterrupted sequence 
 
 Reopen just before the bound and check that restarting grants no extra work. A pause should explain the obstacle and preserve the strongest candidates. Keep recovery of existing purchases available. Waiting for a provider or the producer can take indefinitely long, so distinguish a bound on new decisions from a guarantee of delivery.
 
+## Producing songs in sequence
+
+The producer has tried generating an entire passage before repairing any song and working through one song at a time, including repairs. Prefer the latter when a song has a particular role in the album. Finding the right treatment can take weeks. Discovering that every take failed while still working on that song makes the difficulty visible early.
+
+For [production objectives](roadmap.md#52-production-objectives), start with a shared run budget and per-song attempt limits. At a steady price these indirectly constrain generation expenditure. They leave separate costs such as listening and repair, and guarantee no funds for later songs. Revisit a per-objective spending limit if one difficult song regularly consumes funds the producer meant to use elsewhere. Distinguish limiting what one song can spend from reserving funds for the next.
+
+Before automating passage order, try a song with one promising take awaiting repair and several poor alternatives. Ask when to advance, when to wait for the producer and how to make a deliberate deferral visible. A preference for sequential work still leaves room for several treatments of the current song and recovery of outstanding work on other songs.
+
 ## Generation controls
 
 [Cycle 4](roadmap.md#46-mureka) starts with a small set of choices. The producer has used Mureka O2 because other models tended toward gospel regardless of the intended genre. Preserve the freedom to pair the same artist with a different generator, such as Suno or a local engine.

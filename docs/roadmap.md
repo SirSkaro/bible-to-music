@@ -574,7 +574,7 @@ In both cases the first recorded observation omits “with” and the second mat
 | Slice | Demonstration | Effort | Reasoning |
 | --- | --- | --- | --- |
 | 5.1 | Available · [Review generated originals automatically](#51-automatic-blind-review) | Moderate | High |
-| 5.2 | Express a song’s production objective and the work authorized to pursue it | Substantial | Extra High |
+| 5.2 | [Express a song’s production objective and the work authorized to pursue it](#52-production-objectives) | Substantial | Extra High |
 | 5.3 | Screen recordings under a versioned rubric and explain machine judgments | Substantial | Extra High |
 | 5.4 | Decide when to continue, stop, defer a repair or ask the producer | Substantial | Extra High |
 | 5.5 | Pursue a bounded objective across restarts with ordinary Python calls | Substantial | Extra High |
@@ -604,13 +604,36 @@ In both cases the first recorded observation omits “with” and the second mat
 
 **A budget establishes a limit. It doesn't establish an intention to spend.** A production objective describes success for a song passage. A [production run](#3-production-runs-and-limits) can fund several songs pursuing different objectives. Remaining attempts give no permission to substitute free speech for a paid musical performance. Preserve [exact request authorization](domain/conditional-authority.md#generate-and-recover) until the producer explicitly delegates a bounded class of new purchases.
 
-**Satisficing.** Start with a fixed number of performances. Then seek a requested number of qualifying distinct takes. Explore a producer-defined early stopping rule for an exceptional first result. Keep the number to audition independent of the stopping rule. Stop commissioning further work when satisfied and account for every outstanding purchase. A song awaiting judgment can coexist with another that is still progressing.
+##### 5.2 Production objectives
 
-**5.2 design question · Who must approve a change?** [Creative direction](workflows/production.md#direct-the-artist) already says which choices the artist can make. Separately, the producer may want to inspect each proposed arrangement or authorize exploration within a particular brief for this song. Consider both when defining the objective. Delegating genre alone gives no permission to bypass review or spend. Today's explicit approval covers the whole proposal. Keep that path available.
+**Producer direction · 2026-12-29.** One active objective per song passage. Several creative treatments can serve the same objective. A later objective leaves the earlier history and run usage intact. Keep the shared run budget and per-song attempt limits. [Revisit allocation and sequencing](production-opportunities.md#producing-songs-in-sequence) if a difficult song crowds out the rest.
+
+| Slice | Offline desktop demonstration | Effort | Reasoning |
+| --- | --- | --- | --- |
+| 5.2.1 | Save and reopen an intention to commission five performances of one exact approved arrangement with one generator. Show the count and optional automatic blind review. Saving alone authorizes no purchase, reserves nothing and starts no work. | Moderate | High |
+| 5.2.2 | Explicitly delegate bounded work. Admit one request against both the objective and the run. Show how much authority remains and explain any refusal. Keep manual generation available independently. | Substantial | Extra High |
+| 5.2.3 | Pause new work, resume within remaining authority or stop permanently. Distinguish a producer stop from success. Continue recovery and already-requested reviews in every case. | Moderate | High |
+| 5.2.4 | Interrupt and reopen production for two songs sharing a run. Account for unresolved purchases, an unavailable recording and intervention on one song while the other can proceed. | Moderate | High |
+
+**Count commissions.** Five accepted performance choices satisfy a batch of five even if only four WAVs arrive and three reviews finish. Show the loss and outstanding review separately. No sixth purchase. A pair counts twice. Never round a batch up to fit a provider's minimum.
+
+**Admission example.** For a batch of size `N`, accepted choices `A` and unresolved held choices `H` must satisfy `0 ≤ A + H ≤ N`. With three accepted and a pair held against five, no further choice fits. Acceptance moves the pair from held to accepted. Proven rejection releases both holds. Neither a later repair nor deleting a take restores authority. Manual work consumes run capacity independently. Explore deriving these counts from operations linked to the objective. Test that two competing admissions cannot claim the same remaining allowance. Check both limits and record the link in the admission transaction. Let examples guide aggregate boundaries.
+
+**Price authorization.** For delegated work, allow a lower checked price within the authorized whole-request ceiling with the same price basis and otherwise unchanged terms. Pause on excess, unknown price, changed basis, generator, approval or request. A ceiling on an estimate cannot guarantee the final debit. Preserve [manual confirmation](domain/conditional-authority.md#generate-and-recover) of the exact inspected quote even after a decrease. Reuse the existing admission and single-submission rules.
+
+**Creative approval.** Start with the exact approved arrangement. In 5.9 explore preserving the [lyric sequence](domain/ubiquitous-language.md#directing-and-recording) while varying delegated musical choices, then working within an approved brief. A different chorus boundary can change placements while singing every Scripture word as written. Preserve wording, order, coverage and explicit permissions for repeats and additional lyrics. Keep the sequence fixed unless the producer explicitly delegates those choices. [Creative direction](workflows/production.md#direct-the-artist), latitude and the requirement to approve each arrangement are separate decisions.
+
+##### 5.3–5.5 Screening, decisions and execution
+
+**Satisficing.** After fixed batches, seek a requested number of qualifying distinct takes. For example, seek three within twelve delegated performances even if the run allows twenty. Explore a producer-defined early stopping rule for an exceptional first result. Keep the number to audition independent of the stopping rule. Stop commissioning further work when satisfied and account for every outstanding purchase. A song awaiting judgment can coexist with another that is still progressing.
+
+**5.5 restart policy.** Recover existing operations and resume requested local reviews on open. For new purchases consider a global producer preference across workspaces. Proposed default pending a decision in 5.5 is to wait for explicit resumption. Automatic continuation applies only to previously started, active objectives. Recheck all authority before admission. Opening a workspace cannot activate a saved intention, undo a pause or revive a stopped objective.
 
 **Screening.** Separate what the listener heard, how it differs from the arrangement, what it means under the rubric and which action to take. A machine may screen out a revision under delegated criteria. Preserve the evidence, reason, reviewer and rubric revision. Today's [rubric review](../src/bible_music/domain/rubric_review.py) requires the producer's testimony about the full mix and marked joins. Keep that testimony truthful. Decide how machine assessments and producer corrections interact before combining them in a ranking. A blind transcript match alone cannot establish musical quality.
 
 **Decision policy.** Intersect the actions allowed by creative direction, delegated work, resource limits, workflow state and available tools. Explore [stacking strategies](production-opportunities.md#stacking-production-strategies) so a cheap rule can resolve clear cases before consulting a model. A model can recommend an action within that set. Recheck authority at execution. Test what makes the process stop even when a step costs nothing, a rejection releases its holds or the artist keeps revisiting the same choices. Waiting for new evidence should leave the workflow idle.
+
+**Intelligence can improve the choice of action without increasing the authority to act.** Test monotonicity for a fixed production state. Narrowing one permission while holding the others constant can only preserve or shrink the set of permitted actions. A strategy may change its recommendation within that set.
 
 **Termination example to test.** Suppose every proposed submission is rejected before acceptance. The ledger correctly releases the money and slots each time. Neither remaining balance nor remaining attempts decreases. Explore [how to bound autonomous decisions](production-opportunities.md#when-autonomous-production-should-pause) across restarts while preserving recovery of existing purchases.
 
