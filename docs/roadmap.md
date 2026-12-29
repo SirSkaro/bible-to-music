@@ -2,7 +2,7 @@
 
 The [creative principles](creative-principles.md) guide the six cycles below. See the [futures roadmap](futures.md) for design work on existing behavior and [longer-term production opportunities](production-opportunities.md) for ideas still open for exploration.
 
-**Next — [5 · Automated production and review](#5-automated-production-and-review).** [Cycle 4](#47-from-scripture-to-two-reviewable-takes) closes with an offline desktop example covering generation through review. [4.6.6e.3](#466e-enable-the-selected-provider) installs WaveSpeed, tested with controlled HTTPS. **4.6.6e.4** is on hold pending fresh authorization. The [one previous purchase](wavespeed-o2-research.md#one-live-purchase) was outside the desktop. Hold fal funding. Use a fresh development workspace for [4.6.6e.1’s recovery fields](decisions/0010-local-sqlite-persistence.md#offline-generation).
+**Next — [5.1 · Automatic blind review](#51-automatic-blind-review).** [Cycle 4](#47-from-scripture-to-two-reviewable-takes) closes with an offline desktop example covering generation through review. [4.6.6e.3](#466e-enable-the-selected-provider) installs WaveSpeed, tested with controlled HTTPS. **4.6.6e.4** is on hold pending fresh authorization. The [one previous purchase](wavespeed-o2-research.md#one-live-purchase) was outside the desktop. Hold fal funding. Use a fresh development workspace for [4.6.6e.1’s recovery fields](decisions/0010-local-sqlite-persistence.md#offline-generation).
 
 ## At a glance
 
@@ -46,7 +46,8 @@ The [creative principles](creative-principles.md) guide the six cycles below. Se
 | Recover eligible purchases while working on another song and after reopening | [Implemented offline · 4.6.6e.2](decisions/0024-workspace-generation-recovery.md) · WaveSpeed with free reads |
 | Enable live generation in the installed desktop | [Installed · 4.6.6e.3](#466e-enable-the-selected-provider) · WaveSpeed O2, tested offline. Live desktop purchase unverified |
 | Generate and review two takes across a restart | [Demonstrated offline · 4.7](#47-from-scripture-to-two-reviewable-takes) · With and without a receipt |
-| Coordinate generation, review, repair and ranking across restarts | [Next · 5](#5-automated-production-and-review) |
+| Automatically review each original from an authorized request | [Next · 5.1](#51-automatic-blind-review) |
+| Coordinate generation, review, repair and ranking across restarts | [Planned · 5](#5-automated-production-and-review) |
 | Monitor a production run in the desktop workspace | [Planned · 6](#6-production-workspace-and-monitoring) |
 | Evaluate pronunciation and other rubric criteria with a targeted listener | [Needs labeled examples](#targeted-listening) |
 
@@ -565,9 +566,78 @@ In both cases the first recorded observation omits “with” and the second mat
 
 ### 5. Automated production and review
 
-Coordinate the preceding steps with the existing review and selection use cases. Review each exact audio revision using the active rubric and the producer’s eligibility rules. Decide whether to keep a candidate in contention, repair it, request another performance, revisit a delegated choice or stop. Preserve fixed directions and caps across retries.
+**Goal.** Find a performance the producer would happily keep, within the resources granted and without requiring the producer to hear every take. Screen for lyric errors, unremarkable performances and musical treatments that work poorly with the words. Surface the strongest candidates for audition. The producer chooses the keeper and can [spot-check any retained recording](creative-principles.md#screening-and-retention).
 
-A local SoundCraft edit or a regenerated region creates a child audio revision of the same take. Review the whole new mix and audition the repaired phrase and both joins where applicable before ranking. Keep the parent available. Investigate local stem separation in SoundCraft before paying a provider to generate stems. Check whether the separated tracks preserve the full mix at the repair joins. [Surgical repair workflow](production-opportunities.md#recording-quality-and-surgical-repair)
+**Provisional sequence.** Demonstrate each step offline through the desktop. Revisit the order as we learn which judgments require [targeted listening](#targeted-listening). Cycle 6 brings progress and controls together.
+
+| Slice | Demonstration | Effort | Reasoning |
+| --- | --- | --- | --- |
+| 5.1 | [Review generated originals automatically](#51-automatic-blind-review) | Moderate | High |
+| 5.2 | Express a song’s production objective and the work authorized to pursue it | Substantial | Extra High |
+| 5.3 | Screen recordings under a versioned rubric and explain machine judgments | Substantial | Extra High |
+| 5.4 | Decide when to continue, stop, defer a repair or ask the producer | Substantial | Extra High |
+| 5.5 | Pursue a bounded objective across restarts with ordinary Python calls | Substantial | Extra High |
+| 5.6 | [Compare orchestration designs](#56-orchestration-experiment) on the same examples | Moderate–substantial | Extra High |
+| 5.7 | Investigate SoundCraft separation and render a local surgical repair | Substantial | Extra High |
+| 5.8 | Regenerate a region where supported and authorized | Substantial | Extra High |
+| 5.9 | Explore several treatments within delegated creative authority | Moderate–substantial | High |
+| 5.10 | Reopen an interrupted production and audition the best available results | Moderate | High |
+
+#### 5.1 Automatic blind review
+
+**Proposed interaction.** Opt in to **Review generated recordings automatically** for one generation request. Save that intention with admission. Review each original as soon as it is registered, even if other recordings or a receipt are missing. Use local Whisper off the UI thread and let the producer work on another song. An unchecked request leaves today's deliberate review available. Grant no further generation, paid listening, rubric judgment or repair.
+
+**First desktop example.** Submit one authorized request with automatic review enabled. Close before delivery. On reopening, recover the original purchase, register its WAV and save a blind review without opening the song. Open the omission finding and audition the phrase. Reopen again and verify one submission, one registration and no second listen after the review committed. Use [controlled WaveSpeed exchanges](../tests/acceptance/main/test_wavespeed_generation.py) and recorded observations as in [4.7](#47-from-scripture-to-two-reviewable-takes).
+
+**New request and resumption need separate commands.** [ListenToTake](../src/bible_music/app/take_review/listen_to_take.py) creates a fresh observation and [review ID](../src/bible_music/domain/take_review.py) on every successful call. [save_if_absent](../src/bible_music/storage_adapter/take_reviews.py) checks that ID. Calling ListenToTake again after a crash can therefore save a second review. Give resumption a stable identity for the requested listen to the exact take and audio revision. A deliberate second opinion must still be possible. Neither identical WAV bytes nor the existence of an unrelated review identifies that request.
+
+**Recovery cases.** Discover unfinished work from durable facts, including a crash after registration but before scheduling, and after saving a review but before notifying the desktop. An interrupted local inference may have to run again. Prevent duplicate committed evidence for that request. Exercise immediate delivery, [a partially recovered pair](#47-from-scripture-to-two-reviewable-takes), a later approval, a missing listener and deletion while work is pending. Preserve manual audition. Avoid an automatic retry loop on a missing model. Compare the [workspace recovery design](decisions/0024-workspace-generation-recovery.md) before introducing another scheduler.
+
+#### 5.2–5.5 Production decisions
+
+**A budget establishes a limit. It doesn't establish an intention to spend.** A production objective describes success for a song passage. A [production run](#3-production-runs-and-limits) can fund several songs pursuing different objectives. Remaining attempts give no permission to substitute free speech for a paid musical performance. Preserve [exact request authorization](domain/conditional-authority.md#generate-and-recover) until the producer explicitly delegates a bounded class of new purchases.
+
+Start with a fixed number of performances. Then seek a requested number of qualifying distinct takes. Explore a producer-defined early stopping rule for an exceptional first result. Keep the number to audition independent of the stopping rule. Stop commissioning further work when satisfied and account for every outstanding purchase. A song awaiting judgment can coexist with another that is still progressing.
+
+**Screening.** Separate what the listener heard, how it differs from the arrangement, what it means under the rubric and which action to take. A machine may screen out a revision under delegated criteria. Preserve the evidence, reason, reviewer and rubric revision. Today's [rubric review](../src/bible_music/domain/rubric_review.py) requires the producer's testimony about the full mix and marked joins. Keep that testimony truthful. Decide how machine assessments and producer corrections interact before combining them in a ranking. A blind transcript match alone cannot establish musical quality.
+
+**Decision policy.** Intersect the actions allowed by creative direction, delegated work, resource limits, workflow state and available tools. A model can recommend an action within that set. Recheck authority at execution. Test what makes the process stop even when a step costs nothing, a rejection releases its holds or the artist keeps revisiting the same choices. Waiting for new evidence should leave the workflow idle.
+
+**Termination example to test.** Suppose every proposed submission is rejected before acceptance. The ledger correctly releases the money and slots each time. Neither remaining balance nor remaining attempts decreases. Require a finite bound on repeated autonomous decisions without progress, preserved across restarts. A pause for the producer is a valid outcome. Keep recovery of existing purchases independent of permission to initiate new work.
+
+#### 5.6 Orchestration experiment
+
+The proposed runtime below complements the [producer workflow](workflows/production.md#produce-review-and-choose). The alternatives for driving steps are an experiment. Keep framework types outside the application.
+
+```mermaid
+flowchart TD
+    D[Desktop] --> A[Application reads objective and committed evidence]
+    A --> P{Choose permitted next action}
+    P -->|Generate| G[Admit a new authorized request]
+    P -->|Recover| R[Reconcile the original operation]
+    G --> S[Save progress in the workspace]
+    R --> S
+    P -->|Review| L[Listen to an exact revision and assess evidence]
+    P -->|Repair| E[Render a child revision]
+    P -->|Explore| T[Propose a treatment within the brief]
+    L --> S
+    E --> S
+    T --> S
+    S --> A
+    P -->|Wait| W[Await evidence or producer input]
+    W -->|New information| A
+    P -->|Stop| F[Explain why and present available results]
+```
+
+Compare ordinary Python with a LangGraph adapter under the same offline crash, pause, intervention and replay examples. Measure coordination code owned, changes needed for a new branch, recovery at each side effect, ease of explaining decisions, test time and fixtures, dependency cost and the work to remove the adapter. Include a stale checkpoint after a successful purchase or review. The [ledger](decisions/0002-replaceable-workflow-steps.md) and saved evidence remain authoritative. Keep ordinary calls if deriving the next step from those facts remains simpler.
+
+#### 5.7–5.10 Repair, exploration and completion
+
+**A repair can wait.** A musically exceptional take with a defect may be worth repairing immediately. A promising alternative can wait while the artist tries other performances. A stronger intact take may remove the need for the repair entirely. Preserve that option separately from eligibility to audition as a finalist and from authorization to spend on the edit.
+
+Distinguish vocal isolation for evidence or editing, local rendering and region regeneration. Each can have its own price, authority and producer preference. Investigate local stem separation in SoundCraft before paying a provider. Check whether the separated tracks preserve the full mix at the joins. A render or regenerated region creates a child audio revision of the same take. Review the whole new mix, repaired phrase and both joins where applicable before ranking. Keep the parent available. New runs started by [GenerateTakes](../src/bible_music/app/generation/generation.py) currently allow zero region repairs per take. [Surgical repair workflow](production-opportunities.md#recording-quality-and-surgical-repair)
+
+**Exploration.** The producer sometimes tried 5–20 performances in a genre, tweaking prompts before pivoting, and sometimes explored several genres concurrently. Leave the number flexible. With six attempts authorized and four used, changing genre leaves two. After six, even a free new treatment grants zero additional performances. Decide whether the artist can proceed with a new treatment inside an approved brief without another producer approval. Today every new request requires the latest approved arrangement. Preserve fixed choices and the exact performed revision throughout.
 
 **Offline example.** Interrupt a run after submission, reopen it and reconcile the outstanding operation. Replay recorded listener observations. When a limit stops production, explain why and return the strongest eligible finalists so far, even if the list is short or empty. Pool arrangements and genres for the same song passage under one rubric revision. Return the requested number, default three, with at most one revision per take. All three may share a genre.
 
@@ -578,6 +648,8 @@ Expose progress in the desktop as each cycle lands. Finish by showing the curren
 **End-to-end example.** Reopen a run that stopped at its budget, inspect the remaining finalists by song passage, play the recordings and choose a keeper. After a later repair changes the rankings, reopen the saved shortlist and export the original keeper’s exact WAV.
 
 ## Targeted listening
+
+Begin with one audio-capable model behind the targeted listener port. Compare alternatives on the same recordings before adding model selection. Include cost per assessed recording, false rejections and producer audition time. Also measure how often the shortlist contains **at least one** performance the producer would happily keep. A different good take can satisfy the objective even when a previous favorite was missed.
 
 Start this parallel track with a producer-labeled keeper and reject, or a pair of near-misses. A useful first case is a missing consonant that the transcript spells correctly. Other cases include difficult names, an intentional echo mistaken for an omission, an indistinct overlapping part and an abrupt ending.
 

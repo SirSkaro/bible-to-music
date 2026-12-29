@@ -54,3 +54,9 @@ The producer once made a separate album for each chapter of 1 Peter. That experi
 | Does the performance convey the meaning and help someone remember it? | Hear it in context. The producer judges the performance. Evidence of durable recall comes from people learning the passage over time. |
 
 The priority order guides creative judgment. It supplies no numerical scores, genre exclusions or eligibility thresholds. The producer owns those decisions in the [listening rubric](listening-rubric.md) and chooses the keeper after auditioning the finalists. [Evaluation procedure](workflows/listener-evaluation.md)
+
+## Screening and retention
+
+**A recording stays in the workspace until the producer chooses to remove it.** A review can rule out a recording for the current shortlist. It grants no authority to delete the take, overwrite its recording or remove it from the producer’s reach. The producer can revisit a surprising rejection, hear the original alongside a repair or use [deliberate cleanup](workflows/production.md#deletion-and-passage-cleanup) to reclaim space.
+
+In [automated production](roadmap.md#5-automated-production-and-review), the aim is to find a good performance without listening to every attempt. The producer accepts that screening may overlook an excellent take. Make it easy to spot-check what the reviewer passed over and understand why. A few known keepers and a sample of rejected takes can help the producer decide which judgments to delegate. Track [audition time and missed keepers](production-opportunities.md#measure-the-work-saved-and-the-keepers-missed) together.
