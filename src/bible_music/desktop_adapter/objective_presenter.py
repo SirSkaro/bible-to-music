@@ -50,6 +50,16 @@ class BatchOffer(NamedTuple):
     remaining: int
     delegated: bool
     offer: Offer
+    interventions: tuple[str, ...] = ()
+    closed: bool = False
+
+    @property
+    def preview(self) -> str:
+        if self.delegated and self.offer.preview:
+            return self.offer.preview.describe(
+                self.offer.performances, "Delegated input"
+            )
+        return self.offer.request_preview
 
     def describe(self, allowance: Allowance) -> str:
         offer = self.offer
@@ -94,6 +104,8 @@ class ObjectiveVm(NamedTuple):
     preview: str
     action: str
     can_commission: bool
+    interventions: tuple[str, ...]
+    notice: str
 
 
 class ObjectiveState(NamedTuple):
@@ -123,6 +135,19 @@ class ObjectiveState(NamedTuple):
     def changed(self) -> bool:
         return self.draft is not None and self.draft != self.saved
 
+    @property
+    def can_save(self) -> bool:
+        return self.changed or bool(self.batch and self.batch.closed)
+
+    def _notice(self) -> str:
+        if self.batch and self.batch.closed:
+            return "Saving a new objective starts no work. Existing work continues."
+        if self.changed and self.saved:
+            return "Saving replaces the current objective and ends its authority for new requests. Existing work continues."
+        if self.batch and self.batch.interventions:
+            return "Batch controls affect future requests only. Existing work continues. Resuming starts no purchase."
+        return "Saving starts no work and reserves no funds or attempts."
+
     def permitted(self, proposed: Allowance) -> BatchOffer | None:
         batch = self.batch
         if not batch or self.changed:
@@ -136,18 +161,20 @@ class ObjectiveState(NamedTuple):
         draft = self.draft
         batch = self.batch
         delegated = bool(batch and batch.delegated)
-        preview = batch.offer.request_preview if batch else ""
+        preview = batch.preview if batch else ""
 
         return ObjectiveVm(
             draft.arrangement if draft else "",
             draft.generator.label if draft else "",
             draft.count if draft else 1,
             draft.automatic_review if draft else False,
-            self.changed,
+            self.can_save,
             self.saved.describe(delegated) if self.saved else "",
             self.error,
             batch.describe(batch.offer.allowance or proposed) if batch else "",
             preview,
             "Next request" if delegated else "Delegate batch and start first request",
             self.permitted(proposed) is not None,
+            batch.interventions if batch else (),
+            self._notice(),
         )

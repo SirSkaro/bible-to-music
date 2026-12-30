@@ -7,18 +7,40 @@ from json import dumps
 from bible_music.domain.production_objective import BatchAuthority
 from bible_music.domain.production_run import GenerationQuote, ProductionRun, RunLimits
 
-from .commands import CommissionNextRequestCommand, DelegateBatchCommand
+from .commands import (
+    CommissionNextRequestCommand,
+    DelegateBatchCommand,
+    InterveneInBatchCommand,
+)
 from .errors import GenerationRejected
-from .generation import GeneratorSelection, _approved, _perform, _propose, _Submission
-from .mapping.generation import batch_inspection, generation_offer
+from .generation import (
+    GeneratorSelection,
+    _approved,
+    _perform,
+    _Proposal,
+    _propose,
+    _Submission,
+)
+from .mapping.generation import (
+    batch_authority,
+    batch_inspection,
+    generation_offer,
+    request_preview,
+)
 from .ports.outbound import (
     ApprovedArrangementReader,
+    BatchControl,
     BatchLedger,
     BatchReader,
     TakeRegistration,
 )
 from .queries import InspectBatchQuery
-from .views import BatchInspectionView, GenerationProgressView
+from .views import (
+    BatchAuthorityView,
+    BatchInspectionView,
+    GenerationProgressView,
+    OfferKind,
+)
 
 
 def _consent(objective_id: str, terms: GenerationQuote) -> str:
@@ -38,11 +60,21 @@ class InspectBatch:
         self._reader = reader
         self._selection = selection
 
+    def _proposal(self, batch: BatchAuthority) -> _Proposal:
+        if batch.terms and batch.restriction:
+            return _Proposal(
+                OfferKind.INSPECTION_ONLY,
+                batch.terms.work.choices,
+                refusal=batch.restriction,
+            )
+        objective = batch.objective
+        return _propose(
+            self._selection, self._approvals, objective.song, objective.approval
+        )
+
     def __call__(self, query: InspectBatchQuery) -> BatchInspectionView:
         batch, run = self._reader.batch_snapshot(query.song, query.objective_id)
-        proposal = _propose(
-            self._selection, self._approvals, query.song, batch.objective.approval
-        )
+        proposal = self._proposal(batch)
         terms = batch.terms or proposal.quote
         refusal = proposal.refusal
         confirmation = None
@@ -63,7 +95,7 @@ class InspectBatch:
             terms.price if terms else None,
             proposal.kind,
             refusal,
-            proposal.preview,
+            request_preview(batch.terms.request) if batch.terms else proposal.preview,
             confirmation,
         )
         return batch_inspection(batch, offer)
@@ -151,4 +183,14 @@ class CommissionNextRequest(_Commission):
             run.limits,
             run,
             delegation=None,
+        )
+
+
+class InterveneInBatch:
+    def __init__(self, control: BatchControl) -> None:
+        self._control = control
+
+    def __call__(self, command: InterveneInBatchCommand) -> BatchAuthorityView:
+        return batch_authority(
+            self._control.intervene(command.song, command.objective_id, command.action)
         )

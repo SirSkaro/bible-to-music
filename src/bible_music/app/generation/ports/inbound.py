@@ -4,6 +4,7 @@ from ..commands import (
     CommissionNextRequestCommand,
     DelegateBatchCommand,
     GenerateTakesCommand,
+    InterveneInBatchCommand,
     RecoverDueGenerationCommand,
     ResumeGenerationCommand,
 )
@@ -15,6 +16,7 @@ from ..queries import (
     RecoveryScheduleQuery,
 )
 from ..views import (
+    BatchAuthorityView,
     BatchInspectionView,
     GenerationHistoryView,
     GenerationInspectionView,
@@ -65,3 +67,7 @@ class CommissionNextRequestPort(Protocol):
     def __call__(
         self, command: CommissionNextRequestCommand
     ) -> GenerationProgressView: ...
+
+
+class InterveneInBatchPort(Protocol):
+    def __call__(self, command: InterveneInBatchCommand) -> BatchAuthorityView: ...

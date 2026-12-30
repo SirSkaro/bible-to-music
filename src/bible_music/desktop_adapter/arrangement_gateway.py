@@ -20,6 +20,7 @@ from bible_music.app.generation.commands import (
     CommissionNextRequestCommand,
     DelegateBatchCommand,
     GenerateTakesCommand,
+    InterveneInBatchCommand,
     ResumeGenerationCommand,
 )
 from bible_music.app.generation.errors import GenerationFailed, GenerationRejected
@@ -29,6 +30,7 @@ from bible_music.app.generation.ports.inbound import (
     GenerateTakesPort,
     InspectBatchPort,
     InspectGenerationPort,
+    InterveneInBatchPort,
     ResumeGenerationPort,
 )
 from bible_music.app.generation.queries import InspectBatchQuery, InspectGenerationQuery
@@ -64,6 +66,7 @@ from bible_music.domain.creative_direction import (
     ProducerBrief,
 )
 from bible_music.domain.generation_request import GeneratorIdentity
+from bible_music.domain.production_objective import BatchIntervention
 from bible_music.domain.scripture import SongPassage
 from bible_music.domain.usd import USD
 
@@ -108,6 +111,7 @@ class QtArrangementGateway(BackgroundGateway):
         save_objective: SaveProductionObjectivePort,
         inspect_batch: InspectBatchPort,
         delegate_batch: DelegateBatchPort,
+        intervene: InterveneInBatchPort,
         commission_next: CommissionNextRequestPort,
     ) -> None:
         super().__init__(
@@ -134,6 +138,7 @@ class QtArrangementGateway(BackgroundGateway):
         self._save_objective = save_objective
         self._inspect_batch = inspect_batch
         self._delegate_batch = delegate_batch
+        self._intervene = intervene
         self._commission_next = commission_next
 
     def _objective(
@@ -144,16 +149,38 @@ class QtArrangementGateway(BackgroundGateway):
     ) -> ObjectiveInspection:
         if saved is None:
             return ObjectiveInspection(preferred, None)
-        view = self._inspect_batch(InspectBatchQuery(song, saved.objective_id))
-        offer = BatchOffer(
-            view.objective_id,
-            view.commissioned,
-            view.held,
-            view.remaining,
-            view.delegated,
-            _offer(view.offer),
-        )
+        offer = self._batch_offer(song, saved.objective_id)
         return ObjectiveInspection(preferred, _batch(saved), offer)
+
+    def _batch_offer(self, song: SongPassage, objective_id: str) -> BatchOffer:
+        view = self._inspect_batch(InspectBatchQuery(song, objective_id))
+        authority = view.authority
+        return BatchOffer(
+            authority.objective_id,
+            authority.commissioned,
+            authority.held,
+            authority.remaining,
+            authority.delegated,
+            _offer(view.offer),
+            authority.interventions,
+            authority.closed,
+        )
+
+    def intervene(
+        self,
+        song: SongPassage,
+        objective_id: str,
+        action: str,
+        saved: Callable[[BatchOffer], None],
+        failed: Callable[[str], None],
+    ) -> None:
+        command = InterveneInBatchCommand(song, objective_id, BatchIntervention(action))
+
+        def change() -> BatchOffer:
+            receipt = self._intervene(command)
+            return self._batch_offer(song, receipt.objective_id)
+
+        self._perform(change, saved, failed)
 
     def inspect_objective(
         self,

@@ -1,6 +1,7 @@
 """The producer's intention for one song passage."""
 
 from dataclasses import dataclass, replace
+from enum import Enum
 from functools import cached_property
 from typing import Self
 from uuid import uuid4
@@ -74,6 +75,12 @@ class ProductionObjective:
         )
 
 
+class BatchIntervention(Enum):
+    PAUSE = "pause"
+    RESUME = "resume"
+    STOP = "stop"
+
+
 @dataclass(frozen=True)
 class BatchAuthority:
     """Project the objective over just its linked operations.
@@ -81,11 +88,57 @@ class BatchAuthority:
     For target N, commissioned A and held H, free choices are N − A − H.
     Acceptance transfers H to A without changing the remainder. Rejection
     releases H. Delivery and settlement after acceptance change neither.
+
+    Intervention changes permission independently of progress. Stop is
+    absorbing under every later report, even one that completes the batch.
+    Resume restores permission subject to all current limits.
     """
 
     objective: ProductionObjective
     terms: GenerationQuote | None = None
     operations: tuple[PaidOperation, ...] = ()
+    last_intervention: BatchIntervention | None = None
+
+    @property
+    def complete(self) -> bool:
+        return not self.usage.remaining and not self.usage.held
+
+    @property
+    def paused(self) -> bool:
+        return self.last_intervention is BatchIntervention.PAUSE
+
+    @property
+    def stopped(self) -> bool:
+        return self.last_intervention is BatchIntervention.STOP
+
+    @property
+    def closed(self) -> bool:
+        return self.stopped or self.complete
+
+    @property
+    def restriction(self) -> str | None:
+        if self.stopped:
+            return "Batch stopped permanently."
+        if self.complete:
+            return "Batch complete."
+        if self.paused:
+            return "Batch paused."
+        if not self.usage.remaining:
+            return "Batch awaiting acceptance."
+        return None
+
+    @property
+    def interventions(self) -> tuple[BatchIntervention, ...]:
+        if self.terms is None or self.closed:
+            return ()
+        if self.paused:
+            return (BatchIntervention.RESUME, BatchIntervention.STOP)
+        return (BatchIntervention.PAUSE, BatchIntervention.STOP)
+
+    def intervene(self, action: BatchIntervention) -> Self:
+        if action not in self.interventions:
+            raise ValueError("This batch intervention is unavailable.")
+        return replace(self, last_intervention=action)
 
     @cached_property
     def usage(self) -> Usage:
@@ -97,6 +150,8 @@ class BatchAuthority:
         return count
 
     def __post_init__(self) -> None:
+        if self.terms is None and self.last_intervention is not None:
+            raise ValueError("Intervention requires a delegation.")
         if self.terms is not None and (
             self.terms.work.song != self.objective.song
             or self.terms.request.approval != self.objective.approval
@@ -121,6 +176,8 @@ class BatchAuthority:
         """
         if self.terms is None:
             raise ValueError("Delegate the batch before commissioning a request.")
+        if self.restriction:
+            raise ValueError(self.restriction)
         if (
             quote.request != self.terms.request
             or quote.work != self.terms.work
@@ -137,10 +194,6 @@ class BatchAuthority:
 
     def _require_room(self, choices: int) -> None:
         usage = self.usage
-        if not usage.remaining:
-            if usage.held:
-                raise ValueError("Batch awaiting acceptance.")
-            raise ValueError("Batch complete.")
         if choices > usage.remaining:
             raise ValueError(
                 f"Request requires {choices} performances with {usage.remaining} remaining in this batch."

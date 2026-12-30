@@ -6,7 +6,11 @@ import pytest
 
 from bible_music.domain.arrangement import ArrangementRevision
 from bible_music.domain.generation_request import GenerationRequest, GeneratorIdentity
-from bible_music.domain.production_objective import BatchAuthority, ProductionObjective
+from bible_music.domain.production_objective import (
+    BatchAuthority,
+    BatchIntervention,
+    ProductionObjective,
+)
 from bible_music.domain.production_run import (
     Evidence,
     Generation,
@@ -148,3 +152,56 @@ def test_a_maximum_cannot_be_replaced_by_an_estimate_either() -> None:
     maximum = replace(PAIR, price=RequestPrice(USD(90_000_000)))
     with pytest.raises(ValueError, match="basis changed"):
         BatchAuthority(objective(), maximum).require_request(PAIR)
+
+
+def test_pausing_and_resuming_preserve_every_term_and_operation() -> None:
+    issued = BatchAuthority(objective(), PAIR, (pair("a", Status.ACCEPTED),))
+    assert issued.interventions == (BatchIntervention.PAUSE, BatchIntervention.STOP)
+    paused = issued.intervene(BatchIntervention.PAUSE)
+    assert paused.interventions == (BatchIntervention.RESUME, BatchIntervention.STOP)
+    with pytest.raises(ValueError, match="Batch paused"):
+        paused.require_request(PAIR)
+    active = paused.intervene(BatchIntervention.RESUME)
+    assert active.terms == PAIR and active.operations == issued.operations
+    assert not active.closed and not paused.closed
+    assert active.usage == Usage(5, 2, 0)
+    active.require_request(PAIR)
+    for batch in (BatchAuthority(objective()), issued, paused):
+        for action in set(BatchIntervention) - set(batch.interventions):
+            with pytest.raises(ValueError, match="unavailable"):
+                batch.intervene(action)
+
+
+def test_a_pause_can_protect_held_choices_until_acceptance_completes_the_batch() -> (
+    None
+):
+    saved = replace(objective(), performances=2)
+    pending = BatchAuthority(saved, PAIR, (pair("a", Status.UNCERTAIN),))
+    paused = pending.intervene(BatchIntervention.PAUSE)
+    complete = replace(paused, operations=(pair("a", Status.ACCEPTED),))
+    assert complete.closed and complete.interventions == ()
+    with pytest.raises(ValueError, match="Batch complete"):
+        complete.require_request(PAIR)
+    with pytest.raises(ValueError, match="delegation"):
+        BatchAuthority(saved, last_intervention=BatchIntervention.PAUSE)
+
+
+@pytest.mark.parametrize("outcome", [Status.ACCEPTED, Status.REJECTED])
+def test_late_evidence_changes_progress_but_never_revives_a_stopped_batch(
+    outcome: Status,
+) -> None:
+    pending = BatchAuthority(
+        replace(objective(), performances=2), PAIR, (pair("a", Status.UNCERTAIN),)
+    )
+    stopped = pending.intervene(BatchIntervention.STOP)
+    assert not stopped.complete and stopped.usage == Usage(2, 0, 2)
+    resolved = replace(stopped, operations=(pair("a", outcome),))
+    assert resolved.complete is (outcome is Status.ACCEPTED)
+    assert resolved.usage.remaining == (0 if resolved.complete else 2)
+    for batch in (stopped, resolved):
+        assert batch.closed and batch.interventions == ()
+        with pytest.raises(ValueError, match="stopped"):
+            batch.require_request(PAIR)
+        for action in BatchIntervention:
+            with pytest.raises(ValueError, match="unavailable"):
+                batch.intervene(action)

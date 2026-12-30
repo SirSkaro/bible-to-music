@@ -110,10 +110,17 @@ class RecoveryCheckView(View):
 
 
 @dataclass(frozen=True)
-class BatchInspectionView(View):
+class BatchAuthorityView(View):
     objective_id: str
     commissioned: int
     held: int
     remaining: int
     delegated: bool
+    interventions: tuple[str, ...]
+    closed: bool
+
+
+@dataclass(frozen=True)
+class BatchInspectionView(View):
+    authority: BatchAuthorityView
     offer: GenerationOfferView

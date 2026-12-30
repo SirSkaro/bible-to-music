@@ -161,13 +161,20 @@ def test_delegating_a_batch_commissions_one_request_at_a_time(
     wavespeed.accept()
     producer.delegate_batch()
     producer.expect_batch("1 commissioned", "0 held", "1 remaining", "$0.07 estimate")
+    producer.pause_batch()
+    producer.expect_batch("Batch paused", "1 remaining", enabled=False)
     wavespeed.complete()
 
     producer.restart()
     producer.open_source_passage("Titus 1:1")
     producer.arrange_song_passage(1)
     producer.expect_run_budget("$1.00", "$0.00", "$0.00", "$0.965", calculated="$0.035")
+    producer.expect_batch(
+        "Batch paused", "1 commissioned", "1 remaining", enabled=False
+    )
+    producer.resume_batch()
     producer.expect_batch("1 commissioned", "1 remaining", "$0.07 estimate")
+    wavespeed.complete()
     wavespeed.list_price_estimate()
     wavespeed.accept()
     producer.commission_next_request()
@@ -790,6 +797,49 @@ def test_reopening_reviews_the_purchased_original_before_the_producer_visits_the
     producer.expect_takes(take)
     producer.open_registered_take(take)
     producer.expect_saved_review(evidence)
+    producer.close()
+    producer.expect_listens(1)
+    wavespeed.complete()
+
+
+@pytest.mark.parametrize("stop", [False, True], ids=["paused", "stopped"])
+def test_intervention_preserves_delivery_and_the_requested_review_after_restart(
+    producer: PassagesScenario,
+    wavespeed: WaveSpeedStudio,
+    alarms: list[Alarm],
+    stop: bool,
+) -> None:
+    producer.listener_hears("The dawn the valley")
+    inspect_song(producer)
+    producer.allow_attempts_per_song(3)
+    producer.save_production_objective(2, automatic_review=True)
+    wavespeed.list_price_estimate()
+    wavespeed.accept()
+    producer.delegate_batch()
+    producer.pause_batch()
+    if stop:
+        producer.stop_batch()
+    producer.close()
+
+    wavespeed.deliver(REPEATED_WAV.read_bytes())
+    producer.open_workspace()
+    alarms[-1].fire()
+    producer.expect_automatic_review_saved()
+    producer.open_source_passage("Titus 1:1")
+    producer.arrange_song_passage(1)
+    producer.expect_batch(
+        "Batch stopped" if stop else "Batch paused",
+        "1 commissioned",
+        "1 remaining",
+        "2 attempts remaining",
+        enabled=False,
+    )
+    if stop:
+        producer.expect_no_batch_controls()
+        producer.save_production_objective(2, automatic_review=True)
+        producer.expect_batch(
+            "0 commissioned", "0 held", "2 remaining", "2 attempts remaining"
+        )
     producer.close()
     producer.expect_listens(1)
     wavespeed.complete()

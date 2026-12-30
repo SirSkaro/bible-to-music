@@ -44,6 +44,24 @@ Keep **one operation identity within the production run**. The [run](../../src/b
 
 **Dependency direction.** The application distinguishes manual and delegated consent before admission. The generator receives only the exact admitted request. The existing one-use send guard, recovery and registration serve both routes. A future scheduler can drive the next request without acquiring a way to change the delegation. Opening a workspace never commissions new work.
 
+## Batch intervention
+
+**5.2.3.** A producer can change permission for future admissions independently of the result of any operation. Apply a [batch intervention](../../src/bible_music/domain/production_objective.py) to the current objective’s delegation. The grant has exactly one objective ID. The producer can still pause or stop while every remaining choice is held, prices are unavailable or the preferred generator has changed.
+
+| Current facts | Producer controls | Further admission |
+| --- | --- | --- |
+| Saved without delegation | Delegate the inspected terms | First request only, if admitted with the grant |
+| Active, incomplete | Pause or stop | Subject to both the batch and run |
+| Paused, incomplete | Resume or stop | Blocked until resumed |
+| Stopped | None for this delegation | Permanently blocked |
+| Commission target reached | None for this delegation | No choices left |
+
+**Independent facts.** Let `A` be accepted choices, `H` held choices and `N` the target. Completion means `A = N`. Since counts are nonnegative and `A + H ≤ N`, that is equivalent to zero remaining and zero held. Closure means stopped or complete. For example, with four accepted and one held out of five, the producer stops. Rejection frees one choice and leaves the objective unmet. Acceptance completes the objective. Both outcomes leave the delegation stopped. Stop is an absorbing state for permission under subsequent reports. [Executable examples](../../tests/unit/domain/test_batch_authority.py)
+
+**The race.** The [local write](0010-local-sqlite-persistence.md#production-objectives) serializes with admission. A price check begun before a pause can finish, but cannot grant a purchase through the pause. If admission commits first, the one-use send permission, recovery and requested reviews survive. Holding a database lock during the provider exchange would prevent timely intervention. A stale request against an earlier objective cannot target its successor, even with identical terms.
+
+**Resumption.** A batch resume only lifts the pause. Separate commands [commission the next request](../../src/bible_music/app/generation/delegation.py) or [recover an admitted request](../../src/bible_music/app/generation/generation.py). A future scheduler must honor the same distinction. [Desktop examples](../../tests/acceptance/main/test_wavespeed_generation.py)
+
 ## Offers, history and recovery
 
 | Question | Who answers | Limits of the answer |

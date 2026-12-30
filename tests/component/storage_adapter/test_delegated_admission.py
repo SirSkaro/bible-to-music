@@ -8,7 +8,10 @@ import pytest
 
 from bible_music.app.production_runs.errors import ProductionRunStorageError
 from bible_music.domain.generation_progress import GenerationReport
-from bible_music.domain.production_objective import ProductionObjective
+from bible_music.domain.production_objective import (
+    BatchIntervention,
+    ProductionObjective,
+)
 from bible_music.domain.production_run import (
     Evidence,
     Generation,
@@ -146,3 +149,59 @@ def test_an_unknown_objective_cannot_admit_any_work(connection: Connection) -> N
             TERMS, LIMITS, "one", objective_id="missing", delegation=TERMS
         )
     assert ledger.run_for_plan(SONG.plan_revision) is None
+
+
+def test_a_pause_wins_against_a_stale_quote_and_leaves_the_first_send_intact(
+    connection: Connection, batch: tuple[SqliteProductionRuns, ProductionObjective]
+) -> None:
+    ledger, objective = batch
+    key = objective.objective_id
+    run = ledger.admit_delegated(
+        TERMS, LIMITS, "one", objective_id=key, delegation=TERMS
+    )
+    other = SqliteProductionRuns(lambda: nullcontext(connection))
+    other.batch_snapshot(SONG, key)[0].require_request(TERMS)
+    paused = ledger.intervene(SONG, key, BatchIntervention.PAUSE)
+    assert other.batch_snapshot(SONG, key) == (paused, run)
+    with pytest.raises(ValueError, match="paused"):
+        other.admit_delegated(TERMS, LIMITS, "late", objective_id=key)
+    other.begin_submission(run.run_id, "one", TERMS)
+    other.record_progress(
+        run.run_id, "one", GenerationReport(Evidence(Status.ACCEPTED), ())
+    )
+    resumed = other.intervene(SONG, key, BatchIntervention.RESUME)
+    assert resumed.usage == Usage(4, 2, 0)
+    assert ledger.batch_snapshot(SONG, key)[0] == resumed
+    ledger.admit_delegated(TERMS, LIMITS, "two", objective_id=key)
+
+
+def test_a_stopped_delegation_releases_a_rejection_without_reopening_authority(
+    connection: Connection, batch: tuple[SqliteProductionRuns, ProductionObjective]
+) -> None:
+    ledger, objective = batch
+    key = objective.objective_id
+    with pytest.raises(ValueError, match="unavailable"):
+        ledger.intervene(SONG, key, BatchIntervention.STOP)
+    run = ledger.admit_delegated(
+        TERMS, LIMITS, "one", objective_id=key, delegation=TERMS
+    )
+    ledger.intervene(SONG, key, BatchIntervention.STOP)
+    ledger.record_progress(
+        run.run_id, "one", GenerationReport(Evidence(Status.REJECTED))
+    )
+    saved, current = ledger.batch_snapshot(SONG, key)
+    assert saved.stopped and saved.usage == Usage(4, 0, 0)
+    assert current.balance.available == USD(200)
+    with pytest.raises(ValueError, match="unavailable"):
+        ledger.intervene(SONG, key, BatchIntervention.RESUME)
+    with pytest.raises(ValueError, match="stopped"):
+        ledger.admit_delegated(TERMS, LIMITS, "late", objective_id=key)
+    successor = replace(objective, objective_id="next")
+    SqliteProductionObjectives(lambda: nullcontext(connection)).save_objective(
+        successor
+    )
+    ledger.admit_delegated(TERMS, LIMITS, "new", objective_id="next", delegation=TERMS)
+    for wrong_id in (key, "unknown"):
+        with pytest.raises(ValueError, match="current"):
+            ledger.intervene(SONG, wrong_id, BatchIntervention.STOP)
+    ledger.batch_snapshot(SONG, "next")[0].require_request(TERMS)

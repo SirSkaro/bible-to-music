@@ -15,7 +15,7 @@ from bible_music.domain.generation_progress import (
     Recording,
 )
 from bible_music.domain.generation_request import GenerationRequest, GeneratorIdentity
-from bible_music.domain.production_objective import BatchAuthority
+from bible_music.domain.production_objective import BatchAuthority, BatchIntervention
 from bible_music.domain.production_run import (
     ArtistRequest,
     BillableWork,
@@ -123,6 +123,17 @@ class SqliteProductionRuns:
             batch = _batch(connection, song, objective_id)
             linked = _linked_run_id(connection, song.plan_revision)
             return batch, _resolve_run(connection, linked, None)
+
+    def intervene(
+        self, song: SongPassage, objective_id: str, action: BatchIntervention
+    ) -> BatchAuthority:
+        with self._workspace() as connection, write_transaction(connection):
+            updated = _batch(connection, song, objective_id).intervene(action)
+            connection.execute(
+                "UPDATE production_delegations SET last_intervention = ? WHERE objective_id = ?",
+                (action.value, objective_id),
+            )
+            return updated
 
     def admit_delegated(
         self,
@@ -356,7 +367,7 @@ def _batch(
     if objective is None or objective.objective_id != objective_id:
         raise ValueError("Reopen the current production objective.")
     rows = connection.execute(
-        """SELECT op.*, request.*, delegation.ceiling_billionths
+        """SELECT op.*, request.*, delegation.ceiling_billionths, delegation.last_intervention
            FROM generation_requests AS request
            JOIN paid_operations AS op USING (run_id, operation_id)
            LEFT JOIN production_delegations AS delegation
@@ -374,7 +385,13 @@ def _batch(
             USD(first["ceiling_billionths"]), PriceBasis(first["price_basis"])
         ),
     )
-    return BatchAuthority(objective, terms, (_operation(first), *map(_operation, rows)))
+    action = first["last_intervention"]
+    return BatchAuthority(
+        objective,
+        terms,
+        (_operation(first), *map(_operation, rows)),
+        BatchIntervention(action) if action is not None else None,
+    )
 
 
 def _admit(

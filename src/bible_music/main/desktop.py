@@ -25,6 +25,7 @@ from bible_music.app.generation.delegation import (
     CommissionNextRequest,
     DelegateBatch,
     InspectBatch,
+    InterveneInBatch,
 )
 from bible_music.app.generation.generation import (
     FreeGenerator,
@@ -478,6 +479,7 @@ def create_workspace_window(
         inspect_objective=InspectProductionObjective(objectives, preferences),
         save_objective=SaveProductionObjective(objectives),
         inspect_batch=InspectBatch(arrangements, ledger, selection),
+        intervene=InterveneInBatch(ledger),
         delegate_batch=DelegateBatch(arrangements, ledger, selection, registration),
         commission_next=CommissionNextRequest(
             arrangements, ledger, selection, registration

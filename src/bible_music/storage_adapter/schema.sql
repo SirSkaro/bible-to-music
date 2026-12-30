@@ -489,6 +489,7 @@ CREATE TABLE production_delegations (
     run_id TEXT NOT NULL,
     operation_id TEXT NOT NULL,
     ceiling_billionths INTEGER NOT NULL CHECK (ceiling_billionths >= 0),
+    last_intervention TEXT CHECK (last_intervention IN ('pause', 'resume', 'stop')),
     FOREIGN KEY (run_id, operation_id)
         REFERENCES generation_requests (run_id, operation_id) ON DELETE CASCADE
 ) STRICT;

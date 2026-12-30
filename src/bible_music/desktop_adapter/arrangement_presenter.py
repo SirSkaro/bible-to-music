@@ -17,6 +17,7 @@ from .generation_presenter import (
 )
 from .objective_presenter import (
     Batch,
+    BatchOffer,
     DelegationConsent,
     ObjectiveInspection,
     ObjectiveState,
@@ -70,6 +71,15 @@ class ArrangementGateway[Song](Protocol):
         song: Song,
         draft: Batch,
         saved: Callable[[ObjectiveInspection], None],
+        failed: Callable[[str], None],
+    ) -> None: ...
+
+    def intervene(
+        self,
+        song: Song,
+        objective_id: str,
+        action: str,
+        saved: Callable[[BatchOffer], None],
         failed: Callable[[str], None],
     ) -> None: ...
 
@@ -345,7 +355,7 @@ class ArrangementPresenter[Song]:
     def save_objective(self) -> None:
         state = self._state.value
         objective = state.objective
-        if state.busy or state.song is None or not objective or not objective.changed:
+        if state.busy or state.song is None or not objective or not objective.can_save:
             return
         self._state.on_next(replace(state, busy=True))
         self._gateway.save_objective(
@@ -363,6 +373,25 @@ class ArrangementPresenter[Song]:
             self._refresh_generation(state)
         else:
             self._state.on_next(replace(state, busy=False))
+
+    def intervene(self, action: str) -> None:
+        state = self._state.value
+        objective = state.objective
+        if state.busy or state.song is None or not objective or not objective.batch:
+            return
+        batch = objective.batch
+        if action not in batch.interventions:
+            return
+        self._state.on_next(replace(state, busy=True))
+        self._gateway.intervene(
+            state.song,
+            batch.objective_id,
+            action,
+            lambda updated: self._objective_done(
+                replace(objective, batch=updated, error="")
+            ),
+            lambda reason: self._objective_done(ObjectiveState(error=reason)),
+        )
 
     def commission(self) -> None:
         state = self._state.value

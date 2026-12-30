@@ -540,6 +540,23 @@ class QtPassagesDriver:
             assert detail in terms.text(), terms.text()
         assert self._button("commissionRequest").isEnabled() is enabled
 
+    def pause_batch(self) -> None:
+        self._click("pauseBatch")
+        assert self._wait_until(self._button("previewArrangement").isEnabled)
+
+    def stop_batch(self) -> None:
+        self._click("stopBatch")
+        assert self._wait_until(self._button("previewArrangement").isEnabled)
+
+    def expect_no_batch_controls(self) -> None:
+        assert self._window is not None
+        for name in ("pauseBatch", "resumeBatch", "stopBatch"):
+            assert not self._window.findChild(QPushButton, name).isVisible()
+
+    def resume_batch(self) -> None:
+        self._click("resumeBatch")
+        assert self._wait_until(self._button("previewArrangement").isEnabled)
+
     def start_delegation(self) -> None:
         assert "Delegate" in self._button("commissionRequest").text()
         self._click("commissionRequest")

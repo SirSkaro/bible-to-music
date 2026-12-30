@@ -9,8 +9,10 @@ from bible_music.app.arranging.commands import ApproveArrangementCommand
 from bible_music.app.arranging.errors import ArrangementStorageError
 from bible_music.app.arranging.queries import LatestArrangementQuery
 from bible_music.app.arranging.views import LatestArrangementView
+from bible_music.app.generation.commands import InterveneInBatchCommand
 from bible_music.app.generation.queries import InspectBatchQuery
 from bible_music.app.generation.views import (
+    BatchAuthorityView,
     BatchInspectionView,
     GenerationOfferView,
     OfferKind,
@@ -42,6 +44,7 @@ from bible_music.desktop_adapter.objective_presenter import (
 )
 from bible_music.domain.arrangement import ArrangementRevision
 from bible_music.domain.generation_request import GeneratorIdentity
+from bible_music.domain.production_objective import BatchIntervention
 from bible_music.domain.scripture import (
     PassagePlanRevision,
     ScriptureRange,
@@ -73,6 +76,7 @@ def test_latest_reads_the_selected_song_off_thread_and_delivers_on_the_gui_threa
         Mock(),
         inspect_batch=Mock(),
         delegate_batch=Mock(),
+        intervene=Mock(),
         commission_next=Mock(),
         inspect_objective=Mock(),
         save_objective=Mock(),
@@ -101,6 +105,7 @@ def test_preview_rejects_conflicting_directions_before_it_calls_the_artist(
         Mock(),
         inspect_batch=Mock(),
         delegate_batch=Mock(),
+        intervene=Mock(),
         commission_next=Mock(),
         inspect_objective=Mock(),
         save_objective=Mock(),
@@ -132,6 +137,7 @@ def test_approval_reports_storage_failure_for_the_displayed_proposal(
         Mock(),
         inspect_batch=Mock(),
         delegate_batch=Mock(),
+        intervene=Mock(),
         commission_next=Mock(),
         inspect_objective=Mock(),
         save_objective=Mock(),
@@ -159,6 +165,7 @@ def test_manual_resume_joins_the_workspace_exclusion_until_the_worker_finishes(
         recovery,
         inspect_batch=Mock(),
         delegate_batch=Mock(),
+        intervene=Mock(),
         commission_next=Mock(),
         inspect_objective=Mock(),
         save_objective=Mock(),
@@ -200,8 +207,12 @@ def test_objective_uses_the_displayed_generator_even_if_the_preference_changes(
     terms = GenerationOfferView(OfferKind.FREE, 1, 0, None, confirmation="frozen")
     inspect_batch = Mock(
         side_effect=[
-            BatchInspectionView("earlier", 0, 1, 0, True, terms),
-            BatchInspectionView("new", 0, 0, 5, False, terms),
+            BatchInspectionView(
+                BatchAuthorityView("earlier", 0, 1, 0, True, ("pause",), False), terms
+            ),
+            BatchInspectionView(
+                BatchAuthorityView("new", 0, 0, 5, False, (), False), terms
+            ),
         ]
     )
     offer = Offer("free", 1, 0, None, confirmation="frozen")
@@ -214,6 +225,7 @@ def test_objective_uses_the_displayed_generator_even_if_the_preference_changes(
         Mock(),
         inspect_batch=inspect_batch,
         delegate_batch=Mock(),
+        intervene=Mock(),
         commission_next=Mock(),
         inspect_objective=inspect,
         save_objective=save,
@@ -228,7 +240,7 @@ def test_objective_uses_the_displayed_generator_even_if_the_preference_changes(
         ObjectiveInspection(
             Generator("studio", "song", "o2"),
             Batch("jazz", "1", Generator("local", "speech", None), 1, False),
-            BatchOffer("earlier", 0, 1, 0, True, offer),
+            BatchOffer("earlier", 0, 1, 0, True, offer, ("pause",)),
         )
     ]
     draft = Batch("jazz", "1", inspections[0].preferred, 5, True)
@@ -252,4 +264,43 @@ def test_objective_uses_the_displayed_generator_even_if_the_preference_changes(
         InspectBatchQuery(SONG, "earlier"),
         InspectBatchQuery(SONG, "new"),
     ]
+    assert not errors
+
+
+def test_a_stop_reloads_the_offer_for_the_same_objective_without_submission(
+    qt_wait: Callable[[Callable[[], bool]], bool],
+) -> None:
+    receipt = BatchAuthorityView("current", 1, 0, 4, True, (), True)
+    intervene = Mock(return_value=receipt)
+    terms = GenerationOfferView(
+        OfferKind.INSPECTION_ONLY, 1, 0, None, "Batch stopped permanently."
+    )
+    inspect = Mock(return_value=BatchInspectionView(receipt, terms))
+    commission = Mock()
+    gateway = QtArrangementGateway(
+        Mock(),
+        Mock(),
+        Mock(),
+        Mock(),
+        Mock(),
+        Mock(),
+        inspect_batch=inspect,
+        delegate_batch=Mock(),
+        intervene=intervene,
+        commission_next=commission,
+        inspect_objective=Mock(),
+        save_objective=Mock(),
+    )
+    results: list[BatchOffer] = []
+    errors: list[str] = []
+    gateway.intervene(SONG, "current", "stop", results.append, errors.append)
+    assert qt_wait(lambda: bool(results))
+    intervene.assert_called_once_with(
+        InterveneInBatchCommand(SONG, "current", BatchIntervention.STOP)
+    )
+    inspect.assert_called_once_with(InspectBatchQuery(SONG, "current"))
+    assert (
+        results[0].closed and results[0].offer.refusal == "Batch stopped permanently."
+    )
+    commission.assert_not_called()
     assert not errors

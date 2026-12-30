@@ -7,7 +7,7 @@ from bible_music.domain.generation_request import (
     GenerationRequest,
     GeneratorIdentity,
 )
-from bible_music.domain.production_objective import BatchAuthority
+from bible_music.domain.production_objective import BatchAuthority, BatchIntervention
 from bible_music.domain.production_run import (
     GenerationQuote,
     ProductionRun,
@@ -113,6 +113,14 @@ class BatchReader(Protocol):
         self, song: SongPassage, objective_id: str
     ) -> tuple[BatchAuthority, Optional[ProductionRun]]:
         """Read the named current objective, linked operations and run together."""
+        ...
+
+
+class BatchControl(Protocol):
+    def intervene(
+        self, song: SongPassage, objective_id: str, action: BatchIntervention
+    ) -> BatchAuthority:
+        """Apply the instruction to the current delegation atomically with admission checks."""
         ...
 
 

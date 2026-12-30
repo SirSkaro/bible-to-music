@@ -8,11 +8,13 @@ import pytest
 from bible_music.app.generation.commands import (
     CommissionNextRequestCommand,
     DelegateBatchCommand,
+    InterveneInBatchCommand,
 )
 from bible_music.app.generation.delegation import (
     CommissionNextRequest,
     DelegateBatch,
     InspectBatch,
+    InterveneInBatch,
 )
 from bible_music.app.generation.errors import GenerationRejected
 from bible_music.app.generation.generation import (
@@ -23,7 +25,11 @@ from bible_music.app.generation.generation import (
 from bible_music.app.generation.ports.outbound import BatchLedger
 from bible_music.app.generation.queries import InspectBatchQuery
 from bible_music.domain.generation_progress import GenerationProgress, GenerationReport
-from bible_music.domain.production_objective import BatchAuthority, ProductionObjective
+from bible_music.domain.production_objective import (
+    BatchAuthority,
+    BatchIntervention,
+    ProductionObjective,
+)
 from bible_music.domain.production_run import (
     Evidence,
     Generation,
@@ -75,13 +81,18 @@ class Studio:
 def test_show_the_whole_request_and_the_batch_before_delegation() -> None:
     studio = Studio()
     view = studio.inspect(InspectBatchQuery(SONG, KEY))
-    assert (view.objective_id, view.commissioned, view.held, view.remaining) == (
+    assert (
+        view.authority.objective_id,
+        view.authority.commissioned,
+        view.authority.held,
+        view.authority.remaining,
+    ) == (
         KEY,
         0,
         0,
         4,
     )
-    assert not view.delegated
+    assert not view.authority.delegated and not view.authority.closed
     assert view.offer.confirmation and view.offer.eligible
     assert view.offer.preview.lyrics == REQUEST.lyrics
     assert (
@@ -124,7 +135,7 @@ def test_next_uses_the_existing_run_and_delegation_without_amending_either() -> 
     run = ProductionRun.create(LIMITS)
     studio.ledger.batch_snapshot.return_value = BatchAuthority(OBJECTIVE, TERMS), run
     view = studio.inspect(InspectBatchQuery(SONG, KEY))
-    assert view.delegated and view.offer.confirmation is None
+    assert view.authority.delegated and view.offer.confirmation is None
     assert view.offer.allowance.remaining == 5
     studio.ledger.admit_delegated.return_value = run
     report = GenerationReport(Evidence(Status.UNCERTAIN))
@@ -278,7 +289,11 @@ def test_inspection_explains_the_refusal_without_losing_progress(
     assert reason in view.offer.refusal
     assert view.offer.confirmation is None
     if change == "held":
-        assert (view.commissioned, view.held, view.remaining) == (0, 2, 0)
+        assert (
+            view.authority.commissioned,
+            view.authority.held,
+            view.authority.remaining,
+        ) == (0, 2, 0)
     studio.singer.check_price.assert_not_called()
 
 
@@ -318,7 +333,7 @@ def test_batch_requests_and_the_inspected_authority_cannot_be_retargeted() -> No
         SONG, KEY, "first", 5, USD(200), view.offer.confirmation
     )
     commission = CommissionNextRequestCommand(SONG, KEY, "second")
-    for value in (query, view, start, commission):
+    for value in (query, view.authority, start, commission):
         with pytest.raises(FrozenInstanceError):
             value.objective_id = "other"
 
@@ -365,3 +380,75 @@ def test_missing_or_unrecognized_consent_cannot_start_the_batch(
         delegate(DelegateBatchCommand(SONG, KEY, "first", 5, USD(200), confirmation))
     studio.singer.check_price.assert_not_called()
     studio.ledger.admit_delegated.assert_not_called()
+
+
+def test_intervention_needs_only_local_authority_and_prevents_online_price_checks() -> (
+    None
+):
+    studio = Studio()
+    held = PaidOperation(Reservation("first", TERMS.price, TERMS.work))
+    paused = BatchAuthority(OBJECTIVE, TERMS, (held,)).intervene(
+        BatchIntervention.PAUSE
+    )
+    writer = Mock()
+    writer.intervene.return_value = paused
+    change = InterveneInBatch(writer)
+    command = InterveneInBatchCommand(SONG, KEY, BatchIntervention.PAUSE)
+    receipt = change(command)
+    writer.intervene.assert_called_once_with(SONG, KEY, BatchIntervention.PAUSE)
+    assert not receipt.closed and receipt.interventions == ("resume", "stop")
+    assert (
+        receipt.objective_id,
+        receipt.commissioned,
+        receipt.held,
+        receipt.remaining,
+    ) == (KEY, 0, 2, 2)
+    studio.ledger.batch_snapshot.return_value = paused, ProductionRun.create(LIMITS)
+    view = studio.inspect(InspectBatchQuery(SONG, KEY))
+    assert view.authority == receipt and view.offer.refusal == "Batch paused."
+    with pytest.raises(ValueError, match="paused"):
+        CommissionNextRequest(
+            studio.approvals, studio.ledger, studio.selection, studio.takes
+        )(CommissionNextRequestCommand(SONG, KEY, "second"))
+    studio.singer.check_price.assert_not_called()
+    studio.ledger.admit_delegated.assert_not_called()
+    studio.approvals.latest_arrangement.return_value = None
+    assert studio.inspect(InspectBatchQuery(SONG, KEY)).offer.refusal == "Batch paused."
+
+
+def test_a_stopped_batch_can_be_replaced_even_when_price_is_unavailable() -> None:
+    studio = Studio()
+    stopped = BatchAuthority(OBJECTIVE, TERMS).intervene(BatchIntervention.STOP)
+    studio.ledger.batch_snapshot.return_value = stopped, ProductionRun.create(LIMITS)
+    studio.singer.preview_price.return_value = None
+    view = studio.inspect(InspectBatchQuery(SONG, KEY))
+    assert view.authority.closed and not view.authority.interventions
+    assert view.offer.refusal == "Batch stopped permanently."
+    assert view.offer.confirmation is None
+
+
+def test_inspecting_a_paused_batch_shows_the_original_input_even_after_a_generator_change() -> (
+    None
+):
+    studio = Studio()
+    paused = BatchAuthority(OBJECTIVE, TERMS).intervene(BatchIntervention.PAUSE)
+    studio.ledger.batch_snapshot.return_value = paused, ProductionRun.create(LIMITS)
+    studio.preference.current.return_value = replace(REQUEST.generator, model="next")
+    view = studio.inspect(InspectBatchQuery(SONG, KEY))
+    assert view.offer.preview.lyrics == REQUEST.lyrics
+    assert view.offer.preview.model == REQUEST.generator.model
+    assert view.offer.refusal == "Batch paused."
+    studio.preference.current.assert_not_called()
+
+
+def test_resuming_lifts_only_the_pause_and_reports_a_new_run_shortfall() -> None:
+    studio = Studio()
+    paused = BatchAuthority(OBJECTIVE, TERMS).intervene(BatchIntervention.PAUSE)
+    resumed = paused.intervene(BatchIntervention.RESUME)
+    run = ProductionRun.create(replace(LIMITS, budget=USD(89)))
+    studio.ledger.batch_snapshot.return_value = resumed, run
+    view = studio.inspect(InspectBatchQuery(SONG, KEY))
+    assert view.authority.interventions == ("pause", "stop")
+    assert view.offer.price_billionths == 90
+    assert "budget" in view.offer.refusal
+    studio.singer.check_price.assert_not_called()

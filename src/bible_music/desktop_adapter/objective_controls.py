@@ -1,5 +1,7 @@
 """Bind the production objective tab to the approved song editor."""
 
+from functools import partial
+
 from PySide6.QtCore import QSignalBlocker, Qt
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -49,7 +51,20 @@ class ObjectiveControls(QWidget):
         self._commission = QPushButton()
         self._commission.setObjectName("commissionRequest")
         self._commission.clicked.connect(presenter.commission)
-        layout.addWidget(self._commission)
+        actions = QHBoxLayout()
+        layout.addLayout(actions)
+        actions.addWidget(self._commission)
+        self._buttons: dict[str, QPushButton] = {}
+        for action, label in (
+            ("pause", "Pause batch"),
+            ("resume", "Resume batch"),
+            ("stop", "Stop batch permanently"),
+        ):
+            button = QPushButton(label)
+            button.setObjectName(f"{action}Batch")
+            button.clicked.connect(partial(presenter.intervene, action))
+            self._buttons[action] = button
+            actions.addWidget(button)
 
         def edit() -> None:
             presenter.edit_objective(self._count.value(), self._review.isChecked())
@@ -69,10 +84,7 @@ class ObjectiveControls(QWidget):
         self._review.setEnabled(bool(view.generator))
         self._save.setText("Save new objective" if view.saved else "Save objective")
         self._save.setEnabled(view.can_save)
-        notice = "Saving starts no work and reserves no funds or attempts."
-        if view.can_save and view.saved:
-            notice = "Saving replaces the current objective and ends its authority for new requests. Existing work continues."
-        self._status.setText(view.error or notice)
+        self._status.setText(view.error or view.notice)
         self._authority.setText(view.authority)
         self._authority.setVisible(bool(view.authority))
         self._preview.setVisible(bool(view.preview))
@@ -80,6 +92,8 @@ class ObjectiveControls(QWidget):
         self._commission.setVisible(bool(view.authority))
         self._commission.setText(view.action)
         self._commission.setEnabled(view.can_commission)
+        for action, button in self._buttons.items():
+            button.setVisible(action in view.interventions)
 
 
 def _label(layout: QVBoxLayout, name: str) -> QLabel:

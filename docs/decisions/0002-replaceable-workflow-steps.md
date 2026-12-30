@@ -14,6 +14,8 @@ A [production objective](../domain/ubiquitous-language.md#running-production) be
 
 [Saving](../../src/bible_music/app/production_objectives/objectives.py) needs only an objective writer. Inspection reads the saved objective and the current generator preference. Neither use case can reserve resources, submit a request or start listening. [Delegation](0023-generation-authority-and-evidence.md#batch-delegation) is a distinct generation decision. Saving a successor withdraws the old objective’s permission for future admissions. Work already admitted can finish, even if the producer changes direction before submission or delivery.
 
+[Pausing or stopping](0023-generation-authority-and-evidence.md#batch-intervention) controls new admissions. Keep the workflow that recovers past purchases and listens to originals running independently. Lifting a batch pause restores the previous terms subject to all current restrictions. It cannot trigger a submission by itself.
+
 **Why no second ledger?** Each [batch](../../src/bible_music/domain/production_objective.py) uses the run’s existing classification of held, accepted and rejected choices. Count only its linked operations. This keeps recovery and settlement from having to synchronize two copies of progress. The run independently counts every operation, including manual work. A single [admission transaction](0010-local-sqlite-persistence.md#production-objectives) enforces both constraints.
 
 ## Offline accounting contract

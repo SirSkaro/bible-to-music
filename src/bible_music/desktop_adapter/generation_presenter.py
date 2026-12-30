@@ -137,17 +137,14 @@ class RequestPreview(NamedTuple):
     prompt: Optional[str]
     lyrics: str
 
-    def describe(self, performances: int, requires_review: bool) -> str:
-        notice = (
-            "Review before authorizing." if requires_review else "Offline preview only."
-        )
+    def describe(self, performances: int, notice: str) -> str:
         noun = _noun("performance", performances)
         prompt = f"Prompt\n{self.prompt}\n\n" if self.prompt is not None else ""
         return (
             f"Approved arrangement · {self.arrangement_id} · revision {self.revision}\n"
             f"{self.provider} · {self.engine} · {self.model + ' · ' if self.model else ''}"
             f"{performances} {noun}\n{self.settings}\n"
-            f"{notice} Nothing submitted or reserved.\n\n"
+            f"{notice}\n\n"
             f"{prompt}Lyrics\n{self.lyrics}"
         )
 
@@ -177,7 +174,14 @@ class Offer(NamedTuple):
     def request_preview(self) -> str:
         if not self.preview:
             return ""
-        return self.preview.describe(self.performances, self.requires_review)
+        notice = (
+            "Review before authorizing."
+            if self.requires_review
+            else "Offline preview only."
+        )
+        return self.preview.describe(
+            self.performances, f"{notice} Nothing submitted or reserved."
+        )
 
     @property
     def estimated(self) -> bool:

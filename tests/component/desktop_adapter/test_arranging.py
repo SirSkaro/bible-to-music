@@ -140,6 +140,7 @@ def connected_editor(qt_app: QApplication) -> Iterator[tuple[ArrangementEditor, 
         actions.resume,
         inspect_batch=Mock(),
         delegate_batch=Mock(),
+        intervene=Mock(),
         commission_next=Mock(),
         inspect_objective=actions.inspect_objective,
         save_objective=actions.save_objective,
@@ -1043,3 +1044,57 @@ def test_the_batch_displays_the_exact_request_and_warns_before_superseding(
     )
     assert not preview.isVisible() and not preview.toPlainText()
     assert not action.isVisible()
+
+
+def test_interventions_apply_to_the_saved_batch_and_stop_allows_a_fresh_intention(
+    song_editor: SongEditor,
+) -> None:
+    editor = song_editor.editor
+    editor.show()
+    song_editor.open(JAZZ_CHORUS)
+    editor.findChild(QTabWidget, "arrangementDetails").setCurrentIndex(2)
+    draft = Batch("fifth", "3", Generator("studio", "song", None), 2, True)
+    offer = Offer("free", 1, 0, None)
+    active = BatchOffer("original", 1, 0, 1, True, offer, ("pause", "stop"))
+    song_editor.gateway.inspect_objective.call_args.args[1](
+        ObjectiveInspection(draft.generator, draft, active)
+    )
+    pause = editor.findChild(QPushButton, "pauseBatch")
+    resume = editor.findChild(QPushButton, "resumeBatch")
+    stop = editor.findChild(QPushButton, "stopBatch")
+    save = editor.findChild(QPushButton, "saveObjective")
+    status = editor.findChild(QLabel, "objectiveStatus")
+    assert not save.isEnabled() and not resume.isVisible()
+    assert pause.isVisible() and stop.isVisible() and "permanently" in stop.text()
+    pause.click()
+    _, key, action, saved, _ = song_editor.gateway.intervene.call_args.args
+    assert (key, action) == ("original", "pause")
+    paused = replace(
+        active,
+        interventions=("resume", "stop"),
+        offer=replace(offer, refusal="Batch paused."),
+    )
+    saved(paused)
+    assert not pause.isVisible() and resume.isVisible() and stop.isVisible()
+    assert not save.isEnabled() and "Existing work continues" in status.text()
+    resume.click()
+    _, key, action, saved, _ = song_editor.gateway.intervene.call_args.args
+    assert (key, action) == ("original", "resume")
+    saved(active)
+    stop.click()
+    _, key, action, saved, _ = song_editor.gateway.intervene.call_args.args
+    assert (key, action) == ("original", "stop")
+    saved(
+        replace(
+            active,
+            closed=True,
+            interventions=(),
+            offer=replace(offer, refusal="Batch stopped permanently."),
+        )
+    )
+    assert not any(button.isVisible() for button in (pause, resume, stop))
+    assert save.isEnabled() and save.text() == "Save new objective"
+    assert "starts no work" in status.text()
+    save.click()
+    assert song_editor.gateway.save_objective.call_args.args[1] == draft
+    song_editor.gateway.commission_next.assert_not_called()

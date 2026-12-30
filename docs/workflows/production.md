@@ -67,6 +67,20 @@ If a reply is lost, the choices remain held. A proven rejection releases them. A
 
 Changing the draft disables commissioning. Restore the saved choices or explicitly save a successor. A successor ends the previous delegation for new purchases. Its own count starts fresh and needs fresh delegation. Existing work keeps its original review choice and continues against the same run. Changing the workspace generator or approving a different arrangement cannot silently redirect a batch.
 
+## Pause, resume or stop a batch
+
+On **Production objective**, use the controls for the saved batch even while editing a replacement. Check **Delegated input** for the exact request the batch uses. A new generator preference affects the draft. It cannot redirect a delegated request.
+
+| Control | Effect |
+| --- | --- |
+| **Pause batch** | Prevent further admissions. Keep the original ceiling, remaining choices and outstanding work. The pause survives closing the workspace. |
+| **Resume batch** | Lift the pause. Check the remaining choices and any restrictions, then use **Next request** when you want another purchase. |
+| **Stop batch permanently** | End this delegation, including while paused. No later result can reopen it. |
+
+All three leave manual generation available under its own rules. A request admitted just before a pause or stop can still be sent and charged. Delivery, recovery and requested automatic reviews continue. **Resume** on a generation history entry recovers that particular purchase. It leaves the batch controls alone.
+
+For example, stop after one of two performances has been commissioned. With no other requests in flight, the summary still shows one commissioned and one remaining. The last choice is unused. To try again after a stop or completion, choose **Save new objective** even if you want identical terms. Check the approval and generator first. The new objective needs its own delegation and shares the existing run’s remaining funds and attempts.
+
 [Offline single and lost reply](../../tests/acceptance/main/test_wavespeed_generation.py) · [Pair and manual purchase](../../tests/acceptance/main/test_settings.py) · [Authority rules](../domain/conditional-authority.md#save-a-production-objective)
 
 ## Authorize a quoted request

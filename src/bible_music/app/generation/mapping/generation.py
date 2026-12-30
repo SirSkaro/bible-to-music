@@ -8,6 +8,7 @@ from bible_music.domain.scripture import SongPassage
 
 from ..views import (
     AllowanceView,
+    BatchAuthorityView,
     BatchInspectionView,
     GenerationHistoryEntryView,
     GenerationHistoryView,
@@ -115,12 +116,17 @@ def generation_progress(
 def batch_inspection(
     batch: BatchAuthority, offer: GenerationOfferView
 ) -> BatchInspectionView:
+    return BatchInspectionView(batch_authority(batch), offer)
+
+
+def batch_authority(batch: BatchAuthority) -> BatchAuthorityView:
     usage = batch.usage
-    return BatchInspectionView(
+    return BatchAuthorityView(
         batch.objective.objective_id,
         usage.used,
         usage.held,
         usage.remaining,
         batch.terms is not None,
-        offer,
+        tuple(action.value for action in batch.interventions),
+        batch.closed,
     )

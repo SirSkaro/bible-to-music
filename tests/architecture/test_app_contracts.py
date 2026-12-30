@@ -37,6 +37,7 @@ from bible_music.domain.creative_direction import (
 from bible_music.domain.generation_request import GeneratorIdentity
 from bible_music.domain.passage_plan import PermittedEnding, SongBoundaryPolicy
 from bible_music.domain.production_deletion import SongPassageRetention
+from bible_music.domain.production_objective import BatchIntervention
 from bible_music.domain.scripture import (
     PassagePlanRevision,
     ScriptureRange,
@@ -65,6 +66,7 @@ REQUEST_DOMAIN_VALUES = frozenset(
         AudioRevisionRef,
         GeneratorIdentity,
         Authority,
+        BatchIntervention,
         Direction,
         Latitude,
         PassagePlanRevision,

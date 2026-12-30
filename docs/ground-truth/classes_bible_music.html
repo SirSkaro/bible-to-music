@@ -151,9 +151,18 @@
           class BatchAuthority {
           }
           style BatchAuthority fill:#EEDD88
+          class BatchAuthorityView {
+          }
+          style BatchAuthorityView fill:#99DDFF
+          class BatchControl {
+          }
+          style BatchControl fill:#99DDFF
           class BatchInspectionView {
           }
           style BatchInspectionView fill:#99DDFF
+          class BatchIntervention {
+          }
+          style BatchIntervention fill:#EEDD88
           class BatchLedger {
           }
           style BatchLedger fill:#99DDFF
@@ -670,6 +679,15 @@
           class InstalledGenerator {
           }
           style InstalledGenerator fill:#DDDDDD
+          class InterveneInBatch {
+          }
+          style InterveneInBatch fill:#99DDFF
+          class InterveneInBatchCommand {
+          }
+          style InterveneInBatchCommand fill:#99DDFF
+          class InterveneInBatchPort {
+          }
+          style InterveneInBatchPort fill:#99DDFF
           class InvalidPassagePlan {
           }
           style InvalidPassagePlan fill:#EEDD88
@@ -1828,6 +1846,7 @@
           RecoveryScheduleReader --|> RecoveryTimingReader
           SubmissionRecords --|> GenerationRecords
           AllowanceView --|> View
+          BatchAuthorityView --|> View
           BatchInspectionView --|> View
           DueGenerationView --|> View
           GenerationHistoryEntryView --|> View
@@ -1918,6 +1937,7 @@
           _Submission --> RecordingRetrieval : recordings
           PreviewedGenerator --> RequestPreparation : preparation
           _NotifyRegistration --> TakeRegistration : store
+          BatchInspectionView --> BatchAuthorityView : authority
           GenerationInspectionView --> GenerationHistoryView : history
           BatchInspectionView --> GenerationOfferView : offer
           GenerationInspectionView --> GenerationOfferView : offer
@@ -2023,6 +2043,7 @@
           SongPassageCleanupImpact --> DeletionImpact : deletion
           CleanUpSongPassageCommand --> SongPassageRetention : retention
           PreviewSongPassageCleanupQuery --> SongPassageRetention : retention
+          InterveneInBatchCommand --> BatchIntervention : action
           BatchAuthority --> ProductionObjective : objective
           PaidOperation --> Evidence : evidence
           GenerationQuote --> Generation : work
@@ -2055,6 +2076,7 @@
           CommissionNextRequestCommand --> SongPassage : song
           DelegateBatchCommand --> SongPassage : song
           GenerateTakesCommand --> SongPassage : song
+          InterveneInBatchCommand --> SongPassage : song
           GenerationHistoryQuery --> SongPassage : song
           GenerationOfferQuery --> SongPassage : song
           InspectBatchQuery --> SongPassage : song

@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 
 from bible_music.domain.arrangement import ArrangementRevision
+from bible_music.domain.production_objective import BatchIntervention
 from bible_music.domain.scripture import SongPassage
 from bible_music.domain.usd import USD, ZERO_USD
 
@@ -44,3 +45,10 @@ class CommissionNextRequestCommand:
     song: SongPassage
     objective_id: str
     operation_id: str
+
+
+@dataclass(frozen=True)
+class InterveneInBatchCommand:
+    song: SongPassage
+    objective_id: str
+    action: BatchIntervention

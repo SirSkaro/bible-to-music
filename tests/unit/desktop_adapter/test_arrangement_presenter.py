@@ -1044,3 +1044,47 @@ def test_editing_the_terms_withdraws_next_request_until_the_saved_values_are_res
     assert editor.view.objective.error == "Missing price"
     editor.gateway.inspect_objective.assert_called_once()
     editor.gateway.delegate_batch.assert_not_called()
+
+
+def test_intervention_addresses_the_saved_batch_even_while_editing_a_successor(
+    editor: Editor,
+) -> None:
+    editor.presenter.intervene("pause")
+    editor.open(JAZZ_CHORUS)
+    editor.presenter.open_objective()
+    draft = Batch("fifth", "3", Generator("studio", "song", None), 2, False)
+    current = BatchOffer(
+        "saved", 1, 0, 1, True, replace(editor.offer, preview=PREVIEW), ("pause",)
+    )
+    editor.gateway.inspect_objective.call_args.args[1](
+        ObjectiveInspection(draft.generator, draft, current)
+    )
+    editor.presenter.edit_objective(4, True)
+    editor.presenter.intervene("resume")
+    editor.gateway.intervene.assert_not_called()
+    assert editor.view.objective.interventions == ("pause",)
+    assert "Delegated input" in editor.view.objective.preview
+    assert "Nothing submitted" not in editor.view.objective.preview
+    editor.presenter.intervene("pause")
+    editor.presenter.intervene("pause")
+    assert editor.view.busy
+    editor.gateway.intervene.assert_called_once()
+    song, key, action, saved, _ = editor.gateway.intervene.call_args.args
+    assert (song, key, action) == (SONG, "saved", "pause")
+    saved(
+        replace(
+            current,
+            interventions=("resume",),
+            offer=replace(editor.offer, refusal="Batch paused."),
+        )
+    )
+    view = editor.view.objective
+    assert not editor.view.busy and view.count == 4 and view.automatic_review
+    assert "Batch paused" in view.authority and view.interventions == ("resume",)
+    editor.presenter.intervene("resume")
+    editor.gateway.intervene.call_args.args[-1](
+        "Reopen the current production objective."
+    )
+    assert not editor.view.busy and "Reopen" in editor.view.objective.error
+    assert not editor.view.objective.can_commission
+    editor.gateway.commission_next.assert_not_called()
