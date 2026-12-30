@@ -52,6 +52,7 @@ from .ports.outbound import (
     QuotedSubmission,
     RecordingRetrieval,
     RequestPreparation,
+    SubmissionRecords,
     TakeRegistration,
 )
 from .queries import (
@@ -79,9 +80,10 @@ class _Submission:
     quote: GenerationQuote
     recordings: RecordingRetrieval
     submit: Callable[
-        [str, str], tuple[GenerationReport, tuple[GeneratedPerformance, ...]]
+        [str, str, GenerationQuote],
+        tuple[GenerationReport, tuple[GeneratedPerformance, ...]],
     ]
-    check_price: Callable[[], None] | None = None
+    check_price: Callable[[], GenerationQuote] | None = None
 
 
 @dataclass(frozen=True)
@@ -171,42 +173,43 @@ class GeneratorSelection:
             f"{label} generation is unavailable. No price for this request."
         )
 
-    def submission(
-        self, command: GenerateTakesCommand, approval: Arrangement
-    ) -> _Submission:
+    def submission(self, song: SongPassage, approval: Arrangement) -> _Submission:
         identity = self.current()
-        if command.confirmation is None:
+        option = self.previewed(identity)
+        if option is None:
             generator = self.free_generator(identity)
-            request, work = _prepare(generator, identity, approval, command.song)
+            request, work = _prepare(generator, identity, approval, song)
             return _Submission(
                 GenerationQuote(request, work, RequestPrice(ZERO_USD)),
                 generator,
-                lambda run, operation: generator.submit(run, operation, request),
+                lambda run, operation, admitted: generator.submit(
+                    run, operation, admitted.request
+                ),
             )
-        option = self.previewed(identity)
-        if option is None:
-            raise GenerationRejected("Generator changed. Inspect the new offer.")
-        request, work = _prepare(option.preparation, identity, approval, command.song)
+        request, work = _prepare(option.preparation, identity, approval, song)
         provider, quote = self.quote(option, request, work)
-        if _confirmation(quote, command.run_id) != command.confirmation:
-            raise GenerationRejected(
-                "Request, run or price changed. Inspect the new offer."
-            )
         return _Submission(
             quote,
             provider,
-            lambda run, operation: provider.submit_quoted(run, operation, quote),
+            provider.submit_quoted,
             lambda: self._check_price(provider, quote),
         )
 
-    def _check_price(self, provider: QuotedSubmission, quote: GenerationQuote) -> None:
+    def _check_price(
+        self, provider: QuotedSubmission, quote: GenerationQuote
+    ) -> GenerationQuote:
         checked = self._recordable_price(
             provider.check_price(quote.request, quote.work.choices)
         )
         if checked is None:
             raise GenerationRejected("Price check unavailable. Nothing submitted.")
-        if checked != quote.price:
-            self._revised = GenerationQuote(quote.request, quote.work, checked)
+        return GenerationQuote(quote.request, quote.work, checked)
+
+    def require_exact_price(
+        self, offered: GenerationQuote, checked: GenerationQuote
+    ) -> None:
+        if checked != offered:
+            self._revised = checked
             raise GenerationRejected("Price changed. Inspect the new offer.")
 
 
@@ -226,14 +229,22 @@ class GenerateTakes:
     def __call__(self, command: GenerateTakesCommand) -> GenerationProgressView:
         limits = RunLimits(command.budget, command.attempts_per_song, 0)
         approval = _approved(self._approvals, command.song, command.approval)
-        submission = self._selection.submission(command, approval)
+        submission = self._selection.submission(command.song, approval)
         if submission.check_price is not None:
+            if _confirmation(submission.quote, command.run_id) != command.confirmation:
+                raise GenerationRejected(
+                    "Request, run or price changed. Inspect the new offer."
+                )
             current = self._ledger.run_for_plan(
                 plan=command.song.plan_revision, run_id=command.run_id
             )
             capacity = current if current is not None else limits
             capacity.require_capacity(submission.quote)
-            submission.check_price()
+            self._selection.require_exact_price(
+                submission.quote, submission.check_price()
+            )
+        elif command.confirmation is not None:
+            raise GenerationRejected("Generator changed. Inspect the new offer.")
         run = self._ledger.admit(
             submission.quote,
             limits,
@@ -241,19 +252,34 @@ class GenerateTakes:
             run_id=command.run_id,
             automatic_review=command.automatic_review,
         )
-        key = run.run_id, command.operation_id
-        try:
-            report, delivered = submission.submit(*key)
-        except GenerationRejected:
-            self._ledger.reject_unsubmitted(*key, submission.quote)
-            raise
-        except GenerationFailed as error:
-            self._ledger.record_progress(*key, GenerationReport(error.evidence, ()))
-            raise
-        progress = self._ledger.record_progress(*key, report)
-        return _retrieve(
-            progress, self._ledger, submission.recordings, self._takes, [], delivered
+        return _perform(
+            run,
+            command.operation_id,
+            submission,
+            self._ledger,
+            self._takes,
         )
+
+
+def _perform(
+    run: ProductionRun,
+    operation_id: str,
+    submission: _Submission,
+    ledger: SubmissionRecords,
+    takes: TakeRegistration,
+) -> GenerationProgressView:
+    quote = submission.quote
+    key = run.run_id, operation_id
+    try:
+        report, delivered = submission.submit(*key, quote)
+    except GenerationRejected:
+        ledger.reject_unsubmitted(*key, quote)
+        raise
+    except GenerationFailed as error:
+        ledger.record_progress(*key, GenerationReport(error.evidence, ()))
+        raise
+    progress = ledger.record_progress(*key, report)
+    return _retrieve(progress, ledger, submission.recordings, takes, [], delivered)
 
 
 def _approved(

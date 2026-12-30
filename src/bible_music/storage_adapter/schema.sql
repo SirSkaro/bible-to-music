@@ -457,6 +457,7 @@ CREATE TABLE plan_runs (
 
 -- The operation names the song. Its input survives later arrangement approvals.
 CREATE TABLE generation_requests (
+    objective_id TEXT REFERENCES production_objectives (objective_id) ON DELETE CASCADE,
     run_id TEXT NOT NULL,
     operation_id TEXT NOT NULL,
     arrangement_id TEXT NOT NULL,
@@ -479,6 +480,17 @@ CREATE TABLE generation_requests (
     FOREIGN KEY (run_id, operation_id) REFERENCES paid_operations (run_id, operation_id),
     FOREIGN KEY (arrangement_id, arrangement_revision)
         REFERENCES approved_arrangements (arrangement_id, revision) ON DELETE CASCADE
+) STRICT;
+
+-- The first commission preserves the exact input, count and basis. A discount
+-- changes its admitted price, never the producer's per-request ceiling.
+CREATE TABLE production_delegations (
+    objective_id TEXT PRIMARY KEY REFERENCES production_objectives (objective_id) ON DELETE CASCADE,
+    run_id TEXT NOT NULL,
+    operation_id TEXT NOT NULL,
+    ceiling_billionths INTEGER NOT NULL CHECK (ceiling_billionths >= 0),
+    FOREIGN KEY (run_id, operation_id)
+        REFERENCES generation_requests (run_id, operation_id) ON DELETE CASCADE
 ) STRICT;
 
 -- A known result can await retrieval even after the charge is settled.

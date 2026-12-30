@@ -9,6 +9,12 @@ from bible_music.app.arranging.commands import ApproveArrangementCommand
 from bible_music.app.arranging.errors import ArrangementStorageError
 from bible_music.app.arranging.queries import LatestArrangementQuery
 from bible_music.app.arranging.views import LatestArrangementView
+from bible_music.app.generation.queries import InspectBatchQuery
+from bible_music.app.generation.views import (
+    BatchInspectionView,
+    GenerationOfferView,
+    OfferKind,
+)
 from bible_music.app.production_objectives.commands import (
     SaveProductionObjectiveCommand,
 )
@@ -27,8 +33,10 @@ from bible_music.desktop_adapter.arrangement_presenter import (
     Brief,
     Direction,
 )
+from bible_music.desktop_adapter.generation_presenter import Offer
 from bible_music.desktop_adapter.objective_presenter import (
     Batch,
+    BatchOffer,
     Generator,
     ObjectiveInspection,
 )
@@ -63,6 +71,9 @@ def test_latest_reads_the_selected_song_off_thread_and_delivers_on_the_gui_threa
         Mock(),
         Mock(),
         Mock(),
+        inspect_batch=Mock(),
+        delegate_batch=Mock(),
+        commission_next=Mock(),
         inspect_objective=Mock(),
         save_objective=Mock(),
     )
@@ -88,6 +99,9 @@ def test_preview_rejects_conflicting_directions_before_it_calls_the_artist(
         Mock(),
         Mock(),
         Mock(),
+        inspect_batch=Mock(),
+        delegate_batch=Mock(),
+        commission_next=Mock(),
         inspect_objective=Mock(),
         save_objective=Mock(),
     )
@@ -116,6 +130,9 @@ def test_approval_reports_storage_failure_for_the_displayed_proposal(
         Mock(),
         Mock(),
         Mock(),
+        inspect_batch=Mock(),
+        delegate_batch=Mock(),
+        commission_next=Mock(),
         inspect_objective=Mock(),
         save_objective=Mock(),
     )
@@ -140,6 +157,9 @@ def test_manual_resume_joins_the_workspace_exclusion_until_the_worker_finishes(
         Mock(),
         resume,
         recovery,
+        inspect_batch=Mock(),
+        delegate_batch=Mock(),
+        commission_next=Mock(),
         inspect_objective=Mock(),
         save_objective=Mock(),
     )
@@ -170,9 +190,21 @@ def test_objective_uses_the_displayed_generator_even_if_the_preference_changes(
     inspect = Mock(return_value=ObjectiveInspectionView(generator, prior))
     save = Mock(
         return_value=replace(
-            prior, generator=generator, performances=5, automatic_review=True
+            prior,
+            objective_id="new",
+            generator=generator,
+            performances=5,
+            automatic_review=True,
         )
     )
+    terms = GenerationOfferView(OfferKind.FREE, 1, 0, None, confirmation="frozen")
+    inspect_batch = Mock(
+        side_effect=[
+            BatchInspectionView("earlier", 0, 1, 0, True, terms),
+            BatchInspectionView("new", 0, 0, 5, False, terms),
+        ]
+    )
+    offer = Offer("free", 1, 0, None, confirmation="frozen")
     gateway = QtArrangementGateway(
         Mock(),
         Mock(),
@@ -180,11 +212,14 @@ def test_objective_uses_the_displayed_generator_even_if_the_preference_changes(
         Mock(),
         Mock(),
         Mock(),
+        inspect_batch=inspect_batch,
+        delegate_batch=Mock(),
+        commission_next=Mock(),
         inspect_objective=inspect,
         save_objective=save,
     )
     inspections: list[ObjectiveInspection] = []
-    results: list[Batch] = []
+    results: list[ObjectiveInspection] = []
     errors: list[str] = []
     gateway.inspect_objective(SONG, inspections.append, errors.append)
     assert qt_wait(lambda: bool(inspections))
@@ -193,6 +228,7 @@ def test_objective_uses_the_displayed_generator_even_if_the_preference_changes(
         ObjectiveInspection(
             Generator("studio", "song", "o2"),
             Batch("jazz", "1", Generator("local", "speech", None), 1, False),
+            BatchOffer("earlier", 0, 1, 0, True, offer),
         )
     ]
     draft = Batch("jazz", "1", inspections[0].preferred, 5, True)
@@ -207,5 +243,13 @@ def test_objective_uses_the_displayed_generator_even_if_the_preference_changes(
             True,
         )
     )
-    assert results == [draft]
+    assert results == [
+        ObjectiveInspection(
+            draft.generator, draft, BatchOffer("new", 0, 0, 5, False, offer)
+        )
+    ]
+    assert [call.args[0] for call in inspect_batch.call_args_list] == [
+        InspectBatchQuery(SONG, "earlier"),
+        InspectBatchQuery(SONG, "new"),
+    ]
     assert not errors

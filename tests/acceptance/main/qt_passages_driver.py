@@ -531,6 +531,28 @@ class QtPassagesDriver:
         self._click("saveObjective")
         assert self._wait_until(self._button("previewArrangement").isEnabled)
 
+    def expect_batch(self, *details: str, enabled: bool = True) -> None:
+        self._open_objective()
+        assert self._window is not None
+        terms = self._window.findChild(QLabel, "batchAuthority")
+        assert terms is not None and terms.isVisible(), "Missing batch authority"
+        for detail in details:
+            assert detail in terms.text(), terms.text()
+        assert self._button("commissionRequest").isEnabled() is enabled
+
+    def start_delegation(self) -> None:
+        assert "Delegate" in self._button("commissionRequest").text()
+        self._click("commissionRequest")
+
+    def delegate_batch(self) -> None:
+        self.start_delegation()
+        assert self._wait_until(self._button("previewArrangement").isEnabled)
+
+    def commission_next_request(self) -> None:
+        assert "Next request" in self._button("commissionRequest").text()
+        self._click("commissionRequest")
+        assert self._wait_until(self._button("previewArrangement").isEnabled)
+
     def expect_production_objective(
         self,
         approval: tuple[str, str],

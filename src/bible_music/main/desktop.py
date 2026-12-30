@@ -21,6 +21,11 @@ from bible_music.app.arranging.arranging import (
     LatestArrangement,
     PreviewArrangement,
 )
+from bible_music.app.generation.delegation import (
+    CommissionNextRequest,
+    DelegateBatch,
+    InspectBatch,
+)
 from bible_music.app.generation.generation import (
     FreeGenerator,
     GenerateTakes,
@@ -472,6 +477,11 @@ def create_workspace_window(
         observation,
         inspect_objective=InspectProductionObjective(objectives, preferences),
         save_objective=SaveProductionObjective(objectives),
+        inspect_batch=InspectBatch(arrangements, ledger, selection),
+        delegate_batch=DelegateBatch(arrangements, ledger, selection, registration),
+        commission_next=CommissionNextRequest(
+            arrangements, ledger, selection, registration
+        ),
     )
     window = PassagesWindow(
         ListPassages(store),

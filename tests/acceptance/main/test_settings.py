@@ -585,3 +585,27 @@ def test_the_first_review_can_finish_while_the_second_recording_is_still_downloa
     producer.expect_saved_matching_review()
     producer.expect_listens(2)
     traffic.complete()
+
+
+def test_a_delegated_pair_leaves_one_unused_choice_and_allows_independent_manual_work(
+    mureka_workspaces: tuple[PassagesScenario, PassagesScenario, Exchanges],
+) -> None:
+    producer, _, traffic = mureka_workspaces
+    key = token_hex()
+    producer.open_workspace()
+    producer.choose_generator("Mureka · O2")
+    producer.enter_key(key)
+    approve_verse(producer)
+    producer.allow_attempts_per_song(5)
+    producer.set_run_cap_cents(18)
+    producer.save_production_objective(3, automatic_review=False)
+    producer.expect_batch("3 remaining", "2 performances", "$0.09 maximum")
+    expect_pair(traffic, key, {"id": "8100", "status": "queued"})
+    producer.delegate_batch()
+    producer.expect_batch("2 commissioned", "1 remaining", "requires 2", enabled=False)
+    producer.inspect_request()
+    producer.expect_pair_offer(remaining=3, enabled=True)
+    expect_pair(traffic, key, None)
+    producer.request_performance()
+    producer.expect_run_budget("$0.18", "$0.00", "$0.09", "$0.00", calculated="$0.09")
+    producer.expect_batch("2 commissioned", "0 held", "1 remaining", enabled=False)

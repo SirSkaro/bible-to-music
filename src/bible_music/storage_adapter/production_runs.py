@@ -15,6 +15,7 @@ from bible_music.domain.generation_progress import (
     Recording,
 )
 from bible_music.domain.generation_request import GenerationRequest, GeneratorIdentity
+from bible_music.domain.production_objective import BatchAuthority
 from bible_music.domain.production_run import (
     ArtistRequest,
     BillableWork,
@@ -38,6 +39,7 @@ from bible_music.domain.usd import USD
 from ._song_passage import SONG_PASSAGE_FILTER, song_passage_from_row, song_passage_key
 from .arrangements import latest_approval
 from .preferences import read_preference
+from .production_objectives import latest_objective
 from .recording_storage import read_recording_storage
 from .sqlite import write_transaction
 
@@ -109,41 +111,55 @@ class SqliteProductionRuns:
         run_id: str | None = None,
         automatic_review: bool = False,
     ) -> ProductionRun:
-        request, work = quote.request, quote.work
-        reservation = Reservation(operation_id, quote.price, work)
         with self._workspace() as connection, write_transaction(connection):
-            preferred = read_preference(connection)
-            if preferred is not None and preferred != request.generator:
-                raise ValueError(
-                    "The preferred generator changed. Inspect the new offer."
-                )
-            if latest_approval(connection, work.song) != request.approval:
-                raise ValueError(
-                    "Reopen the latest approved arrangement before generating."
-                )
-            plan = work.song.plan_revision
-            linked = _linked_run_id(connection, plan)
-            run = _resolve_run(connection, linked, run_id)
-            if run is None:
-                run = ProductionRun.create(limits)
-                _add(connection, run)
-            elif (run.limits.budget, run.limits.attempts_per_song) != (
-                limits.budget,
-                limits.attempts_per_song,
-            ):
-                raise ValueError(
-                    "The run limits have changed. Reopen the song passage."
-                )
-            updated = _reserve(connection, run, reservation)
-            if linked is None:
-                connection.execute(
-                    "INSERT INTO plan_runs (plan_id, plan_revision, run_id) VALUES (?, ?, ?)",
-                    (plan.plan_id, plan.revision, run.run_id),
-                )
-            _insert_request(
-                connection, run.run_id, operation_id, request, automatic_review
+            return _admit(
+                connection, quote, limits, operation_id, run_id, automatic_review, None
             )
-            return updated
+
+    def batch_snapshot(
+        self, song: SongPassage, objective_id: str
+    ) -> tuple[BatchAuthority, ProductionRun | None]:
+        with self._snapshot() as connection:
+            batch = _batch(connection, song, objective_id)
+            linked = _linked_run_id(connection, song.plan_revision)
+            return batch, _resolve_run(connection, linked, None)
+
+    def admit_delegated(
+        self,
+        quote: GenerationQuote,
+        limits: RunLimits,
+        operation_id: str,
+        *,
+        objective_id: str,
+        delegation: GenerationQuote | None = None,
+    ) -> ProductionRun:
+        with self._workspace() as connection, write_transaction(connection):
+            batch = _batch(connection, quote.work.song, objective_id)
+            if delegation is not None:
+                batch = batch.delegate(delegation)
+            batch.require_request(quote)
+            run = _admit(
+                connection,
+                quote,
+                limits,
+                operation_id,
+                None,
+                batch.objective.automatic_review,
+                objective_id,
+            )
+            if delegation is not None:
+                connection.execute(
+                    """INSERT INTO production_delegations
+                       (objective_id, run_id, operation_id, ceiling_billionths)
+                       VALUES (?, ?, ?, ?)""",
+                    (
+                        objective_id,
+                        run.run_id,
+                        operation_id,
+                        delegation.price.amount.billionths,
+                    ),
+                )
+            return run
 
     def begin_submission(
         self, run_id: str, operation_id: str, quote: GenerationQuote
@@ -333,18 +349,86 @@ def _save_evidence(
     )
 
 
+def _batch(
+    connection: Connection, song: SongPassage, objective_id: str
+) -> BatchAuthority:
+    objective = latest_objective(connection, song)
+    if objective is None or objective.objective_id != objective_id:
+        raise ValueError("Reopen the current production objective.")
+    rows = connection.execute(
+        """SELECT op.*, request.*, delegation.ceiling_billionths
+           FROM generation_requests AS request
+           JOIN paid_operations AS op USING (run_id, operation_id)
+           LEFT JOIN production_delegations AS delegation
+                USING (objective_id, run_id, operation_id)
+           WHERE request.objective_id = ? ORDER BY op.position""",
+        (objective_id,),
+    )
+    first = rows.fetchone()
+    if first is None:
+        return BatchAuthority(objective)
+    terms = GenerationQuote(
+        read_request(first),
+        Generation(song, first["choices"]),
+        RequestPrice(
+            USD(first["ceiling_billionths"]), PriceBasis(first["price_basis"])
+        ),
+    )
+    return BatchAuthority(objective, terms, (_operation(first), *map(_operation, rows)))
+
+
+def _admit(
+    connection: Connection,
+    quote: GenerationQuote,
+    limits: RunLimits,
+    operation_id: str,
+    run_id: str | None,
+    automatic_review: bool,
+    objective_id: str | None,
+) -> ProductionRun:
+    request, work = quote.request, quote.work
+    reservation = Reservation(operation_id, quote.price, work)
+    preferred = read_preference(connection)
+    if preferred is not None and preferred != request.generator:
+        raise ValueError("The preferred generator changed. Inspect the new offer.")
+    if latest_approval(connection, work.song) != request.approval:
+        raise ValueError("Reopen the latest approved arrangement before generating.")
+    plan = work.song.plan_revision
+    linked = _linked_run_id(connection, plan)
+    run = _resolve_run(connection, linked, run_id)
+    if run is None:
+        run = ProductionRun.create(limits)
+        _add(connection, run)
+    elif (run.limits.budget, run.limits.attempts_per_song) != (
+        limits.budget,
+        limits.attempts_per_song,
+    ):
+        raise ValueError("The run limits have changed. Reopen the song passage.")
+    updated = _reserve(connection, run, reservation)
+    if linked is None:
+        connection.execute(
+            "INSERT INTO plan_runs (plan_id, plan_revision, run_id) VALUES (?, ?, ?)",
+            (plan.plan_id, plan.revision, run.run_id),
+        )
+    _insert_request(
+        connection, run.run_id, operation_id, request, automatic_review, objective_id
+    )
+    return updated
+
+
 def _insert_request(
     connection: Connection,
     run_id: str,
     operation_id: str,
     request: GenerationRequest,
     automatic_review: bool,
+    objective_id: str | None,
 ) -> None:
     connection.execute(
         """INSERT INTO generation_requests
            (run_id, operation_id, arrangement_id, arrangement_revision,
-            provider, generator, model, lyrics, prompt, settings, lead_vocal, automatic_review)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            provider, generator, model, lyrics, prompt, settings, lead_vocal, automatic_review, objective_id)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (
             run_id,
             operation_id,
@@ -358,6 +442,7 @@ def _insert_request(
             request.settings,
             request.lead_vocal,
             automatic_review,
+            objective_id,
         ),
     )
 

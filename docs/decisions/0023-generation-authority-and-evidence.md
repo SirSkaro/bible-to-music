@@ -27,6 +27,23 @@ Keep **one operation identity within the production run**. The [run](../../src/b
 
 **Scope of history.** A completed operation remains in history. An outstanding operation may lack a provider job ID or a working recovery adapter. Neither condition grants another purchase. Listing history must work without checking credentials or pricing a new request. After deliberate [deletion of a finished plan](0010-local-sqlite-persistence.md#offline-generation), the ledger retains its financial history even though requests and recordings have been removed.
 
+## Batch delegation
+
+**5.2.2.** The producer authorizes a class of requests for one saved objective. [The application](../../src/bible_music/app/generation/delegation.py) inspects a concrete proposal for the exact song, approval and generator. The first admission binds that proposal and grants one operation. Each subsequent admission requires the same current objective. Superseding it never transfers permission or past commissions. A failed price check starts nothing. Rejection after admission releases holds and preserves the delegated terms.
+
+| Question | Manual request | Delegated request |
+| --- | --- | --- |
+| Which consent applies? | The exact inspected quote and any named run. | The displayed objective and authorized whole-request ceiling, including basis, count and prepared input. |
+| What if the price falls? | Reinspect and confirm. | Admit and submit the lower checked quote. Preserve the original ceiling for later checks. |
+| What limits the choices? | Remaining attempts for this song in the run. | Also require room in the named batch for every choice. |
+| Which review instruction travels with the operation? | The producer’s choice for this request. | The saved objective’s choice, copied at admission. |
+
+**Local preview and checked price.** Before an online check the run must have capacity for the authorized request. For a delegated request use its saved ceiling. A local catalog preview may lose the producer’s discount after restart. A higher catalog amount alone cannot raise that ceiling or decide the current checked price. Missing pricing, a changed basis or a checked price above the ceiling blocks the request. A ceiling on an estimate leaves [settlement policy](0002-replaceable-workflow-steps.md#offline-accounting-contract) unchanged.
+
+**One source of progress.** For a fixed target, accepting held choices conserves the number remaining. Rejection increases the remainder by the released choices. With three of five commissioned and two held, a sixth cannot fit. Acceptance completes the batch even if both WAVs are subsequently lost. [Executable law](../../tests/unit/domain/test_batch_authority.py) · [Atomic admission](0010-local-sqlite-persistence.md#production-objectives)
+
+**Dependency direction.** The application distinguishes manual and delegated consent before admission. The generator receives only the exact admitted request. The existing one-use send guard, recovery and registration serve both routes. A future scheduler can drive the next request without acquiring a way to change the delegation. Opening a workspace never commissions new work.
+
 ## Offers, history and recovery
 
 | Question | Who answers | Limits of the answer |

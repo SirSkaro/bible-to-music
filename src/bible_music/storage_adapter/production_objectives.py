@@ -56,25 +56,31 @@ class SqliteProductionObjectives:
     def latest_objective(self, song: SongPassage) -> Optional[ProductionObjective]:
         try:
             with self._connect() as connection:
-                row = connection.execute(
-                    f"""
-                    SELECT objective.* FROM production_objectives AS objective
-                    JOIN arrangement_revisions USING (arrangement_id, revision)
-                    WHERE {SONG_PASSAGE_FILTER} ORDER BY objective.position DESC LIMIT 1
-                """,
-                    song_passage_key(song),
-                ).fetchone()
-                if row is None:
-                    return None
-                return ProductionObjective.reconstitute(
-                    row["objective_id"],
-                    song,
-                    ArrangementRevision(row["arrangement_id"], row["revision"]),
-                    GeneratorIdentity(row["provider"], row["engine"], row["model"]),
-                    row["performances"],
-                    bool(row["automatic_review"]),
-                )
+                return latest_objective(connection, song)
         except (Error, ValueError, TypeError) as error:
             raise ObjectiveStorageError(
                 "Could not read the production objective."
             ) from error
+
+
+def latest_objective(
+    connection: Connection, song: SongPassage
+) -> Optional[ProductionObjective]:
+    row = connection.execute(
+        f"""
+        SELECT objective.* FROM production_objectives AS objective
+        JOIN arrangement_revisions USING (arrangement_id, revision)
+        WHERE {SONG_PASSAGE_FILTER} ORDER BY objective.position DESC LIMIT 1
+    """,
+        song_passage_key(song),
+    ).fetchone()
+    if row is None:
+        return None
+    return ProductionObjective.reconstitute(
+        row["objective_id"],
+        song,
+        ArrangementRevision(row["arrangement_id"], row["revision"]),
+        GeneratorIdentity(row["provider"], row["engine"], row["model"]),
+        row["performances"],
+        bool(row["automatic_review"]),
+    )

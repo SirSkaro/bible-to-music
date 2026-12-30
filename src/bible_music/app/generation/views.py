@@ -107,3 +107,13 @@ class RecoveryCheckView(View):
     """A stale wake-up can finish without attempting recovery."""
 
     progress: GenerationProgressView | None
+
+
+@dataclass(frozen=True)
+class BatchInspectionView(View):
+    objective_id: str
+    commissioned: int
+    held: int
+    remaining: int
+    delegated: bool
+    offer: GenerationOfferView

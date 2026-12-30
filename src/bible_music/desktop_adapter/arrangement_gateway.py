@@ -17,16 +17,21 @@ from bible_music.app.arranging.ports.inbound import (
 from bible_music.app.arranging.queries import LatestArrangementQuery
 from bible_music.app.arranging.views import ArrangementView, DirectionView
 from bible_music.app.generation.commands import (
+    CommissionNextRequestCommand,
+    DelegateBatchCommand,
     GenerateTakesCommand,
     ResumeGenerationCommand,
 )
 from bible_music.app.generation.errors import GenerationFailed, GenerationRejected
 from bible_music.app.generation.ports.inbound import (
+    CommissionNextRequestPort,
+    DelegateBatchPort,
     GenerateTakesPort,
+    InspectBatchPort,
     InspectGenerationPort,
     ResumeGenerationPort,
 )
-from bible_music.app.generation.queries import InspectGenerationQuery
+from bible_music.app.generation.queries import InspectBatchQuery, InspectGenerationQuery
 from bible_music.app.generation.views import (
     AllowanceView,
     GenerationOfferView,
@@ -78,7 +83,13 @@ from .generation_presenter import (
     Offer,
     RequestPreview,
 )
-from .objective_presenter import Batch, Generator, ObjectiveInspection
+from .objective_presenter import (
+    Batch,
+    BatchOffer,
+    DelegationConsent,
+    Generator,
+    ObjectiveInspection,
+)
 from .workspace_recovery import WorkspaceRecovery
 
 
@@ -95,6 +106,9 @@ class QtArrangementGateway(BackgroundGateway):
         *,
         inspect_objective: InspectProductionObjectivePort,
         save_objective: SaveProductionObjectivePort,
+        inspect_batch: InspectBatchPort,
+        delegate_batch: DelegateBatchPort,
+        commission_next: CommissionNextRequestPort,
     ) -> None:
         super().__init__(
             (
@@ -118,6 +132,28 @@ class QtArrangementGateway(BackgroundGateway):
         self._recovery = recovery
         self._inspect_objective = inspect_objective
         self._save_objective = save_objective
+        self._inspect_batch = inspect_batch
+        self._delegate_batch = delegate_batch
+        self._commission_next = commission_next
+
+    def _objective(
+        self,
+        song: SongPassage,
+        preferred: Generator,
+        saved: Optional[ProductionObjectiveView],
+    ) -> ObjectiveInspection:
+        if saved is None:
+            return ObjectiveInspection(preferred, None)
+        view = self._inspect_batch(InspectBatchQuery(song, saved.objective_id))
+        offer = BatchOffer(
+            view.objective_id,
+            view.commissioned,
+            view.held,
+            view.remaining,
+            view.delegated,
+            _offer(view.offer),
+        )
+        return ObjectiveInspection(preferred, _batch(saved), offer)
 
     def inspect_objective(
         self,
@@ -127,9 +163,7 @@ class QtArrangementGateway(BackgroundGateway):
     ) -> None:
         def read() -> ObjectiveInspection:
             view = self._inspect_objective(InspectProductionObjectiveQuery(song))
-            return ObjectiveInspection(
-                _generator(view.preferred), _batch(view.saved) if view.saved else None
-            )
+            return self._objective(song, _generator(view.preferred), view.saved)
 
         self._perform(read, loaded, failed)
 
@@ -137,7 +171,7 @@ class QtArrangementGateway(BackgroundGateway):
         self,
         song: SongPassage,
         draft: Batch,
-        saved: Callable[[Batch], None],
+        saved: Callable[[ObjectiveInspection], None],
         failed: Callable[[str], None],
     ) -> None:
         command = SaveProductionObjectiveCommand(
@@ -147,7 +181,13 @@ class QtArrangementGateway(BackgroundGateway):
             draft.count,
             draft.automatic_review,
         )
-        self._perform(lambda: _batch(self._save_objective(command)), saved, failed)
+        self._perform(
+            lambda: self._objective(
+                song, draft.generator, self._save_objective(command)
+            ),
+            saved,
+            failed,
+        )
 
     def inspect_generation(
         self,
@@ -193,14 +233,47 @@ class QtArrangementGateway(BackgroundGateway):
             automatic_review=consent.automatic_review,
         )
 
+        self._submit(lambda: self._generate(command), saved, failed)
+
+    def delegate_batch(
+        self,
+        song: SongPassage,
+        consent: DelegationConsent,
+        saved: Callable[[GenerationResult], None],
+        failed: Callable[[str], None],
+    ) -> None:
+        command = DelegateBatchCommand(
+            song,
+            consent.objective_id,
+            uuid4().hex,
+            consent.attempts_per_song,
+            USD(consent.budget_billionths),
+            consent.confirmation,
+        )
+        self._submit(lambda: self._delegate_batch(command), saved, failed)
+
+    def commission_next(
+        self,
+        song: SongPassage,
+        objective_id: str,
+        saved: Callable[[GenerationResult], None],
+        failed: Callable[[str], None],
+    ) -> None:
+        command = CommissionNextRequestCommand(song, objective_id, uuid4().hex)
+        self._submit(lambda: self._commission_next(command), saved, failed)
+
+    def _submit(
+        self,
+        action: Callable[[], GenerationProgressView],
+        saved: Callable[[GenerationResult], None],
+        failed: Callable[[str], None],
+    ) -> None:
         def submitted(result: GenerationResult) -> None:
             if self._recovery:
                 self._recovery.wake()
             saved(result)
 
-        self._perform(
-            lambda: present_operation(self._generate(command)), submitted, failed
-        )
+        self._perform(lambda: present_operation(action()), submitted, failed)
 
     def resume(
         self,

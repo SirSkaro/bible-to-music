@@ -56,7 +56,18 @@ For example, plan five WaveSpeed performances even when you have only one attemp
 
 Reopen the song and select **Production objective** to see the saved batch. A new approval or generator preference changes the proposed terms below the summary. **Save new objective** makes the changed intention current and preserves the earlier record. Leaving the tab discards unsaved edits. Deleting the passage plan removes all of its saved objectives after [confirmation](../domain/conditional-authority.md#delete-and-clean-up).
 
-[Offline example](../../tests/acceptance/main/test_wavespeed_generation.py) · [Delegating work is planned for 5.2.2](../roadmap.md#52-production-objectives)
+## Delegate a batch
+
+1. On **Arrangement**, set the proposed run cap and attempts per song before the first request. Later requests share that run. For example, allow three attempts and a $1 cap, then save a two-performance WaveSpeed objective.
+2. On **Production objective**, check the saved count, approval, generator and review choice. Read the prepared input for a quoted generator. The displayed ceiling covers **one whole request**, even when it commissions several performances. With an estimate the eventual debit may be higher.
+3. Choose **Delegate batch and start first request**. For WaveSpeed this sends the lyrics and prompt for a price check and can purchase a performance. The first successful admission records authority for the batch and holds resources for just that request. A $0.035 checked estimate against a $0.07 ceiling only reserves $0.035.
+4. Check **commissioned**, **held** and **remaining**. Choose **Next request** to commission one more request within the original terms. No purchase follows automatically, even after reopening. Use the generation history on **Arrangement** to recover a request or inspect delivery and spending.
+
+If a reply is lost, the choices remain held. A proven rejection releases them. An accepted performance counts even if the provider loses its recording. **Batch complete** means every requested performance was commissioned. Check recording and review progress separately.
+
+Changing the draft disables commissioning. Restore the saved choices or explicitly save a successor. A successor ends the previous delegation for new purchases. Its own count starts fresh and needs fresh delegation. Existing work keeps its original review choice and continues against the same run. Changing the workspace generator or approving a different arrangement cannot silently redirect a batch.
+
+[Offline single and lost reply](../../tests/acceptance/main/test_wavespeed_generation.py) · [Pair and manual purchase](../../tests/acceptance/main/test_settings.py) · [Authority rules](../domain/conditional-authority.md#save-a-production-objective)
 
 ## Authorize a quoted request
 

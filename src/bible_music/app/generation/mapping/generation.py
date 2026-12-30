@@ -2,11 +2,13 @@ from typing import cast
 
 from bible_music.domain.generation_progress import GenerationProgress
 from bible_music.domain.generation_request import GenerationRequest
+from bible_music.domain.production_objective import BatchAuthority
 from bible_music.domain.production_run import Generation, ProductionRun, RequestPrice
 from bible_music.domain.scripture import SongPassage
 
 from ..views import (
     AllowanceView,
+    BatchInspectionView,
     GenerationHistoryEntryView,
     GenerationHistoryView,
     GenerationOfferView,
@@ -107,4 +109,18 @@ def generation_progress(
         reservation.price.amount.billionths,
         reservation.price.basis.value,
         disputed.billionths if disputed is not None else None,
+    )
+
+
+def batch_inspection(
+    batch: BatchAuthority, offer: GenerationOfferView
+) -> BatchInspectionView:
+    usage = batch.usage
+    return BatchInspectionView(
+        batch.objective.objective_id,
+        usage.used,
+        usage.held,
+        usage.remaining,
+        batch.terms is not None,
+        offer,
     )

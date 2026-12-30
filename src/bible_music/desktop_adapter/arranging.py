@@ -1,6 +1,7 @@
 """Creative direction and inspection of one saved song passage."""
 
 from contextlib import ExitStack
+from functools import partial
 
 from PySide6.QtCore import QSignalBlocker, Qt, Signal
 from PySide6.QtGui import QCloseEvent
@@ -22,6 +23,7 @@ from bible_music.domain.creative_direction import Authority, Latitude, Structure
 from bible_music.domain.scripture import SongPassage
 
 from .arrangement_presenter import ArrangementPresenter, ArrangementVm, Directions
+from .arrangement_text import raw_text, show_text
 from .generation_controls import GenerationControls
 from .objective_controls import ObjectiveControls
 
@@ -131,6 +133,11 @@ class ArrangementEditor(QWidget):
         self._details.addTab(self._request, "Request preview")
         self._objective = ObjectiveControls(self._presenter)
         self._details.addTab(self._objective, "Production objective")
+        self._detail_actions = {
+            self._description: partial(self._presenter.inspect_request, False),
+            self._request: partial(self._presenter.inspect_request, True),
+            self._objective: self._presenter.open_objective,
+        }
         self._details.currentChanged.connect(self._select_detail)
         layout.addWidget(self._details)
         buttons = QHBoxLayout()
@@ -146,11 +153,7 @@ class ArrangementEditor(QWidget):
         buttons.addWidget(self._approve_button)
 
     def _select_detail(self) -> None:
-        current = self._details.currentWidget()
-        if current is self._objective:
-            self._presenter.open_objective()
-        else:
-            self._presenter.inspect_request(current is self._request)
+        self._detail_actions[self._details.currentWidget()]()
 
     def open_song(self, song: SongPassage, heading: str, text: str) -> None:
         if self._presenter.open_song(song):
@@ -161,7 +164,7 @@ class ArrangementEditor(QWidget):
         self._presenter.edit(self._directions())
 
     def _directions(self) -> Directions:
-        prompt = _raw_text(self._prompt)
+        prompt = raw_text(self._prompt)
         return Directions(
             structure_authority=self._structure_authority.currentText(),
             fixed_structure=self._structure.currentText(),
@@ -187,10 +190,10 @@ class ArrangementEditor(QWidget):
         self._structure_stack.setEnabled(view.structure_enabled)
         self._genre.setEnabled(view.genre_enabled)
         self._prompt.setEnabled(view.prompt_enabled)
-        _show_text(self._description, view.description)
+        show_text(self._description, view.description)
         self._preview.setEnabled(view.preview_enabled)
         self._approve_button.setEnabled(view.approve_enabled)
-        _show_text(self._request, view.generation.request_preview)
+        show_text(self._request, view.generation.request_preview)
         with QSignalBlocker(self._details):
             self._details.setTabVisible(
                 self._details.indexOf(self._request),
@@ -229,16 +232,6 @@ class ArrangementEditor(QWidget):
             super().closeEvent(event)
         else:
             event.ignore()
-
-
-def _raw_text(editor: QPlainTextEdit) -> str:
-    # Qt's toPlainText converts nonbreaking spaces inside a fixed prompt.
-    return editor.document().toRawText().replace("\u2029", "\n")
-
-
-def _show_text(editor: QPlainTextEdit, text: str) -> None:
-    if _raw_text(editor) != text:
-        editor.setPlainText(text)
 
 
 def _authority(form: QFormLayout, role: str, editor: QWidget) -> QComboBox:

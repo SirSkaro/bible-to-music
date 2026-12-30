@@ -15,7 +15,13 @@ from .generation_presenter import (
     GenerationState,
     GenerationVm,
 )
-from .objective_presenter import Batch, ObjectiveInspection, ObjectiveState, ObjectiveVm
+from .objective_presenter import (
+    Batch,
+    DelegationConsent,
+    ObjectiveInspection,
+    ObjectiveState,
+    ObjectiveVm,
+)
 
 
 class Direction(NamedTuple):
@@ -63,7 +69,23 @@ class ArrangementGateway[Song](Protocol):
         self,
         song: Song,
         draft: Batch,
-        saved: Callable[[Batch], None],
+        saved: Callable[[ObjectiveInspection], None],
+        failed: Callable[[str], None],
+    ) -> None: ...
+
+    def delegate_batch(
+        self,
+        song: Song,
+        consent: DelegationConsent,
+        saved: Callable[[GenerationResult], None],
+        failed: Callable[[str], None],
+    ) -> None: ...
+
+    def commission_next(
+        self,
+        song: Song,
+        objective_id: str,
+        saved: Callable[[GenerationResult], None],
         failed: Callable[[str], None],
     ) -> None: ...
 
@@ -214,7 +236,9 @@ class _State[Song](NamedTuple):
             closed=self.closing and not self.busy,
             generation=self.generation.view(busy=self.busy),
             objective_available=self.approval is not None,
-            objective=self.objective.view() if self.objective else None,
+            objective=self.objective.view(self.generation.allowance())
+            if self.objective
+            else None,
         )
 
 
@@ -315,7 +339,7 @@ class ArrangementPresenter[Song]:
                 objective.draft, count=count, automatic_review=automatic_review
             )
             self._state.on_next(
-                replace(state, objective=ObjectiveState(draft, objective.saved))
+                replace(state, objective=replace(objective, draft=draft, error=""))
             )
 
     def save_objective(self) -> None:
@@ -327,7 +351,9 @@ class ArrangementPresenter[Song]:
         self._gateway.save_objective(
             state.song,
             cast(Batch, objective.draft),
-            lambda saved: self._objective_done(ObjectiveState(saved, saved)),
+            lambda saved: self._objective_done(
+                ObjectiveState(saved.saved, saved.saved, batch=saved.batch)
+            ),
             lambda reason: self._objective_done(replace(objective, error=reason)),
         )
 
@@ -337,6 +363,37 @@ class ArrangementPresenter[Song]:
             self._refresh_generation(state)
         else:
             self._state.on_next(replace(state, busy=False))
+
+    def commission(self) -> None:
+        state = self._state.value
+        if state.busy or state.objective is None or state.song is None:
+            return
+        proposed = state.generation.allowance()
+        batch = state.objective.permitted(proposed)
+        if batch is None:
+            return
+        self._state.on_next(
+            replace(
+                state,
+                busy=True,
+                objective=replace(state.objective, error="Commissioning…"),
+            )
+        )
+        if batch.delegated:
+            self._gateway.commission_next(
+                state.song, batch.objective_id, self._generated, self._generation_done
+            )
+            return
+        allowance = batch.offer.allowance or proposed
+        consent = DelegationConsent(
+            batch.objective_id,
+            allowance.limit,
+            allowance.budget_billionths,
+            cast(str, batch.offer.confirmation),
+        )
+        self._gateway.delegate_batch(
+            state.song, consent, self._generated, self._generation_done
+        )
 
     def set_automatic_review(self, enabled: bool) -> None:
         self._change_generation(
@@ -421,6 +478,8 @@ class ArrangementPresenter[Song]:
 
     def _generation_done(self, status: str) -> None:
         state = self._state.value
+        if state.objective:
+            state = replace(state, objective=replace(state.objective, error=status))
         self._refresh_generation(state.generating(status))
 
     def _refresh_generation(self, state: _State[Song]) -> None:
@@ -447,10 +506,23 @@ class ArrangementPresenter[Song]:
         generation = state.generation.inspected(inspection)
         if changes:
             generation = generation.refreshed(state.generation, changes)
+        if state.objective and state.objective.batch and not state.closing:
+            objective = state.objective
+            self._state.on_next(replace(state, generation=generation))
+            self._gateway.inspect_objective(
+                cast(Song, state.song),
+                lambda inspection: self._objective_done(
+                    replace(objective, saved=inspection.saved, batch=inspection.batch)
+                ),
+                lambda reason: self._objective_done(ObjectiveState(error=reason)),
+            )
+            return
         self._state.on_next(replace(state, busy=False, generation=generation))
 
     def _inspection_failed(self, reason: str) -> None:
         state = self._state.value
+        if state.objective:
+            state = replace(state, objective=ObjectiveState(error=reason))
         self._state.on_next(
             replace(
                 state, busy=False, generation=state.generation.inspection_failed(reason)

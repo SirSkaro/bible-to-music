@@ -166,6 +166,7 @@ source_modules = ["bible_music.desktop_adapter"]
 forbidden_modules = [
     "bible_music.app.arranging.arranging",
     "bible_music.app.generation.generation",
+    "bible_music.app.generation.delegation",
     "bible_music.app.settings.preferences", "bible_music.app.settings.credentials",
     "bible_music.app.passage_planning.delete_passage_plan",
     "bible_music.app.passage_planning.list_passages",
@@ -204,7 +205,7 @@ forbidden_modules = [
     "bible_music.app", "bible_music.domain",
     "bible_music.desktop_adapter.arranging", "bible_music.desktop_adapter.arrangement_gateway",
     "bible_music.desktop_adapter.generation_controls",
-    "bible_music.desktop_adapter.objective_controls",
+    "bible_music.desktop_adapter.objective_controls", "bible_music.desktop_adapter.arrangement_text",
     "bible_music.desktop_adapter.take_review", "bible_music.desktop_adapter.take_review_gateway",
     "bible_music.desktop_adapter.passage_planner", "bible_music.desktop_adapter.passage_gateway",
     "bible_music.desktop_adapter.playback", "PySide6",

@@ -22,6 +22,8 @@ from bible_music.desktop_adapter.generation_presenter import (
 )
 from bible_music.desktop_adapter.objective_presenter import (
     Batch,
+    BatchOffer,
+    DelegationConsent,
     Generator,
     ObjectiveInspection,
 )
@@ -842,7 +844,7 @@ def test_save_freezes_the_approved_choices_without_toggling_manual_review(
     song, draft, saved, _ = editor.gateway.save_objective.call_args.args
     assert song == SONG
     assert draft == Batch("fifth", "3", studio, 5, True)
-    saved(draft)
+    saved(ObjectiveInspection(studio, draft))
     assert not editor.view.busy
     assert not editor.generation.automatic_review
     assert editor.view.objective.saved == (
@@ -915,7 +917,7 @@ def test_reopening_saves_only_a_distinct_intention_and_keeps_failed_edits(
     editor.gateway.save_objective.call_args.args[3]("Save failed")
     view = editor.view.objective
     assert view.count == 2 and not view.automatic_review
-    assert view.saved == original.description
+    assert view.saved == original.describe(False)
     assert view.error == "Save failed" and view.can_save
 
 
@@ -954,3 +956,91 @@ def test_opening_an_objective_withdraws_manual_price_confirmation(
     assert not editor.generation.generate_enabled
     editor.presenter.generate()
     editor.gateway.generate.assert_not_called()
+
+
+def test_delegate_the_displayed_batch_only_once_and_refresh_both_allowances(
+    editor: Editor,
+) -> None:
+    editor.open(JAZZ_CHORUS)
+    editor.presenter.set_cap_cents(20)
+    editor.presenter.open_objective()
+    draft = Batch("fifth", "3", Generator("studio", "song", None), 4, True)
+    offer = Offer(
+        "quoted", 2, 90_000_000, None, preview=PREVIEW, confirmation="original"
+    )
+    batch = BatchOffer("saved", 0, 0, 4, False, offer)
+    editor.gateway.inspect_objective.call_args.args[1](
+        ObjectiveInspection(draft.generator, draft, batch)
+    )
+    view = editor.view.objective
+    assert view.can_commission and "Delegate" in view.action
+    assert "2 performances" in view.authority and "$0.09 maximum" in view.authority
+    assert "Request lyrics" in view.preview
+    assert "Set the proposed run limits" in view.authority
+    assert "Open Request preview" not in view.authority
+    editor.presenter.commission()
+    editor.presenter.commission()
+    assert editor.view.busy
+    editor.gateway.delegate_batch.assert_called_once()
+    song, consent, saved, _ = editor.gateway.delegate_batch.call_args.args
+    assert (song, consent) == (
+        SONG,
+        DelegationConsent("saved", 3, 200_000_000, "original"),
+    )
+    editor.offer = replace(
+        offer,
+        allowance=Allowance(3, 1, 200_000_000, 90_000_000, 0, 110_000_000),
+        refusal="Insufficient attempts.",
+    )
+    saved(completed_generation(("a", "b"), 2))
+    refreshed = BatchOffer("saved", 2, 0, 2, True, editor.offer)
+    editor.gateway.inspect_objective.call_args.args[1](
+        ObjectiveInspection(draft.generator, draft, refreshed)
+    )
+    view = editor.view.objective
+    assert not view.can_commission and "Insufficient attempts" in view.authority
+    assert "Set the proposed run limits" not in view.authority
+    assert "2 commissioned" in view.authority and "2 remaining" in view.authority
+    assert "No work authorized" not in view.saved
+    assert not editor.view.busy
+    editor.presenter.commission()
+    editor.gateway.commission_next.assert_not_called()
+    editor.gateway.generate.assert_not_called()
+
+
+def test_editing_the_terms_withdraws_next_request_until_the_saved_values_are_restored(
+    editor: Editor,
+) -> None:
+    editor.presenter.commission()
+    editor.open(JAZZ_CHORUS)
+    editor.presenter.commission()
+    editor.presenter.open_objective()
+    draft = Batch("fifth", "3", Generator("studio", "song", None), 2, False)
+    offer = Offer(
+        "quoted",
+        1,
+        70_000_000,
+        Allowance(3, 2, 200_000_000, 0, 0, 130_000_000),
+        price_basis="estimate",
+    )
+    batch = BatchOffer("saved", 1, 0, 1, True, offer)
+    editor.gateway.inspect_objective.call_args.args[1](
+        ObjectiveInspection(draft.generator, draft, batch)
+    )
+    assert "1 performance · $0.07 estimate" in editor.view.objective.authority
+    assert "actual charge may differ" in editor.view.objective.authority
+    editor.presenter.edit_objective(3, False)
+    assert not editor.view.objective.can_commission
+    editor.presenter.commission()
+    editor.gateway.commission_next.assert_not_called()
+    editor.presenter.edit_objective(2, False)
+    assert editor.view.objective.action == "Next request"
+    editor.presenter.commission()
+    _, key, _, failed = editor.gateway.commission_next.call_args.args
+    assert key == "saved"
+    assert editor.presenter.request_close() is False
+    failed("Missing price")
+    assert editor.view.closed
+    assert editor.view.objective.error == "Missing price"
+    editor.gateway.inspect_objective.assert_called_once()
+    editor.gateway.delegate_batch.assert_not_called()

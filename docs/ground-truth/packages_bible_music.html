@@ -52,6 +52,9 @@
           class commands {
           }
           style commands fill:#99DDFF
+          class delegation {
+          }
+          style delegation fill:#99DDFF
           class errors {
           }
           style errors fill:#99DDFF
@@ -361,6 +364,9 @@
           class arrangement_presenter {
           }
           style arrangement_presenter fill:#AAAA00
+          class arrangement_text {
+          }
+          style arrangement_text fill:#AAAA00
           class arranging {
           }
           style arranging fill:#AAAA00
@@ -639,6 +645,15 @@
           commands --> arrangement
           commands --> scripture
           commands --> usd
+          delegation --> commands
+          delegation --> errors
+          delegation --> generation
+          delegation --> generation
+          delegation --> outbound
+          delegation --> queries
+          delegation --> views
+          delegation --> production_objective
+          delegation --> production_run
           errors --> production_run
           generation --> commands
           generation --> errors
@@ -656,11 +671,13 @@
           generation --> usd
           generation --> generation_progress
           generation --> generation_request
+          generation --> production_objective
           generation --> production_run
           generation --> scripture
           outbound --> arrangement
           outbound --> generation_progress
           outbound --> generation_request
+          outbound --> production_objective
           outbound --> production_run
           outbound --> scripture
           outbound --> take
@@ -932,6 +949,7 @@
           arrangement_presenter --> generation_presenter
           arrangement_presenter --> objective_presenter
           arranging --> arrangement_presenter
+          arranging --> arrangement_text
           arranging --> generation_controls
           arranging --> objective_controls
           arranging --> creative_direction
@@ -942,7 +960,9 @@
           keeper_controls --> take_review_gateway_contract
           keeper_presenter --> take_review_gateway_contract
           objective_controls --> arrangement_presenter
+          objective_controls --> arrangement_text
           objective_controls --> objective_presenter
+          objective_presenter --> generation_presenter
           passage_gateway --> commands
           passage_gateway --> errors
           passage_gateway --> inbound
@@ -1038,6 +1058,7 @@
           production_deletion --> take
           production_objective --> arrangement
           production_objective --> generation_request
+          production_objective --> production_run
           production_objective --> scripture
           production_run --> generation_request
           production_run --> recording_storage
@@ -1138,6 +1159,7 @@
           whisper --> lyric_words
           whisper --> take_review
           desktop --> arranging
+          desktop --> delegation
           desktop --> generation
           desktop --> outbound
           desktop --> recovery
@@ -1266,6 +1288,7 @@
           production_runs --> arrangement
           production_runs --> generation_progress
           production_runs --> generation_request
+          production_runs --> production_objective
           production_runs --> production_run
           production_runs --> scripture
           production_runs --> take
@@ -1273,6 +1296,7 @@
           production_runs --> _song_passage
           production_runs --> arrangements
           production_runs --> preferences
+          production_runs --> production_objectives
           production_runs --> recording_storage
           production_runs --> sqlite
           recording_storage --> errors

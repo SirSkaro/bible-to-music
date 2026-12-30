@@ -7,6 +7,7 @@ from bible_music.domain.generation_request import (
     GenerationRequest,
     GeneratorIdentity,
 )
+from bible_music.domain.production_objective import BatchAuthority
 from bible_music.domain.production_run import (
     GenerationQuote,
     ProductionRun,
@@ -99,13 +100,37 @@ class PlanRunReader(Protocol):
         ...
 
 
-class GenerationLedger(GenerationRecords, PlanRunReader, Protocol):
+class SubmissionRecords(GenerationRecords, Protocol):
     def reject_unsubmitted(
         self, run_id: str, operation_id: str, quote: GenerationQuote
     ) -> None:
         """Release a local refusal only while the exact reservation is still fresh."""
         ...
 
+
+class BatchReader(Protocol):
+    def batch_snapshot(
+        self, song: SongPassage, objective_id: str
+    ) -> tuple[BatchAuthority, Optional[ProductionRun]]:
+        """Read the named current objective, linked operations and run together."""
+        ...
+
+
+class BatchLedger(BatchReader, SubmissionRecords, Protocol):
+    def admit_delegated(
+        self,
+        quote: GenerationQuote,
+        limits: RunLimits,
+        operation_id: str,
+        *,
+        objective_id: str,
+        delegation: Optional[GenerationQuote] = None,
+    ) -> ProductionRun:
+        """Start the delegation on first admission or require the saved authority."""
+        ...
+
+
+class GenerationLedger(SubmissionRecords, PlanRunReader, Protocol):
     def admit(
         self,
         quote: GenerationQuote,

@@ -150,6 +150,33 @@ def test_saving_a_production_objective_commissions_nothing(
     wavespeed.complete()
 
 
+def test_delegating_a_batch_commissions_one_request_at_a_time(
+    producer: PassagesScenario, wavespeed: WaveSpeedStudio
+) -> None:
+    inspect_song(producer)
+    producer.allow_attempts_per_song(3)
+    producer.save_production_objective(2, automatic_review=True)
+    producer.expect_batch("0 commissioned", "2 remaining", "$0.07 estimate")
+    wavespeed.discounted_estimate(0.035)
+    wavespeed.accept()
+    producer.delegate_batch()
+    producer.expect_batch("1 commissioned", "0 held", "1 remaining", "$0.07 estimate")
+    wavespeed.complete()
+
+    producer.restart()
+    producer.open_source_passage("Titus 1:1")
+    producer.arrange_song_passage(1)
+    producer.expect_run_budget("$1.00", "$0.00", "$0.00", "$0.965", calculated="$0.035")
+    producer.expect_batch("1 commissioned", "1 remaining", "$0.07 estimate")
+    wavespeed.list_price_estimate()
+    wavespeed.accept()
+    producer.commission_next_request()
+    producer.expect_batch(
+        "2 commissioned", "0 remaining", "Batch complete", enabled=False
+    )
+    wavespeed.complete()
+
+
 def test_the_installed_generator_uses_only_its_own_settings_key(
     producer: PassagesScenario, wavespeed: WaveSpeedStudio, local_keys: LocalKeychain
 ) -> None:
@@ -765,4 +792,35 @@ def test_reopening_reviews_the_purchased_original_before_the_producer_visits_the
     producer.expect_saved_review(evidence)
     producer.close()
     producer.expect_listens(1)
+    wavespeed.complete()
+
+
+def test_a_lost_delegated_reply_holds_the_last_choice_across_restart(
+    producer: PassagesScenario, wavespeed: WaveSpeedStudio
+) -> None:
+    inspect_song(producer)
+    producer.allow_attempts_per_song(3)
+    producer.save_production_objective(1, automatic_review=False)
+    wavespeed.list_price_estimate()
+    with wavespeed.lose_submission_reply() as reply:
+        producer.start_delegation()
+        reply.wait_for_request()
+        with producer.another_session() as other:
+            other.open_source_passage("Titus 1:1")
+            other.arrange_song_passage(1)
+            other.expect_batch(
+                "0 commissioned",
+                "1 held",
+                "0 remaining",
+                "awaiting acceptance",
+                enabled=False,
+            )
+    producer.wait_for_generation()
+    producer.restart()
+    producer.open_source_passage("Titus 1:1")
+    producer.arrange_song_passage(1)
+    producer.expect_run_budget("$1.00", "$0.00", "$0.07", "$0.93")
+    producer.expect_batch(
+        "1 held", "2 attempts remaining", "awaiting acceptance", enabled=False
+    )
     wavespeed.complete()

@@ -25,3 +25,9 @@ class InspectGenerationQuery:
 @dataclass(frozen=True)
 class RecoveryScheduleQuery:
     """Which workspace purchases are due now, and when is the next check?"""
+
+
+@dataclass(frozen=True)
+class InspectBatchQuery:
+    song: SongPassage
+    objective_id: str

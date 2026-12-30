@@ -805,3 +805,24 @@ def test_producer_can_audition_and_review_with_an_unconfirmed_charge(
     producer.expect_takes(take)
     producer.open_registered_take(take)
     producer.expect_saved_matching_review()
+
+
+def test_a_delegated_spoken_performance_uses_the_objectives_review_choice(
+    producer_browsing_passages: PassagesScenario,
+) -> None:
+    producer = producer_browsing_passages
+    producer.use_local_voice(REPEATED_WAV.read_bytes())
+    producer.listener_hears("Begin again today")
+    producer.open_workspace()
+    approve_one_verse(producer)
+    producer.save_production_objective(1, automatic_review=True)
+    producer.expect_batch("1 remaining", "$0.00 maximum")
+    producer.delegate_batch()
+    producer.expect_batch("1 commissioned", "Batch complete", enabled=False)
+    producer.expect_spoken_words("Begin again today.")
+    producer.expect_automatic_review_saved()
+    producer.back_to_song_passages()
+    producer.open_song_passage(1)
+    producer.open_registered_take(producer.wait_for_only_take())
+    producer.expect_saved_matching_review()
+    producer.expect_listens(1)

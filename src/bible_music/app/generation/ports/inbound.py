@@ -1,6 +1,8 @@
 from typing import Protocol
 
 from ..commands import (
+    CommissionNextRequestCommand,
+    DelegateBatchCommand,
     GenerateTakesCommand,
     RecoverDueGenerationCommand,
     ResumeGenerationCommand,
@@ -8,10 +10,12 @@ from ..commands import (
 from ..queries import (
     GenerationHistoryQuery,
     GenerationOfferQuery,
+    InspectBatchQuery,
     InspectGenerationQuery,
     RecoveryScheduleQuery,
 )
 from ..views import (
+    BatchInspectionView,
     GenerationHistoryView,
     GenerationInspectionView,
     GenerationOfferView,
@@ -47,3 +51,17 @@ class GetRecoverySchedulePort(Protocol):
 
 class RecoverDueGenerationPort(Protocol):
     def __call__(self, command: RecoverDueGenerationCommand) -> RecoveryCheckView: ...
+
+
+class InspectBatchPort(Protocol):
+    def __call__(self, query: InspectBatchQuery) -> BatchInspectionView: ...
+
+
+class DelegateBatchPort(Protocol):
+    def __call__(self, command: DelegateBatchCommand) -> GenerationProgressView: ...
+
+
+class CommissionNextRequestPort(Protocol):
+    def __call__(
+        self, command: CommissionNextRequestCommand
+    ) -> GenerationProgressView: ...

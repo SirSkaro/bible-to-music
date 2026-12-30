@@ -52,6 +52,8 @@ from bible_music.desktop_adapter.generation_presenter import (
     Offer,
 )
 from bible_music.desktop_adapter.objective_presenter import (
+    Batch,
+    BatchOffer,
     Generator,
     ObjectiveInspection,
 )
@@ -136,6 +138,9 @@ def connected_editor(qt_app: QApplication) -> Iterator[tuple[ArrangementEditor, 
         actions.inspect_generation,
         actions.generate,
         actions.resume,
+        inspect_batch=Mock(),
+        delegate_batch=Mock(),
+        commission_next=Mock(),
         inspect_objective=actions.inspect_objective,
         save_objective=actions.save_objective,
     )
@@ -978,7 +983,7 @@ def test_the_objective_tab_keeps_manual_controls_separate(
     save.click()
     song, draft, saved, _ = song_editor.gateway.save_objective.call_args.args
     assert song == SONG and draft.count == 5 and draft.automatic_review
-    saved(draft)
+    saved(ObjectiveInspection(draft.generator, draft))
     assert not save.isEnabled()
     count.setValue(6)
     assert save.isEnabled()
@@ -1000,5 +1005,41 @@ def test_a_close_waits_for_the_objective_save(song_editor: SongEditor) -> None:
     _, draft, saved, _ = song_editor.gateway.save_objective.call_args.args
     assert not song_editor.editor.close()
     assert song_editor.editor.isVisible()
-    saved(draft)
+    saved(ObjectiveInspection(draft.generator, draft))
     assert not song_editor.editor.isVisible()
+
+
+def test_the_batch_displays_the_exact_request_and_warns_before_superseding(
+    song_editor: SongEditor,
+) -> None:
+    editor = song_editor.editor
+    editor.show()
+    song_editor.open(JAZZ_CHORUS)
+    tabs = editor.findChild(QTabWidget, "arrangementDetails")
+    tabs.setCurrentIndex(2)
+    batch = Batch("fifth", "3", Generator("studio", "song", None), 2, True)
+    request = replace(PREVIEW, prompt="Keep\u00a0the pulse.")
+    offer = Offer("quoted", 1, 0, None, preview=request, confirmation="quoted")
+    inspection = ObjectiveInspection(
+        batch.generator, batch, BatchOffer("saved", 0, 0, 2, False, offer)
+    )
+    song_editor.gateway.inspect_objective.call_args.args[1](inspection)
+    preview = editor.findChild(QPlainTextEdit, "batchPreview")
+    assert preview.isVisible() and preview.isReadOnly()
+    assert "Request lyrics" in preview.toPlainText()
+    assert "Keep\u00a0the pulse." in preview.document().toRawText()
+    status = editor.findChild(QLabel, "objectiveStatus")
+    action = editor.findChild(QPushButton, "commissionRequest")
+    assert action.isEnabled() and "Delegate" in action.text()
+    assert "replaces" not in status.text()
+    preview.selectAll()
+    editor.findChild(QSpinBox, "objectiveCount").setValue(3)
+    assert "replaces" in status.text() and not action.isEnabled()
+    assert preview.textCursor().hasSelection()
+    tabs.setCurrentIndex(0)
+    tabs.setCurrentIndex(2)
+    song_editor.gateway.inspect_objective.call_args.args[1](
+        ObjectiveInspection(batch.generator, None)
+    )
+    assert not preview.isVisible() and not preview.toPlainText()
+    assert not action.isVisible()

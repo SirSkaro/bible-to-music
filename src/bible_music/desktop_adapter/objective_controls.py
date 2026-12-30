@@ -5,6 +5,7 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QHBoxLayout,
     QLabel,
+    QPlainTextEdit,
     QPushButton,
     QSpinBox,
     QVBoxLayout,
@@ -12,6 +13,7 @@ from PySide6.QtWidgets import (
 )
 
 from .arrangement_presenter import ArrangementPresenter
+from .arrangement_text import show_text
 from .objective_presenter import ObjectiveVm
 
 
@@ -38,7 +40,16 @@ class ObjectiveControls(QWidget):
         row.addWidget(self._save)
         self._save.clicked.connect(presenter.save_objective)
         self._status = _label(layout, "objectiveStatus")
-        layout.addStretch()
+        self._authority = _label(layout, "batchAuthority")
+        self._preview = QPlainTextEdit()
+        self._preview.setObjectName("batchPreview")
+        self._preview.setReadOnly(True)
+        self._preview.setAccessibleName("Request for each batch submission")
+        layout.addWidget(self._preview)
+        self._commission = QPushButton()
+        self._commission.setObjectName("commissionRequest")
+        self._commission.clicked.connect(presenter.commission)
+        layout.addWidget(self._commission)
 
         def edit() -> None:
             presenter.edit_objective(self._count.value(), self._review.isChecked())
@@ -58,9 +69,17 @@ class ObjectiveControls(QWidget):
         self._review.setEnabled(bool(view.generator))
         self._save.setText("Save new objective" if view.saved else "Save objective")
         self._save.setEnabled(view.can_save)
-        self._status.setText(
-            view.error or "Saving starts no work and reserves no funds or attempts."
-        )
+        notice = "Saving starts no work and reserves no funds or attempts."
+        if view.can_save and view.saved:
+            notice = "Saving replaces the current objective and ends its authority for new requests. Existing work continues."
+        self._status.setText(view.error or notice)
+        self._authority.setText(view.authority)
+        self._authority.setVisible(bool(view.authority))
+        self._preview.setVisible(bool(view.preview))
+        show_text(self._preview, view.preview)
+        self._commission.setVisible(bool(view.authority))
+        self._commission.setText(view.action)
+        self._commission.setEnabled(view.can_commission)
 
 
 def _label(layout: QVBoxLayout, name: str) -> QLabel:

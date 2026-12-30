@@ -148,6 +148,21 @@
           class Batch {
           }
           style Batch fill:#AAAA00
+          class BatchAuthority {
+          }
+          style BatchAuthority fill:#EEDD88
+          class BatchInspectionView {
+          }
+          style BatchInspectionView fill:#99DDFF
+          class BatchLedger {
+          }
+          style BatchLedger fill:#99DDFF
+          class BatchOffer {
+          }
+          style BatchOffer fill:#AAAA00
+          class BatchReader {
+          }
+          style BatchReader fill:#99DDFF
           class BibleEdition {
           }
           style BibleEdition fill:#EEDD88
@@ -220,6 +235,15 @@
           class CleanUpSongPassagePort {
           }
           style CleanUpSongPassagePort fill:#99DDFF
+          class CommissionNextRequest {
+          }
+          style CommissionNextRequest fill:#99DDFF
+          class CommissionNextRequestCommand {
+          }
+          style CommissionNextRequestCommand fill:#99DDFF
+          class CommissionNextRequestPort {
+          }
+          style CommissionNextRequestPort fill:#99DDFF
           class ConfirmAcceptance {
           }
           style ConfirmAcceptance fill:#99DDFF
@@ -241,6 +265,18 @@
           class CredentialUnavailable {
           }
           style CredentialUnavailable fill:#99DDFF
+          class DelegateBatch {
+          }
+          style DelegateBatch fill:#99DDFF
+          class DelegateBatchCommand {
+          }
+          style DelegateBatchCommand fill:#99DDFF
+          class DelegateBatchPort {
+          }
+          style DelegateBatchPort fill:#99DDFF
+          class DelegationConsent {
+          }
+          style DelegationConsent fill:#AAAA00
           class DeletePassagePlan {
           }
           style DeletePassagePlan fill:#99DDFF
@@ -586,6 +622,15 @@
           class HistoryEntry {
           }
           style HistoryEntry fill:#AAAA00
+          class InspectBatch {
+          }
+          style InspectBatch fill:#99DDFF
+          class InspectBatchPort {
+          }
+          style InspectBatchPort fill:#99DDFF
+          class InspectBatchQuery {
+          }
+          style InspectBatchQuery fill:#99DDFF
           class InspectGeneration {
           }
           style InspectGeneration fill:#99DDFF
@@ -1528,6 +1573,9 @@
           class SubmissionAuthority {
           }
           style SubmissionAuthority fill:#99DDFF
+          class SubmissionRecords {
+          }
+          style SubmissionRecords fill:#99DDFF
           class SupplyKey {
           }
           style SupplyKey fill:#99DDFF
@@ -1714,6 +1762,9 @@
           class _Check {
           }
           style _Check fill:#AAAA00
+          class _Commission {
+          }
+          style _Commission fill:#99DDFF
           class _Heading {
           }
           style _Heading fill:#AAAA00
@@ -1764,14 +1815,20 @@
           DirectionView --|> View
           LatestArrangementView --|> View
           PlacementView --|> View
-          GenerationLedger --|> GenerationRecords
+          CommissionNextRequest --|> _Commission
+          DelegateBatch --|> _Commission
+          BatchLedger --|> BatchReader
+          BatchLedger --|> SubmissionRecords
           GenerationLedger --|> PlanRunReader
+          GenerationLedger --|> SubmissionRecords
           GenerationRecovery --|> RecordingRetrieval
           PerformanceGenerator --|> RecordingRetrieval
           PerformanceGenerator --|> RequestPreparation
           QuotedSubmission --|> RecordingRetrieval
           RecoveryScheduleReader --|> RecoveryTimingReader
+          SubmissionRecords --|> GenerationRecords
           AllowanceView --|> View
+          BatchInspectionView --|> View
           DueGenerationView --|> View
           GenerationHistoryEntryView --|> View
           GenerationHistoryView --|> View
@@ -1862,6 +1919,7 @@
           PreviewedGenerator --> RequestPreparation : preparation
           _NotifyRegistration --> TakeRegistration : store
           GenerationInspectionView --> GenerationHistoryView : history
+          BatchInspectionView --> GenerationOfferView : offer
           GenerationInspectionView --> GenerationOfferView : offer
           GenerationHistoryEntryView --> GenerationProgressView : progress
           _Proposal --> OfferKind : kind
@@ -1965,6 +2023,7 @@
           SongPassageCleanupImpact --> DeletionImpact : deletion
           CleanUpSongPassageCommand --> SongPassageRetention : retention
           PreviewSongPassageCleanupQuery --> SongPassageRetention : retention
+          BatchAuthority --> ProductionObjective : objective
           PaidOperation --> Evidence : evidence
           GenerationQuote --> Generation : work
           _Submission --> GenerationQuote : quote
@@ -1993,9 +2052,12 @@
           ApproveArrangementCommand --> SongPassage : song
           PreviewArrangementCommand --> SongPassage : song
           LatestArrangementQuery --> SongPassage : song
+          CommissionNextRequestCommand --> SongPassage : song
+          DelegateBatchCommand --> SongPassage : song
           GenerateTakesCommand --> SongPassage : song
           GenerationHistoryQuery --> SongPassage : song
           GenerationOfferQuery --> SongPassage : song
+          InspectBatchQuery --> SongPassage : song
           InspectGenerationQuery --> SongPassage : song
           SaveProductionObjectiveCommand --> SongPassage : song
           InspectProductionObjectiveQuery --> SongPassage : song
@@ -2041,6 +2103,7 @@
           AuditionWindow --> TimeSpan : timing
           AuditionWindow --> TimingPrecision : precision
           WordTiming --> TimingPrecision : precision
+          DelegateBatchCommand --> USD : budget
           GenerateTakesCommand --> USD : budget
           SettleOperationCommand --> USD : charge
           StartProductionRunCommand --> USD : budget

@@ -27,3 +27,20 @@ class ResumeGenerationCommand:
 class RecoverDueGenerationCommand:
     run_id: str
     operation_id: str
+
+
+@dataclass(frozen=True)
+class DelegateBatchCommand:
+    song: SongPassage
+    objective_id: str
+    operation_id: str
+    attempts_per_song: int
+    budget: USD
+    confirmation: str
+
+
+@dataclass(frozen=True)
+class CommissionNextRequestCommand:
+    song: SongPassage
+    objective_id: str
+    operation_id: str
