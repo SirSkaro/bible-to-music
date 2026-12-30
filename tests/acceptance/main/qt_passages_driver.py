@@ -565,10 +565,13 @@ class QtPassagesDriver:
         self.start_delegation()
         assert self._wait_until(self._button("previewArrangement").isEnabled)
 
-    def commission_next_request(self) -> None:
+    def start_next_request(self) -> None:
         assert "Next request" in self._button("commissionRequest").text()
         self._click("commissionRequest")
-        assert self._wait_until(self._button("previewArrangement").isEnabled)
+
+    def commission_next_request(self) -> None:
+        self.start_next_request()
+        self.wait_for_generation()
 
     def expect_production_objective(
         self,
@@ -768,12 +771,25 @@ class QtPassagesDriver:
         self._repeat_click("resumeGeneration")
 
     def only_generation_operation(self) -> str:
-        assert self._window is not None
-        operations = self._window.findChild(QComboBox, "generationOperation")
-        assert operations.isVisible() and operations.count() == 1
-        _, _, operation = operations.currentText().partition(" · Request ")
-        assert operation
+        (operation,) = self.generation_requests()
         return operation
+
+    def generation_requests(self) -> tuple[str, ...]:
+        assert self._window is not None
+        requests = self._window.findChild(QComboBox, "generationOperation")
+        assert requests.isVisible()
+        operations = tuple(
+            requests.itemText(i).partition(" · Request ")[2]
+            for i in range(requests.count())
+        )
+        assert all(operations)
+        return operations
+
+    def select_generation_request(self, operation: str) -> None:
+        assert self._window is not None
+        requests = self._window.findChild(QComboBox, "generationOperation")
+        assert requests.isEnabled()
+        requests.setCurrentIndex(self.generation_requests().index(operation))
 
     def expect_saved_matching_review(self) -> None:
         evidence = self._open_saved_review()

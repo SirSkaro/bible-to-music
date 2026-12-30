@@ -120,6 +120,13 @@ def arrange_song(
     return approval
 
 
+def direct_second_song(producer: PassagesScenario) -> None:
+    producer.back_to_song_passages()
+    producer.arrange_song_passage(2)
+    producer.fix_structure("Verse only")
+    producer.fix_prompt("Quiet piano")
+
+
 def test_saving_a_production_objective_commissions_nothing(
     producer: PassagesScenario, wavespeed: WaveSpeedStudio, local_keys: LocalKeychain
 ) -> None:
@@ -568,10 +575,7 @@ def test_the_first_song_arrives_while_the_producer_directs_the_second(
     wavespeed.list_price_estimate()
     wavespeed.accept()
     producer.request_performance()
-    producer.back_to_song_passages()
-    producer.arrange_song_passage(2)
-    producer.fix_structure("Verse only")
-    producer.fix_prompt("Quiet piano")
+    direct_second_song(producer)
 
     audio = REPEATED_WAV.read_bytes()
     wavespeed.deliver(audio)
@@ -697,10 +701,7 @@ def test_a_second_song_finishes_during_a_slow_download_and_only_the_first_needs_
         alarms[-1].fire()
         assert qt_wait(reply.requested)
         wavespeed.advance(3)
-        producer.back_to_song_passages()
-        producer.arrange_song_passage(2)
-        producer.fix_structure("Verse only")
-        producer.fix_prompt("Quiet piano")
+        direct_second_song(producer)
         producer.preview_arrangement()
         producer.approve_arrangement()
         producer.inspect_estimate(
@@ -873,4 +874,113 @@ def test_a_lost_delegated_reply_holds_the_last_choice_across_restart(
     producer.expect_batch(
         "1 held", "2 attempts remaining", "awaiting acceptance", enabled=False
     )
+    wavespeed.complete()
+
+
+def expect_paused_batch_after_loss(
+    producer: PassagesScenario, accepted: str, uncertain: str
+) -> None:
+    producer.select_generation_request(accepted)
+    producer.expect_generation_finished()
+    producer.expect_generation_progress(
+        "$0.07 calculated", "0 of 1 recording saved", "WaveSpeed deleted the prediction"
+    )
+    producer.select_generation_request(uncertain)
+    producer.expect_generation_progress("Acceptance unknown", "$0.07 reserved")
+    producer.expect_batch(
+        "Batch paused",
+        "1 commissioned",
+        "1 held",
+        "1 remaining",
+        "1 attempt remaining",
+        enabled=False,
+    )
+
+
+def test_two_batches_share_funds_but_keep_their_own_progress_across_restarts(
+    producer: PassagesScenario, wavespeed: WaveSpeedStudio, alarms: list[Alarm]
+) -> None:
+    producer.listener_hears("The hills sing")
+    inspect_song(producer, two_songs=True)
+    producer.allow_attempts_per_song(3)
+    producer.set_run_cap_cents(21)
+    producer.save_production_objective(3, automatic_review=True)
+    wavespeed.list_price_estimate()
+    wavespeed.accept()
+    producer.delegate_batch()
+    wavespeed.list_price_estimate()
+    with wavespeed.lose_submission_reply() as reply:
+        producer.start_next_request()
+        reply.wait_for_request()
+    producer.wait_for_generation()
+    producer.pause_batch()
+    producer.expect_batch(
+        "Batch paused", "1 commissioned", "1 held", "1 remaining", enabled=False
+    )
+    wavespeed.complete()
+
+    producer.restart()
+    producer.open_source_passage("Titus 1:1-2")
+    producer.arrange_song_passage(1)
+    accepted, uncertain = producer.generation_requests()
+    producer.select_generation_request(accepted)
+    producer.expect_generation_progress("$0.07 calculated", "Awaiting results")
+    wavespeed.expired_link()
+    producer.resume_generation()
+    producer.expect_generation_progress("1 recording to retrieve")
+    wavespeed.advance(2)
+    wavespeed.deleted()
+    producer.resume_generation()
+    producer.expect_run_budget("$0.21", "$0.00", "$0.07", "$0.07", calculated="$0.07")
+    expect_paused_batch_after_loss(producer, accepted, uncertain)
+    wavespeed.complete()
+
+    direct_second_song(producer)
+    producer.preview_arrangement()
+    producer.approve_arrangement()
+    producer.save_production_objective(2, automatic_review=True)
+    producer.expect_batch(
+        "0 commissioned",
+        "0 held",
+        "2 remaining",
+        "3 attempts remaining",
+        "$0.07 available",
+    )
+    wavespeed.accept_second_song()
+    producer.delegate_batch()
+    producer.expect_batch(
+        "1 commissioned", "1 remaining", "Insufficient run budget", enabled=False
+    )
+    wavespeed.complete()
+
+    producer.restart()
+    wavespeed.deliver_second_song(REPEATED_WAV.read_bytes())
+    alarms[-1].fire()
+    producer.expect_automatic_review_saved()
+    producer.open_source_passage("Titus 1:1-2")
+    producer.arrange_song_passage(1)
+    producer.expect_run_budget("$0.21", "$0.00", "$0.07", "$0.00", calculated="$0.14")
+    assert producer.generation_requests() == (accepted, uncertain)
+    expect_paused_batch_after_loss(producer, accepted, uncertain)
+
+    producer.back_to_song_passages()
+    producer.arrange_song_passage(2)
+    producer.expect_run_budget("$0.21", "$0.00", "$0.07", "$0.00", calculated="$0.14")
+    assert producer.only_generation_operation() not in (accepted, uncertain)
+    producer.expect_generation_progress("$0.07 calculated", "1 of 1 recording saved")
+    producer.expect_generation_finished()
+    producer.expect_batch(
+        "1 commissioned",
+        "0 held",
+        "1 remaining",
+        "2 attempts remaining",
+        "Insufficient run budget",
+        enabled=False,
+    )
+    producer.back_to_song_passages()
+    producer.open_song_passage(2)
+    producer.open_registered_take(producer.wait_for_only_take())
+    producer.expect_saved_matching_review()
+    producer.close()
+    producer.expect_listens(1)
     wavespeed.complete()

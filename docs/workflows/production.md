@@ -83,6 +83,21 @@ For example, stop after one of two performances has been commissioned. With no o
 
 [Offline single and lost reply](../../tests/acceptance/main/test_wavespeed_generation.py) · [Pair and manual purchase](../../tests/acceptance/main/test_settings.py) · [Authority rules](../domain/conditional-authority.md#save-a-production-objective)
 
+## Two songs sharing a run
+
+In the [offline WaveSpeed example](../../tests/acceptance/main/test_wavespeed_generation.py), set a $0.21 cap and three attempts per song. Each request estimates $0.07 for one performance. Ask for automatic blind review on both songs.
+
+1. Delegate three performances of **The dawn lights the valley**. WaveSpeed accepts the first request. The reply to **Next request** never arrives. Pause the batch and reopen the workspace.
+2. Select the first request in generation history. **Resume generation** finds an expired download link. The recording still needs retrieval. After the wait, WaveSpeed confirms deletion. The first request finishes with no recording. The second still shows **Acceptance unknown**. The run has $0.07 calculated, $0.07 reserved and $0.07 available.
+3. Delegate two performances of **The hills sing**. This song has all three of its attempts, but the remaining funds cover just one request. Reopen before delivery. The workspace retrieves and reviews that recording once.
+
+| After the second restart | Target | Commissioned | Held | Attempts left | Why another request is unavailable |
+| --- | ---: | ---: | ---: | ---: | --- |
+| The dawn lights the valley | 3 | 1 | 1 | 1 | The producer paused the batch. The shared funds are also fully committed. |
+| The hills sing | 2 | 1 | 0 | 2 | Insufficient run budget. |
+
+Both songs show the same $0.14 calculated, $0.00 settled, $0.07 reserved and $0.00 available. The lost recording still counts toward its batch. The missing reply still holds one choice. Neither restart submits another request.
+
 ## Authorize a quoted request
 
 For **WaveSpeed · Mureka O2**, save the key under **WaveSpeed API key** in Settings. A direct Mureka key and an exploration credential are separate entries. **Request preview** needs no key. **Authorize** sends the full lyrics and prompt to WaveSpeed for pricing. If the estimate matches and admission succeeds, the same action authorizes a single purchase. A missing key can produce **Price check unavailable. Nothing submitted.** Check the WaveSpeed key in Settings before trying again.
