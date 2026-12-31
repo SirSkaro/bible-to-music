@@ -36,7 +36,27 @@ ranking_or_eligibility_effect:
 - **“Fulfillment.”** The producer heard “foo-fillment” even though a transcriber might return the expected spelling. A targeted listener should report how the transition into the second syllable sounds and where to audition it. The missing consonant, attempted edit and exact audio revision are different evidence. Add a labeled original/edited pair if available. The severity cutoff and whether a particular edit works are the producer's labels.
 - **Echo or missing lead?** An echo can be planned in an arrangement. Listen for whether the intended lead words remain intelligible while the backing part repeats them. An example where both lines are audible and one where a key word disappears would give this criterion a concrete boundary.
 
-Useful later entries include the transition into a clipped ending, a hook that aids recall, and a genre treatment that overwhelms the words. Capture a real keep/repair decision and the producer's reason before turning any of these into a ranking preference.
+## What would someone learn to sing?
+
+The producer wants a learner to recall the Scripture word for word. A difference from the arrangement is a reason to inspect what happened. Ask whether the performance would teach a different text, make the right text harder to recall, or help the learner remember it. Preserve the difference even when the producer welcomes the result. Accepting a performance leaves the original arrangement and its permissions intact.
+
+These are the producer's accounts of two keepers. Use them to develop the rubric. Their audio, timing and individual judgments still need labeling before listener evaluation.
+
+- **Psalm 119, Resh.** A remix repeatedly echoed “Oh, Lord.” The producer replaced the first chorus's echo with an “ah-ah” on the same melody and kept the echo in the second chorus. The first chorus establishes that the phrase occurs once. The wordless part anticipates the later echo. Listen across both choruses before judging what a learner might repeat. An isolated clip of the second chorus loses the evidence that mattered.
+- **Psalm 119, Mem.** Spontaneous gang vocals enriched a bubblegum pop performance. Check whether the backing part obscures the words or introduces a competing sequence. Unexpected voices alone did neither in this keeper.
+
+### Questions for a targeted reviewer
+
+| What was heard? | What matters to the producer? |
+| --- | --- |
+| A missing, added or garbled word | Would a learner acquire the wrong wording? Identify the phrase, the part carrying the text and any competing voices. A blind transcript can also be wrong. |
+| An unusual pronunciation | Could it confuse a child or require a learner to mentally correct the word? Check the sung syllable even when the spelling matches. |
+| A long instrumental break | Can a learner retrieve the next words without mentally replaying the break? A pause at a natural division of thought can help. |
+| Quiet vocals | Distinguish a less enjoyable mix from one that makes the words hard to hear. |
+| A sudden ending | Does it cut off a word, or does the abrupt resolution reinforce the passage's judgment? |
+| A memorable hook or motif | Does it bring the next words to mind? Give a holistic judgment with a concrete reason. The producer finding the song stuck in their head the next day is separate evidence. |
+
+The producer values immediate appeal, coherence and a distinctive identity across songs. A cooldown can serve the album as well as a crescendo. Avoid a genre quota or a default preference for pop. These examples supply context for judgment. They establish no numerical thresholds or weights.
 
 ## Review contract
 

@@ -167,6 +167,31 @@ Future AI artists could use the [creative principles](creative-principles.md) as
 
 These instructions would ship with the artist that uses them. The repository’s engineering skills guide development separately. When comparing artists, retain the relevant instruction and model versions with the evaluation. Use teaching examples distinct from held-out judgments. Preserve the [blind listener’s inputs](workflows/listener-evaluation.md) even if an artist can explain every musical choice.
 
+## How much should a reviewer decide?
+
+**The producer can independently delegate assessment, exclusion from the shortlist and action on an assessment.** A reviewer can identify a problem without permission to exclude a revision. Exclusion grants no authority to delete a recording, order a repair or buy another performance. Keep attributable evidence available for spot checks and later decisions. [Screening and retention](creative-principles.md#screening-and-retention)
+
+Use the [producer's examples](listening-rubric.md#what-would-someone-learn-to-sing) to test these distinctions. Introduce new representations when a decision needs them. One listener response might contain both an observation and an interpretation.
+
+| Question | Dimensions to preserve or revisit | Trigger for a separate decision |
+| --- | --- | --- |
+| Observation · What did someone hear? | Exact audio, listener, full mix or isolated vocal, phrase, timing precision and requested scope | A second opinion or a new rubric needs the same evidence. Check coverage before paying to listen again. Silence about an unrequested criterion leaves it open. |
+| Finding · How does it compare to the arrangement? | Expected placement, heard words, voice, overlap, possible interpretations | “He did sing that word” disputes a finding. Preserve the original report when recording the correction. |
+| Judgment · What does that mean under one criterion? | Effect on accurate recall, musical context, reason, uncertainty, required or preferred qualities | “I hear that pronunciation and accept it” challenges the interpretation. Add a scale or categories when a producer decision uses the distinction. |
+| Assessment · How does this exact revision fare overall? | Eligibility, holistic merit, unassessed criteria and evidence of exceptional qualities | An ineligible recording with a superb hook may warrant repair. Preserve the reason even when it cannot receive a finalist score. |
+| Production decision · What should happen next? | Repair feasibility, effort, alternative takes, objective and authority | “He missed it, but save this one for repair” accepts the defect. Trimming an extra sound and supplying a missing word may need very different tools. Revisit in 5.4 and 5.7. |
+
+### When several listeners disagree
+
+Try [stacking strategies](#stacking-production-strategies) or independent specialists when a single listener repeatedly misses a known defect or sends too many clean takes for audition. Compare sequential checks with parallel listening on the same recordings. Parallel work can reduce elapsed time while spending money a decisive early result could have saved. Keep the blind listener's inputs neutral. Give a targeted listener enough context to compare distant choruses. Measure the value of that context on held-out recordings.
+
+| Signal | Experiment worth trying |
+| --- | --- |
+| A missing judgment and opposing judgments need different follow-up | Track support and counterevidence separately. Belnap's four possibilities are neither, support only, opposition only and both. Try a focused second opinion for conflict. A transcript's silence alone may be insufficient evidence of absence. |
+| A gradual quality repeatedly gets forced into arbitrary buckets | Explore [fuzzy membership](https://plato.stanford.edu/entries/logic-fuzzy/) for qualities such as a disruptive break in context. Keep degree, listener confidence and disagreement separate. A halfway rating cannot distinguish two moderate judgments from two opposing extremes. |
+| A single total hides different exceptional performances | Inspect the Pareto frontier across comparable dimensions. Check whether the added choices improve the shortlist enough to justify the audition time. |
+| One reviewer systematically crowds out another's candidates | Compare producer and machine scores on the same revisions under one rubric. Start with a shared scale and visible authorship. Revisit calibration if the effect changes which performances reach the producer. |
+
 ## Measure the work saved and the keepers missed
 
 In 2026 the producer generated more than 730 performances, about a day and a half of music, and kept roughly 32. That history gives a reason to measure both the cost of producing candidates and the time spent finding keepers. It does not establish a target ratio or explain why individual performances were passed over.
