@@ -84,6 +84,7 @@ from .take_review_gateway_contract import (
     AudioRevisionReference,
     AuditionAudio,
     AuditionWindow,
+    CriterionAssessment,
     Finalist,
     FinalistComparison,
     Finalists,
@@ -101,6 +102,7 @@ from .take_review_gateway_contract import (
     SavedKeeper,
     SavedReview,
     SavedReviewResult,
+    Screening,
     SongPassageCleanupResult,
     SongPassageReference,
     SongPassageTakes,
@@ -639,6 +641,7 @@ def _saved_review(review: TakeReviewView) -> SavedReview:
                     )
                 ),
                 _audition_window(finding.audition_window),
+                finding.investigation,
                 tuple(word.text for word in finding.observed_words),
                 unresolved=finding.unresolved,
                 voices=finding.voices,
@@ -646,4 +649,12 @@ def _saved_review(review: TakeReviewView) -> SavedReview:
             for finding in review.findings
         ),
         tuple(word.text for word in review.observed_words),
+        Screening(
+            review.screening.rubric_name,
+            review.screening.rubric_revision,
+            tuple(
+                CriterionAssessment(item.criterion, item.judgment, item.reason)
+                for item in review.screening.assessments
+            ),
+        ),
     )

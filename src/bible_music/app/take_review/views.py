@@ -173,9 +173,24 @@ class ObservedWordView(View):
 class FindingView(View):
     expected_words: tuple[ExpectedWordView, ...]
     audition_window: AuditionWindowView | None
+    investigation: str
     observed_words: tuple[ObservedWordView, ...] = ()
     unresolved: bool = False
     voices: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class CriterionAssessmentView(View):
+    criterion: str
+    judgment: str
+    reason: str
+
+
+@dataclass(frozen=True)
+class ScreeningView(View):
+    rubric_name: str
+    rubric_revision: str
+    assessments: tuple[CriterionAssessmentView, ...]
 
 
 @dataclass(frozen=True)
@@ -190,6 +205,7 @@ class TakeReviewView(View):
     observed_words: tuple[ObservedWordView, ...]
     outcome: ReviewOutcomeView
     findings: tuple[FindingView, ...]
+    screening: ScreeningView
 
 
 @dataclass(frozen=True)

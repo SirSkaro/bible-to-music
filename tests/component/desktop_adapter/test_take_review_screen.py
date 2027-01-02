@@ -51,6 +51,7 @@ from bible_music.app.take_review.views import (
     AuditionAudioView,
     AuditionWindowView,
     BrowseTakesView,
+    CriterionAssessmentView,
     EvidenceSourceView,
     ExpectedWordView,
     FindingView,
@@ -58,6 +59,7 @@ from bible_music.app.take_review.views import (
     ReviewOutcomeView,
     SavedTakeReviewSummaryView,
     SavedTakeReviewsView,
+    ScreeningView,
     SongPassageTakesView,
     SongPassageView,
     TakeReviewView,
@@ -98,7 +100,13 @@ REVIEW = TakeReviewView(
         FindingView(
             (ExpectedWordView("with", 12, 3),),
             AuditionWindowView(220, 1100, TimingPrecisionView.INFERRED),
+            "Check the phrase.",
         ),
+    ),
+    ScreeningView(
+        "Words",
+        "1",
+        (CriterionAssessmentView("Transcript", "differs", "A word is missing."),),
     ),
 )
 TAKE = TakeView(
@@ -519,7 +527,10 @@ def test_producer_plays_and_stops_the_whole_take_without_finding_timing(
     screen: Screen,
 ) -> None:
     screen.get_saved.return_value = replace(
-        REVIEW, findings=(FindingView((ExpectedWordView("with", 12, 0),), None),)
+        REVIEW,
+        findings=(
+            FindingView((ExpectedWordView("with", 12, 0),), None, "Check the phrase."),
+        ),
     )
     assert not screen.button("playTake").isEnabled()
     assert not screen.button("stopPlayback").isEnabled()
@@ -533,6 +544,22 @@ def test_producer_plays_and_stops_the_whole_take_without_finding_timing(
     screen.playback.stop.assert_called_once_with()
     assert not screen.button("playFinding").isEnabled()
     assert "timing unavailable" in screen.evidence().toPlainText()
+
+
+def test_producer_can_read_the_transcript_assessment_beside_the_finding(
+    screen: Screen,
+) -> None:
+    screen.window.resize(1024, 680)
+    screen.window.show()
+    screen.open_saved_review()
+
+    evidence = screen.evidence()
+    findings = screen.window.findChild(QListWidget, "reviewFindings")
+    assert findings.isVisible() and findings.currentRow() == 0
+    assessment = evidence.document().find("Transcript · Differs")
+    assert not assessment.isNull()
+    assert evidence.viewport().rect().contains(evidence.cursorRect(assessment))
+    assert evidence.width() > findings.width()
 
 
 def test_producer_can_audition_a_saved_review_with_its_wav(screen: Screen) -> None:
@@ -557,8 +584,9 @@ def test_producer_auditions_the_selected_omission(screen: Screen) -> None:
                     ExpectedWordView("forever", 18, 5),
                 ),
                 AuditionWindowView(1400, 1800, TimingPrecisionView.INFERRED),
+                "Check the line.",
             ),
-            FindingView((ExpectedWordView("again", 19, 5),), None),
+            FindingView((ExpectedWordView("again", 19, 5),), None, "Check the repeat."),
         ),
     )
     screen.open_saved_review()

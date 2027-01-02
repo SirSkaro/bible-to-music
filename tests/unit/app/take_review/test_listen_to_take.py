@@ -66,10 +66,12 @@ def test_a_blind_listener_supplies_evidence_for_the_exact_registered_take(
     assert clip_id.startswith("clip-")
     assert result.review_id not in clip_id
     assert revision.take_id not in clip_id
+    assert result.screening.assessments[0].judgment == "differs"
     assert result.findings == (
         FindingView(
             (ExpectedWordView("with", 12, 0),),
             AuditionWindowView(220, 1100, TimingPrecisionView.INFERRED),
+            "Check whether the singer or the listener skipped the words.",
         ),
     )
     store.save_if_absent.assert_called_once()

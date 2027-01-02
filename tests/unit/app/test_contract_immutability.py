@@ -48,6 +48,7 @@ from bible_music.app.take_review.views import (
     AuditionAudioView,
     AuditionWindowView,
     BrowseTakesView,
+    CriterionAssessmentView,
     EvidenceSourceView,
     ExpectedWordView,
     ExportWavView,
@@ -65,6 +66,7 @@ from bible_music.app.take_review.views import (
     SavedKeeperView,
     SavedTakeReviewSummaryView,
     SavedTakeReviewsView,
+    ScreeningView,
     SongPassageTakesView,
     SongPassageView,
     TakeReviewView,
@@ -86,6 +88,8 @@ WORD = ScriptureWordView("sing", "1:1", WordEndingView.SENTENCE, True)
 VERSE = VerseView("1:1", "Sing.")
 BOUNDARY = SongBoundaryView(1, WORD, None)
 TIMING = TimingPrecisionView.INFERRED
+ASSESSMENT = CriterionAssessmentView("Transcript", "agrees", "The words match.")
+SCREENING = ScreeningView("Screening", "1", (ASSESSMENT,))
 PASSAGE_VIEW = SongPassageView("plan", "v1", "synthetic", 0, 1)
 PASSAGE_WITH_TAKES = SongPassageTakesView(PASSAGE_VIEW, ("take",))
 PASSAGE = SongPassage(
@@ -212,7 +216,12 @@ FINALIST = FinalistView("rubric-review", "take", "audio", 80, "Clear chorus.")
         (ExportWavView("take", "audio", "copy.wav"), "destination"),
         (AuditionWindowView(0, 10, TIMING), "start_ms"),
         (ExpectedWordView("sing", 0, 0), "text"),
-        (FindingView((ExpectedWordView("sing", 0, 0),), None), "expected_words"),
+        (
+            FindingView((ExpectedWordView("sing", 0, 0),), None, "Check the phrase."),
+            "expected_words",
+        ),
+        (ASSESSMENT, "judgment"),
+        (SCREENING, "assessments"),
         (ObservedWordView("sing", None, None, TIMING), "text"),
         (
             TakeReviewView(
@@ -226,6 +235,7 @@ FINALIST = FinalistView("rubric-review", "take", "audio", 80, "Clear chorus.")
                 (),
                 ReviewOutcomeView.MATCH,
                 (),
+                SCREENING,
             ),
             "review_id",
         ),
@@ -295,6 +305,8 @@ FINALIST = FinalistView("rubric-review", "take", "audio", 80, "Clear chorus.")
         "window-view",
         "omitted-word-view",
         "finding-view",
+        "criterion-assessment-view",
+        "screening-view",
         "observed-word-view",
         "review-view",
         "choose-keeper-command",

@@ -40,6 +40,7 @@ from bible_music.app.take_review.views import (
     AudioRevisionView,
     AuditionAudioView,
     BrowseTakesView,
+    CriterionAssessmentView,
     EvidenceSourceView,
     ExportWavView,
     FinalistListView,
@@ -50,6 +51,7 @@ from bible_music.app.take_review.views import (
     RubricReviewView,
     SavedKeeperView,
     SavedTakeReviewsView,
+    ScreeningView,
     SongPassageCleanupView,
     SongPassageView,
     TakeReviewView,
@@ -116,6 +118,11 @@ BLIND = TakeReviewView(
     (),
     ReviewOutcomeView.MATCH,
     (),
+    ScreeningView(
+        "Words",
+        "1",
+        (CriterionAssessmentView("Transcript", "agrees", "The words match."),),
+    ),
 )
 
 

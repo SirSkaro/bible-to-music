@@ -116,9 +116,22 @@ class Finding(NamedTuple):
     expected_words: tuple[str, ...]
     placement_indexes: tuple[int, ...]
     audition_window: Optional[AuditionWindow]
+    investigation: str
     observed_words: tuple[str, ...] = ()
     unresolved: bool = False
     voices: tuple[str, ...] = ()
+
+
+class CriterionAssessment(NamedTuple):
+    criterion: str
+    judgment: str
+    reason: str
+
+
+class Screening(NamedTuple):
+    rubric_name: str
+    rubric_revision: str
+    assessments: tuple[CriterionAssessment, ...]
 
 
 class SavedReview(NamedTuple):
@@ -132,6 +145,7 @@ class SavedReview(NamedTuple):
     outcome: str
     findings: tuple[Finding, ...]
     observed_words: tuple[str, ...]
+    screening: Screening
 
     @property
     def performance(self) -> PerformanceReference:

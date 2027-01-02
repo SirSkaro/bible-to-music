@@ -31,6 +31,7 @@ from bible_music.domain.take_review import (
     WordTiming,
     assess_lyrics,
 )
+from tests.fixtures.arrangements import arrangement_with
 from tests.fixtures.take_reviews import assess_words
 from tests.fixtures.treatments import REPEATED_CHORUS, VERSE_ONLY
 
@@ -195,18 +196,6 @@ def test_review_locates_a_substitution_and_extra_lyrics_between_choruses(
             AuditionWindow(TimeSpan(1500, 1910), TimingPrecision.APPROXIMATE),
             (6, 7, 8),
         ),
-    )
-
-
-def arrangement_with(words: tuple[str, ...]) -> Arrangement:
-    source = ScriptureRange("edition", 300, 300 + len(words))
-    return Arrangement.reconstitute(
-        "arrangement",
-        "1",
-        SongPassage(PassagePlanRevision("plan", "1"), source),
-        words,
-        (LyricPlacement("verse", "lead", source),),
-        VERSE_ONLY,
     )
 
 

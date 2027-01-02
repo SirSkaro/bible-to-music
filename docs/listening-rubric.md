@@ -1,6 +1,21 @@
 # Review a Bible Music take
 
-This is the producer-owned listening rubric for the targeted reviewer. The runtime supplies a selected revision with the brief, arrangement and audio revision. The producer can develop the criteria here as real examples become available. A useful entry answers “What did you hear, why did it matter for memorization, and what did you do with this take?” A short pair of recordings with a clear difference can teach more than a page of adjectives.
+The workbench screens a blind review now. The worksheet below develops the producer's criteria for [targeted listening](roadmap.md#targeted-listening). A useful entry answers “What did you hear, why did it matter for memorization, and what did you do with this take?” A short pair of recordings with a clear difference can teach more than a page of adjectives.
+
+## Built-in screening
+
+**Revision 1** uses the listener's saved report and its comparison with the arrangement the take performed. The review identifies the recording, listener and evidence source. The rubric shown under **Current rubric** explains what that evidence establishes today. Opening a review costs no additional listen.
+
+| Criterion | What the producer can conclude |
+| --- | --- |
+| Transcript | **Agrees** when the reported words match the arranged performance. **Differs** for located omissions, substitutions or extra lyrics with no unresolved regions. **Inconclusive** when the comparison cannot locate a difference reliably or some words have several plausible alignments. |
+| Memorization | **Unassessed.** Even an unexpected echo could reinforce the intended words. Ask what someone would learn to sing. |
+| Pronunciation | **Unassessed.** A listener can report the expected spelling while missing a consonant. |
+| Musical quality | **Unassessed.** The reported words leave out melody and delivery. |
+
+**Inconclusive** means the comparison was attempted. **Unassessed** means this rubric leaves that question open given only a transcript. A clear substitution can still be worth auditioning beside an ambiguous echo. Select each finding for its own question. With no reliable location, check the whole recording.
+
+Screening gives no eligibility decision or score. [Manual rubric reviews](domain/conditional-authority.md#judge-compare-and-choose) remain separate. [Executable examples](../tests/unit/domain/test_blind_screening.py) · [Why the screening is computed on open](decisions/0013-offline-desktop-take-review.md#screening-a-blind-review)
 
 ## Using the rubric on a take
 

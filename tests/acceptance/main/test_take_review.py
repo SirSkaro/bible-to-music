@@ -52,6 +52,8 @@ def test_producer_returns_to_an_audition_on_the_same_wav(
     producer.expect_single_omission("with", inferred_window_ms=(220, 1100))
     producer.expect_audition_window(available=True)
     evidence = producer.review_evidence()
+    assert "Transcript · Differs · The listener left out arranged words." in evidence
+    assert "Check whether the singer or the listener skipped the words." in evidence
 
     producer.restart()
     producer.open_saved_review(review_id)

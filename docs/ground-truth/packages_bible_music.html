@@ -439,6 +439,9 @@
           class artist_proposal {
           }
           style artist_proposal fill:#EEDD88
+          class blind_screening {
+          }
+          style blind_screening fill:#EEDD88
           class creative_direction {
           }
           style creative_direction fill:#EEDD88
@@ -839,6 +842,7 @@
           get_saved_take_review --> outbound
           get_saved_take_review --> queries
           get_saved_take_review --> views
+          get_saved_take_review --> blind_screening
           get_take --> errors
           get_take --> take_view
           get_take --> outbound
@@ -864,6 +868,7 @@
           listen_to_take --> outbound
           listen_to_take --> queries
           listen_to_take --> views
+          listen_to_take --> blind_screening
           listen_to_take --> take
           listen_to_take --> take_review
           browse_takes_view --> song_passage_view
@@ -876,6 +881,7 @@
           song_passage_cleanup --> views
           song_passage_cleanup --> production_deletion
           take_review_view --> views
+          take_review_view --> blind_screening
           take_review_view --> take
           take_review_view --> take_review
           take_view --> song_passage_view
@@ -1043,6 +1049,7 @@
           arrangement --> scripture
           artist_proposal --> arrangement
           artist_proposal --> creative_direction
+          blind_screening --> take_review
           finalist_list --> rubric_review
           finalist_list --> scripture
           finalist_list --> take

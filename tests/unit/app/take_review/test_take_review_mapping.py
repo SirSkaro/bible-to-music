@@ -5,15 +5,18 @@ import pytest
 from bible_music.app.take_review.mapping.take_review_view import to_take_review_view
 from bible_music.app.take_review.views import (
     AuditionWindowView,
+    CriterionAssessmentView,
     EvidenceSourceView,
     ExpectedWordView,
     FindingView,
     ObservedWordView,
     ReviewOutcomeView,
+    ScreeningView,
     TakeReviewView,
     TimingPrecisionView,
 )
 from bible_music.domain.arrangement import ArrangementRevision, ExpectedWord
+from bible_music.domain.blind_screening import BlindScreening
 from bible_music.domain.take import AudioRevisionRef
 from bible_music.domain.take_review import (
     AuditionWindow,
@@ -66,7 +69,7 @@ def test_review_projection_preserves_revision_and_observation_evidence(
         ),
         created_at=CREATED_AT,
     )
-    assert to_take_review_view(review) == TakeReviewView(
+    assert to_take_review_view(BlindScreening(review)) == TakeReviewView(
         review_id="review-2",
         take_id="take-b",
         audio_revision="audio-v2",
@@ -83,8 +86,37 @@ def test_review_projection_preserves_revision_and_observation_evidence(
             FindingView(
                 (ExpectedWordView("sing", 15, 2), ExpectedWordView("again", 16, 3)),
                 expected_window,
+                "Check whether the singer or the listener skipped the words.",
             ),
-            FindingView((ExpectedWordView("softly", 18, 3),), None),
+            FindingView(
+                (ExpectedWordView("softly", 18, 3),),
+                None,
+                "Check whether the singer or the listener skipped the words.",
+            ),
+        ),
+        screening=ScreeningView(
+            "Built-in screening",
+            "1",
+            (
+                CriterionAssessmentView(
+                    "Transcript", "differs", "The listener left out arranged words."
+                ),
+                CriterionAssessmentView(
+                    "Memorization",
+                    "unassessed",
+                    "A transcript cannot tell us what a learner will repeat.",
+                ),
+                CriterionAssessmentView(
+                    "Pronunciation",
+                    "unassessed",
+                    "Spelling can hide a mispronounced syllable.",
+                ),
+                CriterionAssessmentView(
+                    "Musical quality",
+                    "unassessed",
+                    "A transcript leaves out melody and delivery.",
+                ),
+            ),
         ),
     )
 
@@ -116,18 +148,20 @@ def test_review_projection_keeps_only_the_heard_words_for_each_finding() -> None
         created_at=CREATED_AT,
     )
 
-    result = to_take_review_view(review)
+    result = to_take_review_view(BlindScreening(review))
 
     assert result.outcome.value == "lyric_differences"
     assert result.findings == (
         FindingView(
             (ExpectedWordView("sing", 15, 2),),
             AuditionWindowView(20, 35, TimingPrecisionView.APPROXIMATE),
+            "Which wording would a learner repeat?",
             (ObservedWordView("speak", 20, 35, TimingPrecisionView.APPROXIMATE),),
         ),
         FindingView(
             (),
             None,
+            "Do the extra words reinforce the text or compete with it?",
             (ObservedWordView("amen", None, None, None),),
         ),
     )
@@ -156,10 +190,11 @@ def test_review_projection_preserves_an_unresolved_region() -> None:
         created_at=CREATED_AT,
     )
 
-    assert to_take_review_view(review).findings == (
+    assert to_take_review_view(BlindScreening(review)).findings == (
         FindingView(
             (ExpectedWordView("joy", 15, 2), ExpectedWordView("joy", 16, 2)),
             None,
+            "Listen for each part. Which voice carries the words?",
             (ObservedWordView("joy", None, None, None),),
             unresolved=True,
             voices=("lead", "backing"),

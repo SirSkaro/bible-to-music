@@ -169,7 +169,7 @@ These instructions would ship with the artist that uses them. The repository’s
 
 ## Adopting a rubric for a passage
 
-Start [5.3.1](roadmap.md#5355-screening-decisions-and-execution) with one built-in screening rubric. When producers need to adapt it, let a passage adopt a fixed revision. Several passages may share it. Revising the starting rubric leaves earlier adoptions, outstanding assessments and saved keepers intact. Give producers a deliberate way to adopt a successor without making them manage version numbers. Reassess from adequate evidence where possible. Changing a standard grants no authority to pay for another listen.
+[5.3.1](roadmap.md#5355-screening-decisions-and-execution) uses one [built-in screening rubric](listening-rubric.md#built-in-screening). When producers need to adapt it, let a passage adopt a fixed revision. Several passages may share it. Revising the starting rubric leaves earlier adoptions, outstanding assessments and saved keepers intact. Give producers a deliberate way to adopt a successor without making them manage version numbers. Reassess from adequate evidence where possible. Changing a standard grants no authority to pay for another listen.
 
 **When to offer several starting rubrics.** Look for the producer repeatedly making the same changes for the same kinds of passages. Try reusing an existing named revision as a starting point before introducing a separate template lifecycle. A library earns its place when choosing among those standards saves work. First check whether the same standard already works with a different brief.
 

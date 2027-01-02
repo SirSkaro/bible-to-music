@@ -11,6 +11,7 @@ from bible_music.desktop_adapter.take_review_gateway_contract import (
     AudioRevision,
     AuditionAudio,
     AuditionWindow,
+    CriterionAssessment,
     Finding,
     KeeperGateway,
     OpenedReview,
@@ -19,6 +20,7 @@ from bible_music.desktop_adapter.take_review_gateway_contract import (
     RegisteredTake,
     ReviewSummary,
     SavedReview,
+    Screening,
     SongPassageReference,
     SongPassageTakes,
     TakeReviewGateway,
@@ -65,8 +67,18 @@ def test_producer_sees_saved_review_evidence_when_its_audio_is_unavailable() -> 
             "Recorded listener",
             "full_mix",
             "omission",
-            (Finding(("joy",), (0,), None),),
+            (Finding(("joy",), (0,), None, "Check the lead."),),
             ("with",),
+            Screening(
+                "Word for word",
+                "4",
+                (
+                    CriterionAssessment(
+                        "Transcript", "differs", "One apparent omission."
+                    ),
+                    CriterionAssessment("Pronunciation", "unassessed", "Needs audio."),
+                ),
+            ),
         ),
         AudioLoad(None, "WAV unavailable."),
     )
@@ -76,6 +88,11 @@ def test_producer_sees_saved_review_evidence_when_its_audio_is_unavailable() -> 
     assert views[-1].status == "Saved review opened. WAV unavailable."
     assert "Audio revision: audio-2" in views[-1].evidence
     assert "Missing word: joy" in views[-1].evidence
+    assert "Check the lead." in views[-1].evidence
+    assert "Current rubric · Word for word · revision 4" in views[-1].evidence
+    assert "Screening leaves eligibility and ranking open." in views[-1].evidence
+    assert "Transcript · Differs · One apparent omission." in views[-1].evidence
+    assert "Pronunciation · Unassessed · Needs audio." in views[-1].evidence
     assert not views[-1].play_take_enabled
     assert not views[-1].export_enabled
 
@@ -442,7 +459,10 @@ def test_audition_plays_the_first_finding_of_the_open_review() -> None:
     presenter.open_saved_review()
     first = AuditionWindow(20, 50, "inferred")
     last = AuditionWindow(100, 200, "precise")
-    findings = (Finding(("joy",), (0,), first), Finding(("peace",), (1,), last))
+    findings = (
+        Finding(("joy",), (0,), first, "Check joy."),
+        Finding(("peace",), (1,), last, "Check peace."),
+    )
     gateway.open_saved_review.call_args.args[2](
         OpenedReview(
             _saved_review(findings),
@@ -466,9 +486,16 @@ def test_untimed_extra_lyrics_remain_visible_during_audition() -> None:
 
     window = AuditionWindow(20, 50, "approximate")
     findings = (
-        Finding(("joy",), (0,), window, observed_words=("peace",)),
         Finding(
-            (), (), None, observed_words=("lift", "your", "voice"), voices=("backing",)
+            ("joy",), (0,), window, "Check the wording.", observed_words=("peace",)
+        ),
+        Finding(
+            (),
+            (),
+            None,
+            "Check the echo.",
+            observed_words=("lift", "your", "voice"),
+            voices=("backing",),
         ),
     )
     gateway.open_saved_review.call_args.args[2](
@@ -486,6 +513,8 @@ def test_untimed_extra_lyrics_remain_visible_during_audition() -> None:
     assert "Expected lyrics: joy" in views[-1].evidence
     assert "Heard lyrics: peace" in views[-1].evidence
     assert "Arrangement placement: 1" in views[-1].evidence
+    assert "Check the wording." in views[-1].evidence
+    assert "Check the echo." not in views[-1].evidence
     presenter.play_finding()
     playback.play.assert_called_once_with(b"verified WAV", window)
 
@@ -494,6 +523,8 @@ def test_untimed_extra_lyrics_remain_visible_during_audition() -> None:
     assert "Expected lyrics: None" in views[-1].evidence
     assert "Heard lyrics: lift your voice" in views[-1].evidence
     assert "Vocal part: backing" in views[-1].evidence
+    assert "Check the echo." in views[-1].evidence
+    assert "Check the wording." not in views[-1].evidence
     assert "Audition window: timing unavailable" in views[-1].evidence
     assert "Arrangement placement:" not in views[-1].evidence
     assert not views[-1].play_finding_enabled
@@ -523,7 +554,13 @@ def test_unresolved_lyrics_show_the_region_without_selecting_an_occurrence(
     presenter.open_saved_review()
 
     unresolved = Finding(
-        ("joy", "joy"), (4, 5), None, ("joy",), unresolved=True, voices=voices
+        ("joy", "joy"),
+        (4, 5),
+        None,
+        "Check each repeat.",
+        ("joy",),
+        unresolved=True,
+        voices=voices,
     )
     gateway.open_saved_review.call_args.args[2](
         OpenedReview(
@@ -558,8 +595,8 @@ def test_audition_ignores_stale_selection_and_has_no_window_for_an_untimed_findi
     presenter.saved_id_edited("review-1")
     presenter.open_saved_review()
     findings = (
-        Finding(("joy",), (0,), AuditionWindow(20, 50, "inferred")),
-        Finding(("peace",), (1,), None),
+        Finding(("joy",), (0,), AuditionWindow(20, 50, "inferred"), "Check joy."),
+        Finding(("peace",), (1,), None, "Check peace."),
     )
     gateway.open_saved_review.call_args.args[2](
         OpenedReview(
@@ -712,6 +749,9 @@ def _saved_review(findings: tuple[Finding, ...] = ()) -> SavedReview:
         "omission",
         findings,
         ("with",),
+        Screening(
+            "Words", "1", (CriterionAssessment("Music", "unassessed", "Needs audio."),)
+        ),
     )
 
 

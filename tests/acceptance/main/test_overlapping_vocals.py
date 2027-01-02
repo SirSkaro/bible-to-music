@@ -155,6 +155,8 @@ def test_producer_reopens_unclear_vocal_attribution_and_auditions_the_same_recor
     producer.expect_finding_count(1)
     producer.expect_uncertain_vocal_parts("lead", "backing")
     before_restart = producer.review_evidence()
+    assert "Transcript · Inconclusive" in before_restart
+    assert "Listen for each part. Which voice carries the words?" in before_restart
     producer.play_audition_window()
 
     producer.restart()

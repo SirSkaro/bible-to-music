@@ -795,6 +795,14 @@ class QtPassagesDriver:
         evidence = self._open_saved_review()
         assert "Outcome: Matches arrangement" in evidence, evidence
 
+    def expect_screening(self, *lines: str) -> None:
+        assert self._window is not None
+        panel = self._window.findChild(QPlainTextEdit, "reviewEvidence")
+        assert panel.isVisible()
+        evidence = panel.toPlainText().splitlines()
+        for line in lines:
+            assert line in evidence, evidence
+
     def expect_saved_review(self, evidence: str) -> None:
         assert self._open_saved_review() == evidence
 

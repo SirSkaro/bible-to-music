@@ -161,6 +161,7 @@ def test_producer_repairs_a_take_and_auditions_its_new_audio_revision(
         arrangement_revision="1",
     )
     producer.expect_single_omission("with", inferred_window_ms=(420, 1150))
+    assert "Transcript · Differs" in producer.review_evidence()
     producer.play_audition_window()
     original_export = tmp_path / "original-reviewed.wav"
     producer.export_wav(original_export)
@@ -180,6 +181,10 @@ def test_producer_repairs_a_take_and_auditions_its_new_audio_revision(
         arrangement_id=TAKE_ID,
         arrangement_revision="1",
     )
+    evidence = producer.review_evidence()
+    assert "Transcript · Agrees" in evidence
+    assert "Transcript · Differs" not in evidence
+    assert "Pronunciation · Unassessed" in evidence
     producer.play_take()
     repaired_export = tmp_path / "repair-reviewed.wav"
     producer.export_wav(repaired_export)

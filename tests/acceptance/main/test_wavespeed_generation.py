@@ -981,6 +981,16 @@ def test_two_batches_share_funds_but_keep_their_own_progress_across_restarts(
     producer.open_song_passage(2)
     producer.open_registered_take(producer.wait_for_only_take())
     producer.expect_saved_matching_review()
+    producer.expect_screening(
+        "Listener: Recorded listener · full mix",
+        "Observed words: The hills sing",
+        "Current rubric · Built-in screening · revision 1",
+        "Screening leaves eligibility and ranking open.",
+        "Transcript · Agrees · The reported words match the arrangement.",
+        "Memorization · Unassessed · A transcript cannot tell us what a learner will repeat.",
+        "Pronunciation · Unassessed · Spelling can hide a mispronounced syllable.",
+        "Musical quality · Unassessed · A transcript leaves out melody and delivery.",
+    )
     producer.close()
     producer.expect_listens(1)
     wavespeed.complete()

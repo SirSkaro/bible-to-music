@@ -28,6 +28,7 @@ from .take_review_gateway_contract import (
     ReviewSummary,
     SavedReview,
     SavedReviewResult,
+    Screening,
     SongPassageCleanupResult,
     SongPassageTakes,
     TakeReviewGateway,
@@ -781,17 +782,31 @@ def _review_evidence(
         if finding.voices:
             lines.append(_vocal_parts(finding))
         lines.append(f"Audition window: {_window_label(finding.audition_window)}")
+        lines.append(finding.investigation)
     lines.extend(
         (
+            f"Listener: {review.listener} · {review.evidence_source.replace('_', ' ')}",
+            "",
+            *_screening_lines(review.screening),
             "",
             f"Review: {review.review_id}",
             *_revision_lines(review.performance, parent),
-            f"Listener: {review.listener} · {review.evidence_source.replace('_', ' ')}",
             "",
             f"Observed words: {' '.join(review.observed_words)}",
         )
     )
     return "\n".join(lines)
+
+
+def _screening_lines(screening: Screening) -> tuple[str, ...]:
+    return (
+        f"Current rubric · {screening.rubric_name} · revision {screening.rubric_revision}",
+        *(
+            f"{item.criterion} · {item.judgment.capitalize()} · {item.reason}"
+            for item in screening.assessments
+        ),
+        "Screening leaves eligibility and ranking open.",
+    )
 
 
 def _finding_evidence(finding: Finding) -> tuple[str, ...]:

@@ -36,10 +36,13 @@ def test_a_producer_can_retrieve_a_saved_omission_and_its_audition_window(
     lookup.find.assert_called_once_with(recorded.review_id)
     assert result.review_id == recorded.review_id
     assert result.audio_revision == observation.audio_revision.revision
+    assert result.screening.rubric_revision == "1"
+    assert result.screening.assessments[0].judgment == "differs"
     assert result.findings == (
         FindingView(
             (ExpectedWordView("with", 12, 0),),
             AuditionWindowView(220, 1100, TimingPrecisionView.INFERRED),
+            "Check whether the singer or the listener skipped the words.",
         ),
     )
 

@@ -17,9 +17,11 @@ from bible_music.app.take_review.queries import (
 )
 from bible_music.app.take_review.views import (
     AuditionAudioView,
+    CriterionAssessmentView,
     EvidenceSourceView,
     ExportWavView,
     ReviewOutcomeView,
+    ScreeningView,
     TakeReviewView,
 )
 from bible_music.desktop_adapter.take_review import TakeReviewWindow
@@ -48,6 +50,11 @@ def review_window(exporter: Mock) -> Iterator[TakeReviewWindow]:
         (),
         ReviewOutcomeView.MATCH,
         (),
+        ScreeningView(
+            "Words",
+            "1",
+            (CriterionAssessmentView("Transcript", "agrees", "The words match."),),
+        ),
     )
     revised = replace(
         original, review_id="revised-review", audio_revision="revised-audio"

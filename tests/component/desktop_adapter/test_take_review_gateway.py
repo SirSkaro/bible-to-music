@@ -21,12 +21,14 @@ from bible_music.app.take_review.views import (
     AudioRevisionView,
     AuditionAudioView,
     AuditionWindowView,
+    CriterionAssessmentView,
     EvidenceSourceView,
     ExpectedWordView,
     FindingView,
     GenerationView,
     ObservedWordView,
     ReviewOutcomeView,
+    ScreeningView,
     SongPassageView,
     TakeReviewView,
     TakeView,
@@ -37,11 +39,13 @@ from bible_music.desktop_adapter.take_review_gateway_contract import (
     AudioRevision,
     AuditionAudio,
     AuditionWindow,
+    CriterionAssessment,
     Finding,
     Generation,
     OpenedReview,
     OpenedTake,
     SavedReview,
+    Screening,
 )
 from bible_music.domain.take import AudioRevisionRef
 
@@ -74,10 +78,12 @@ def test_saved_review_gateway_returns_evidence_and_exact_audio_on_the_gui_thread
                 FindingView(
                     (ExpectedWordView("with", 7, 1),),
                     AuditionWindowView(100, 650, TimingPrecisionView.INFERRED),
+                    "Check for a missing word.",
                 ),
                 FindingView(
                     (ExpectedWordView("peace", 10, 2),),
                     AuditionWindowView(720, 820, TimingPrecisionView.PRECISE),
+                    "Check the wording.",
                     (joy,),
                 ),
                 FindingView(
@@ -86,9 +92,20 @@ def test_saved_review_gateway_returns_evidence_and_exact_audio_on_the_gui_thread
                         ExpectedWordView("again", 12, 3),
                     ),
                     None,
+                    "Check the backing part.",
                     (again,),
                     unresolved=True,
                     voices=("lead", "backing"),
+                ),
+            ),
+            ScreeningView(
+                "Memory",
+                "2",
+                (
+                    CriterionAssessmentView(
+                        "Transcript", "inconclusive", "Several voices overlap."
+                    ),
+                    CriterionAssessmentView("Pitch", "unassessed", "Needs a melody."),
                 ),
             ),
         )
@@ -140,18 +157,40 @@ def test_saved_review_gateway_returns_evidence_and_exact_audio_on_the_gui_thread
         "isolated_vocal",
         "inconclusive",
         (
-            Finding(("with",), (1,), AuditionWindow(100, 650, "inferred")),
-            Finding(("peace",), (2,), AuditionWindow(720, 820, "precise"), ("joy",)),
+            Finding(
+                ("with",),
+                (1,),
+                AuditionWindow(100, 650, "inferred"),
+                "Check for a missing word.",
+            ),
+            Finding(
+                ("peace",),
+                (2,),
+                AuditionWindow(720, 820, "precise"),
+                "Check the wording.",
+                ("joy",),
+            ),
             Finding(
                 ("again", "again"),
                 (2, 3),
                 None,
+                "Check the backing part.",
                 ("again",),
                 unresolved=True,
                 voices=("lead", "backing"),
             ),
         ),
         ("joy", "again"),
+        Screening(
+            "Memory",
+            "2",
+            (
+                CriterionAssessment(
+                    "Transcript", "inconclusive", "Several voices overlap."
+                ),
+                CriterionAssessment("Pitch", "unassessed", "Needs a melody."),
+            ),
+        ),
     )
 
 

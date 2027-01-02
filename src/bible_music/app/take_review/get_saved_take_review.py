@@ -1,3 +1,5 @@
+from bible_music.domain.blind_screening import BlindScreening
+
 from .mapping.take_review_view import to_take_review_view
 from .ports.outbound import SavedTakeReviewLookup
 from .queries import GetSavedTakeReviewQuery
@@ -18,4 +20,4 @@ class GetSavedTakeReview:
             raise SavedTakeReviewNotFound(
                 f"Take review {query.review_id!r} is unavailable."
             )
-        return to_take_review_view(review)
+        return to_take_review_view(BlindScreening(review))

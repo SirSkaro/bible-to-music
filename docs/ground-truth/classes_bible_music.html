@@ -178,6 +178,9 @@
           class BlindListener {
           }
           style BlindListener fill:#99DDFF
+          class BlindScreening {
+          }
+          style BlindScreening fill:#EEDD88
           class Boundary {
           }
           style Boundary fill:#AAAA00
@@ -274,6 +277,15 @@
           class CredentialUnavailable {
           }
           style CredentialUnavailable fill:#99DDFF
+          class CriterionAssessment {
+          }
+          style CriterionAssessment fill:#AAAA00
+          class CriterionAssessment {
+          }
+          style CriterionAssessment fill:#EEDD88
+          class CriterionAssessmentView {
+          }
+          style CriterionAssessmentView fill:#99DDFF
           class DelegateBatch {
           }
           style DelegateBatch fill:#99DDFF
@@ -697,6 +709,9 @@
           class InvalidSourceEndpoint {
           }
           style InvalidSourceEndpoint fill:#99DDFF
+          class Judgment {
+          }
+          style Judgment fill:#EEDD88
           class KeeperContext {
           }
           style KeeperContext fill:#AAAA00
@@ -1399,6 +1414,15 @@
           class SavedTakeReviewsView {
           }
           style SavedTakeReviewsView fill:#99DDFF
+          class ScreenedFinding {
+          }
+          style ScreenedFinding fill:#EEDD88
+          class Screening {
+          }
+          style Screening fill:#AAAA00
+          class ScreeningView {
+          }
+          style ScreeningView fill:#99DDFF
           class ScriptureEcho {
           }
           style ScriptureEcho fill:#EEDD88
@@ -1894,6 +1918,7 @@
           AuditionWindowView --|> View
           AutomaticReviewView --|> View
           BrowseTakesView --|> View
+          CriterionAssessmentView --|> View
           ExpectedWordView --|> View
           ExportWavView --|> View
           FinalistListView --|> View
@@ -1910,6 +1935,7 @@
           SavedKeeperView --|> View
           SavedTakeReviewSummaryView --|> View
           SavedTakeReviewsView --|> View
+          ScreeningView --|> View
           SongPassageCleanupView --|> View
           SongPassageTakesView --|> View
           TakeReviewView --|> View
@@ -1986,6 +2012,7 @@
           RubricReviewView --> ProducerRubricView : rubric
           SavedTakeReviewSummaryView --> ReviewOutcomeView : outcome
           TakeReviewView --> ReviewOutcomeView : outcome
+          TakeReviewView --> ScreeningView : screening
           AuditionWindowView --> TimingPrecisionView : precision
           ProductionObjectiveView --> ArrangementRevisionView : approval
           PassagePlanDeletionView --> DeletionImpactView : impact
@@ -2012,6 +2039,7 @@
           Take --> ArrangementRevision : arrangement_revision
           TakeReview --> ArrangementRevision : arrangement_revision
           Arrangement --> LyricSequence : lyrics
+          CriterionAssessment --> Judgment : judgment
           Direction --> Authority : authority
           ProducerBrief --> Direction : structure
           ProducerBrief --> Direction : genre
@@ -2120,8 +2148,10 @@
           Repair --> AudioRevisionRef : parent
           ListenerObservation --> AudioRevisionRef : audio_revision
           ListenerObservation --> EvidenceSource : source
+          ScreenedFinding --> Finding : finding
           TakeReview --> ListenerObservation : observation
           TakeReview --> ReviewOutcome : outcome
+          BlindScreening --> TakeReview : review
           AuditionWindow --> TimeSpan : timing
           AuditionWindow --> TimingPrecision : precision
           WordTiming --> TimingPrecision : precision

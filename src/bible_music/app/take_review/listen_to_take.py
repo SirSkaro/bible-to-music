@@ -1,5 +1,6 @@
 from uuid import uuid4
 
+from bible_music.domain.blind_screening import BlindScreening
 from bible_music.domain.take import AudioRevisionRef
 from bible_music.domain.take_review import (
     EvidenceSource,
@@ -69,7 +70,8 @@ class ListenToTake:
 
     def __call__(self, command: ListenToTakeCommand) -> TakeReviewView:
         review = self._review.assess(command.audio_revision)
-        return to_take_review_view(self._store.save_if_absent(review))
+        saved = self._store.save_if_absent(review)
+        return to_take_review_view(BlindScreening(saved))
 
 
 class ListPendingReviews:

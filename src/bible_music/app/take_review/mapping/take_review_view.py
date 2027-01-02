@@ -1,8 +1,8 @@
 from bible_music.app.views import TakeAudioReferenceView
+from bible_music.domain.blind_screening import BlindScreening, ScreenedFinding
 from bible_music.domain.take import AudioRevisionRef
 from bible_music.domain.take_review import (
     EvidenceSource,
-    Finding,
     ObservedWord,
     ReviewOutcome,
     TakeReview,
@@ -11,6 +11,7 @@ from bible_music.domain.take_review import (
 
 from ..views import (
     AuditionWindowView,
+    CriterionAssessmentView,
     EvidenceSourceView,
     ExpectedWordView,
     FindingView,
@@ -18,6 +19,7 @@ from ..views import (
     PendingReviewsView,
     ReviewOutcomeView,
     SavedTakeReviewSummaryView,
+    ScreeningView,
     TakeReviewView,
     TimingPrecisionView,
 )
@@ -73,8 +75,9 @@ def to_review_summary_view(review: TakeReview) -> SavedTakeReviewSummaryView:
     )
 
 
-def to_take_review_view(review: TakeReview) -> TakeReviewView:
-    """Project an assessed take and its evidence for an application caller."""
+def to_take_review_view(screening: BlindScreening) -> TakeReviewView:
+    """Keep the screening together with the exact review it explains."""
+    review = screening.review
     observed_words = tuple(
         _observed_word_view(word) for word in review.observation.words
     )
@@ -89,7 +92,17 @@ def to_take_review_view(review: TakeReview) -> TakeReviewView:
         observed_words=observed_words,
         outcome=_OUTCOMES[review.outcome],
         findings=tuple(
-            _finding_view(finding, observed_words) for finding in review.findings
+            _finding_view(item, observed_words) for item in screening.findings
+        ),
+        screening=ScreeningView(
+            screening.rubric_name,
+            screening.rubric_revision,
+            tuple(
+                CriterionAssessmentView(
+                    item.criterion, item.judgment.value, item.reason
+                )
+                for item in screening.assessments
+            ),
         ),
     )
 
@@ -104,8 +117,9 @@ def _observed_word_view(word: ObservedWord) -> ObservedWordView:
 
 
 def _finding_view(
-    finding: Finding, observed_words: tuple[ObservedWordView, ...]
+    item: ScreenedFinding, observed_words: tuple[ObservedWordView, ...]
 ) -> FindingView:
+    finding = item.finding
     window = finding.audition_window
     return FindingView(
         tuple(
@@ -119,6 +133,7 @@ def _finding_view(
         )
         if window
         else None,
+        item.investigation,
         tuple(observed_words[index] for index in finding.observed_word_indexes),
         finding.unresolved,
         finding.voices,

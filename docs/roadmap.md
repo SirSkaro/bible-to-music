@@ -2,7 +2,7 @@
 
 The [creative principles](creative-principles.md) guide the six cycles below. See the [futures roadmap](futures.md) for design work on existing behavior and [longer-term production opportunities](production-opportunities.md) for ideas still open for exploration.
 
-**Next · [5.3.1 · Screening with the built-in rubric](#5355-screening-decisions-and-execution).** [5.2](#52-production-objectives) closes with [two songs sharing one run across restarts](workflows/production.md#two-songs-sharing-a-run). The producer delegates each batch and commissions one request at a time. [5.1](#51-automatic-blind-review) adds optional local blind review of generated originals. [Cycle 4](#47-from-scripture-to-two-reviewable-takes) closes with an offline desktop example covering generation through review. [4.6.6e.3](#466e-enable-the-selected-provider) installs WaveSpeed, tested with controlled HTTPS. **4.6.6e.4** is on hold pending fresh authorization. The [one previous purchase](wavespeed-o2-research.md#one-live-purchase) was outside the desktop. Hold fal funding. Use a fresh development workspace for [5.2.3’s batch controls](decisions/0010-local-sqlite-persistence.md#production-objectives).
+**Next · [5.3.2 · Targeted listening](#targeted-listening).** [5.3.1](#5355-screening-decisions-and-execution) explains an exact blind review under the built-in rubric without another listen. [5.2](#52-production-objectives) closes with [two songs sharing one run across restarts](workflows/production.md#two-songs-sharing-a-run). The producer delegates each batch and commissions one request at a time. [5.1](#51-automatic-blind-review) adds optional local blind review of generated originals. [Cycle 4](#47-from-scripture-to-two-reviewable-takes) closes with an offline desktop example covering generation through review. [4.6.6e.3](#466e-enable-the-selected-provider) installs WaveSpeed, tested with controlled HTTPS. **4.6.6e.4** is on hold pending fresh authorization. The [one previous purchase](wavespeed-o2-research.md#one-live-purchase) was outside the desktop. Hold fal funding. Use a fresh development workspace for [5.2.3’s batch controls](decisions/0010-local-sqlite-persistence.md#production-objectives).
 
 **Preferred implementation summary.** Open with **what changed** for the producer and a concrete example. Highlight the most consequential **architecture** and **domain** decisions and explain why they matter. Include a **formalism** when a useful law emerged, with its assumptions and an executable example. Report **verification** with results, pending checks and any live or offline limits. Close with the next slice, reasoning recommendation and decisions worth carrying across compaction.
 
@@ -53,10 +53,10 @@ The [creative principles](creative-principles.md) guide the six cycles below. Se
 | Delegate a fixed batch and commission one request at a time | [Available · 5.2.2](#52-production-objectives) |
 | Pause, resume or permanently stop new work on a batch | [Available · 5.2.3](#52-production-objectives) |
 | Interrupt and reopen two songs sharing one production run | [Demonstrated offline · 5.2.4](workflows/production.md#two-songs-sharing-a-run) |
-| Screen recordings and explain machine judgments under a versioned rubric | [Next · 5.3.1](#5355-screening-decisions-and-execution) |
+| Explain a blind review under a versioned screening rubric | [Available · 5.3.1](#5355-screening-decisions-and-execution) |
 | Coordinate generation, review, repair and ranking across restarts | [Planned · 5](#5-automated-production-and-review) |
 | Monitor a production run in the desktop workspace | [Planned · 6](#6-production-workspace-and-monitoring) |
-| Evaluate pronunciation and other rubric criteria with a targeted listener | [Needs labeled examples](#targeted-listening) |
+| Investigate pronunciation despite a matching transcript | [Next · 5.3.2](#targeted-listening) |
 
 ## Available today
 
@@ -581,7 +581,7 @@ In both cases the first recorded observation omits “with” and the second mat
 | --- | --- | --- | --- |
 | 5.1 | Available · [Review generated originals automatically](#51-automatic-blind-review) | Moderate | High |
 | 5.2 | Available · [Express a song’s production objective and the work authorized to pursue it](#52-production-objectives) | Substantial | Extra High |
-| 5.3 | Screen recordings under a versioned rubric and explain machine judgments | Substantial | Extra High |
+| 5.3 | [In progress · Screen recordings and explain machine judgments](#5355-screening-decisions-and-execution) | Substantial | Extra High |
 | 5.4 | Decide when to continue, stop, defer a repair or ask the producer | Substantial | Extra High |
 | 5.5 | Pursue a bounded objective across restarts with ordinary Python calls | Substantial | Extra High |
 | 5.6 | [Compare orchestration designs](#56-orchestration-experiment) on the same examples | Moderate–substantial | Extra High |
@@ -646,20 +646,22 @@ In both cases the first recorded observation omits “with” and the second mat
 
 ##### 5.3–5.5 Screening, decisions and execution
 
-**Handoff to 5.3.1 · Extra High.** Use one built-in, versioned screening rubric before anyone has reviewed a take by ear. Start with the second song in [5.2.4](workflows/production.md#two-songs-sharing-a-run). On reopening “The hills sing,” the producer can inspect the rubric revision, the saved blind listener's report for that exact recording, the comparison with the performed arrangement and [what each criterion can establish](listening-rubric.md#what-a-criterion-can-establish). Explain why transcript agreement leaves pronunciation and musical quality open. Use the recorded evidence offline without another listen.
+**5.3.1 evidence.** Reopen “The hills sing” in [the two-song example](workflows/production.md#two-songs-sharing-a-run). Before anyone has judged a take by ear, [Built-in screening, revision 1](listening-rubric.md#built-in-screening) explains why the saved full-mix report agrees with the performed arrangement. The entire example uses one local listen. Memorization, pronunciation and musical quality remain unassessed.
 
-Contrast an apparent omission with an ambiguous backing part. Preserve the discrepancy and explain what needs investigation. A difference from the arrangement and a barrier to [learning the words](listening-rubric.md#what-would-someone-learn-to-sing) can come apart. Keep the recording available. Defer automatic exclusion thresholds, ranking, the rubric editor and [passage-specific adoption](production-opportunities.md#adopting-a-rubric-for-a-passage). Leave autonomous purchasing and restart preferences for 5.5.
+**What the evidence supports.** [An apparent omission, an ambiguous echo and a repair](workflows/production.md#inspect-a-blind-review) each call for different checks. Each [screened finding](../src/bible_music/domain/blind_screening.py) retains its original evidence and adds a question. Removing the questions recovers the original sequence, including [clear differences beside unresolved ones](../tests/unit/domain/test_blind_screening.py). A discrepancy can coexist with a welcome musical choice. Screening leaves eligibility, ranking and retention unchanged.
 
-| Proposed slice | Offline desktop demonstration | Effort | Reasoning |
+**Handoff to 5.3.2 · Extra High.** Start with [the context experiment](#targeted-listening) and the producer's recordings if available. A transcript can agree on “fulfillment” while a targeted listener hears a missing consonant. Preserve both accounts. A question for the producer in 5.3.1 does not define what context a reviewer needs. Keep the blind listener's inputs unchanged and the offline path free. Defer exclusion thresholds, automated ranking, the rubric editor and [passage adoption](production-opportunities.md#adopting-a-rubric-for-a-passage). Leave autonomous purchasing and restart preferences for 5.5.
+
+| Slice | Offline desktop demonstration | Effort | Reasoning |
 | --- | --- | --- | --- |
-| 5.3.1 | Explain a saved blind review under the built-in rubric before the first human judgment. | Moderate–substantial | Extra High |
+| 5.3.1 | Available · [Explain a saved blind review before the first human judgment.](decisions/0013-offline-desktop-take-review.md#screening-a-blind-review) | Moderate–substantial | Extra High |
 | 5.3.2 | Request targeted evidence through a distinct port. Replay a pronunciation defect despite a matching transcript. Show the source, uncertainty and audition cue. | Substantial | Extra High |
 | 5.3.3 | Combine judgments under the producer's rules. Explain eligibility, holistic musical merit and missing evidence. Preserve exceptional qualities of a take that needs repair. | Substantial | Extra High |
 | 5.3.4 | Correct a machine judgment. Reopen after a late assessment and preserve producer precedence. Keep repairs and changed rubrics independent. | Moderate–substantial | Extra High |
 | 5.3.5 | Compare eligible producer and machine judgments on the same scale. Show authorship and keep one revision per distinct take. | Moderate–substantial | Extra High |
 | 5.3.6 | Reopen an explained shortlist after generation and screening. Spot-check a rejection and audition a finalist. | Moderate | High |
 
-**Versioning discovery.** Today the [store](../src/bible_music/storage_adapter/rubric_reviews.py) saves the rubric with a producer review. Name and revision fix the criteria across the workspace, while discovery uses reviews for one song. Screening must be possible before a human has reviewed anything. Bind each assessment to the selected rules. A changed standard for eligibility or scoring needs a new rubric revision. A new model, another listen or a correction under the same standard does not. Reuse relevant evidence where its original scope permits. Never silently transfer judgments to a new rubric or repair, reinterpret a saved keeper or buy another listen on a rubric edit.
+**Versioning boundary.** [Screening](decisions/0013-offline-desktop-take-review.md#screening-a-blind-review) is a current interpretation of an immutable report. No new stored judgment or schema was needed. The [manual rubric store](../src/bible_music/storage_adapter/rubric_reviews.py) still records fixed criteria by name and revision across a workspace and discovers rubrics through reviews for one song. Before saving a targeted assessment, bind it to the exact recording, evidence and rules used. A change in the standard needs a new rubric revision. A new model, another listen or a correction under the same standard does not. Reuse evidence only within its original scope. Never silently transfer judgments to a new rubric or repair, reinterpret a saved keeper or buy another listen on a rubric edit.
 
 **5.3.4 · Producer authority.** Today's [manual rubric review](../src/bible_music/domain/rubric_review.py) requires a reason and listening confirmations. Let the producer reject or override without justifying the choice. Keep teaching feedback voluntary. Require attributable evidence and explanations for automated judgments. Preserve whole-mix and marked-join review for repaired finalists. Never count a decision as testimony that someone checked the audio.
 

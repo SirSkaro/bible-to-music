@@ -90,6 +90,7 @@ In the [offline WaveSpeed example](../../tests/acceptance/main/test_wavespeed_ge
 1. Delegate three performances of **The dawn lights the valley**. WaveSpeed accepts the first request. The reply to **Next request** never arrives. Pause the batch and reopen the workspace.
 2. Select the first request in generation history. **Resume generation** finds an expired download link. The recording still needs retrieval. After the wait, WaveSpeed confirms deletion. The first request finishes with no recording. The second still shows **Acceptance unknown**. The run has $0.07 calculated, $0.07 reserved and $0.07 available.
 3. Delegate two performances of **The hills sing**. This song has all three of its attempts, but the remaining funds cover just one request. Reopen before delivery. The workspace retrieves and reviews that recording once.
+4. Open the second song's only take and select the saved review. The recorded listener reports “The hills sing” in the full mix. [Built-in screening](#inspect-a-blind-review) shows transcript agreement before the first producer judgment.
 
 | After the second restart | Target | Commissioned | Held | Attempts left | Why another request is unavailable |
 | --- | ---: | ---: | ---: | ---: | --- |
@@ -162,6 +163,16 @@ You can leave the song. Each saved original becomes available to the local liste
 
 Closing the workspace lets the active local listen finish. Opening it again discovers the remaining originals. If the listener is unavailable, [set up Whisper](../../README.md#listen-to-one-original-wav) and reopen. An interrupted listen can run again. A saved automatic review survives restart. Deleting a take cancels its pending review. Only the original is covered, so review a repair separately.
 
+### Inspect a blind review
+
+Open a review from the recording's history. The workbench applies the [current screening rubric](../listening-rubric.md#built-in-screening) to the saved comparison. Check the listener, recording and arrangement revisions alongside the reported words. **Review selected take** would request a new opinion.
+
+| What the report shows | What to check |
+| --- | --- |
+| [“We sing joy”](../../tests/acceptance/main/test_take_review.py) for “We sing with joy” | Select “with” and play the inferred 220–1100 ms window. Did the singer or the listener skip it? |
+| [One “hold fast”](../../tests/acceptance/main/test_overlapping_vocals.py) where the lead and backing overlap | Both parts could account for the words. Audition the phrase before attributing them to either voice. |
+| [A repair matches](../../tests/acceptance/main/test_repair_take.py) where the original had an apparent omission | Switch between the two revisions after restart. Each has its own report. Check the new mix and joins before scoring it. |
+
 ### Review a recovered pair
 
 In the [offline example](../roadmap.md#47-from-scripture-to-two-reviewable-takes), the producer changes direction while one recording is missing. **Resume generation** retrieves the second performance of the earlier arrangement. Open the song passage and select each take in turn. Check **Arrangement** for the original prompt and operation, then choose **Review selected take**. The first observation omits “with” from “We sing with joy give thanks.” The second matches the verse. Neither performance owes the repeated chorus approved later.
@@ -184,8 +195,10 @@ flowchart TD
     I[Open registered take] --> L[Listen blind]
     G -->|Automatic review requested| L
     G -->|Manual review| I
-    L --> R[Compare and review full revision]
-    R --> D{Review outcome}
+    L --> R[Compare with the performed arrangement]
+    R --> S1[Screen the saved review]
+    S1 --> J[Judge the exact revision under the producer rubric]
+    J --> D{Production decision}
     D -->|Eligible| F
     D -->|Repair allowed| E[Render new revision]
     E --> L
