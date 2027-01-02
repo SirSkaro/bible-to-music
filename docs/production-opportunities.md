@@ -167,6 +167,22 @@ Future AI artists could use the [creative principles](creative-principles.md) as
 
 These instructions would ship with the artist that uses them. The repository’s engineering skills guide development separately. When comparing artists, retain the relevant instruction and model versions with the evaluation. Use teaching examples distinct from held-out judgments. Preserve the [blind listener’s inputs](workflows/listener-evaluation.md) even if an artist can explain every musical choice.
 
+## Adopting a rubric for a passage
+
+Start [5.3.1](roadmap.md#5355-screening-decisions-and-execution) with one built-in screening rubric. When producers need to adapt it, let a passage adopt a fixed revision. Several passages may share it. Revising the starting rubric leaves earlier adoptions, outstanding assessments and saved keepers intact. Give producers a deliberate way to adopt a successor without making them manage version numbers. Reassess from adequate evidence where possible. Changing a standard grants no authority to pay for another listen.
+
+**When to offer several starting rubrics.** Look for the producer repeatedly making the same changes for the same kinds of passages. Try reusing an existing named revision as a starting point before introducing a separate template lifecycle. A library earns its place when choosing among those standards saves work. First check whether the same standard already works with a different brief.
+
+**The duration example.** The producer welcomed a three-and-a-half-minute song in 2 Peter. Similar lengths across Psalm 119's twenty-two stanzas add up quickly. Ask which decision would actually change.
+
+| Question | Where to explore it |
+| --- | --- |
+| Does the pacing help a learner retrieve the next phrase? | A rubric criterion applicable to both passages |
+| Should the artist favor concise treatments for these stanzas? | A passage brief that can also inform the reviewer |
+| Can a longer song fit because the other songs are short? | [Album direction](#album-direction), if a decision ever depends on the other recordings. The producer has set no hard duration cap. |
+
+Write a judgment as **J = f(E, R, C)** to identify the evidence, rubric revision and applicable production context needed to interpret it. Hold two fixed and vary the third to learn what influences a review. Retain reviewer provenance separately. Repeated model judgments can differ even with identical inputs.
+
 ## How much should a reviewer decide?
 
 **The producer can independently delegate assessment, exclusion from the shortlist and action on an assessment.** A reviewer can identify a problem without permission to exclude a revision. Exclusion grants no authority to delete a recording, order a repair or buy another performance. Keep attributable evidence available for spot checks and later decisions. [Screening and retention](creative-principles.md#screening-and-retention)

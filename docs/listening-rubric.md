@@ -6,6 +6,21 @@ This is the producer-owned listening rubric for the targeted reviewer. The runti
 
 Listen to the complete mix. For an ambiguous passage, audition the surrounding phrase. Use a vocal stem as supplementary evidence when available. Record the exact revision, what was audible, the expected placement, the evidence source and a time window with its precision. Mark a criterion unscored until the producer supplies its decision rule. Apply only the producer’s recorded rules to eligibility and ranking. Keep the producer’s final choice separate from the review.
 
+## What a criterion can establish
+
+For automated screening, start with the question the producer needs answered. Keep four choices independent as the examples grow. Introduce structure when it changes an assessment or a decision.
+
+| Choice | Example |
+| --- | --- |
+| Subject | Transcript agreement and pronunciation are separate questions about the same phrase. |
+| Form of judgment | Agreement may be categorical. A reviewer might rate a hook on a scale or describe how the ending serves the text. Leave an unanswered question open. |
+| Consequence | A requirement can govern eligibility, a preference can influence ranking, and a quality worth preserving can inform repair. Preserving the author's meaning can be mandatory **and** require interpretation in context. |
+| Sufficient evidence and authority | A blind comparison can establish that the reported words match. Establishing pronunciation may require targeted listening. The producer decides which judgments can exclude a recording. |
+
+For example, the reviewer might hear an abrupt ending, explain how it reinforces a warning and consider it a strength. Preserve that explanation alongside a holistic ranking score. There is no agreed formula for deriving the score from individual ratings.
+
+**Producer decisions.** In the planned screening workflow, a producer may pass over a song after thirty seconds or overturn a rejection without supplying a reason. An automated judgment needs attributable evidence and an explanation. Record only the listening actually established. A choice alone cannot attest to a complete mix or checked repair joins. The [current manual review requirements](domain/conditional-authority.md#judge-compare-and-choose) remain in place pending 5.3.4.
+
 ## One entry per judgment
 
 | Field | What to record |
@@ -16,7 +31,7 @@ Listen to the complete mix. For an ambiguous passage, audition the surrounding p
 | Producer decision | Record keep, repair, try another take, or audition again. State what tipped the decision. Identify any rule that makes a take ineligible, and any preference that only affects ranking. |
 | Uncertainty | State when to listen in context, consult an isolated vocal, or leave the call for the producer. Record what the mix actually supports. |
 
-Copy this entry for a teaching example. Leave a missing human judgment open.
+Copy this entry when voluntarily supplying a teaching example. Leave a missing human judgment open.
 
 ```yaml
 criterion:
@@ -57,6 +72,18 @@ These are the producer's accounts of two keepers. Use them to develop the rubric
 | A memorable hook or motif | Does it bring the next words to mind? Give a holistic judgment with a concrete reason. The producer finding the song stuck in their head the next day is separate evidence. |
 
 The producer values immediate appeal, coherence and a distinctive identity across songs. A cooldown can serve the album as well as a crescendo. Avoid a genre quota or a default preference for pop. These examples supply context for judgment. They establish no numerical thresholds or weights.
+
+## Directing attention
+
+The location of a finding and the context required to judge it can be very different. Separate the question we ask, the evidence the reviewer can consult and the places a producer can audition afterward.
+
+| Subject of attention | Useful context | Possible audition cues |
+| --- | --- | --- |
+| Is the consonant audible in “fulfillment”? | The surrounding phrase in the full mix, optionally supplemented by an isolated vocal | The transition between syllables |
+| What might a learner repeat after hearing Resh? | Both choruses and their placement in the song | The wordless response in the first chorus and the echo in the second |
+| Does a recurring motif help recall the next line? | The whole recording and arrangement | Several occurrences discovered during review, even when the original question had no timestamp |
+
+A blind finding can direct the next listener to a phrase. Ask what is audible there without assuming an omission. Keep the rest of the recording available. Unknown timing is valid. Distinguish an inconclusive listen from a reviewer lacking the capability to investigate. Another listen may resolve the former, while the latter calls for a different capability.
 
 ## Review contract
 
